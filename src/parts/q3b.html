@@ -31,7 +31,7 @@ function drawItem(ed){
  if(c.fromText)h+=`<div class="sg"><b>Completat din text</b>Verifică fiecare câmp înainte să salvezi.</div>`;
  if(c.fromPhoto)h+=`<div class="sg"><b>Citit din poză</b>Verifică fiecare câmp înainte să salvezi: citirea poate greși. Ce nu s-a văzut clar a rămas gol.</div>`;
  if(g=="sub"){
-  if(!ed)h+=`<div class="chips">${PRE.map((x,i)=>`<button onclick="pre(${i})">${x[0]} ${x[1]}</button>`).join("")}</div>`;
+  if(!ed)h+=`<div class="chips">${PRE.map((x,i)=>`<button onclick="pre(${i})">${x[1]}</button>`).join("")}</div>`;
   h+=`<label for="f_n">Nume</label><input id="f_n" value="${esc(c.n)}"><div class="row"><div><label for="f_p">Preț (lei)</label><input id="f_p" type="number" inputmode="decimal" min="0" value="${esc(c.p)}"></div><div><label for="f_c">Se plătește</label><select id="f_c">${opt([["m","Lunar"],["y","Anual"]],c.c)}</select></div></div><label for="f_d">Următoarea plată</label><input id="f_d" type="date" value="${esc(c.d)}">`;
   if(!ed)h+=WHERE}
  else if(g=="auto"){

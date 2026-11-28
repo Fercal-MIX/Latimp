@@ -123,8 +123,8 @@ function card(x,allow){
  const pr=sub?`<span class="pr">${money(x.p)} lei/${x.c=="m"?"lună":"an"}</span>`:xg&&+x.p>0?`<span class="pr">${money(+x.p)} lei</span>`:"";
  const prim=sub?`<button onclick="editItem('${x.id}')">Detalii</button><button class="g" onclick="mark('${x.id}')">${x.k?"Îl păstrez":"Marchează de anulat"}</button>`:x.g=="auto"||xg?`<button onclick="renew('${x.id}')">${DONE[x.g]}</button>`:!x.auto?`<button onclick="renew('${x.id}')">Gata</button>`:"";
  const gift=x.g=="per"&&["zi","onom","anv"].includes(x.t)&&left(x.d)>=0&&left(x.d)<=21&&CFG.flags.gifts!==false?`<button onclick="giftFor('${x.id}')">Idei de cadou</button>`:"";
- const att=Array.isArray(x.att)&&x.att.length?`<span class="tag">📎 ${x.att.length}</span>`:"";
- return `<div class="li" id="c_${x.id}" data-s="${sev(left(x.d))}">${leaf(x)}<div class="bd"><div class="top"><strong>${sub&&x.e?esc(x.e)+" ":""}${esc(ttl(x))}</strong>${pr}</div><div class="mt">${tg}${x.k?`<span class="tag ok">de anulat</span>`:""}${phTag(x)}${stepTag(x)}${att}${x.sh&&S.fam?`<span class="tag">distribuit</span>`:""}${stat(x)}</div>${kmLine(x)}${x.note?`<div class="mu" style="margin-top:4px">${esc(x.note)}</div>`:""}${sugg(x,allow)}<div class="acts">${prim}${gift}${personBtn(x)}${sub?"":`<button class="g" onclick="editItem('${x.id}')">Editează</button>`}</div></div></div>`}
+ const att=Array.isArray(x.att)&&x.att.length?`<span class="tag">${ico("clip")} ${x.att.length}</span>`:"";
+ return `<div class="li" id="c_${x.id}" data-s="${sev(left(x.d))}">${leaf(x)}<div class="bd"><div class="top"><strong>${esc(ttl(x))}</strong>${pr}</div><div class="mt">${tg}${x.k?`<span class="tag ok">de anulat</span>`:""}${phTag(x)}${stepTag(x)}${att}${x.sh&&S.fam?`<span class="tag">distribuit</span>`:""}${stat(x)}</div>${kmLine(x)}${x.note?`<div class="mu" style="margin-top:4px">${esc(x.note)}</div>`:""}${sugg(x,allow)}<div class="acts">${prim}${gift}${personBtn(x)}${sub?"":`<button class="g" onclick="editItem('${x.id}')">Editează</button>`}</div></div></div>`}
 function renew(id){
  const x=S.items.find(i=>i.id==id);if(!x)return;
  if(x.g=="auto"||XT[x.g]){
@@ -232,7 +232,7 @@ function attBox(c){
  if(!c.id)return h+`<div class="note">Poți atașa polița sau contractul după ce salvezi termenul.</div>`;
  if(!AS)return h+`<div class="note">Atașarea nu este disponibilă aici.</div>`;
  const l=(Array.isArray(c.att)?c.att:[]).filter(a=>/^[0-9a-f]{32}$/.test(a.id||""));
- h+=l.map(a=>`<div class="ar"><a href="/_blob/${a.id}" target="_blank" rel="noopener noreferrer">${a.t=="pdf"?"📄":"🖼️"} ${esc(a.n)}</a><button class="lkb dg" onclick="attDel('${a.id}')">Scoate</button></div>`).join("");
+ h+=l.map(a=>`<div class="ar"><a href="/_blob/${a.id}" target="_blank" rel="noopener noreferrer">${ico("clip")} ${esc(a.n)}</a><button class="lkb dg" onclick="attDel('${a.id}')">Scoate</button></div>`).join("");
  if(can("attachments")&&l.length<3)h+=`<input id="att_f" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onchange="attAdd(this.files[0])" style="margin-top:8px">`;
  return h+`<div class="note dg" id="att_m" role="alert"></div><div class="note">PDF sau poză, cel mult 3, sub 5 MB. Acoperă CNP-ul și alte date pe care nu vrei să le păstrezi.</div>`}
 async function attAdd(f){

@@ -30,7 +30,7 @@ function pay(c,fr){if(invOn()||ideasFree())return;if(fr&&c==1&&quota()>0){const 
 const qline=()=>{const q=quota();return ideasFree()?"Idei nelimitate în perioada de lansare.":invOn()?"Acces complet prin invitație.":q?q+" din "+FREE_IDEAS+" gratuite rămase azi":S.credits?"Cele gratuite de azi s-au terminat. Se folosește o scânteie.":""};
 const paywall=()=>canPay(1,true)?"":`<div class="card"><div class="top"><strong>Gata cu ideile gratuite de azi</strong><span class="tag">0 din ${FREE_IDEAS}</span></div><div class="mu" style="margin-top:4px">Revino mâine pentru alte ${FREE_IDEAS}, sau ia scântei. Nu expiră niciodată.</div><button class="btn" style="margin-top:10px" onclick="openPlan('free')">Vezi pachetele</button></div>`;
 const SKEL=`<div class="sk"></div><div class="sk"></div><div class="sk"></div>`;
-const greet=()=>{const h=new Date().getHours();return h<12?"Bună dimineața":h<18?"Bună ziua":"Bună seara"};
+const dayTitle=()=>{const h=new Date().getHours();return h<12?"Idei pentru dimineața asta":h<18?"Idei pentru după-amiaza asta":"Idei pentru seara asta"};
 function nowSug(){
  const n=new Date(),d=n.getDay(),h=n.getHours(),m=n.getMonth(),we=d==0||d==6,o=[];
  if(m==10||m==11)o.push(["Târguri și luminițe de iarnă",{cat:"out",sit:"o1",det:"iarnă, luminițe și târguri de sărbători",wx:"Frig"}]);
@@ -50,7 +50,7 @@ function free(){
 function ideasView(){
  const {c,s}=sitObj(),say=c.k=="say",nf=Object.values(FLT).filter(Boolean).length;
  SUGS=nowSug().concat(EXS.slice(0,3));
- let h=`<div class="hero"><div class="lb">${new Date().toLocaleDateString(LOC(),{weekday:"long",day:"numeric",month:"long"})}</div><h2>${greet()}. Ce faci acum?</h2><div class="s">Alege situația și primești idei concrete.</div></div>
+ let h=`<div class="hero"><div class="lb">${new Date().toLocaleDateString(LOC(),{weekday:"long",day:"numeric",month:"long"})}</div><h2>${dayTitle()}</h2><div class="s">Alege situația și primești idei concrete.</div></div>
  <label style="margin-top:4px">Sugestii pentru tine</label><div class="chips f sc">${SUGS.map((x,i)=>`<button onclick="useSug(${i})">${x[0]}</button>`).join("")}</div>
  <label>Categorie</label><div class="chips f sc">${CATS.map(x=>`<button class="${x.k==c.k?"on":""}" onclick="setCat('${x.k}')">${x.n}</button>`).join("")}</div>
  <div class="chips f sc" style="margin-top:0">${c.s.map(x=>`<button class="${x[0]==SIT?"on":""}" onclick="SIT='${x[0]}';swap()">${x[1]}</button>`).join("")}</div>`;

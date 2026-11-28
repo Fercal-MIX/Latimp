@@ -127,7 +127,7 @@ async def main():
             chk("attachment saved on the item",await ev("(S.items.find(x=>x.id=='pp').att||[]).length")==1 and "pasaport.pdf" in await SH())
             chk("attachment opens from the app's storage",await ev("!!document.querySelector('#sheet a[href=\"/_blob/'+'a'.repeat(32)+'\"]')"))
             await ev("closeSheet();render()"); await pg.wait_for_timeout(200)
-            chk("card shows the attachment count","📎 1" in await M())
+            chk("card shows the attachment count",await ev("[...document.querySelectorAll('#main .tag')].some(t=>t.querySelector('svg.ic')&&t.textContent.trim()=='1')"))
             await ev("editItem('pp')"); await pg.wait_for_timeout(200); await pg.click("#sheet >> text=Scoate"); await pg.wait_for_timeout(300)
             chk("attachment removed",await ev("(S.items.find(x=>x.id=='pp').att||[]).length")==0)
             await ev("closeSheet()")

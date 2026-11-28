@@ -39,8 +39,8 @@ async def main():
             await cdp.send("Emulation.setCPUThrottlingRate",{"rate":1})
             sh=await pg.evaluate("getComputedStyle(document.querySelector('.pn')).boxShadow")
             chk("bara de jos: umbre în straturi cu muchie luminată","inset" in sh and sh.count("rgba")>=3,sh)
-            hs=await pg.evaluate("(()=>{const h=document.querySelector('.hero');return h?getComputedStyle(h).backgroundImage:''})()")
-            chk("cardul principal: lumină și volum",hs.count("gradient")>=3,hs[:120])
+            hs=await pg.evaluate("(()=>{const h=document.querySelector('.hero');if(!h)return'';const s=getComputedStyle(h);return s.backgroundImage+'|'+s.backgroundColor+'|'+s.boxShadow})()")
+            chk("cardul principal: plat, o singură culoare, fără umbră colorată",hs.startswith("none|rgb") and hs.endswith("|none"),hs[:160])
             await cdp.send("Emulation.setCPUThrottlingRate",{"rate":4})
             frames=[]
             for t in ["free","more","agenda","free","agenda"]:

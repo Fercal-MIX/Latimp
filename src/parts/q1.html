@@ -451,4 +451,13 @@ html[data-motion=off] #spl .d{stroke-dasharray:none;stroke-dashoffset:0}
 /* liniile simbolului nu mai lasă un punct vizibil înainte să înceapă desenul */
 @keyframes spd{0%{opacity:0}6%{opacity:1}to{stroke-dashoffset:0;opacity:1}}
 .two>.btn.alt{margin-top:0}
+/* 1.25: plat. Cardurile mari, butoanele și selecțiile au culoare plină: fără degradeu, fără reflexe, fără umbre colorate */
+body,.sheet[data-pal=ctl]{--gr:var(--h1);--gl:none}
+.hero{background:var(--h1);box-shadow:none}
+.hero:before,.hero:after{display:none}
+.hero b,.hero h2,.btn{text-shadow:none}
+.btn,.ind,.chips button.on,.seg button.on,.cday.on,.rb,.cmp .h.y,.seg.full:before,.sw.on{box-shadow:none}
+.tl li:before{background:var(--h1);box-shadow:0 0 0 3px var(--card)}
+/* pictogramele cu linie din text (în loc de emoji) */
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:0 0 auto}
 </style>
