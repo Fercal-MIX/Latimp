@@ -37,7 +37,7 @@ window.LT_SB={{url:"https://jzcwmucmxxedvwbtzrvp.supabase.co",key:"sb_publishabl
 /* descărcări în browser: aceeași interfață ca în prototip */
 (function(){{const dl={{save:async function(o){{const t=/\\.json$/.test(o.filename)?"application/json":/\\.csv$/.test(o.filename)?"text/csv":/\\.ics$/.test(o.filename)?"text/calendar":"application/octet-stream";const b=o.data instanceof Blob?o.data:new Blob([o.data],{{type:t+";charset=utf-8"}});const u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=o.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){{URL.revokeObjectURL(u)}},4000)}}}};
 window.claude={{use:async function(n){{return n=="downloads"?dl:null}}}};}})();
-if("serviceWorker" in navigator)addEventListener("load",function(){{navigator.serviceWorker.register("sw.js").catch(function(){{}})}});
+if("serviceWorker" in navigator&&!window.Capacitor)addEventListener("load",function(){{navigator.serviceWorker.register("sw.js").catch(function(){{}})}});
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" async onload="window.sbReady&&sbReady()"></script>
 </head><body>

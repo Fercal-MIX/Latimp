@@ -1,0 +1,57 @@
+<script>
+/* ---------- Aplicația din magazine (Capacitor): doar când rulează ca aplicație nativă ----------
+   Pe web nu face nimic. În aplicație:
+   - memento-urile se programează pe telefon (notificări locale), deci sună fără server și fără internet;
+   - confirmările au o vibrație scurtă;
+   - butonul Înapoi de pe Android închide foaia, apoi revine la Agendă, apoi iese.
+   Pluginurile vin prin window.Capacitor.Plugins (fără bundler). */
+const NAT=!!(window.Capacitor&&typeof Capacitor.isNativePlatform=="function"&&Capacitor.isNativePlatform());
+if(NAT){(function(){
+ const P=Capacitor.Plugins||{},LN=P.LocalNotifications,HP=P.Haptics,AP=P.App;
+ const LNK="latimp.ln";                       /* notificările locale pornite pe acest telefon */
+ const lnOn=()=>{try{return localStorage.getItem(LNK)=="1"}catch(e){return false}};
+ const lnSet=v=>{try{v?localStorage.setItem(LNK,"1"):localStorage.removeItem(LNK)}catch(e){}};
+ let PERM="";
+ /* id numeric stabil din eticheta memento-ului (Android cere un întreg pe 32 de biți) */
+ const nid=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%2000000000+1};
+ async function natSched(){
+  if(!LN)return;
+  try{const p=await LN.getPending();const ids=((p&&p.notifications)||[]).map(n=>({id:n.id}));if(ids.length)await LN.cancel({notifications:ids})}catch(e){}
+  if(!lnOn()||!S.nt||!S.nt.push)return 0;
+  const plan=remPlan(),list=plan.map(r=>{const m=/~([A-Za-z0-9_-]{3,40})/.exec(r.tag||"");return{id:nid(r.tag),title:r.title,body:r.body,schedule:{at:new Date(r.at),allowWhileIdle:true},extra:{tag:r.tag,it:m?m[1]:""}}});
+  if(list.length)try{await LN.schedule({notifications:list})}catch(e){return -1}
+  return list.length}
+ window.natSched=natSched;
+ let schT=0;const later=()=>{clearTimeout(schT);schT=setTimeout(natSched,1500)};
+ {const sv0=save;save=function(){const r=sv0.apply(this,arguments);later();return r}}
+ /* notificările: aceleași butoane din Notificări, dar programate local */
+ pushState=function(){return PERM=="denied"?"denied":lnOn()&&S.nt&&S.nt.push?"on":"off"};
+ pushOn=async function(){
+  if(!LN){toast("Notificările nu sunt disponibile aici.");return}
+  try{const r=await LN.requestPermissions();PERM=r&&r.display||"";
+   if(PERM!="granted"){toast(PERM=="denied"?"Notificările sunt blocate pentru LaTimp. Le pornești din setările telefonului.":"Notificările nu au fost pornite.");render();return}
+   lnSet(true);S.nt.push=true;save();const n=await natSched();render();toast(n>=0?"Notificările sunt pornite":"Nu am putut programa memento-urile. Încearcă din nou.")}
+  catch(e){toast("Nu am putut porni notificările. Încearcă din nou.")}};
+ pushOff=async function(keep){lnSet(false);if(!keep){S.nt.push=false;save()}await natSched();render();toast("Notificările pe acest telefon sunt oprite")};
+ pushTest=async function(){
+  if(pushState()!="on"){toast("Pornește întâi notificările.");return}
+  try{await LN.schedule({notifications:[{id:7,title:"RCA · Mașina mea",body:S.lang=="en"?"This is a test notification.":"Aceasta este o notificare de test.",schedule:{at:new Date(Date.now()+1500)}}]});toast("Ți-am trimis o notificare de test")}catch(e){toast("Nu am putut afișa notificarea")}};
+ /* atingerea notificării deschide termenul */
+ if(LN&&LN.addListener)LN.addListener("localNotificationActionPerformed",ev=>{try{const it=ev&&ev.notification&&ev.notification.extra&&ev.notification.extra.it;
+  if(it&&S.items.some(x=>x.id==it)){if(TAB!="agenda")tab("agenda");setTimeout(()=>editItem(it),250)}}catch(e){}});
+ /* vibrație scurtă la confirmare și la ștergere */
+ const buzz=s=>{try{HP&&HP.impact({style:s||"LIGHT"})}catch(e){}};
+ if(typeof confirmFx=="function"){const cf0=confirmFx;confirmFx=function(el){buzz("LIGHT");return cf0.apply(this,arguments)}}
+ if(typeof undoToast=="function"){const ut0=undoToast;undoToast=function(){buzz("MEDIUM");return ut0.apply(this,arguments)}}
+ /* butonul Înapoi (Android) */
+ if(AP&&AP.addListener)AP.addListener("backButton",()=>{
+  if($("ov").classList.contains("on")){closeSheet();return}
+  if(TAB=="more"&&typeof VIEW!="undefined"&&VIEW!="main"){VIEW="main";swap(-1);return}
+  if(TAB!="agenda"){tab("agenda");return}
+  try{AP.exitApp()}catch(e){}});
+ /* la revenirea în aplicație: programul se reface (ex. după o sincronizare de pe alt telefon) */
+ if(AP&&AP.addListener)AP.addListener("resume",()=>later());
+ document.documentElement.dataset.native="1";
+ setTimeout(natSched,2500);
+})()}
+</script>

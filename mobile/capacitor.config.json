@@ -1,0 +1,13 @@
+{
+  "appId": "ro.latimp.app",
+  "appName": "LaTimp",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#1c7752"
+    }
+  }
+}
