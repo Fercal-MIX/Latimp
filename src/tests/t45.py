@@ -69,10 +69,18 @@ async def main():
         f=await p.evaluate("window.__fcm||null")
         chk("signed in + Firebase on: phone registered on the server",f is not None and f["p_platform"]=="android" and f["p_token"].startswith("tok-"),f)
         chk("server sends the reminders: nothing scheduled locally (no duplicates)",await p.evaluate("fcmOn()") and await p.evaluate("__ln.sched.length")==0)
+        await p.evaluate("tab('more');VIEW='notif';render()");await p.wait_for_timeout(400)
+        chk("Notifications says the reminders come from the server",'de la server pe acest telefon' in await p.inner_text('#main'))
         await p.evaluate("__pn.pushNotificationActionPerformed({notification:{data:{it:'fc2'}}})");await p.wait_for_timeout(600)
         chk("tapping a server notification opens the date",await p.evaluate("$('ov').classList.contains('on')&&cur&&cur.id=='fc2'"))
         await p.evaluate("closeSheet()");await p.evaluate("pushOff()");await p.wait_for_timeout(500)
         chk("turned off: token removed and unregistered",await p.evaluate("!localStorage.getItem('latimp.fcm')&&__pn.unreg==1"))
+        # pornit pe telefon, dar fără token (configurarea a venit târziu): la sosirea ei se înregistrează singur
+        await p.evaluate("localStorage.setItem('latimp.ln','1');S.nt.push=true;window.__fcm=null;CFG.flags.fcm=false")
+        await p.evaluate("CFG.flags.fcm=true;cfgApply()");await p.wait_for_timeout(600)
+        chk("late config: phone registers when it arrives",await p.evaluate("!!window.__fcm&&!!localStorage.getItem('latimp.fcm')"))
+        await p.evaluate("localStorage.removeItem('latimp.fcm');window.__fcm=null;__ap.resume()");await p.wait_for_timeout(600)
+        chk("back in the app: registers again if the token is missing",await p.evaluate("!!window.__fcm"))
         chk("no page errors (FCM)",not errs,errs)
         await c.close()
         # pe web, stratul nativ nu face nimic

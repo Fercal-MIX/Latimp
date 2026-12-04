@@ -37,6 +37,10 @@ jobs:
           [ -d android ] || npx cap add android
           npx capacitor-assets generate --android --iconBackgroundColor '#f4f2ea' --iconBackgroundColorDark '#1b1f16' --splashBackgroundColor '#f4f2ea' --splashBackgroundColorDark '#1b1f16'
           npx cap sync android
+      # aceeași cheie de test la fiecare compilare, ca APK-ul nou să se instaleze peste cel vechi (fără ștergere);
+      # e cheia de depanare standard (parola „android”), nu cheia pentru Google Play
+      - name: Cheia de test
+        run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
       - name: APK de test
         working-directory: mobile/android
         run: ./gradlew assembleDebug --no-daemon

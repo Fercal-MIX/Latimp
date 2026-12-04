@@ -26,6 +26,14 @@ if(NAT){(function(){
   PN.addListener("pushNotificationReceived",n=>{try{if(LN)LN.schedule({notifications:[{id:Math.floor(Math.random()*1e9)+1,title:n.title||"LaTimp",body:n.body||"",extra:(n.data||{})}]})}catch(e){}});
  }
  window.fcmReg=fcmReg;
+ /* înregistrarea se reîncearcă când sosește configurarea, după conectare și la revenirea în aplicație
+    (la pornire, configurarea sau contul pot întârzia mai mult decât prima încercare) */
+ let fcmBusy=false;
+ async function fcmKick(){if(fcmBusy||fcmTok()||!lnOn()||!S.nt||!S.nt.push)return;fcmBusy=true;try{await fcmReg()}finally{fcmBusy=false}}
+ if(typeof cfgApply=="function"){const ca0=cfgApply;cfgApply=function(){const r=ca0.apply(this,arguments);setTimeout(fcmKick,0);return r}}
+ /* în Notificări se vede de unde vin memento-urile pe acest telefon */
+ if(typeof notifView=="function"){const nv0=notifView;notifView=function(){return nv0.apply(this,arguments).replace("Memento-urile vin ca notificări, chiar și cu aplicația închisă.",
+  fcmOn()?"Memento-urile vin de la server pe acest telefon, chiar și cu aplicația închisă.":"Memento-urile sunt programate pe acest telefon și sună chiar și fără internet.")}}
  /* la deconectare, tokenul pleacă de pe server, ca memento-urile contului să nu mai vină pe acest telefon */
  if(typeof acctOut=="function"){const ao0=acctOut;acctOut=async function(){const tok=fcmTok();
   if(tok&&typeof AC!="undefined"&&AC.out&&SB&&SBU){try{await SB.from("fcm_tokens").delete().eq("token",tok)}catch(e){}try{localStorage.removeItem(FCK)}catch(e){}}
@@ -73,8 +81,8 @@ if(NAT){(function(){
   if(TAB!="agenda"){tab("agenda");return}
   try{AP.exitApp()}catch(e){}});
  /* la revenirea în aplicație: programul se reface (ex. după o sincronizare de pe alt telefon) */
- if(AP&&AP.addListener)AP.addListener("resume",()=>later());
+ if(AP&&AP.addListener)AP.addListener("resume",()=>{fcmKick();later()});
  document.documentElement.dataset.native="1";
- setTimeout(async()=>{if(lnOn()&&S.nt&&S.nt.push&&!fcmTok())await fcmReg();natSched()},2500);
+ setTimeout(async()=>{await fcmKick();natSched()},2500);
 })()}
 </script>
