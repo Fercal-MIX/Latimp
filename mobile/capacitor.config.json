@@ -8,6 +8,13 @@
   "plugins": {
     "LocalNotifications": {
       "iconColor": "#1c7752"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
     }
   }
 }

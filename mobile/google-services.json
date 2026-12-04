@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "119411402708",
+    "project_id": "latimp-53d03",
+    "storage_bucket": "latimp-53d03.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:119411402708:android:4a597a7948765a275c9841",
+        "android_client_info": {
+          "package_name": "ro.latimp.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhBJ7S9G9-n6i1yvQBBijU6Sq6wG-0O2s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

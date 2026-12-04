@@ -7,7 +7,29 @@
    Pluginurile vin prin window.Capacitor.Plugins (fără bundler). */
 const NAT=!!(window.Capacitor&&typeof Capacitor.isNativePlatform=="function"&&Capacitor.isNativePlatform());
 if(NAT){(function(){
- const P=Capacitor.Plugins||{},LN=P.LocalNotifications,HP=P.Haptics,AP=P.App;
+ const P=Capacitor.Plugins||{},LN=P.LocalNotifications,HP=P.Haptics,AP=P.App,PN=P.PushNotifications;
+ /* Cu cont și cu Firebase pornit din panou (flags.fcm), memento-urile vin de la server pe toate telefoanele (FCM),
+    din agenda sincronizată; fără cont sau fără Firebase, se programează pe telefon. Niciodată amândouă. */
+ const FCK="latimp.fcm",fcmTok=()=>{try{return localStorage.getItem(FCK)||""}catch(e){return""}};
+ const fcmOn=()=>!!(PN&&CFG&&CFG.flags&&CFG.flags.fcm===true&&typeof SBU!="undefined"&&SBU&&fcmTok());
+ window.fcmOn=fcmOn;
+ async function fcmReg(){
+  if(!PN||!CFG||!CFG.flags||CFG.flags.fcm!==true||typeof SBU=="undefined"||!SBU||!SB)return false;
+  try{const r=await PN.requestPermissions();if(!r||r.receive!="granted")return false;await PN.register();return true}catch(e){return false}}
+ if(PN&&PN.addListener){
+  PN.addListener("registration",async t=>{try{const tok=t&&t.value;if(!tok||!SB||!SBU)return;
+   const{error}=await SB.rpc("register_fcm",{p_token:tok,p_platform:Capacitor.getPlatform&&Capacitor.getPlatform()=="ios"?"ios":"android",p_lang:S.lang=="en"?"en":"ro"});
+   if(!error){localStorage.setItem(FCK,tok);natSched()}}catch(e){}});
+  PN.addListener("pushNotificationActionPerformed",ev=>{try{const it=ev&&ev.notification&&ev.notification.data&&ev.notification.data.it;
+   if(it&&S.items.some(x=>x.id==it)){if(TAB!="agenda")tab("agenda");setTimeout(()=>editItem(it),250)}}catch(e){}});
+  /* cu aplicația deschisă, Android nu afișează singur notificarea venită de la server: o arătăm noi */
+  PN.addListener("pushNotificationReceived",n=>{try{if(LN)LN.schedule({notifications:[{id:Math.floor(Math.random()*1e9)+1,title:n.title||"LaTimp",body:n.body||"",extra:(n.data||{})}]})}catch(e){}});
+ }
+ window.fcmReg=fcmReg;
+ /* la deconectare, tokenul pleacă de pe server, ca memento-urile contului să nu mai vină pe acest telefon */
+ if(typeof acctOut=="function"){const ao0=acctOut;acctOut=async function(){const tok=fcmTok();
+  if(tok&&typeof AC!="undefined"&&AC.out&&SB&&SBU){try{await SB.from("fcm_tokens").delete().eq("token",tok)}catch(e){}try{localStorage.removeItem(FCK)}catch(e){}}
+  const r=await ao0.apply(this,arguments);later();return r}}
  const LNK="latimp.ln";                       /* notificările locale pornite pe acest telefon */
  const lnOn=()=>{try{return localStorage.getItem(LNK)=="1"}catch(e){return false}};
  const lnSet=v=>{try{v?localStorage.setItem(LNK,"1"):localStorage.removeItem(LNK)}catch(e){}};
@@ -17,7 +39,7 @@ if(NAT){(function(){
  async function natSched(){
   if(!LN)return;
   try{const p=await LN.getPending();const ids=((p&&p.notifications)||[]).map(n=>({id:n.id}));if(ids.length)await LN.cancel({notifications:ids})}catch(e){}
-  if(!lnOn()||!S.nt||!S.nt.push)return 0;
+  if(!lnOn()||!S.nt||!S.nt.push||fcmOn())return 0;
   const plan=remPlan(),list=plan.map(r=>{const m=/~([A-Za-z0-9_-]{3,40})/.exec(r.tag||"");return{id:nid(r.tag),title:r.title,body:r.body,schedule:{at:new Date(r.at),allowWhileIdle:true},extra:{tag:r.tag,it:m?m[1]:""}}});
   if(list.length)try{await LN.schedule({notifications:list})}catch(e){return -1}
   return list.length}
@@ -30,9 +52,10 @@ if(NAT){(function(){
   if(!LN){toast("Notificările nu sunt disponibile aici.");return}
   try{const r=await LN.requestPermissions();PERM=r&&r.display||"";
    if(PERM!="granted"){toast(PERM=="denied"?"Notificările sunt blocate pentru LaTimp. Le pornești din setările telefonului.":"Notificările nu au fost pornite.");render();return}
-   lnSet(true);S.nt.push=true;save();const n=await natSched();render();toast(n>=0?"Notificările sunt pornite":"Nu am putut programa memento-urile. Încearcă din nou.")}
+   lnSet(true);S.nt.push=true;save();await fcmReg();const n=await natSched();render();toast(n>=0?"Notificările sunt pornite":"Nu am putut programa memento-urile. Încearcă din nou.")}
   catch(e){toast("Nu am putut porni notificările. Încearcă din nou.")}};
- pushOff=async function(keep){lnSet(false);if(!keep){S.nt.push=false;save()}await natSched();render();toast("Notificările pe acest telefon sunt oprite")};
+ pushOff=async function(keep){lnSet(false);
+  const tok=fcmTok();if(tok){try{localStorage.removeItem(FCK)}catch(e){}try{if(SB&&SBU)await SB.from("fcm_tokens").delete().eq("token",tok)}catch(e){}try{PN&&PN.unregister&&await PN.unregister()}catch(e){}}if(!keep){S.nt.push=false;save()}await natSched();render();toast("Notificările pe acest telefon sunt oprite")};
  pushTest=async function(){
   if(pushState()!="on"){toast("Pornește întâi notificările.");return}
   try{await LN.schedule({notifications:[{id:7,title:"RCA · Mașina mea",body:S.lang=="en"?"This is a test notification.":"Aceasta este o notificare de test.",schedule:{at:new Date(Date.now()+1500)}}]});toast("Ți-am trimis o notificare de test")}catch(e){toast("Nu am putut afișa notificarea")}};
@@ -52,6 +75,6 @@ if(NAT){(function(){
  /* la revenirea în aplicație: programul se reface (ex. după o sincronizare de pe alt telefon) */
  if(AP&&AP.addListener)AP.addListener("resume",()=>later());
  document.documentElement.dataset.native="1";
- setTimeout(natSched,2500);
+ setTimeout(async()=>{if(lnOn()&&S.nt&&S.nt.push&&!fcmTok())await fcmReg();natSched()},2500);
 })()}
 </script>

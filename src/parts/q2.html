@@ -51,7 +51,7 @@ const use=async n=>{try{return window.claude?await window.claude.use(n):null}cat
 let DB=null,USR=null,UID=null,AI=null,AS=null,DL=null,DBOFF=false,CAN_ADMIN=false,PH=false,PHT=["image/jpeg","image/png","image/webp"];
 let SY={ok:null,t:0,first:false},RP=[],STS=[],PEND=false,rdy;const RDY=new Promise(r=>rdy=r);
 const DBU=()=>!!(DB&&UID&&!DBOFF);
-const defCfg=()=>({news:null,ab:null,flags:{photo:true,fam:true,gifts:true,near:true,rep:true,sugg:true},f:{aff:"",aff_n:"",rca_n:"",rca_u:"",svc_n:"",svc_u:"",mail:"",priv:"",terms:""}});
+const defCfg=()=>({news:null,ab:null,flags:{photo:true,fam:true,gifts:true,near:true,rep:true,sugg:true,fcm:false},f:{aff:"",aff_n:"",rca_n:"",rca_u:"",svc_n:"",svc_u:"",mail:"",priv:"",terms:""}});
 let CFG=defCfg();
 function writer(fn,wait){let t=0,busy=false,again=false;const run=async()=>{if(busy){again=true;return}busy=true;try{await fn()}catch(e){}busy=false;if(again){again=false;q()}};const q=()=>{clearTimeout(t);t=setTimeout(run,wait)};return q}
 const store=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};

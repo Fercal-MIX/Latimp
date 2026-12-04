@@ -5,7 +5,8 @@
   "description": "LaTimp pentru Android și iPhone (Capacitor). Codul aplicației e același cu site-ul; aici e doar ambalajul nativ.",
   "scripts": {
     "prep": "bash prep.sh",
-    "android": "bash prep.sh && npx cap sync android"
+    "android": "bash prep.sh && npx cap sync android",
+    "capacitor:sync:after": "[ -d android/app ] && cp google-services.json android/app/google-services.json || true"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
@@ -14,6 +15,7 @@
     "@capacitor/haptics": "^7.0.0",
     "@capacitor/ios": "^7.0.0",
     "@capacitor/local-notifications": "^7.0.0",
+    "@capacitor/push-notifications": "^7.0.0",
     "@supabase/supabase-js": "2.45.4"
   },
   "devDependencies": {

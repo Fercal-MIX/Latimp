@@ -56,6 +56,25 @@ async def main():
         chk("permission denied: clear message, nothing scheduled",await p.evaluate("pushState()")=="denied" and await p.evaluate("__ln.sched.length")==0 and "blocate" in await p.inner_text("#toast"))
         chk("no page errors",not errs,errs)
         await c.close()
+        # cu cont și Firebase pornit din panou: memento-urile vin de la server (FCM), nu se programează și pe telefon
+        c=await b.new_context(viewport={"width":390,"height":844});await fake_route(c,fonts=True)
+        await c.add_init_script(CAP+"""window.Capacitor.getPlatform=()=>'android';window.__pn={reg:0,unreg:0};window.Capacitor.Plugins.PushNotifications={requestPermissions:async()=>({receive:'granted'}),
+          register:async()=>{__pn.reg++;setTimeout(()=>__pn.registration&&__pn.registration({value:'tok-'+'x'.repeat(30)}),50)},unregister:async()=>{__pn.unreg++},addListener:(e,f)=>{__pn[e]=f}};
+          window.__rpc=Object.assign(window.__rpc||{},{register_fcm:async(a)=>{window.__fcm=a;return true}});""")
+        st=dict(ST);st["acct"]={"p":"email","e":"ana@test.ro","n":"","at":1,"v":True}
+        await c.add_init_script("if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('fake.cfg',%s);localStorage.setItem('buzunar.v2',%s);localStorage.setItem('latimp.auth',JSON.stringify({user:{id:'u-1',email:'ana@test.ro'},access_token:'t'}))}"%(json.dumps(json.dumps({"mon":{"free":True},"flags":{"fcm":True}})),json.dumps(json.dumps(st))))
+        p=await c.new_page();errs=[];p.on("pageerror",lambda e:errs.append(str(e)))
+        await p.goto(U);await p.wait_for_timeout(2500)
+        await p.evaluate("pushOn()");await p.wait_for_timeout(1200)
+        f=await p.evaluate("window.__fcm||null")
+        chk("signed in + Firebase on: phone registered on the server",f is not None and f["p_platform"]=="android" and f["p_token"].startswith("tok-"),f)
+        chk("server sends the reminders: nothing scheduled locally (no duplicates)",await p.evaluate("fcmOn()") and await p.evaluate("__ln.sched.length")==0)
+        await p.evaluate("__pn.pushNotificationActionPerformed({notification:{data:{it:'fc2'}}})");await p.wait_for_timeout(600)
+        chk("tapping a server notification opens the date",await p.evaluate("$('ov').classList.contains('on')&&cur&&cur.id=='fc2'"))
+        await p.evaluate("closeSheet()");await p.evaluate("pushOff()");await p.wait_for_timeout(500)
+        chk("turned off: token removed and unregistered",await p.evaluate("!localStorage.getItem('latimp.fcm')&&__pn.unreg==1"))
+        chk("no page errors (FCM)",not errs,errs)
+        await c.close()
         # pe web, stratul nativ nu face nimic
         c=await b.new_context(viewport={"width":390,"height":844});await fake_route(c,fonts=True)
         p=await c.new_page();await p.goto(U);await p.wait_for_timeout(1500)

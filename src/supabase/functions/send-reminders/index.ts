@@ -15,6 +15,23 @@ async function unsubToken(uid: string, key: string): Promise<string> {
   const s = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("unsub:" + uid)));
   return btoa(String.fromCharCode(...s)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 32);
 }
+// Firebase Cloud Messaging (aplicația din magazine): cheia contului de serviciu stă doar în secretul FCM_SERVICE_ACCOUNT
+type SA = { client_email: string; private_key: string; project_id: string };
+const b64u = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function fcmAccess(sa: SA): Promise<string | null> {
+  try {
+    const now = Math.floor(Date.now() / 1000), enc = new TextEncoder();
+    const head = b64u(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+    const claim = b64u(enc.encode(JSON.stringify({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })));
+    const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+    const sig = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(head + "." + claim)));
+    const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: head + "." + claim + "." + b64u(sig) }) });
+    if (!r.ok) { console.error("fcm auth", r.status); return null; }
+    return (await r.json()).access_token || null;
+  } catch (e) { console.error("fcm auth", String(e).slice(0, 200)); return null; }
+}
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 Deno.serve(async (req) => {
@@ -60,7 +77,37 @@ Deno.serve(async (req) => {
       });
     }
   }
+  // telefoanele cu aplicația din magazine (FCM), doar dacă secretul există
+  let fcmSa: SA | null = null;
+  try { const j = Deno.env.get("FCM_SERVICE_ACCOUNT"); if (j) fcmSa = JSON.parse(j); } catch { console.error("fcm secret invalid"); }
+  const goneTok: string[] = [], okTok: string[] = [];
+  let fcmSent = 0;
+  if (fcmSa?.private_key && fcmSa.client_email && fcmSa.project_id) {
+    const { data: toks } = await db.from("fcm_tokens").select("token,user_id").in("user_id", users);
+    if (toks?.length) {
+      const at = await fcmAccess(fcmSa);
+      if (at) for (const r of due) {
+        const m = /~([A-Za-z0-9_-]{3,40})/.exec(r.tag || "");
+        for (const t of toks.filter((x) => x.user_id === r.user_id)) {
+          jobs.push(async () => {
+            try {
+              const res = await fetch(`https://fcm.googleapis.com/v1/projects/${fcmSa!.project_id}/messages:send`, {
+                method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" },
+                body: JSON.stringify({ message: { token: t.token, notification: { title: r.title, body: r.body },
+                  data: { tag: String(r.tag || ""), it: m?.[1] || "" },
+                  android: { priority: "HIGH", ttl: "21600s", notification: { tag: String(r.tag || "r" + r.id), color: "#1c7752" } } } }),
+              });
+              if (res.ok) { fcmSent++; okIds.push(r.id); okTok.push(t.token); }
+              else { const b = await res.text(); if (res.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(b)) goneTok.push(t.token); else console.error("fcm", res.status, b.slice(0, 200)); }
+            } catch (e) { console.error("fcm send", String(e).slice(0, 200)); }
+          });
+        }
+      }
+    }
+  }
   for (let i = 0; i < jobs.length; i += 20) await Promise.all(jobs.slice(i, i + 20).map((f) => f()));
+  if (okTok.length) await db.from("fcm_tokens").update({ last_ok: now.toISOString(), fails: 0 }).in("token", [...new Set(okTok)]);
+  if (goneTok.length) await db.from("fcm_tokens").delete().in("token", [...new Set(goneTok)]);
   const uniq = <T>(a: T[]) => [...new Set(a)];
   if (okSubs.length) await db.from("push_subs").update({ last_ok: now.toISOString(), fails: 0 }).in("id", uniq(okSubs));
   if (goneSubs.length) await db.from("push_subs").delete().in("id", uniq(goneSubs));
@@ -111,5 +158,5 @@ Deno.serve(async (req) => {
   const del = uniq(okIds);
   for (let i = 0; i < del.length; i += 200) await db.from("reminders").update({ delivered: true }).in("id", del.slice(i, i + 200));
   if (del.length) await db.rpc("note_delivered", { p_users: uniq(due.filter((r) => del.includes(r.id)).map((r) => r.user_id)) });
-  return json({ ok: true, due: due.length, sent, gone, mailed });
+  return json({ ok: true, due: due.length, sent, gone, mailed, fcm: fcmSent });
 });
