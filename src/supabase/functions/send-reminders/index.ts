@@ -9,6 +9,12 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const BASE = "https://fercal-mix.github.io/Latimp/";
 const ACT_RO: Record<string, string> = { p: "Am plătit", r: "Am reînnoit", f: "Am făcut", g: "Gata" };
 const ACT_EN: Record<string, string> = { p: "Paid", r: "Renewed", f: "Done", g: "Done" };
+// aceeași semnătură ca în funcția unsubscribe (cheia de serviciu, „unsub:” + id)
+async function unsubToken(uid: string, key: string): Promise<string> {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const s = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("unsub:" + uid)));
+  return btoa(String.fromCharCode(...s)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 32);
+}
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 Deno.serve(async (req) => {
@@ -64,7 +70,12 @@ Deno.serve(async (req) => {
   const su = Deno.env.get("SMTP_USER"), sp = Deno.env.get("SMTP_PASS");
   const { data: appRow } = await db.from("app_config").select("value").eq("key", "app").maybeSingle();
   const mailOn = !!su && !!sp && (appRow?.value as { mail_rem?: { on?: boolean } } | null)?.mail_rem?.on === true;
-  const toMail = due.filter((r) => r.mail);
+  let toMail = due.filter((r) => r.mail);
+  if (toMail.length) {
+    const { data: off } = await db.from("mail_optout").select("user_id").in("user_id", [...new Set(toMail.map((r) => r.user_id))]);
+    const o = new Set((off || []).map((x) => x.user_id));
+    toMail = toMail.filter((r) => !o.has(r.user_id));
+  }
   if (mailOn && toMail.length) {
     const tr = nodemailer.createTransport({
       host: Deno.env.get("SMTP_HOST") || "smtp.gmail.com", port: Number(Deno.env.get("SMTP_PORT") || 465), secure: true,
@@ -77,14 +88,18 @@ Deno.serve(async (req) => {
         const { data: u } = await db.auth.admin.getUserById(uid);
         const to = u?.user?.email;
         if (!to) continue;
+        const tk = await unsubToken(uid, key);
+        const unsubPage = `${BASE}dezabonare.html?u=${uid}&t=${tk}`;
+        const unsubPost = `${url}/functions/v1/unsubscribe?u=${uid}&t=${tk}`;
         const subject = list.length === 1 ? `${list[0].title}: ${list[0].body}`.slice(0, 140) : `LaTimp: ${list.length} memento-uri`;
         const text = list.map((r) => `${r.title}\n${r.body}`).join("\n\n") +
-          "\n\nDeschide LaTimp: https://fercal-mix.github.io/Latimp/\nOprești memento-urile pe e-mail din aplicație: Mai mult → Notificări.";
+          "\n\nDeschide LaTimp: " + BASE + "\nNu mai vrei memento-uri pe e-mail? Dezabonează-te: " + unsubPage;
         const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1b1f16">` +
           list.map((r) => `<p style="margin:0 0 14px"><b>${esc(r.title)}</b><br>${esc(r.body)}</p>`).join("") +
           `<p style="margin:18px 0 0"><a href="https://fercal-mix.github.io/Latimp/" style="color:#11523a;font-weight:700">Deschide LaTimp</a></p>` +
-          `<p style="margin:14px 0 0;font-size:13px;color:#5c6253">Oprești memento-urile pe e-mail din aplicație: Mai mult → Notificări.</p></div>`;
-        await tr.sendMail({ from: { name: "LaTimp", address: su! }, to, subject, text, html });
+          `<p style="margin:14px 0 0;font-size:13px;color:#5c6253">Primești acest e-mail pentru că ai pornit memento-urile pe e-mail în LaTimp. <a href="${unsubPage}" style="color:#5c6253">Dezabonează-te</a></p></div>`;
+        await tr.sendMail({ from: { name: "LaTimp", address: su! }, to, subject, text, html,
+          headers: { "List-Unsubscribe": `<${unsubPost}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } });
         mailed++;
         for (const r of list) okIds.push(r.id);
       } catch (e) { console.error("mail", String(e).slice(0, 200)); }

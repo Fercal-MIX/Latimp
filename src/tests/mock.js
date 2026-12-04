@@ -1,3 +1,4 @@
+window.__ltNoCk=1;
 (function(){
 const store=new Map(),subs=[];
 const clone=o=>JSON.parse(JSON.stringify(o));

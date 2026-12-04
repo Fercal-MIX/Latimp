@@ -63,7 +63,7 @@ async def main():
         await c.add_init_script("if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('fake.db',JSON.stringify({'%s':{state:{onb:true,at:9,items:[{id:'t1',g:'per',t:'zi',n:'Tata',d:'2030-01-01'}],cars:[],saved:[]},rev:3}}));localStorage.setItem('buzunar.v2',JSON.stringify({onb:true,at:5,items:[{id:'p1',g:'per',t:'zi',n:'Vecin',d:'2030-03-01'}],cars:[],saved:[],credits:0,used:0,photos:0,theme:'auto'}))}"%UID)
         p=await c.new_page();await p.goto(U);await p.wait_for_timeout(1800)
         await p.evaluate("acctOpen()");await p.wait_for_timeout(500)
-        await p.fill("#ac_e","ana@test.ro");await p.click("#ac_go");await p.wait_for_timeout(500)
+        await p.fill("#ac_e","ana@test.ro");await p.check("#ac_age");await p.click("#ac_go");await p.wait_for_timeout(500)
         await p.fill("#ac_c","123456");await p.click("#ac_go");await p.wait_for_timeout(1200)
         await p.click("#sheet button:has-text('Păstrează agenda de pe telefon')");await p.wait_for_timeout(3500)
         srvn=sorted(x["n"] for x in (await p.evaluate(SRV))["state"]["items"])

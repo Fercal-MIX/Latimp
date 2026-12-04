@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
   const user = ud?.user;
   if (!user) return json({ err: "auth" }, 401);
 
-  let body: { kind?: string; prompt?: string; image?: string; media?: string };
+  let body: { kind?: string; prompt?: string; image?: string; media?: string; ca?: number };
   try { body = await req.json(); } catch { return json({ err: "body" }, 400); }
   const kind = String(body.kind || "");
 
@@ -40,6 +40,8 @@ Deno.serve(async (req) => {
   if (kind === "status") return json({ ready, images: ready ? MEDIA : [] });
   if (!ready) return json({ err: "off" }, 503);
   if (!(kind in KINDS)) return json({ err: "kind" }, 400);
+  // acordul pentru inteligența artificială se dă în aplicație; fără data acordului nu trimitem nimic mai departe
+  if (!(Number(body.ca) > 0)) return json({ err: "consent" }, 403);
 
   const prompt = String(body.prompt || "").slice(0, 4000);
   if (prompt.length < 10) return json({ err: "prompt" }, 400);

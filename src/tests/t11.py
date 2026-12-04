@@ -81,11 +81,14 @@ async def main():
             # name day + gift
             await ev("FIL='per';render();editItem()"); await pg.wait_for_timeout(200)
             await pg.click("#sheet >> button:text-is('Onomastică')"); await pg.wait_for_timeout(200)
-            await pg.select_option("#f_on",label="Andrei, 30 nov."); await pg.wait_for_timeout(200)
-            chk("saint fills the date and the name",await ev("cur.d")==await ev("nextOcc(10,30)") and await pg.input_value("#f_n")=="Andrei")
+            # sfântul cu ziua cea mai apropiată, ca butonul de cadou să apară oricând rulează testul
+            oi=await ev("(()=>{let b=0,bv=1e9;ONOM.forEach((o,i)=>{const v=left(nextOcc(o[1],o[2]));if(v>=0&&v<bv){bv=v;b=i}});return b})()")
+            on=await ev(f"ONOM[{oi}]")
+            await pg.select_option("#f_on",value=str(oi)); await pg.wait_for_timeout(200)
+            chk("saint fills the date and the name",await ev("cur.d")==await ev(f"nextOcc({on[1]},{on[2]})") and await pg.input_value("#f_n")==on[0])
             await pg.click("#sheet >> text=Salvează"); await pg.wait_for_timeout(300)
             await pg.click("#main >> button:text-is('Idei de cadou')"); await pg.wait_for_timeout(800)
-            chk("gift ideas open with the occasion and the person",await ev("TAB=='free'&&FSEG=='gifts'&&GIFT.occ=='Onomastică'&&GIFT.det=='Pentru Andrei'"))
+            chk("gift ideas open with the occasion and the person",await ev("TAB=='free'&&FSEG=='gifts'&&GIFT.occ=='Onomastică'&&GIFT.det=='Pentru '+ONOM[%d][0]"%oi))
             await ev("tab('agenda')"); await pg.wait_for_timeout(400)
             # own reminder per item
             await ev("S.items.push({id:'pp',g:'doc',t:'pas',n:'Ana',d:plus(50),rep:0,rd:60});save();FIL='all';render()"); await pg.wait_for_timeout(300)

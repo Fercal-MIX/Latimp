@@ -84,9 +84,9 @@ function photoStart(){
  if(!can("photo_read")&&S.photos>=FREE_PHOTOS){toast("Ai folosit cele "+FREE_PHOTOS+" citiri gratuite din poză.");gate("photo_read");return}
  const intro=`<h2>Citește din poză</h2><div class="mu">Fotografiază o poliță RCA, o rovinietă, o fișă ITP, un talon sau o factură. Aplicația completează câmpurile, iar tu le verifici.</div>`;
  if(!S.aic){
-  openSheet(intro+`<div class="sg"><b>Acordul tău, o singură dată</b>Poza pe care o alegi este trimisă către un serviciu de inteligență artificială, care o citește și returnează câmpurile. Aplicația trimite doar poza și instrucțiunea de citire, nu și restul agendei tale, și nu păstrează poza. Acoperă CNP-ul, numerele de card și alte date sensibile. Poți retrage acordul oricând din Mai mult.</div><div style="margin-top:14px"><button class="btn" onclick="photoOk()">Sunt de acord</button><button class="btn alt" onclick="closeSheet()">Renunță</button></div>`,"photo");return}
+  openSheet(intro+`<div class="sg"><b>Acordul tău, o singură dată</b>Poza pe care o alegi este trimisă către un serviciu de inteligență artificială, care o citește și returnează câmpurile. Aplicația trimite doar poza și instrucțiunea de citire, nu și restul agendei tale, și nu păstrează poza. Acoperă CNP-ul, numerele de card și alte date sensibile. Poți retrage acordul oricând din Mai mult.</div><div style="margin-top:14px"><button class="btn" onclick="photoOk()">Sunt de acord și am peste 16 ani</button><button class="btn alt" onclick="closeSheet()">Renunță</button></div>`,"photo");return}
  openSheet(intro+`<div class="sg"><b>Înainte să trimiți poza</b>Poza este trimisă către un serviciu de inteligență artificială, care o citește. Aplicația nu o păstrează. Acoperă CNP-ul, numerele de card și alte date sensibile.</div><label for="ph">Poză</label><input id="ph" type="file" accept="${esc(PHT.join(","))}" onchange="photoRead(this.files[0])"><div id="phs" class="note" role="status"></div><button class="btn alt" onclick="closeSheet()">Renunță</button>`,"photo")}
-function photoOk(){S.aic=Date.now();save();photoStart()}
+function photoOk(){S.aic=Date.now();S.age16=S.age16||S.aic;save();photoStart()}
 function setAic(){S.aic=0;save();render();toast("Acord retras. Îl vom cere din nou la următoarea poză.")}
 async function photoRead(f){
  if(!f)return;const st=$("phs");st.textContent="Citesc poza…";

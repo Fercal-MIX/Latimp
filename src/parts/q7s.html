@@ -74,7 +74,7 @@ if(WEB){
   if(AC.m=="code"){
    openSheet(`<h2>Verifică e-mailul</h2><div class="mu">Am trimis un e-mail la ${esc(AC.e)}. Apasă linkul din el ca să te conectezi. Dacă e-mailul are un cod, scrie-l aici. Verifică și dosarul Spam.</div><label for="ac_c">Codul din e-mail (dacă ai primit unul)</label><input id="ac_c" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" onkeydown="if(event.key=='Enter')sbVerify()">${err}<div style="margin-top:14px"><button class="btn" id="ac_go" onclick="sbVerify()">Conectează-te</button><button class="btn alt" onclick="sbSend(true)">Trimite alt e-mail</button><button class="btn alt" onclick="AC.m='start';drawAcct()">Altă adresă</button></div>`,"acct");
    setTimeout(()=>{const c=$("ac_c");if(c)try{c.focus()}catch(e){}},350);return}
-  openSheet(`<h2>${AC.ob?"Păstrează-ți agenda":"Cont LaTimp"}</h2><div class="mu">${esc(AC.why||"Opțional. Cu un cont îți regăsești agenda pe orice telefon.")}</div><label for="ac_e">Adresa de e-mail</label><input id="ac_e" type="email" autocomplete="email" maxlength="254" value="${esc(AC.e)}" onkeydown="if(event.key=='Enter')sbSend()">${err}<div style="margin-top:14px"><button class="btn" id="ac_go" onclick="sbSend()">Trimite e-mailul</button><button class="btn alt" onclick="closeSheet()">${AC.ob?"Mai târziu":"Renunță"}</button></div><div class="note">Îți trimitem pe e-mail un link de conectare. Nu ai nevoie de parolă.</div>`,"acct")};
+  openSheet(`<h2>${AC.ob?"Păstrează-ți agenda":"Cont LaTimp"}</h2><div class="mu">${esc(AC.why||"Opțional. Cu un cont îți regăsești agenda pe orice telefon.")}</div><label for="ac_e">Adresa de e-mail</label><input id="ac_e" type="email" autocomplete="email" maxlength="254" value="${esc(AC.e)}" onkeydown="if(event.key=='Enter')sbSend()"><label class="ck" style="margin-top:12px"><input type="checkbox" id="ac_age"${AC.age||S.age16?" checked":""} onchange="AC.age=this.checked"> <span>Am cel puțin 16 ani și accept termenii și politica de confidențialitate</span></label><div class="note"><a href="${LEGAL_P.terms[S.lang=="en"?3:2]}" target="_blank" rel="noopener">Termeni și condiții</a> · <a href="${LEGAL_P.priv[S.lang=="en"?3:2]}" target="_blank" rel="noopener">Politica de confidențialitate</a></div>${err}<div style="margin-top:14px"><button class="btn" id="ac_go" onclick="sbSend()">Trimite e-mailul</button><button class="btn alt" onclick="closeSheet()">${AC.ob?"Mai târziu":"Renunță"}</button></div><div class="note">Îți trimitem pe e-mail un link de conectare. Nu ai nevoie de parolă.</div>`,"acct")};
  acctGo=function(){sbSend()};
 }
 function sbBusy(v,t){const b=$("ac_go");if(b){b.disabled=v;if(t)b.textContent=t}}
@@ -82,6 +82,8 @@ async function sbSend(again){
  if(!SB)return;
  if(!again){acctGrab();AC.e=(AC.e||"").trim().toLowerCase()}
  if(!EMRE.test(AC.e||"")){acctErr("Adresa de e-mail nu arată corect.");return}
+ /* GDPR art. 8 (România: 16 ani): contul cere confirmarea vârstei; păstrăm doar data confirmării */
+ if(!again&&!S.age16){const a=$("ac_age");if(!a||!a.checked){acctErr("Ca să-ți faci cont, confirmă că ai cel puțin 16 ani.");return}S.age16=Date.now();save()}
  const w=Math.ceil((SBT-Date.now())/1000);if(w>0){acctErr("Poți cere alt e-mail peste "+w+" secunde.");return}
  sbBusy(true,"Se trimite…");
  try{const{error}=await SB.auth.signInWithOtp({email:AC.e,options:{shouldCreateUser:true,emailRedirectTo:LT_SB.home||(location.origin+location.pathname)}});

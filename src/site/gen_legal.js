@@ -10,16 +10,14 @@ vm.runInContext(js, ctx);
 const LJ = [path.join(__dirname, "legal.json"), path.join(path.dirname(src), "site/legal.json")].find((f) => fs.existsSync(f));
 const cfg = LJ ? JSON.parse(fs.readFileSync(LJ, "utf8")) : {};
 vm.runInContext("var CFGW={legal:" + JSON.stringify(cfg) + "}", ctx);
-const P = {
-  priv: { ro: ["confidentialitate.html", "Politica de confidențialitate"], en: ["privacy.html", "Privacy policy"] },
-  terms: { ro: ["termeni.html", "Termeni și condiții"], en: ["terms.html", "Terms and conditions"] }
-};
+const LP = vm.runInContext("LEGAL_P", ctx), LD = vm.runInContext("LEGAL_DATE", ctx);
+const P = {};
+for (const k in LP) P[k] = { ro: [LP[k][2], LP[k][0]], en: [LP[k][3], LP[k][1]] };
 const other = { ro: "en", en: "ro" };
-for (const k of ["priv", "terms"]) for (const lg of ["ro", "en"]) {
+for (const k of Object.keys(P)) for (const lg of ["ro", "en"]) {
   const v = vm.runInContext("legalVals(" + JSON.stringify(lg) + ")", ctx);
   const body = vm.runInContext("legalHtml(" + JSON.stringify(k) + "," + JSON.stringify(lg) + "," + JSON.stringify(v) + ",'h2')", ctx);
   const [file, title] = P[k][lg], [ofile, otitle] = P[k][other[lg]];
-  const sib = k == "priv" ? P.terms[lg] : P.priv[lg];
   const page = `<!doctype html>
 <html lang="${lg}">
 <head>
@@ -46,11 +44,11 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--ln);color:var
 </style>
 </head>
 <body><div class="w">
-<nav><a href="prezentare.html">LaTimp</a><a href="./">${lg == "en" ? "Open the app" : "Deschide aplicația"}</a><a href="${sib[0]}">${sib[1]}</a><a href="${ofile}" hreflang="${other[lg]}">${lg == "en" ? "Română" : "English"}</a></nav>
+<nav><a href="prezentare.html">LaTimp</a><a href="./">${lg == "en" ? "Open the app" : "Deschide aplicația"}</a>${Object.keys(P).filter((x) => x != k).map((x) => `<a href="${P[x][lg][0]}">${P[x][lg][1]}</a>`).join("")}<a href="${ofile}" hreflang="${other[lg]}">${lg == "en" ? "Română" : "English"}</a></nav>
 <h1>${title}</h1>
-<p class="d">${lg == "en" ? "Last updated: 27 November 2026" : "Ultima actualizare: 27 noiembrie 2026"}</p>
+<p class="d">${lg == "en" ? "Last updated: " : "Ultima actualizare: "}${LD[lg]}</p>
 ${body}
-<footer>${lg == "en" ? "The same text is available in the app, in More." : "Același text îl găsești și în aplicație, în Mai mult."}</footer>
+<footer>${lg == "en" ? "The same text is available in the app, in More." : "Același text îl găsești și în aplicație, în Mai mult."}<br>${lg == "en" ? "Provided by " : "Oferită de "}${v.op}${v.ad}${v.id}. ${lg == "en" ? "Contact" : "Contact"}: ${v.ml}</footer>
 </div></body>
 </html>
 `;

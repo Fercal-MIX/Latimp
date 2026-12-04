@@ -3,9 +3,9 @@
 /* acord pentru serviciul de inteligență artificială la idei și cadouri (cerut o singură dată) */
 function aiAsk(next){
  AINX=next;
- openSheet(`<h2>Înainte de prima idee</h2><div class="mu">Ideile și sugestiile de cadouri vin de la un serviciu de inteligență artificială.</div><div class="sg"><b>Ce se trimite</b>Situația aleasă, filtrele, ce scrii în Detalii și, când ceri idei pentru o persoană sau pentru weekend, notele despre persoană și titlurile termenelor din weekend. Nu se trimit restul agendei, numele contului sau adresa de e-mail.</div><div class="note">Nu scrie CNP, numere de card sau alte date sensibile. Poți retrage acordul oricând din Mai mult.</div><div style="margin-top:14px"><button class="btn" onclick="aiOk()">Sunt de acord</button><button class="btn alt" onclick="AINX=null;closeSheet()">Nu acum</button></div>`,"aiq")}
+ openSheet(`<h2>Înainte de prima idee</h2><div class="mu">Ideile și sugestiile de cadouri vin de la un serviciu de inteligență artificială.</div><div class="sg"><b>Ce se trimite</b>Situația aleasă, filtrele, ce scrii în Detalii și, când ceri idei pentru o persoană sau pentru weekend, notele despre persoană și titlurile termenelor din weekend. Nu se trimit restul agendei, numele contului sau adresa de e-mail.</div><div class="note">Nu scrie CNP, numere de card sau alte date sensibile. Poți retrage acordul oricând din Mai mult.</div><div style="margin-top:14px"><button class="btn" onclick="aiOk()">Sunt de acord și am peste 16 ani</button><button class="btn alt" onclick="AINX=null;closeSheet()">Nu acum</button></div>`,"aiq")}
 let AINX=null;
-function aiOk(){S.aiq=Date.now();save();closeSheet();const n=AINX;AINX=null;if(n)setTimeout(n,120)}
+function aiOk(){S.aiq=Date.now();S.age16=S.age16||S.aiq;save();closeSheet();const n=AINX;AINX=null;if(n)setTimeout(n,120)}
 function aiOff(){S.aiq=0;save();render();toast("Acord retras. Îl vom cere din nou la următoarea idee.")}
 const aiG=f=>{const g=async(...a)=>{if(!S.aiq){aiAsk(()=>g(...a));return}return f(...a)};return g};
 askIdeas=aiG(askIdeas);moreLike=aiG(moreLike);idPlan=aiG(idPlan);askGifts=aiG(askGifts);

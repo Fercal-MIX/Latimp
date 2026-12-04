@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Dezabonare – LaTimp</title>
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#f4f2ea;--paper:#fff;--ink:#1b1f16;--mu:#5c6253;--ln:#e2ddcc;--ac:#11523a;--on:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0e110b;--paper:#171b12;--ink:#f0f1e8;--mu:#a4a995;--ln:#2a2f22;--ac:#74d3a3;--on:#0e110b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.w{max-width:560px;margin:0 auto;padding:40px max(20px,env(safe-area-inset-left,0px)) 64px max(20px,env(safe-area-inset-right,0px))}
+.c{background:var(--paper);border:1px solid var(--ln);border-radius:16px;padding:24px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+p{margin:0 0 16px}
+.mu{color:var(--mu);font-size:15px}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 18px;min-height:48px;background:var(--ac);color:var(--on);cursor:pointer;width:100%}
+button:disabled{opacity:.6;cursor:default}
+button:focus-visible,a:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+a{color:var(--ac);font-weight:600}
+.en{margin-top:28px;padding-top:16px;border-top:1px solid var(--ln)}
+</style>
+</head>
+<body><main class="w">
+<div class="c">
+ <h1>Memento-urile pe e-mail</h1>
+ <p id="m">Apasă butonul ca să nu mai primești memento-urile LaTimp pe e-mail. Memento-urile din aplicație și notificările pe telefon rămân cum le-ai setat.</p>
+ <button id="b" type="button">Dezabonează-mă</button>
+ <p class="mu" id="s" role="status" aria-live="polite" style="margin:14px 0 0"></p>
+ <p class="en mu" lang="en">Email reminders: press the button to stop receiving LaTimp reminders by email. In-app reminders and phone notifications stay as they are.</p>
+</div>
+<p class="mu" style="margin-top:20px"><a href="./">Deschide LaTimp</a> · <a href="confidentialitate.html">Politica de confidențialitate</a></p>
+</main>
+<script>
+/* LaTimp: dezabonare dintr-un clic. Linkul din e-mail are u și t (semnătura); pagina le trimite funcției de pe server.
+   Nu schimbăm nimic doar la deschiderea paginii, ca scanerele de linkuri din e-mail să nu dezaboneze pe nimeni. */
+(function(){
+ var q=new URLSearchParams(location.search),u=q.get("u")||"",t=q.get("t")||"",b=document.getElementById("b"),s=document.getElementById("s"),m=document.getElementById("m");
+ if(!/^[0-9a-f-]{36}$/.test(u)||t.length!==32){b.disabled=true;s.textContent="Linkul nu e complet. Deschide-l din nou din e-mail sau oprește memento-urile din aplicație: Mai mult → Notificări.";return}
+ b.addEventListener("click",function(){
+  b.disabled=true;s.textContent="Se trimite…";
+  fetch("https://jzcwmucmxxedvwbtzrvp.supabase.co/functions/v1/unsubscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:u,t:t})})
+   .then(function(r){return r.json().catch(function(){return{}})})
+   .then(function(d){
+    if(d&&d.ok){m.textContent="Gata. Nu mai primești memento-uri pe e-mail. Le poți porni din nou oricând din aplicație: Mai mult → Notificări.";b.hidden=true;s.textContent="You are unsubscribed from email reminders."}
+    else{b.disabled=false;s.textContent=d&&d.err=="link"?"Linkul nu mai e valid. Oprește memento-urile din aplicație: Mai mult → Notificări.":"Nu a mers acum. Încearcă din nou peste puțin timp."}})
+   .catch(function(){b.disabled=false;s.textContent="Nu am putut ajunge la server. Verifică internetul și încearcă din nou."})})
+})();
+</script>
+</body>
+</html>

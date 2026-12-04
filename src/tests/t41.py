@@ -15,7 +15,7 @@ chk("terms RO: 14-day withdrawal with request number","Dreptul de retragere" in 
 chk("terms RO: no discontinued EU ODR platform; ADR via ANPC","soluționare online a litigiilor" not in tr and "SAL" in tr)
 chk("terms EN mirrors RO","needs no card" in te and "Right of withdrawal" in te and "online dispute resolution platform" not in te and "ADR" in te)
 for t,n in ((pr,"privacy RO"),(pe,"privacy EN"),(tr,"terms RO"),(te,"terms EN")):
-    chk(n+": updated 28 November 2026","28 noiembrie 2026" in t or "28 November 2026" in t)
+    chk(n+": updated 4 December 2026","4 decembrie 2026" in t or "4 December 2026" in t)
     chk(n+": operator filled in, no placeholders","Fercal Marius" in t and "{op}" not in t and "[numele" not in t and "{ml}" not in t)
 async def main():
     async with async_playwright() as p:

@@ -23,6 +23,7 @@
    if(t=="usage_stats")return{async upsert(r){P("fake.ust",r);return{error:null}},delete(){return{async eq(){localStorage.removeItem("fake.ust");return{error:null}}}}};
    if(t=="push_subs"){const q={async upsert(row){const a=(L("fake.push")||[]).filter(x=>x.endpoint!=row.endpoint);a.push(row);P("fake.push",a);return{error:null}},delete(){return{async eq(c,v){P("fake.push",(L("fake.push")||[]).filter(x=>x[c]!=v));return{error:null}}}}};return q}
    if(t=="referral_uses"){const q={_c:null,_v:null,_o:null,select(a,o){q._o=o;return q},eq(c,v){q._c=c;q._v=v;return q},then(res){const u=L("fake.ru")||[];res({count:u.filter(x=>x[q._c]==q._v).length,data:null,error:null})},async maybeSingle(){const u=L("fake.ru")||[];return{data:u.find(x=>x[q._c]==q._v)||null,error:null}}};return q}
+   if(t=="mail_optout"){const q={select(){return q},eq(){return q},async limit(){return{data:L("fake.mo")||[],error:null}},delete(){return{eq(){localStorage.removeItem("fake.mo");__sb.moDel=(__sb.moDel||0)+1;return Promise.resolve({error:null})}}}};return q}
    if(t!="user_state"){const q={select(){return q},eq(){return q},async maybeSingle(){return{data:null,error:null}}};return q}
    // user_state: ca pe server, „rev” crește la fiecare scriere; update(...).eq("rev",n) scrie doar dacă versiunea e aceeași
    const q={_u:null,_rev:null,_op:null,_row:null,select(){return q},eq(c,v){if(c=="rev")q._rev=v;else q._u=v;return q},

@@ -43,7 +43,7 @@ open(W+"/sw.js","w").write(sw)
 open(W+"/.nojekyll","w").write("")
 open(W+"/404.html","w").write('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./"><title>LaTimp</title>')
 PY
-cp $D/site/prezentare.html $D/site/vot.html $D/site/*.webp $D/site/logo-*.svg $W/
+cp $D/site/prezentare.html $D/site/vot.html $D/site/dezabonare.html $D/site/*.webp $D/site/logo-*.svg $W/
 mkdir -p $W/fonts && cp $D/fonts/plus-jakarta-sans.woff $D/fonts/OFL.txt $W/fonts/
 python3 - $W/prezentare.html <<'PY2'
 import sys
@@ -54,6 +54,14 @@ assert 'fonts.g' not in s
 open(p,'w').write(s)
 PY2
 node $D/site/gen_legal.js $P/q7l.html $W
+# date de contact în subsolul prezentării, din aceleași date ca textele legale
+python3 - $W/prezentare.html $D/site/legal.json <<'PY3'
+import sys,json,html
+f,lj=sys.argv[1],sys.argv[2];L=json.load(open(lj));s=open(f).read()
+op=html.escape(L.get("operator",""))+((", CUI "+html.escape(L["cui"])) if L.get("cui") else "")
+s=s.replace("{{OP}}",op).replace("{{ML}}",html.escape(L.get("email","")))
+assert "{{" not in s;open(f,"w").write(s)
+PY3
 python3 $D/min_web.py $W
 python3 $D/build_admin.py $D/admin_panel.html $W/admin.html
 node --check $W/sw.js

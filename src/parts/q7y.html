@@ -7,11 +7,11 @@ const aiKind=(p,o)=>o&&o.images&&o.images.length?"photo":/consultant de cadouri/
 const blob64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]||"");r.onerror=()=>no(new Error("read"));r.readAsDataURL(b)});
 async function aiWeb(p,o){
  if(!SB||!SBU)throw new Error("auth");
- const k=aiKind(p,o),body={kind:k,prompt:String(p).slice(0,4000)};
+ const k=aiKind(p,o),body={kind:k,prompt:String(p).slice(0,4000),ca:(k=="photo"?S.aic:S.aiq)||0};
  if(k=="photo"){const im=o.images[0];body.image=await blob64(im);body.media=im.type||"image/jpeg"}
  const{data,error}=await SB.functions.invoke("ai",{body});
  if(error){let c="";try{c=(await error.context.json()).err||""}catch(e){}
-  if(c=="user_cap")toast("Ai folosit cererile de azi. Revino mâine.");
+  if(c=="consent"){if(k=="photo")S.aic=0;else S.aiq=0;save();toast("Avem nevoie din nou de acordul tău. Încearcă încă o dată.")}else if(c=="user_cap")toast("Ai folosit cererile de azi. Revino mâine.");
   if(c=="off"){AIW.ready=false;aiApply()}
   throw new Error(c||"ai")}
  return{text:String(data&&data.text||"")}}

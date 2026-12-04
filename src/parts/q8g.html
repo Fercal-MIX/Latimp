@@ -1,0 +1,40 @@
+<style>
+/* 1.26: anunțul despre stocare și statistici */
+.ckb{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:30;max-width:520px;margin:0 auto;background:var(--card);color:var(--tx);border:1px solid var(--ln);border-radius:16px;padding:14px 16px;box-shadow:var(--e3);font-size:14px;line-height:1.45}
+.ckb p{margin:0 0 10px}
+.ckb .acts{display:flex;gap:8px;flex-wrap:wrap}
+.ckb .acts .btn{flex:1 1 140px;margin:0}
+.ckb .lk{background:none;border:0;padding:2px 0;margin:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;min-height:24px}
+</style>
+<script>
+/* ---------- 1.26: stocarea pe telefon și statisticile, spuse o singură dată ----------
+   LaTimp nu are cookie-uri; stocarea locală e strict necesară. Singura alegere reală sunt statisticile,
+   așa că anunțul le cere explicit, cu două butoane de aceeași greutate. Utilizatorii noi aleg deja la pornire
+   (bifa din primii pași, nebifată), deci la ei anunțul nu mai apare. */
+function ckDraw(){
+ let b=$("ckb");const show=!window.__ltNoCk&&S.onb&&!S.ckv&&!(document.getElementById("ov")||{}).classList?.contains("on");
+ if(!show){if(b)b.remove();return}
+ if(b)return;
+ b=document.createElement("div");b.id="ckb";b.className="ckb";b.setAttribute("role","region");b.setAttribute("aria-label","Stocare și statistici");
+ b.innerHTML=`<p>LaTimp nu folosește cookie-uri. Păstrează pe telefon doar ce e necesar ca să funcționeze. Statisticile de utilizare sunt opționale și nu conțin agenda ta. <button class="lk" onclick="legal('cookies')">Detalii</button></p><div class="acts"><button class="btn alt" onclick="ckSet(false)">Doar necesare</button><button class="btn alt" onclick="ckSet(true)">Permite statisticile</button></div>`;
+ document.body.appendChild(b)}
+function ckSet(st){S.ckv=Date.now();if(!!S.stats!==st)setStats(st);else{save();render()}ckDraw()}
+/* alegerea din primii pași contează ca răspuns */
+{const d0=obDone;obDone=function(){S.ckv=S.ckv||Date.now();return d0.apply(this,arguments)}}
+{const s0=obSkip;obSkip=function(){S.ckv=S.ckv||Date.now();return s0.apply(this,arguments)}}
+{const r0=render;render=function(){const r=r0.apply(this,arguments);try{ckDraw()}catch(e){}return r}}
+{const c0=closeSheet;closeSheet=function(){const r=c0.apply(this,arguments);setTimeout(()=>{try{ckDraw()}catch(e){}},50);return r}}
+{const o0=openSheet;openSheet=function(){const r=o0.apply(this,arguments);try{ckDraw()}catch(e){}return r}}
+
+/* ---------- 1.26: dezabonarea din e-mail ----------
+   Linkul „Dezabonează-te” notează pe server că nu mai vrei e-mailuri. Aici aplicația află și oprește comutatorul;
+   dacă îl pornești din nou, nota de pe server se șterge. */
+async function mailOptChk(){
+ if(!WEB||!SB||!SBU||!S.nt||!S.nt.mail)return;
+ try{const{data,error}=await SB.from("mail_optout").select("at").eq("user_id",SBU.id).limit(1);
+  if(!error&&data&&data.length&&S.nt.mail){S.nt.mail=false;save();render();toast("Te-ai dezabonat de la memento-urile pe e-mail. Le poți porni din nou din Notificări.")}}catch(e){}}
+if(typeof mailTog=="function"){const m0=mailTog;mailTog=function(){const was=!!(S.nt&&S.nt.mail);const r=m0.apply(this,arguments);
+ if(!was&&S.nt&&S.nt.mail&&SB&&SBU)try{SB.from("mail_optout").delete().eq("user_id",SBU.id).then(()=>{},()=>{})}catch(e){}return r}}
+setTimeout(mailOptChk,4000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible")mailOptChk()});
+</script>
