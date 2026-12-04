@@ -3,7 +3,7 @@
 // E-mailul pornește doar cu secretele SMTP_USER și SMTP_PASS și cu app.mail_rem.on = true în panou.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
-import nodemailer from "npm:nodemailer@6.9.16";
+import nodemailer from "npm:nodemailer@7.0.7";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const BASE = "https://fercal-mix.github.io/Latimp/";
@@ -91,7 +91,9 @@ Deno.serve(async (req) => {
         const tk = await unsubToken(uid, key);
         const unsubPage = `${BASE}dezabonare.html?u=${uid}&t=${tk}`;
         const unsubPost = `${url}/functions/v1/unsubscribe?u=${uid}&t=${tk}`;
-        const subject = list.length === 1 ? `${list[0].title}: ${list[0].body}`.slice(0, 140) : `LaTimp: ${list.length} memento-uri`;
+        // fără linii noi sau caractere de control în subiect: textul vine din agenda utilizatorului (injecție în antete)
+        const one = (t: string) => Array.from(String(t || "")).map((c) => { const n = c.charCodeAt(0); return n < 32 || n === 127 || n === 0x2028 || n === 0x2029 ? " " : c; }).join("").replace(/ +/g, " ").trim();
+        const subject = list.length === 1 ? one(`${list[0].title}: ${list[0].body}`).slice(0, 140) : `LaTimp: ${list.length} memento-uri`;
         const text = list.map((r) => `${r.title}\n${r.body}`).join("\n\n") +
           "\n\nDeschide LaTimp: " + BASE + "\nNu mai vrei memento-uri pe e-mail? Dezabonează-te: " + unsubPage;
         const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1b1f16">` +

@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
   const user = ud?.user;
   if (!user) return json({ err: "auth" }, 401);
 
-  let body: { kind?: string; prompt?: string; image?: string; media?: string; ca?: number };
+  let body: { kind?: string; prompt?: string; image?: string; media?: string; ca?: number; stream?: boolean };
   try { body = await req.json(); } catch { return json({ err: "body" }, 400); }
   const kind = String(body.kind || "");
 
@@ -57,6 +57,8 @@ Deno.serve(async (req) => {
   if (te) return json({ err: "cap_check" }, 500);
   if (!take?.ok) return json({ err: take?.err === "user_cap" ? "user_cap" : take?.err === "off" ? "off" : "cap" }, 429);
 
+  // 1.27: ideile pot veni pe bucăți (text simplu, pe măsură ce sunt scrise); poza rămâne cerere obișnuită
+  const stream = body.stream === true && kind !== "photo";
   const content: unknown[] = image
     ? [{ type: "image", source: { type: "base64", media_type: media, data: image } }, { type: "text", text: prompt }]
     : [{ type: "text", text: prompt }];
@@ -64,12 +66,43 @@ Deno.serve(async (req) => {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: kind === "plan" ? 900 : 1200, system: SYSTEM, messages: [{ role: "user", content }] }),
+      body: JSON.stringify({ model, max_tokens: kind === "plan" ? 900 : 1200, system: SYSTEM, messages: [{ role: "user", content }], ...(stream ? { stream: true } : {}) }),
       signal: AbortSignal.timeout(45000),
     });
     if (!r.ok) {
       console.error("ai upstream", r.status, (await r.text()).slice(0, 300));
       return json({ err: "upstream" }, 502);
+    }
+    if (stream && r.body) {
+      const enc = new TextEncoder(), dec = new TextDecoder(), src = r.body.getReader();
+      let buf = "", total = 0;
+      const out = new ReadableStream({
+        async start(ctrl) {
+          try {
+            for (;;) {
+              const { done, value } = await src.read();
+              if (done) break;
+              buf += dec.decode(value, { stream: true });
+              let i;
+              while ((i = buf.indexOf("\n")) >= 0) {
+                const line = buf.slice(0, i).trim();
+                buf = buf.slice(i + 1);
+                if (!line.startsWith("data:")) continue;
+                try {
+                  const ev = JSON.parse(line.slice(5));
+                  if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") {
+                    const t = String(ev.delta.text || "");
+                    total += t.length;
+                    if (total <= 8000) ctrl.enqueue(enc.encode(t));
+                  }
+                } catch { /* rând SSE neterminat sau de alt tip */ }
+              }
+            }
+          } catch (e) { console.error("ai stream", String(e).slice(0, 200)); }
+          ctrl.close();
+        },
+      });
+      return new Response(out, { headers: { ...CORS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
     }
     const d = await r.json();
     const text = (d.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("").slice(0, 8000);

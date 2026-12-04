@@ -37,4 +37,31 @@ if(typeof mailTog=="function"){const m0=mailTog;mailTog=function(){const was=!!(
  if(!was&&S.nt&&S.nt.mail&&SB&&SBU)try{SB.from("mail_optout").delete().eq("user_id",SBU.id).then(()=>{},()=>{})}catch(e){}return r}}
 setTimeout(mailOptChk,4000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible")mailOptChk()});
+
+/* ---------- 1.27: fără cereri duble ----------
+   Cât timp o acțiune care vorbește cu serverul e în lucru, o a doua apăsare primește aceeași promisiune,
+   iar butonul apăsat stă dezactivat (aria-busy) până se termină. */
+(function(){
+ const L=["acctDel","calfStart","calfStop","famLeave","famSetup","invGo","pollEnd","pollMake","pollVote","pushOn","pushOff","pushTest","refUse","repSend","sbGoogle","sbSend","sbVerify","trialGo","wdSend","wxOn","exportCsv","exportIcs","instGo","askGifts","photoRead"];
+ L.forEach(n=>{const f=window[n];if(typeof f!="function")return;let run=null;
+  window[n]=function(){if(run)return run;const b=document.activeElement&&document.activeElement.tagName=="BUTTON"?document.activeElement:null;
+   if(b){b.disabled=true;b.setAttribute("aria-busy","true")}
+   run=Promise.resolve().then(()=>f.apply(this,arguments)).finally(()=>{run=null;if(b&&b.isConnected){b.disabled=false;b.removeAttribute("aria-busy")}});
+   return run}});
+})();
+
+/* ---------- 1.27: schelete unde chiar se așteaptă ---------- */
+if(typeof nearView=="function"){const nv0=nearView;nearView=function(){const h=nv0.apply(this,arguments);return typeof NBUSY!="undefined"&&NBUSY&&(!NEAR||!Array.isArray(NEAR.items))?h+SKEL:h}}
+if(typeof wdOpen=="function"){const wo0=wdOpen;wdOpen=function(){const r=wo0.apply(this,arguments);const sh=$("sheet");if(sh&&/Căutăm plățile tale|Looking up your payments/.test(sh.innerText)&&!sh.querySelector(".sk"))sh.insertAdjacentHTML("beforeend",SKEL);return r}}
+
+/* ---------- 1.27: viteza reală, doar pe telefonul acesta ----------
+   LCP (cât durează până apare conținutul principal) și INP (cât răspunde la o atingere). Se trimit doar
+   împreună cu statisticile de utilizare, deci doar cu acordul tău. */
+const PFK="latimp.perf";
+function perfGet(){try{return JSON.parse(localStorage.getItem(PFK)||"{}")||{}}catch(e){return{}}}
+function perfPut(k,v){try{const p=perfGet();p[k]=Math.round(v);localStorage.setItem(PFK,JSON.stringify(p))}catch(e){}}
+try{
+ new PerformanceObserver(l=>{const e=l.getEntries();if(e.length)perfPut("lcp",e[e.length-1].startTime)}).observe({type:"largest-contentful-paint",buffered:true});
+ let worst=0;new PerformanceObserver(l=>{l.getEntries().forEach(e=>{if(e.interactionId&&e.duration>worst){worst=e.duration;perfPut("inp",worst)}})}).observe({type:"event",buffered:true,durationThreshold:40});
+}catch(e){}
 </script>

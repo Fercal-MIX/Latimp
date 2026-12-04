@@ -57,7 +57,7 @@ function ideasView(){
  if(!say)h+=`<details class="card" style="margin-top:12px"${ADJ?" open":""} ontoggle="ADJ=this.open"><summary>Ajustează${nf?" · "+nf:""}</summary>${FW.map(f=>`<label>${f[1]}</label><div class="chips f">${f[2].map(v=>`<button class="${FLT[f[0]]==v?"on":""}" onclick="tg('${f[0]}','${v}')">${v}</button>`).join("")}</div>`).join("")}<label for="bud">Buget</label><select id="bud" onchange="BUD=this.value">${BUDS.map(b=>`<option${b==BUD?" selected":""}>${b}</option>`).join("")}</select></details>`;
  h+=`<div><label for="det">Detalii (opțional)</label><input id="det" value="${esc(DET)}" maxlength="200" placeholder="${say?"Despre cine e vorba, ce s-a întâmplat":"De exemplu: 2 copii de 4 și 7 ani, plouă"}" oninput="DET=this.value"></div>`;
  h+=paywall()+`<div class="two" style="margin-top:16px"><button class="btn" onclick="askIdeas()"${BUSY?" disabled":""}>${BUSY&&!BM?'Mă gândesc <span class="dots"><i></i><i></i><i></i></span>':"Dă-mi idei"}</button><button class="btn alt" onclick="surprise()"${BUSY?" disabled":""}>Surprinde-mă</button></div><div class="mu" style="margin:-4px 0 16px">${qline()}</div>`;
- if(BUSY&&!BM)return h+SKEL;
+ if(BUSY&&!BM&&!IDEAS.length)return h+SKEL;
  if(IDEAS.length)h+=`<div class="gt">${say?"Formulări":"Idei"} · ${esc(IMETA)}</div>`+IDEAS.map((x,i)=>ideaCard(x,i,false)).join("")+(BUSY?`<div class="sk"></div>`:"")+`<div class="note">${SRC=="local"?(window.LT_WEB&&!AI?"Idei alese din lista LaTimp. ":"Idei de bază: serviciul de idei nu a fost disponibil, deci nu s-a consumat nimic. "):""}${say?"":"Costurile sunt estimări. Verifică prețurile și programul."}</div>`;
  return h+forYou()}
 function ideaCard(x,i,saved){

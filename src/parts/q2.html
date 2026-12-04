@@ -9,7 +9,7 @@
 <div class="ov" id="ov" onclick="closeSheet(event)"><div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="gr" id="gr"></div><div id="sb"></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
-const VER="1.26",K="buzunar.v2",K1="buzunar.v1",FREE_ITEMS=20,FREE_CARS=1,FREE_PHOTOS=3,FREE_IDEAS=3,DAY=864e5,ORDER=["agenda","free","more"];
+const VER="1.27",K="buzunar.v2",K1="buzunar.v1",FREE_ITEMS=20,FREE_CARS=1,FREE_PHOTOS=3,FREE_IDEAS=3,DAY=864e5,ORDER=["agenda","free","more"];
 const fresh=()=>({cars:[],saved:[],items:[],pro:false,credits:0,used:0,day:"",photos:0,theme:"auto",warn:30,onb:false,stats:false,aic:0,inv:null,fam:null,acct:null,nt:{d:7,h:"09:00",rep:false,n:3,i:7,day:false,wk:false},ui:{fs:"n",simple:false,motion:"auto"},nl:0,wkd:"",aiq:0,sub:null,prof:null,nh:[],np:"",ppl:{},bud:null,nd:"",lang:"ro",tl:[],ch:null,poll:null,ref:"",rfu:0,rfg:0,bx:null,bw:false,rep:0,at:0,st:{first:"",days:{},adds:0,reads:0,taps:{}}});
 let S=fresh(),TAB="agenda",FIL="all",FSEG="ideas",VIEW="main",DEV=false,first=true,PSEG=0;
 const $=i=>document.getElementById(i);
@@ -99,14 +99,19 @@ function tab(t){
  if(t==TAB){if(t=="more"&&VIEW!="main"){VIEW="main";swap(-1)}return}
  const dir=ORDER.indexOf(t)>ORDER.indexOf(TAB)?1:-1;TAB=t;if(t!="more")VIEW="main";
  navSync();const m=$("main");
+ /* 1.27: ce faci des nu se animă: a doua oară pe același tab, fără pauza de ieșire și fără cascadă */
+ const seen=tab.seen||(tab.seen={}),fast=!!seen[t];seen[t]=1;m.classList.toggle("fast",fast);
  if(reduce()){render();enter(dir);scrollTo(0,0);return}
+ /* render-ul rămâne asincron, ca apelantul să poată schimba vederea după tab() (notifGo etc.) */
+ if(fast){clearTimeout(tab.h);m.classList.remove("out");tab.h=setTimeout(()=>{render();scrollTo(0,0);enter(dir)},0);return}
  m.style.setProperty("--dx",dir*56+"px");m.classList.remove("go");m.classList.add("out");
  clearTimeout(tab.h);tab.h=setTimeout(()=>{m.classList.remove("out");render();scrollTo(0,0);enter(dir)},170)}
 function flair(){
- const m=$("main"),c=$("cnt");
- if(c&&!reduce()){const v=+c.dataset.v,t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/900);c.textContent=money(v*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(t0)}
+ const m=$("main"),c=$("cnt"),rf0=m.querySelector(".rf"),sig=(c?c.dataset.v:"")+"|"+(rf0?(rf0.dataset.to||rf0.style.strokeDashoffset):"");
+ const same=sig==flair.last;flair.last=sig;
+ if(c&&!reduce()&&!same){const v=+c.dataset.v,t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/900);c.textContent=money(v*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(t0)}
  const rf=m.querySelector(".rf");
- if(rf&&!reduce()){const o=rf.style.strokeDashoffset;rf.style.transition="none";rf.style.strokeDashoffset=rf.getAttribute("stroke-dasharray");void rf.getBoundingClientRect();rf.style.transition="";requestAnimationFrame(()=>requestAnimationFrame(()=>{rf.style.strokeDashoffset=o}))}
+ if(rf&&!reduce()&&!same){const o=rf.dataset.to||rf.style.strokeDashoffset;rf.dataset.to=o;rf.style.transition="none";rf.style.strokeDashoffset=rf.getAttribute("stroke-dasharray");void rf.getBoundingClientRect();rf.style.transition="";requestAnimationFrame(()=>requestAnimationFrame(()=>{rf.style.strokeDashoffset=o}))}
  document.querySelectorAll(".seg.full").forEach(s=>{const i=s.dataset.i;requestAnimationFrame(()=>requestAnimationFrame(()=>s.style.setProperty("--i",i)))})}
 function enter(dir){
  const m=$("main");m.style.setProperty("--dx",dir*56+"px");
@@ -134,7 +139,7 @@ document.addEventListener("keydown",e=>{if(e.key=="Escape")closeSheet()});
 function theme(){const r=document.documentElement;S.theme=="auto"?r.removeAttribute("data-theme"):r.setAttribute("data-theme",S.theme)}
 (function(){const g=$("gr"),s=$("sheet");let y0=null,dy=0;
  g.addEventListener("pointerdown",e=>{y0=e.clientY;dy=0;s.style.transition="none";try{g.setPointerCapture(e.pointerId)}catch(x){}});
- g.addEventListener("pointermove",e=>{if(y0===null)return;dy=Math.max(0,e.clientY-y0);s.style.transform="translateY("+dy+"px)"});
+ g.addEventListener("pointermove",e=>{if(y0===null)return;const raw=e.clientY-y0;dy=Math.max(0,raw);const up=raw<0?-28*(1-Math.exp(raw/90)):0;s.style.transform="translateY("+(dy||up)+"px)"});
  const end=()=>{if(y0===null)return;y0=null;s.style.transition="";s.style.transform="";if(dy>110)closeSheet();dy=0};
  g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end)})();
 </script>

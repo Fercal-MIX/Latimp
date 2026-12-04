@@ -1,0 +1,100 @@
+<style>
+/* ---------- 1.27: mișcare care răspunde la acțiuni (se oprește singură la „animații reduse”, prin regula globală) ---------- */
+/* U6: durate mai scurte; foaia se deschide în ~0,3 s și se închide mai repede decât se deschide */
+.ov.on .sheet{transition:transform .32s var(--sht)}
+.ov:not(.on) .sheet{transition:transform .22s cubic-bezier(.4,0,1,1)}
+.ov{transition:opacity .22s,visibility 0s .24s}
+.ov.on{transition:opacity .2s}
+.ind{transition:transform .28s var(--sp)}
+/* U7: ce se vede des intră repede, fără cascadă */
+#main.fast .pop,#main.fast.go>*{animation-duration:.16s;animation-delay:0s!important}
+/* U1: puls la confirmare + o mică explozie de puncte */
+@keyframes cfp{0%{transform:scale(1)}35%{transform:scale(1.045)}100%{transform:scale(1)}}
+@keyframes cfr{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--ac) 45%,transparent)}to{box-shadow:0 0 0 12px transparent}}
+.cf{animation:cfp .32s var(--sp),cfr .5s ease-out}
+.burst{position:fixed;width:0;height:0;pointer-events:none;z-index:60}
+.burst i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--ac);animation:bst .42s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes bst{from{transform:translate(0,0) scale(1);opacity:1}to{transform:translate(var(--x),var(--y)) scale(.3);opacity:0}}
+/* U3: pictograma nouă intră din estompare și micșorare */
+@keyframes icin{from{opacity:0;transform:scale(.6);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.icx .ic,.icx>svg{animation:icin .22s var(--sp)}
+/* U8: momentul „totul e la zi” */
+.peak{position:fixed;left:16px;right:16px;margin:0 auto;bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:55;background:var(--card);color:var(--tx);border:1px solid var(--ln);border-radius:16px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:var(--e3);width:max-content;max-width:min(calc(100vw - 32px),420px);animation:in .32s var(--sp)}
+.peak svg{width:36px;height:36px;flex:0 0 auto}
+.peak .pa{fill:none;stroke:var(--ac);stroke-width:4;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:pk .7s var(--sp) .1s forwards}
+@keyframes pk{to{stroke-dashoffset:0}}
+.peak b{display:block}
+/* U9: anularea ștergerii */
+.utoast{position:fixed;left:16px;right:16px;margin:0 auto;bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:56;background:var(--tx);color:var(--bg);border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:var(--e3);width:max-content;max-width:calc(100vw - 32px);animation:in .22s var(--sp)}
+.utoast button{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;padding:8px 10px;min-height:40px;cursor:pointer}
+</style>
+<script>
+/* ---------- 1.27: animații (U1–U10) ---------- */
+const moOK=()=>document.documentElement.dataset.motion!="off"&&!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+/* ultima atingere: de unde crește foaia (U2) și ce pictogramă s-a schimbat (U3) */
+const TAPX={el:null,key:"",t:0};
+document.addEventListener("pointerdown",e=>{const el=e.target.closest&&e.target.closest(".li,.card,.it,button,.chip,a,label");if(!el)return;TAPX.el=el;TAPX.key=el.getAttribute("onclick")||"";TAPX.t=Date.now()},true);
+
+/* U1: puls + explozie mică pe ce tocmai ai confirmat */
+function confirmFx(el){
+ if(!el||!moOK())return;el.classList.remove("cf");void el.offsetWidth;el.classList.add("cf");setTimeout(()=>el.classList.remove("cf"),560);
+ const r=el.getBoundingClientRect(),b=document.createElement("div");b.className="burst";b.style.left=(r.left+r.width/2)+"px";b.style.top=(r.top+r.height/2)+"px";
+ for(let k=0;k<8;k++){const a=k/8*Math.PI*2,i=document.createElement("i");i.style.setProperty("--x",Math.cos(a)*(r.width/2+14)+"px");i.style.setProperty("--y",Math.sin(a)*(r.height/2+14)+"px");b.appendChild(i)}
+ document.body.appendChild(b);setTimeout(()=>b.remove(),480)}
+const fxCard=id=>{const c=$("c_"+id);if(c)confirmFx(c)};
+if(typeof renew=="function"){const r0=renew;renew=function(id){const r=r0.apply(this,arguments);fxCard(id);peakCheck();return r}}
+if(typeof mark=="function"){const m0=mark;mark=function(id){const r=m0.apply(this,arguments);const x=S.items.find(i=>i.id==id);if(x&&x.k)fxCard(id);return r}}
+if(typeof saveIdea=="function"){const s0=saveIdea;saveIdea=function(i){const was=(S.saved||[]).length;const r=s0.apply(this,arguments);
+ if((S.saved||[]).length>was){const b=[...document.querySelectorAll('#main button')].find(x=>x.getAttribute("onclick")=="saveIdea("+i+")");if(b)confirmFx(b)}return r}}
+if(typeof saveItem=="function"){const si0=saveItem;saveItem=function(){const id=cur&&cur.id,open=$("ov").classList.contains("on");const r=si0.apply(this,arguments);
+ if(open&&!$("ov").classList.contains("on")&&id)setTimeout(()=>fxCard(id),260);return r}}
+
+/* U2: foaia crește din elementul atins (când s-a deschis dintr-o atingere în pagină) */
+{const o1=openSheet;openSheet=function(){const was=$("ov").classList.contains("on");const r=o1.apply(this,arguments);
+ try{const el=TAPX.el;if(!was&&moOK()&&el&&Date.now()-TAPX.t<700&&el.isConnected&&$("main").contains(el)&&typeof Element.prototype.animate=="function"){
+  const s=$("sheet");s.style.transition="none";s.style.transform="none";const a=el.getBoundingClientRect(),b=s.getBoundingClientRect();
+  const dx=(a.left+a.width/2)-(b.left+b.width/2),dy=(a.top+a.height/2)-(b.top+b.height/2),sc=Math.max(.18,Math.min(.9,a.width/b.width));
+  const an=s.animate([{transform:`translate(${dx}px,${dy}px) scale(${sc})`,opacity:0},{opacity:1,offset:.45},{transform:"none",opacity:1}],{duration:300,easing:"cubic-bezier(.22,1,.36,1)"});
+  const done=()=>{s.style.transform="";s.style.transition=""};an.onfinish=done;an.oncancel=done}}catch(e){}
+ return r}}
+
+/* U3 + U5 + U7: după fiecare desen */
+{const sw0=swap;swap=function(){const k=TAB+"|"+(typeof FSEG!="undefined"?FSEG:"")+"|"+(typeof FIL!="undefined"?FIL:""),m=$("main");
+ const seen=swap.seen||(swap.seen={});if(m)m.classList.toggle("fast",!!seen[k]);seen[k]=1;return sw0.apply(this,arguments)}}
+{const rd0=render;render=function(){
+ /* focusul de pe tastatură nu se pierde când pagina se redesenează (de exemplu la o actualizare de configurare) */
+ const ae=document.activeElement,ak=ae&&ae!==document.body&&$("main").contains(ae)?(ae.getAttribute("onclick")||""):"";
+ const r=rd0.apply(this,arguments);
+ try{if(ak&&!ae.isConnected){const n=[...$("main").querySelectorAll("[onclick]")].find(x=>x.getAttribute("onclick")==ak);if(n)n.focus({preventScroll:true})}}catch(e){}
+ try{
+  /* U3: pictograma butonului apăsat a intrat din nou în pagină: o trecere scurtă */
+  if(TAPX.key&&Date.now()-TAPX.t<900&&moOK()){const sel=[...document.querySelectorAll("#main [onclick],#sheet [onclick]")].find(x=>x.getAttribute("onclick")==TAPX.key);
+   if(sel&&sel.querySelector("svg")){sel.classList.add("icx");setTimeout(()=>sel.classList.remove("icx"),260)}TAPX.key=""}
+ }catch(e){}
+ return r}}
+
+/* U8: când ai rezolvat tot ce era de plătit sau de făcut luna aceasta, un moment liniștit, o dată pe lună */
+function peakCheck(){
+ try{const t=td(),end=new Date(t.getFullYear(),t.getMonth()+1,0),mk=fmt(t).slice(0,7);if(S.peakM==mk)return;
+  const open=S.items.filter(x=>!x.ex&&okDate(x.d)&&!x.k&&pd(x.d)<=end&&(x.g=="auto"||(typeof XT!="undefined"&&XT[x.g])));/* abonamentele se plătesc singure, deci nu țin momentul pe loc */
+  if(open.length)return;
+  S.peakM=mk;save();
+  const p=document.createElement("div");p.className="peak";p.setAttribute("role","status");
+  p.innerHTML=`<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--ln)" stroke-width="4"/><path class="pa" pathLength="100" d="M20 4a16 16 0 1 1 0 32a16 16 0 1 1 0-32"/></svg><span><b>Totul e la zi luna aceasta</b><span class="mu">Ce urmează îți amintim la timp.</span></span>`;
+  const tt=$("toast");if(tt)tt.style.display="none";document.body.appendChild(p);setTimeout(()=>p.remove(),4200)}catch(e){}}
+
+/* U9: ștergerea se vede (cardul se strânge), apoi poți anula câteva secunde */
+function undoToast(msg,fn){
+ const o=$("utoast");if(o)o.remove();const t=$("toast");if(t)t.style.display="none";
+ const u=document.createElement("div");u.id="utoast";u.className="utoast";u.setAttribute("role","status");
+ u.innerHTML=`<span>${esc(msg)}</span><button type="button">Anulează</button>`;
+ u.querySelector("button").onclick=()=>{u.remove();fn()};document.body.appendChild(u);clearTimeout(undoToast.h);undoToast.h=setTimeout(()=>u.remove(),5000)}
+if(typeof delItem=="function"){const d0=delItem;delItem=function(){
+ if(typeof cur=="undefined"||!cur||!cur.del)return d0.apply(this,arguments);
+ const c0=cur,id=c0.id,i=S.items.findIndex(x=>x.id==id),copy=i>=0?JSON.parse(JSON.stringify(S.items[i])):null;
+ const go=()=>{cur=c0;d0();if(copy)undoToast("Termen șters",()=>{if(!S.items.some(x=>x.id==copy.id)){S.items.splice(Math.min(i,S.items.length),0,copy);save();render();toast("Termenul a revenit")}})};
+ if(!moOK()||!$("c_"+id)){go();return}
+ closeSheet();setTimeout(()=>{const e=$("c_"+id);if(!e){go();return}
+  const an=e.animate([{opacity:1,transform:"none",height:e.offsetHeight+"px"},{opacity:0,transform:"scale(.96)",height:"0px",marginTop:"0px",marginBottom:"0px",paddingTop:"0px",paddingBottom:"0px"}],{duration:240,easing:"cubic-bezier(.4,0,.2,1)"});
+  an.onfinish=go;an.oncancel=go},230)}}
+</script>

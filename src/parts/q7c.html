@@ -83,6 +83,7 @@ const ustSync=writer(async()=>{
  const s=S.st||{},t=s.taps||{},a=typeof accNow=="function"?accNow():{},d={v:VER,platform:plat(),first:s.first||"",days:Object.keys(s.days||{}).length,items:S.items.filter(x=>!x.ex).length,adds:s.adds||0,reads:s.reads||0,push:S.nt&&S.nt.push?1:0,lang:S.lang||"ro"};
  Object.keys(t).slice(0,40).forEach(k=>{if(/^[a-z_]{2,24}$/.test(k)&&+t[k]>0)d[k]=+t[k]});
  if(a.ab&&a.ab.group)d.ab=a.ab.group;
+ {const pf=typeof perfGet=="function"?perfGet():{};if(pf.lcp>0)d.lcp=Math.min(60000,pf.lcp);if(pf.inp>0)d.inp=Math.min(10000,pf.inp)}
  const j=JSON.stringify(d);if(j==ustSync.last)return;
  try{const{error}=await SB.from("usage_stats").upsert({user_id:SBU.id,data:d,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(!error){ustSync.last=j;ustSync.on=true}}catch(e){}},8000);
 if(WEB){

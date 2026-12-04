@@ -432,6 +432,8 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
     <div class="hb"><b>Fișiere</b><div class="meter" id="sv_mst"><i id="sv_bst"></i></div><span id="sv_tst"></span></div>
     <div id="sv_tables" style="margin-top:8px"></div></div>
   <div class="card"><h3>Activitate</h3><div id="sv_act"></div></div>
+  <div class="card"><h3>Viteza reală</h3><p class="mut">Din telefoanele care au pornit statisticile, ultimele 30 de zile. Conținutul principal ar trebui să apară sub 2,5 s, iar o atingere să primească răspuns sub 200 ms.</p><div id="sv_speed"></div></div>
+  <div class="card"><h3>Activitate suspectă</h3><div id="sv_sus"></div></div>
 </section>
 
 <section id="coduri">
@@ -692,6 +694,7 @@ function reportLines(r){const c=r.ai_caps||{}, L=[];
   if((r.schedule_done24||[]).length||r.schedule_failed24||(r.schedule_next24||[]).length)L.push([r.schedule_failed24?false:null,'Programări: '+(r.schedule_done24||[]).length+' făcute, '+r.schedule_failed24+' eșuate, '+(r.schedule_next24||[]).length+' urmează în 24 de ore']);
   if(r.maint)L.push([false,'Mentenanța e pornită: utilizatorii nu pot folosi aplicația']);
   if(r.db_pct>=80)L.push([false,'Baza de date: '+r.db_pct+'% din planul gratuit']);
+  (r.suspicious||[]).forEach(t=>L.push([false,'Activitate suspectă: '+t]));
   const la=r.last_app_activity?new Date(r.last_app_activity):null;
   if(la&&Date.now()-la>5*864e5)L.push([false,'Nicio activitate din aplicație de '+ago(la).replace('acum ','')+': proiectul Supabase se oprește după 7 zile']);
   return L}
@@ -1306,6 +1309,11 @@ async function loadHealth(){
     $('sv_act').innerHTML=dl([['Ultima conectare a unui utilizator',ago(h.last_sign_in)],['Ultima sincronizare',ago(h.last_sync)],['Ultimele statistici',ago(h.last_stats)],['Ultima acțiune din panou',ago(h.last_admin)],
       ['Programări automate',c.active?(c.last_status==='succeeded'?'merg (ultima verificare '+ago(c.last)+')':'probleme: '+(c.last_status||'necunoscut')):'oprite'],['Versiune PostgreSQL',h.pg]]);
     $('sv_alerts').innerHTML=healthAlerts(h,+o.users||0).map(t=>'<div class="alert">'+esc(t)+'</div>').join('');
+    const [sp,su]=await Promise.all([fn('admin.speed()').catch(()=>null),fn('admin.suspicious()').catch(()=>null)]);
+    const ms=v=>v==null?'—':(v>=1000?(v/1000).toFixed(1).replace('.',',')+' s':Math.round(v)+' ms');
+    $('sv_speed').innerHTML=sp&&+sp.n?dl([['Telefoane măsurate',sp.n],['Conținutul principal (LCP), median / 75%',ms(sp.lcp_p50)+' / '+ms(sp.lcp_p75)],['Răspunsul la atingere (INP), median / 75%',ms(sp.inp_p50)+' / '+ms(sp.inp_p75)]]):'<p class="mut">Încă nu sunt măsurători.</p>';
+    const al=(su&&su.alerts)||[];
+    $('sv_sus').innerHTML=al.length?al.map(t=>'<div class="alert">'+esc(t)+'</div>').join(''):'<p class="mut">Nimic neobișnuit în ultimele 24 de ore: coduri de invitație, cereri de vreme, erori, conturi noi, rapoarte, voturi și dezabonări.</p>';
   });
 }
 $('sv_ref').onclick=()=>loadHealth();
@@ -1313,7 +1321,8 @@ $('sv_ref').onclick=()=>loadHealth();
 /* Alerte suplimentare pe Rezumat */
 async function extraAlerts(users){
   try{
-    const [a,h,er]=await Promise.all([fn('admin.ai_overview()'),fn('admin.health()'),fn('admin.errors(true)')]);const c=(cfg&&cfg.ai)||{}, A=[];
+    const [a,h,er,su]=await Promise.all([fn('admin.ai_overview()'),fn('admin.health()'),fn('admin.errors(true)'),fn('admin.suspicious()').catch(()=>null)]);const c=(cfg&&cfg.ai)||{}, A=[];
+    ((su&&su.alerts)||[]).forEach(t=>A.push('Activitate suspectă: '+t));
     const e24=(er||[]).reduce((x,g)=>x+(+g.n24||0),0);if(e24)A.push(e24+' erori în aplicație în ultimele 24 de ore ('+(er||[]).filter(g=>g.n24).length+' tipuri). Vezi fila Erori.');
     if(c.day_eur&&a.today.cost>=c.day_eur*0.8)A.push('AI: ai cheltuit azi '+eur(a.today.cost)+' din plafonul de '+eur(c.day_eur)+'.');
     if(c.month_eur&&a.month.cost>=c.month_eur*0.8)A.push('AI: luna aceasta '+eur(a.month.cost)+' din plafonul de '+eur(c.month_eur)+'.');

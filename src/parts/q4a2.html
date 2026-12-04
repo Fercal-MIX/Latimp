@@ -1,6 +1,10 @@
 <script>
 /* ---------- Timp liber, partea 2: cereri către serviciul de idei, salvate, cadouri, lângă mine ---------- */
-async function aiCall(p){if(!AI)return null;try{const o=await AI(p,{cache:false});return parseJ(o.text)}catch(e){return null}}
+async function aiCall(p,onPart){if(!AI)return null;try{const o=await AI(p,onPart?{cache:false,onText:t=>onPart(partArr(t))}:{cache:false});return parseJ(o.text)}catch(e){return null}}
+function partArr(t){const s=String(t||""),i=s.indexOf("[");if(i<0)return[];const out=[];let d=0,q=false,e=false,st=-1;
+ for(let k=i+1;k<s.length;k++){const c=s[k];if(q){if(e)e=false;else if(c=="\\")e=true;else if(c=='"')q=false;continue}
+  if(c=='"')q=true;else if(c=="{"){if(d==0)st=k;d++}else if(c=="}"){d--;if(d==0&&st>=0){try{out.push(JSON.parse(s.slice(st,k+1)))}catch(x){}st=-1}}else if(c=="]"&&d==0)break}
+ return out}
 const clip=(v,n)=>String(v==null?"":v).slice(0,n);
 const cleanQ=s=>String(s||"").replace(/[^\p{L}\p{N}\s-]/gu,"").replace(/\s+/g," ").trim().slice(0,50);
 const NOQ="Ai folosit ideile gratuite de azi. Ia scântei sau revino mâine.";
@@ -20,10 +24,11 @@ function fallback(){
 async function askIdeas(){
  if(BUSY)return;
  if(!canPay(COST.idea,true)){toast(NOQ);openPlan("free");return}
- BUSY=true;BM=false;render();
- const {c,s}=ctx(),r=await aiCall(ideaPrompt(4)),a=cleanIdeas(r,5);
+ BUSY=true;BM=false;IDEAS=[];render();
+ const {c,s}=ctx();let shown=0;
+ const r=await aiCall(ideaPrompt(4),p=>{const b=cleanIdeas(p,5);if(b.length>shown){b.slice(shown).forEach(x=>x.nw=1);NI=shown;shown=b.length;IDEAS=b;IMETA=s[1];render();IDEAS.forEach(x=>delete x.nw)}}),a=cleanIdeas(r,5);
  if(a.length){SRC="ai";pay(COST.idea,true);save()}else{SRC="local";a.push(...fallback())}
- a.forEach(x=>x.nw=1);NI=0;IDEAS=a;IMETA=s[1];BUSY=false;render();IDEAS.forEach(x=>delete x.nw)}
+ if(SRC!="ai")shown=0;a.forEach((x,i)=>{if(i>=shown)x.nw=1});NI=shown;IDEAS=a;IMETA=s[1];BUSY=false;render();IDEAS.forEach(x=>delete x.nw)}
 async function moreLike(i){
  if(BUSY)return;const x=IDEAS[i];if(!x)return;
  if(!canPay(COST.more,true)){toast(NOQ);openPlan("free");return}

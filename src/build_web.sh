@@ -12,7 +12,15 @@ import sys,json
 W,VER,D=sys.argv[1],sys.argv[2],sys.argv[3]
 body=open(D+"/new.html").read()
 body=body.replace('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">','<style>@font-face{font-family:"Plus Jakarta Sans";src:url("fonts/plus-jakarta-sans.woff") format("woff");font-weight:200 800;font-style:normal;font-display:swap}</style>').replace('<title>LaTimp</title>\n','').replace('<meta name="claude:viewport-fit-sides" content="cover">\n','')
+# 1.27: politica de securitate a paginii (GitHub Pages nu permite antete HTTP, deci prin <meta>).
+# 'unsafe-inline' rămâne pentru că aplicația e un singur fișier cu onclick-uri; restul e închis la sursele folosite.
+CSP=("default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; "
+ "img-src 'self' data: blob: https://jzcwmucmxxedvwbtzrvp.supabase.co; font-src 'self' data:; "
+ "connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co wss://jzcwmucmxxedvwbtzrvp.supabase.co https://photon.komoot.io; "
+ "worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests")
 head=f'''<!doctype html><html lang="ro"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{CSP}">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>LaTimp</title>
 <meta name="description" content="Termenele, plățile și zilele importante la timp, plus idei pentru timpul liber.">
@@ -62,6 +70,21 @@ op=html.escape(L.get("operator",""))+((", CUI "+html.escape(L["cui"])) if L.get(
 s=s.replace("{{OP}}",op).replace("{{ML}}",html.escape(L.get("email","")))
 assert "{{" not in s;open(f,"w").write(s)
 PY3
+# 1.27: politica de securitate și pe paginile statice (prezentare, vot, dezabonare, texte legale)
+python3 - $W <<'PY4'
+import sys,glob,os
+W=sys.argv[1]
+CSP=("default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
+ "connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests")
+for p in glob.glob(W+"/*.html"):
+    if os.path.basename(p) in ("index.html","admin.html","404.html"):continue
+    s=open(p).read()
+    if 'http-equiv="Content-Security-Policy"' in s:continue
+    i=s.lower().find('<meta charset="utf-8">');assert i>=0,p
+    j=i+len('<meta charset="utf-8">')
+    s=s[:j]+'<meta http-equiv="Content-Security-Policy" content="'+CSP+'">'+('' if 'name="referrer"' in s else '<meta name="referrer" content="strict-origin-when-cross-origin">')+s[j:]
+    open(p,'w').write(s)
+PY4
 python3 $D/min_web.py $W
 python3 $D/build_admin.py $D/admin_panel.html $W/admin.html
 node --check $W/sw.js
