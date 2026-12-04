@@ -44,6 +44,14 @@ Deno.serve(async (req) => {
   if (req.headers.get("x-cron-secret") !== cfg.cron) return json({ error: "unauthorized" }, 401);
   webpush.setVapidDetails("https://fercal-mix.github.io/Latimp/", cfg.pub, cfg.priv);
 
+  // verificare din server (cu același secret): există cheia Firebase și primește Google un token cu ea?
+  const ask = await req.json().catch(() => ({})) as { check?: string };
+  if (ask.check === "fcm") {
+    let sa: SA | null = null;
+    try { const j = Deno.env.get("FCM_SERVICE_ACCOUNT"); if (j) sa = JSON.parse(j); } catch { return json({ secret: "invalid_json" }); }
+    if (!sa?.private_key || !sa.client_email || !sa.project_id) return json({ secret: sa ? "incomplete" : "missing" });
+    return json({ secret: "ok", project: sa.project_id, auth: !!(await fcmAccess(sa)) });
+  }
   const now = new Date();
   // rândurile sunt marcate ca trimise când sunt luate: o rulare oprită la mijloc nu le mai retrimite, două rulări nu iau același rând
   const { data: due, error: de } = await db.rpc("claim_reminders", { p_limit: 300 });
