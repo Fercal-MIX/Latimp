@@ -1,0 +1,47 @@
+# LaTimp: compilează aplicația Android (Capacitor) și o pune la descărcare ca APK de test.
+# Pornește la fiecare schimbare a aplicației pe main sau manual (Actions → Android → Run workflow).
+# APK-ul de test se instalează direct pe telefon; varianta semnată pentru Google Play vine când există contul de dezvoltator.
+name: Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["index.html", "i18n-en.js", "mobile/**", ".github/workflows/android.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Dependențe
+        run: npm install --no-audit --no-fund
+      - name: Fișierele web
+        run: bash prep.sh
+      - name: Proiectul Android
+        run: |
+          [ -d android ] || npx cap add android
+          npx capacitor-assets generate --android --iconBackgroundColor '#f4f2ea' --iconBackgroundColorDark '#1b1f16' --splashBackgroundColor '#f4f2ea' --splashBackgroundColorDark '#1b1f16'
+          npx cap sync android
+      - name: APK de test
+        working-directory: mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: latimp-android-test
+          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
