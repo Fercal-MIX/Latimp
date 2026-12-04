@@ -81,6 +81,11 @@ async def main():
         chk("late config: phone registers when it arrives",await p.evaluate("!!window.__fcm&&!!localStorage.getItem('latimp.fcm')"))
         await p.evaluate("localStorage.removeItem('latimp.fcm');window.__fcm=null;__ap.resume()");await p.wait_for_timeout(600)
         chk("back in the app: registers again if the token is missing",await p.evaluate("!!window.__fcm"))
+        # Firebase refuză: motivul se vede în Notificări, cu „Încearcă din nou”
+        await p.evaluate("localStorage.removeItem('latimp.fcm');Capacitor.Plugins.PushNotifications.register=async()=>{setTimeout(()=>__pn.registrationError({error:'SERVICE_NOT_AVAILABLE'}),50)}");
+        await p.evaluate("localStorage.setItem('latimp.ln','1');S.nt.push=true;fcmRetry()");await p.wait_for_timeout(800)
+        await p.evaluate("tab('more');VIEW='notif';render()");await p.wait_for_timeout(400);t=await p.inner_text('#main')
+        chk("Firebase error: reason shown with a retry button","nu s-a făcut încă" in t and "SERVICE_NOT_AVAILABLE" in t and "Încearcă din nou" in t)
         chk("no page errors (FCM)",not errs,errs)
         await c.close()
         # pe web, stratul nativ nu face nimic

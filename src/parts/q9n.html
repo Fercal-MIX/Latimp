@@ -13,13 +13,18 @@ if(NAT){(function(){
  const FCK="latimp.fcm",fcmTok=()=>{try{return localStorage.getItem(FCK)||""}catch(e){return""}};
  const fcmOn=()=>!!(PN&&CFG&&CFG.flags&&CFG.flags.fcm===true&&typeof SBU!="undefined"&&SBU&&fcmTok());
  window.fcmOn=fcmOn;
+ /* motivul pentru care telefonul nu s-a legat de server, arătat în Notificări (ca să se poată repara) */
+ const FCE="latimp.fcm.e",fcmErr=m=>{try{m?localStorage.setItem(FCE,String(m).slice(0,160)):localStorage.removeItem(FCE)}catch(e){}};
  async function fcmReg(){
-  if(!PN||!CFG||!CFG.flags||CFG.flags.fcm!==true||typeof SBU=="undefined"||!SBU||!SB)return false;
-  try{const r=await PN.requestPermissions();if(!r||r.receive!="granted")return false;await PN.register();return true}catch(e){return false}}
+  if(!CFG||!CFG.flags||CFG.flags.fcm!==true||typeof SBU=="undefined"||!SBU||!SB)return false;
+  if(!PN){fcmErr("push: plugin missing");return false}
+  try{const r=await PN.requestPermissions();if(!r||r.receive!="granted"){fcmErr("push permission: "+(r&&r.receive));return false}
+   fcmErr("push: no answer from Firebase");await PN.register();return true}catch(e){fcmErr("push: "+(e&&e.message||e));return false}}
  if(PN&&PN.addListener){
   PN.addListener("registration",async t=>{try{const tok=t&&t.value;if(!tok||!SB||!SBU)return;
    const{error}=await SB.rpc("register_fcm",{p_token:tok,p_platform:Capacitor.getPlatform&&Capacitor.getPlatform()=="ios"?"ios":"android",p_lang:S.lang=="en"?"en":"ro"});
-   if(!error){localStorage.setItem(FCK,tok);natSched()}}catch(e){}});
+   if(!error){localStorage.setItem(FCK,tok);fcmErr("");natSched();if(TAB=="more"&&typeof VIEW!="undefined"&&VIEW=="notif")render()}else fcmErr("server: "+(error.message||error.code||"error"))}catch(e){fcmErr("server: "+(e&&e.message||e))}});
+  PN.addListener("registrationError",e=>{fcmErr("Firebase: "+(e&&(e.error||e.message)||"error"));if(TAB=="more"&&typeof VIEW!="undefined"&&VIEW=="notif")render()});
   PN.addListener("pushNotificationActionPerformed",ev=>{try{const it=ev&&ev.notification&&ev.notification.data&&ev.notification.data.it;
    if(it&&S.items.some(x=>x.id==it)){if(TAB!="agenda")tab("agenda");setTimeout(()=>editItem(it),250)}}catch(e){}});
   /* cu aplicația deschisă, Android nu afișează singur notificarea venită de la server: o arătăm noi */
@@ -33,7 +38,12 @@ if(NAT){(function(){
  if(typeof cfgApply=="function"){const ca0=cfgApply;cfgApply=function(){const r=ca0.apply(this,arguments);setTimeout(fcmKick,0);return r}}
  /* în Notificări se vede de unde vin memento-urile pe acest telefon */
  if(typeof notifView=="function"){const nv0=notifView;notifView=function(){return nv0.apply(this,arguments).replace("Memento-urile vin ca notificări, chiar și cu aplicația închisă.",
-  fcmOn()?"Memento-urile vin de la server pe acest telefon, chiar și cu aplicația închisă.":"Memento-urile sunt programate pe acest telefon și sună chiar și fără internet.")}}
+  fcmOn()?"Memento-urile vin de la server pe acest telefon, chiar și cu aplicația închisă.":"Memento-urile sunt programate pe acest telefon și sună chiar și fără internet."+fcmWhy())}}
+ /* cu cont și Firebase pornit, dar fără legătură: de ce, plus „Încearcă din nou” */
+ function fcmWhy(){let e="";try{e=localStorage.getItem(FCE)||""}catch(x){}
+  if(fcmTok()||!lnOn()||!CFG||!CFG.flags||CFG.flags.fcm!==true||typeof SBU=="undefined"||!SBU)return"";
+  return`<span class="mu" style="display:block;margin-top:6px">Legătura cu serverul de notificări nu s-a făcut încă.</span>${e?`<span class="mu" style="display:block;font-size:12px;word-break:break-word">${esc(e)}</span>`:""}<button class="g" style="margin-top:6px" onclick="fcmRetry()">Încearcă din nou</button>`}
+ window.fcmRetry=async function(){fcmErr("");toast("Încerc legătura cu serverul…");await fcmKick();setTimeout(render,2500)};
  /* la deconectare, tokenul pleacă de pe server, ca memento-urile contului să nu mai vină pe acest telefon */
  if(typeof acctOut=="function"){const ao0=acctOut;acctOut=async function(){const tok=fcmTok();
   if(tok&&typeof AC!="undefined"&&AC.out&&SB&&SBU){try{await SB.from("fcm_tokens").delete().eq("token",tok)}catch(e){}try{localStorage.removeItem(FCK)}catch(e){}}
