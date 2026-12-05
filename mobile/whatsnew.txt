@@ -1,4 +1,3 @@
-Ecran de pornire nou, cu obiectele din aplicație în jurul siglei
-Bara de jos: atinge din nou secțiunea în care ești și se deschide meniul ei
-Mai mult e împărțit în 6 grupuri, mai ușor de găsit
-Termenul șters se dezintegrează (și îl poți aduce înapoi)
+Meniurile din bara de jos cresc acum direct din bară, mai fluid
+Conținutul meniului apare limpezindu-se, ca o singură mișcare
+Alegerea unui filtru se aplică imediat, fără să aștepte închiderea meniului

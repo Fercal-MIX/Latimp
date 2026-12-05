@@ -3,8 +3,15 @@
 /* fundalul neclar: vizibil doar cu .on (fără atributul hidden, ca să nu se încurce temporizările) */
 .ascrim,.ascrim[hidden]{display:block!important;background:rgb(var(--sd)/.18);-webkit-backdrop-filter:blur(10px) saturate(1.1);backdrop-filter:blur(10px) saturate(1.1);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility 0s .25s}
 .ascrim.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s}
-.nmenu{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:12;width:min(330px,calc(100vw - 32px));max-height:min(68vh,560px);overflow:auto;overscroll-behavior:contain;background:color-mix(in srgb,var(--card) 94%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-radius:26px;padding:8px;box-shadow:0 0 0 1px var(--ln),0 24px 46px -14px rgb(var(--sd)/.4)}
+/* 1.30: meniul e bara care crește (ca în video-ul 60fps): o singură suprafață, bara rămâne jos în ea, conținutul se limpezește din neclar */
+.nmenu{position:fixed;z-index:12;filter:drop-shadow(0 12px 26px rgb(var(--sd)/.26))}
 .nmenu[hidden]{display:none}
+.nmenu .nbox{background:var(--card);border-radius:26px;box-shadow:inset 0 0 0 1px var(--ln);padding:8px 8px var(--nbh,62px)}
+.nmenu .nin{max-height:min(calc(68vh - var(--nbh,62px)),500px);overflow:auto;overscroll-behavior:contain}
+.pn{transition:background-color .25s,box-shadow .25s}
+.nav.mx{z-index:13}
+.nav.mx:before{opacity:0;transition:opacity .2s}
+.nav.mx .pn{background-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .nmenu .nh{display:flex;align-items:baseline;justify-content:space-between;padding:8px 10px 6px;font-weight:800;font-size:17px}
 .nmenu .nh span{font-size:13px;font-weight:600;color:var(--mu)}
 .nmenu .nl{font-size:12px;font-weight:700;color:var(--mu);padding:10px 10px 4px}
@@ -95,15 +102,27 @@ function navMenuHtml(k){
  const m=document.createElement("div");m.className="nmenu";m.id="nmenu";m.hidden=true;m.setAttribute("role","menu");document.body.appendChild(m);
  const scOn=v=>sc.classList.toggle("on",!!v);
  window.scrimOn=scOn;
- function show(k){const b=$("t-"+k);if(!b)return;NAVM.open=k;m.innerHTML=navMenuHtml(k);m.hidden=false;
-  const r=b.getBoundingClientRect(),w=m.offsetWidth,x=Math.max(16,Math.min(innerWidth-16-w,r.left+r.width/2-w/2));m.style.left=x+"px";m.style.transformOrigin=`${r.left+r.width/2-x}px calc(100% + 40px)`;
-  scOn(true);navCaret();
-  anim(m,[{transform:"scale(.35)",opacity:0},{transform:"none",opacity:1}],{duration:520,easing:SPR.pop});
-  [...m.querySelectorAll(".nh,.nl,.nr,.nc,hr")].forEach((e,i)=>anim(e,[{transform:"translateY(12px)",opacity:0},{transform:"none",opacity:1}],{duration:420,delay:30+Math.min(i,10)*28,fill:"backwards"}));
+ const nav=document.querySelector(".nav"),pn=document.querySelector(".pn");
+ /* arcul aproape fără săritură din video: ~0,4 s */
+ const GLIDE=(()=>{if(!(CSS.supports&&CSS.supports("transition-timing-function","linear(0,1)")))return"cubic-bezier(.2,.9,.25,1)";let x=0,v=0;const p=[];for(let i=0;i<26;i++){v+=(230*(1-x)-28*v)/60;x+=v/60;p.push(Math.round(x*1000)/1000)}p[p.length-1]=1;return"linear(0,"+p.join(",")+")"})();
+ /* decupajul care arată doar locul barei: de aici crește meniul și aici se strânge la loc */
+ const barClip=()=>{const bh=pn.offsetHeight;return`inset(${Math.max(0,m.offsetHeight-bh)}px 0 0 0 round ${bh/2}px)`};
+ const stop=()=>m.getAnimations({subtree:true}).forEach(a=>a.cancel());
+ function show(k){const b=$("t-"+k);if(!b)return;stop();NAVM.open=k;
+  m.innerHTML=`<div class="nbox"><div class="nin">${navMenuHtml(k)}</div></div>`;
+  const r=pn.getBoundingClientRect();m.style.left=r.left+"px";m.style.width=r.width+"px";m.style.bottom=(innerHeight-r.bottom)+"px";m.style.setProperty("--nbh",(r.height+8)+"px");
+  m.hidden=false;nav.classList.add("mx");scOn(true);navCaret();
+  const bx=m.firstChild,inn=bx.firstChild;
+  anim(bx,[{clipPath:barClip()},{clipPath:`inset(0 0 0 0 round ${pn.offsetHeight/2}px)`}],{duration:430,easing:GLIDE});
+  anim(inn,[{filter:"blur(10px)",opacity:0,transform:"translateY(22px) scale(.97)"},{filter:"blur(0)",opacity:1,transform:"none"}],{duration:400,delay:50,easing:GLIDE,fill:"backwards"});
   setTimeout(()=>{const f=m.querySelector(".nc.on,.nr.on,.nr,.nc");if(f)f.focus({preventScroll:true})},60)}
- function hide(then){if(!NAVM.open){if(then)then();return}NAVM.open="";navCaret();scOn(false);
-  const a=anim(m,[{transform:"none",opacity:1},{transform:"scale(.35)",opacity:0}],{duration:220,easing:"cubic-bezier(.4,0,1,1)"});
-  const fin=()=>{m.hidden=true;if(then)then()};if(a)a.onfinish=fin;else fin()}
+ function hide(then){if(!NAVM.open){if(then)then();return}NAVM.open="";navCaret();scOn(false);stop();
+  const bx=m.firstChild;
+  /* acțiunea pornește cât conținutul se încețoșează, ca să nu aștepte închiderea */
+  if(then)setTimeout(then,mOK()?120:0);
+  anim(bx.firstChild,[{filter:"blur(0)",opacity:1,transform:"none"},{filter:"blur(8px)",opacity:0,transform:"translateY(14px) scale(.98)"}],{duration:170,easing:"cubic-bezier(.4,0,1,1)",fill:"forwards"});
+  const a=anim(bx,[{clipPath:`inset(0 0 0 0 round ${pn.offsetHeight/2}px)`},{clipPath:barClip()}],{duration:300,delay:40,easing:"cubic-bezier(.32,0,.15,1)",fill:"forwards"});
+  const fin=()=>{if(NAVM.open)return;m.hidden=true;nav.classList.remove("mx");stop()};if(a)a.onfinish=fin;else fin()}
  window.navMenuOpen=()=>!!NAVM.open;window.navMenuHide=()=>hide();window.navMenuShow=show;
  /* atingerea butonului secțiunii în care ești deschide meniul; celelalte butoane schimbă secțiunea, ca înainte */
  document.querySelector(".pn").addEventListener("click",e=>{const b=e.target.closest("button[id^='t-']");if(!b)return;const k=b.id.slice(2);

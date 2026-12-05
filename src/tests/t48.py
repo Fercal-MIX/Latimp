@@ -24,6 +24,8 @@ async def main():
           box=await p.evaluate("(()=>{const r=$('nmenu').getBoundingClientRect();return [r.left,r.right,r.top]})()")
           chk(f"{W}px: menu stays inside the screen",box[0]>=0 and box[1]<=W and box[2]>=0,box)
           chk(f"{W}px: background blurred behind the menu",await p.evaluate("document.querySelector('.ascrim').classList.contains('on')&&getComputedStyle(document.querySelector('.ascrim')).visibility=='visible'"))
+          g=await p.evaluate("(()=>{const a=$('nmenu').getBoundingClientRect(),b=document.querySelector('.pn').getBoundingClientRect(),e=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);return {dl:Math.abs(a.left-b.left),dw:Math.abs(a.width-b.width),db:Math.abs(a.bottom-b.bottom),bar:!!(e&&e.closest('.pn')),mx:document.querySelector('.nav').classList.contains('mx')}})()")
+          chk(f"{W}px: the menu grows out of the bar (same width and bottom, bar still on top inside it)",g["dl"]<1 and g["dw"]<1 and g["db"]<1 and g["bar"] and g["mx"],g)
           if W==320:
             await c.close();continue
           t=await p.inner_text("#nmenu")
@@ -35,6 +37,11 @@ async def main():
           await p.evaluate("CALV='list';FIL='all';render()")
           await p.click("#t-agenda");await p.wait_for_timeout(500);await p.keyboard.press("Escape");await p.wait_for_timeout(400)
           chk("Escape closes the menu",await p.evaluate("$('nmenu').hidden&&!NAVM.open"))
+          chk("after closing, the bar gets its own background back",await p.evaluate("!document.querySelector('.nav').classList.contains('mx')"))
+          await p.click("#t-agenda");await p.wait_for_timeout(120)
+          mid=await p.evaluate("(()=>{const i=document.querySelector('#nmenu .nin');return {f:getComputedStyle(i).filter,c:getComputedStyle(i.parentNode).clipPath}})()")
+          chk("opening: the content comes in from blurred and the surface is clipped from the bar's shape",mid["f"].startswith("blur(") and mid["f"]!="blur(0px)" and mid["c"].startswith("inset("),mid)
+          await p.wait_for_timeout(600);await p.keyboard.press("Escape");await p.wait_for_timeout(500)
           await p.click("#t-agenda");await p.wait_for_timeout(500);await p.mouse.click(12,300);await p.wait_for_timeout(400)
           chk("tapping the blurred background closes it",await p.evaluate("$('nmenu').hidden"))
           # Timp liber
