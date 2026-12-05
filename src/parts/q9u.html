@@ -46,7 +46,8 @@ if(NAT){(function(){
    /* se descarcă singură în fundal; fereastra apare când e gata de instalat */
    if(manual)upSheet({title:"Se descarcă actualizarea",sub:"Durează câteva secunde.",ver:j.build,notes:j.notes,bar:1,acts:""});
    let lis=null;try{lis=await UP.addListener("download",e=>{const b=$("upbar");if(b)b.style.setProperty("--p",Math.max(0,Math.min(1,(+e.percent||0)/100)))})}catch(e){}
-   const b=await UP.download({url:j.web.url,version:j.build});try{lis&&lis.remove&&lis.remove()}catch(e){}
+   /* pluginul cere amprenta SHA-256 a pachetului (fără ea refuză descărcarea) */
+   const b=await UP.download(Object.assign({url:j.web.url,version:j.build},j.web.sha256?{checksum:j.web.sha256}:{}));try{lis&&lis.remove&&lis.remove()}catch(e){}
    UPS.id=b&&b.id;if(!UPS.id)throw new Error("download");
    upSheet({title:"Actualizarea e gata",sub:"Repornirea durează o secundă. Datele tale rămân.",ver:j.build,notes:j.notes,
     acts:`<button class="btn" onclick="upNow()">Repornește acum</button><button class="btn alt" onclick="upLater()">La următoarea pornire</button>`})}

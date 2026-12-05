@@ -8,7 +8,7 @@ window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{
  App:{addListener:(e,f)=>{(window.__ap=window.__ap||{})[e]=f}},
  CapacitorHttp:{get:async(o)=>({status:200,data:window.__j})},
  CapacitorUpdater:{notifyAppReady:async()=>{__up.ready++},addListener:async(e,f)=>{setTimeout(()=>f({percent:60}),5);return{remove(){}}},
-  download:async(o)=>{__up.dl++;__up.url=o.url;return{id:'b1',version:o.version}},set:async(o)=>{__up.set++},next:async(o)=>{__up.next++}}}};
+  download:async(o)=>{__up.dl++;__up.url=o.url;__up.ck=o.checksum;return{id:'b1',version:o.version}},set:async(o)=>{__up.set++},next:async(o)=>{__up.next++}}}};
 window.LT_BUILD='1.28.110';window.LT_NATIVE='aaa';"""
 async def ctx(b,j):
     c=await b.new_context(viewport={"width":390,"height":800});await fake_route(c,fonts=True)
@@ -20,10 +20,10 @@ async def main():
     try:
       async with async_playwright() as pw:
         b=await pw.chromium.launch()
-        J={"build":"1.28.115","native":"aaa","notes":["Ceva nou"],"web":{"url":"https://x/latimp-web.zip"},"apk":{"url":"https://x/latimp.apk","code":215}}
+        J={"build":"1.28.115","native":"aaa","notes":["Ceva nou"],"web":{"url":"https://x/latimp-web.zip","sha256":"ab12"},"apk":{"url":"https://x/latimp.apk","code":215}}
         c,p,errs=await ctx(b,J);await p.wait_for_timeout(5500)
         chk("app tells the updater it started fine",await p.evaluate("__up.ready")>=1)
-        chk("newer web version: downloaded in the background",await p.evaluate("__up.dl==1&&__up.url=='https://x/latimp-web.zip'"))
+        chk("newer web version: downloaded in the background, with its SHA-256",await p.evaluate("__up.dl==1&&__up.url=='https://x/latimp-web.zip'&&__up.ck=='ab12'"))
         t=await p.inner_text("#sb")
         chk("then a pop-up: update ready, with version and notes",await p.evaluate("$('ov').classList.contains('on')") and "Actualizarea e gata" in t and "1.28.115" in t and "Ceva nou" in t,t[:200])
         await p.click("text=Repornește acum");await p.wait_for_timeout(300)
