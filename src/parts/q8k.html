@@ -1,0 +1,139 @@
+<style>
+/* ---------- 1.28 (2): ideile ca afișe cu reflexie în bară, foaia de plan, insula, „Ce urmează” ---------- */
+/* ideile: carusel orizontal; bara de jos preia culoarea afișului din mijloc */
+.icar{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:4px 16px 14px;scrollbar-width:none;overscroll-behavior-x:contain}
+.icar::-webkit-scrollbar{display:none}
+.icar>.card{flex:0 0 82%;scroll-snap-align:center;margin:0;min-height:230px;display:flex;flex-direction:column;background:var(--pc);color:var(--pt);border:0;box-shadow:0 18px 34px -18px var(--pc)}
+.icar>.card .mu,.icar>.card .tag{color:inherit;opacity:.85}
+.icar>.card .tag{background:rgb(255 255 255/.16)}
+.icar>.card .acts{margin-top:auto;padding-top:12px}
+.icar>.card .acts button,.icar>.card .acts a{color:inherit}
+.icar>.card strong{font-size:20px;line-height:1.15}
+.icnt{display:flex;justify-content:center;gap:6px;margin:-4px 0 10px}
+.icnt i{width:6px;height:6px;border-radius:3px;background:var(--ln);transition:width .3s var(--sp),background .3s}
+.icnt i.on{width:18px;background:var(--ac)}
+.prfl{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .35s}
+.prfl i{position:absolute;top:0;bottom:0;left:0;width:300%;will-change:transform}
+body[data-tab=free] .prfl.on{opacity:.42}
+/* foaia de plan: alegerea „sare”, textul de deasupra butonului se schimbă */
+.pl .rdo{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--ln);display:grid;place-items:center;flex:0 0 auto;margin-right:4px}
+.pl .rdo:after{content:"";width:12px;height:12px;border-radius:50%;background:var(--ac);transform:scale(0);transition:transform .38s var(--bo)}
+.pl.on .rdo{box-shadow:inset 0 0 0 2px var(--ac)}.pl.on .rdo:after{transform:scale(1)}
+.plsum{margin:12px 0 4px;font-weight:600;transition:opacity .18s,transform .3s var(--sp)}
+.plsum.out{opacity:0;transform:translateY(6px)}
+/* insula: pastila de sus cu următorul termen; se deschide la atingere */
+.isl{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));z-index:30;transform:translate(-50%,-140%);transition:transform .5s var(--sp);pointer-events:none}
+.isl.on{transform:translate(-50%,0);pointer-events:auto}
+.isl .ip{display:flex;align-items:center;gap:8px;max-width:min(86vw,340px);padding:9px 14px 9px 10px;border-radius:99px;background:#11160f;color:#f4f2ea;font-weight:700;font-size:14px;box-shadow:0 10px 26px -10px rgb(0 0 0/.5);white-space:nowrap;overflow:hidden}
+.isl .ip b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.isl .ip em{font-style:normal;color:#f29a6e;flex:0 0 auto}
+.isl .ip .rgx{width:22px;height:22px;flex:0 0 auto}
+.isl .ix{position:absolute;left:50%;top:0;width:min(92vw,360px);margin-left:calc(min(92vw,360px)/-2);background:#11160f;color:#f4f2ea;border-radius:28px;padding:16px;box-shadow:0 20px 40px -14px rgb(0 0 0/.55);transform-origin:50% 0}
+.isl .ix[hidden]{display:none}
+.isl .ix .mu{color:#b9bdb0}
+.isl .ix .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.isl .ix .acts button{background:#f4f2ea;color:#11160f;border-radius:99px;padding:9px 14px;font-weight:700}
+.isl .ix .acts button.g{background:rgb(244 242 234/.14);color:#f4f2ea}
+/* „Ce urmează”: carusel deasupra calendarului, ziua aleasă se deschide cu arc, butoane rapide */
+.nxc{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 12px;padding:2px 16px 10px;scrollbar-width:none}
+.nxc::-webkit-scrollbar{display:none}
+.nxc button{flex:0 0 132px;scroll-snap-align:start;text-align:left;background:var(--card);border-radius:20px;padding:12px;box-shadow:0 0 0 1px var(--ln);color:var(--tx)}
+.nxc button.on{box-shadow:0 0 0 2px var(--ac)}
+.nxc .n{font-size:28px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.nxc .u{font-size:12px;color:var(--mu)}
+.nxc b{display:block;margin-top:8px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qpl{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px}
+.qpl button{border-radius:99px;padding:9px 14px;font-weight:700;font-size:14px;background:color-mix(in srgb,var(--ac) 12%,transparent);color:var(--ac)}
+.cag.drag{transition:none}
+</style>
+<script>
+/* ---------- ideile ca afișe ---------- */
+const PCOL=[["#11523a","#f4f2ea"],["#b03d0b","#f4f2ea"],["#1c7752","#f4f2ea"],["#c96f4a","#f4f2ea"],["#4f6b5c","#f4f2ea"],["#f29a6e","#1b1f16"]];
+function ideasCar(){
+ if(TAB!="free"||typeof FSEG=="undefined"||FSEG!="ideas")return rflSet(null);
+ const m=$("main"),cards=[...m.querySelectorAll(":scope > .card")].filter(c=>c.querySelector('button[onclick^="saveIdea("]'));
+ if(cards.length<2)return rflSet(null);
+ const w=document.createElement("div");w.className="icar";w.tabIndex=0;w.setAttribute("aria-label","Idei, derulează la stânga și la dreapta");
+ cards[0].before(w);cards.forEach((c,i)=>{const p=PCOL[i%PCOL.length];c.style.setProperty("--pc",p[0]);c.style.setProperty("--pt",p[1]);c.classList.remove("pop");w.appendChild(c)});
+ const dots=document.createElement("div");dots.className="icnt";dots.setAttribute("aria-hidden","true");dots.innerHTML=cards.map((c,i)=>`<i${i?"":' class="on"'}></i>`).join("");w.after(dots);
+ w.addEventListener("keydown",e=>{if(e.key!="ArrowRight"&&e.key!="ArrowLeft")return;e.preventDefault();w.scrollBy({left:(e.key=="ArrowRight"?1:-1)*w.clientWidth*.8,behavior:reduce()?"auto":"smooth"})});
+ const colors=cards.map((c,i)=>PCOL[i%PCOL.length][0]);rflSet(colors);
+ let q=0;const upd=()=>{q=0;const f=w.scrollLeft/Math.max(1,(w.scrollWidth-w.clientWidth))*(cards.length-1);rflMove(f,cards.length);
+  const k=Math.round(f);[...dots.children].forEach((d,i)=>d.classList.toggle("on",i==k))};
+ w.addEventListener("scroll",()=>{if(!q)q=requestAnimationFrame(upd)},{passive:true});upd()}
+/* reflexia: o bandă cu culorile afișelor, mutată doar cu transform după poziția caruselului */
+function rflSet(colors){let r=document.querySelector(".pn .prfl");
+ if(!colors){if(r)r.classList.remove("on");return}
+ if(!r){r=document.createElement("span");r.className="prfl";r.innerHTML="<i></i>";document.querySelector(".pn").prepend(r)}
+ const n=colors.length,st=colors.map((c,i)=>`${c} ${(i/(n-1)*100).toFixed(1)}%`).join(",");
+ r.firstChild.style.background=`linear-gradient(90deg,${st})`;r.firstChild.style.width=(n*100)+"%";r.classList.add("on")}
+function rflMove(f,n){const i=document.querySelector(".pn .prfl i");if(!i)return;i.style.transform=`translate3d(${-(f/(Math.max(1,n-1)))*(1-1/n)*100}%,0,0)`}
+
+/* ---------- foaia de plan: radio cu arc și rezumatul de deasupra butonului ---------- */
+function planSheetFx(){const sb=$("sb");if(!sb||($("sheet").dataset.k||"")!="plan")return;
+ const pls=[...sb.querySelectorAll('button.pl[onclick*="PLAN="]')];if(pls.length<2)return;
+ pls.forEach(b=>{if(!b.querySelector(".rdo"))b.insertAdjacentHTML("afterbegin",'<i class="rdo" aria-hidden="true"></i>');b.setAttribute("role","radio");b.setAttribute("aria-checked",b.classList.contains("on"))});
+ const last=pls[pls.length-1];let sum=sb.querySelector(".plsum");if(!sum){sum=document.createElement("div");sum.className="plsum";sum.setAttribute("aria-live","polite");last.after(sum)}
+ const txt=b=>{const s=b.querySelector(".mu");return (b.querySelector("b")||{}).textContent+": "+(s?s.textContent:"")+(S.lang=="en"?". Renews automatically; cancel anytime.":". Se reînnoiește automat; îl anulezi oricând.")};
+ const on=pls.find(b=>b.classList.contains("on"))||pls[0];setTimeout(()=>{sum.textContent=txt(on)},0);/* după traducerea foii */
+ pls.forEach(b=>{b.onclick=e=>{e.preventDefault();const m=/PLAN='(\w)'/.exec(b.getAttribute("onclick")||"");if(m)PLAN=m[1];
+  pls.forEach(x=>{x.classList.toggle("on",x==b);x.setAttribute("aria-checked",x==b)});
+  anim(b,[{transform:"scale(.97)"},{transform:"none"}],{duration:420,easing:SPR.pop});
+  if(reduce()){sum.textContent=txt(b);return}sum.classList.add("out");setTimeout(()=>{sum.textContent=txt(b);sum.classList.remove("out")},160)}})}
+{const opF=openPlan;openPlan=function(){const r=opF.apply(this,arguments);try{planSheetFx()}catch(e){}return r}}
+
+/* ---------- insula: când inelul cu următorul termen iese din ecran, apare sus o pastilă ---------- */
+const ISL={el:null,on:false,open:false};
+function islNext(){const a=S.items.filter(x=>!x.ex&&okDate(x.d)&&left(x.d)>=0).sort((p,q)=>left(p.d)-left(q.d));return a[0]||null}
+function islBuild(){if(ISL.el)return ISL.el;const e=document.createElement("div");e.className="isl";e.innerHTML=`<button class="ip" aria-expanded="false" aria-label="Următorul termen"></button><div class="ix" hidden role="dialog" aria-label="Următorul termen"></div>`;
+ document.body.appendChild(e);ISL.el=e;e.querySelector(".ip").onclick=()=>islToggle();
+ document.addEventListener("pointerdown",ev=>{if(ISL.open&&!e.contains(ev.target))islToggle(false)},true);return e}
+function islPaint(label){const e=islBuild(),x=islNext(),ip=e.querySelector(".ip");
+ const d=x?left(x.d):0,when=x?(d==0?"azi":d==1?"mâine":"în "+d+" zile"):"";
+ const html=label?`<svg class="rgx" viewBox="0 0 24 24" fill="none" stroke="#f29a6e" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg><b>${esc(label)}</b>`:x?`<svg class="rgx" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="rgb(244 242 234/.2)" stroke-width="3"/><circle cx="12" cy="12" r="9" fill="none" stroke="#f29a6e" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.max(6,100-Math.min(100,d*3))} 100" transform="rotate(-90 12 12)"/></svg><b>${esc(ttl(x))}</b><em>${when}</em>`:"";
+ if(ip.dataset.h!==html){const had=!!ip.dataset.h;ip.dataset.h=html;ip.innerHTML=html;if(had)anim(ip,[{transform:"scale(.92)",opacity:.6},{transform:"none",opacity:1}],{duration:420,easing:SPR.pop})}}
+function islToggle(v){const e=islBuild(),ix=e.querySelector(".ix"),ip=e.querySelector(".ip"),x=islNext();if(!x)return;
+ const o=v===undefined?!ISL.open:v;if(o==ISL.open)return;ISL.open=o;ip.setAttribute("aria-expanded",o);
+ if(o){const d=left(x.d),act=x.g=="auto"||XT[x.g]?`<button onclick="islToggle(false);renew('${x.id}')">${esc(DONE[x.g]||"Gata")}</button>`:"";
+  ix.innerHTML=`<div class="mu">${d==0?"Azi":d==1?"Mâine":"Peste "+d+" zile"} · ${esc(nice(x.d))}</div><div style="font-size:20px;font-weight:800;margin-top:4px">${esc(ttl(x))}</div><div class="acts">${act}<button class="g" onclick="islToggle(false);if(TAB!='agenda')tab('agenda');setTimeout(()=>editItem('${x.id}'),260)">Deschide</button><button class="g" onclick="islToggle(false)">Închide</button></div>`;
+  ix.hidden=false;ip.style.visibility="hidden";anim(ix,[{transform:"scale(.4,.3)",opacity:.2,borderRadius:"99px"},{transform:"none",opacity:1,borderRadius:"28px"}],{duration:560,easing:SPR.pop})}
+ else{const a=anim(ix,[{transform:"none",opacity:1},{transform:"scale(.4,.3)",opacity:0}],{duration:240,easing:"cubic-bezier(.4,0,1,1)"});const fin=()=>{ix.hidden=true;ip.style.visibility=""};if(a)a.onfinish=fin;else fin()}}
+let islQ=0;
+function islScroll(){islQ=0;const e=islBuild();const hero=$("main").querySelector(".rf");
+ const show=TAB=="agenda"&&!$("ov").classList.contains("on")&&!!islNext()&&!!hero&&hero.getBoundingClientRect().bottom<0;
+ if(show!=ISL.on){ISL.on=show;e.classList.toggle("on",show);if(!show)islToggle(false)}
+ if(!show)return;
+ /* lista pe luni: insula arată luna pe care o citești */
+ let lab="";if(typeof CALV=="undefined"||CALV!="month"){const hs=[...$("main").querySelectorAll(".gt")].filter(g=>/^(Ianuarie|Februarie|Martie|Aprilie|Mai|Iunie|Iulie|August|Septembrie|Octombrie|Noiembrie|Decembrie|January|February|March|April|May|June|July|August|September|October|November|December)/.test(g.textContent.trim()));
+  for(const g of hs)if(g.getBoundingClientRect().top<90)lab=g.textContent.trim();
+  const first=hs[0];if(lab&&first&&lab==first.textContent.trim())lab=""}
+ islPaint(lab)}
+addEventListener("scroll",()=>{if(!islQ)islQ=requestAnimationFrame(islScroll)},{passive:true});
+
+/* ---------- „Ce urmează” în vederea Lună ---------- */
+function nxHtml(){const a=S.items.filter(x=>!x.ex&&okDate(x.d)&&left(x.d)>=0).sort((p,q)=>left(p.d)-left(q.d)).slice(0,10);if(!a.length)return"";
+ return `<div class="gt">Ce urmează</div><div class="nxc" id="nxc">${a.map(x=>{const d=left(x.d);return `<button class="${CDAY==x.d?"on":""}" onclick="nxGo('${x.d}')"><span class="n">${d}</span><span class="u"> ${d==1?"zi":"zile"}</span><b>${esc(ttl(x))}</b><span class="u">${esc(nice(x.d))}</span></button>`}).join("")}</div>`}
+function nxGo(ds){const t=td(),d=pd(ds);CMO=(d.getFullYear()-t.getFullYear())*12+d.getMonth()-t.getMonth();CDAY=ds;CAL_ANIM=1;render()}
+let CAL_ANIM=0;
+{const cv=calView;calView=function(a){let h=cv.apply(this,arguments);
+ if(CDAY)h=h.replace(/(<div class="gt">[^<]*<\/div>)/,`$1<div class="qpl"><button onclick="calAdd('${CDAY}')">Adaugă în ziua asta</button><button onclick="CMO=0;CDAY='${fmt(td())}';CAL_ANIM=1;render()">Azi</button><button onclick="CDAY='';render()">Închide ziua</button></div>`);
+ return nxHtml()+h}}
+/* după desen: ziua aleasă intră cu arc, butoanele rapide apar pe rând; glisarea pe grilă schimbă luna */
+function calFx(){const m=$("main"),g=m.querySelector(".cag");if(!g)return;
+ if(!g.dataset.sw){g.dataset.sw=1;let x0=null,dx=0,id=null;
+  g.addEventListener("pointerdown",e=>{if(e.pointerType=="mouse")return;x0=e.clientX;dx=0;id=e.pointerId},{passive:true});
+  g.addEventListener("pointermove",e=>{if(x0===null||e.pointerId!==id)return;dx=e.clientX-x0;if(Math.abs(dx)>8){g.classList.add("drag");g.style.transform=`translate3d(${dx*.6}px,0,0)`}},{passive:true});
+  const end=()=>{if(x0===null)return;const d=dx;x0=null;g.classList.remove("drag");
+   if(Math.abs(d)>60){const dir=d<0?1:-1;const a=anim(g,[{transform:g.style.transform},{transform:`translate3d(${-dir*40}%,0,0)`,opacity:0}],{duration:180,easing:"cubic-bezier(.4,0,1,1)"});
+    const go=()=>{g.style.transform="";CMO+=dir;CDAY="";render();const n=$("main").querySelector(".cag");anim(n,[{transform:`translate3d(${dir*40}%,0,0)`,opacity:0},{transform:"none",opacity:1}],{duration:520})};if(a)a.onfinish=go;else go()}
+   else{anim(g,[{transform:g.style.transform},{transform:"none"}],{duration:420,easing:SPR.pop});g.style.transform=""}};
+  g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end)}
+ const sel=g.querySelector(".cday.on");
+ if(sel&&(CAL_ANIM||calFx.last!==CDAY)){anim(sel,[{transform:"scale(.6)"},{transform:"none"}],{duration:480,easing:SPR.pop});
+  const lg=m.querySelector(".cal ~ .gt");let n=lg,i=0;while(n){if(n.matches&&(n.matches(".lg")||n.matches(".card"))){[...(n.matches(".lg")?n.children:[n])].forEach((c,k)=>anim(c,[{transform:"translateY(18px) scale(.96)",opacity:0},{transform:"none",opacity:1}],{duration:520,delay:60+k*50,fill:"backwards"}))}
+   if(n.matches&&n.matches(".qpl"))[...n.children].forEach((b,k)=>anim(b,[{transform:"scale(.6)",opacity:0},{transform:"none",opacity:1}],{duration:420,delay:k*45,easing:SPR.pop,fill:"backwards"}));
+   n=n.nextElementSibling;if(++i>4)break}
+  const nb=m.querySelector(".nxc button.on");if(nb)nb.scrollIntoView({inline:"center",block:"nearest",behavior:reduce()?"auto":"smooth"})}
+ calFx.last=CDAY;CAL_ANIM=0}
+{const rdK=render;render=function(){const r=rdK.apply(this,arguments);try{ideasCar();if(TAB=="agenda")calFx();islScroll()}catch(e){}return r}}
+</script>

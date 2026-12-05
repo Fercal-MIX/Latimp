@@ -1,0 +1,218 @@
+<style>
+/* ---------- 1.28: mișcare cu arc (meniul Adaugă, termene speciale, salvarea, notificările, tema, recomandarea, ecranul de pornire) ---------- */
+/* meniul Adaugă: un buton rotund deasupra barei, meniul urcă din el */
+.afab{position:fixed;right:max(16px,calc(50% - 210px));bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:12;width:56px;height:56px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px -8px rgb(var(--sd)/.45),0 0 0 1px color-mix(in srgb,var(--ac) 70%,#000);transition:transform .2s}
+.afab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;transition:transform .42s var(--sp)}
+.afab[aria-expanded=true] svg{transform:rotate(135deg)}
+.afab:active{transform:scale(.94)}
+body:not([data-tab=agenda]) .afab,html:not([data-rdy]) .afab{display:none}
+body[data-tab=agenda] #main{padding-bottom:72px}
+.amenu{position:fixed;right:max(16px,calc(50% - 210px));bottom:calc(152px + env(safe-area-inset-bottom,0px));z-index:12;min-width:220px;background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-radius:24px;padding:6px;box-shadow:0 0 0 1px var(--ln),0 24px 46px -14px rgb(var(--sd)/.4);transform-origin:calc(100% - 28px) calc(100% + 38px)}
+.amenu[hidden]{display:none}
+.amenu button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:18px;font-weight:700;font-size:15px;color:var(--tx);text-align:left}
+.amenu button:active,.amenu button:focus-visible{background:color-mix(in srgb,var(--ac) 12%,transparent)}
+.amenu .ic{width:20px;height:20px;color:var(--ac)}
+.ascrim{position:fixed;inset:0;z-index:11;background:transparent}
+.ascrim[hidden]{display:none}
+/* termene speciale: lumină teracotă și o stea */
+.li.lisp{box-shadow:0 0 0 1.5px color-mix(in srgb,#f29a6e 70%,transparent),0 10px 30px -12px rgb(242 154 110/.55)}
+.sstar{display:inline-block;width:16px;height:16px;vertical-align:-2px;margin-left:6px;color:#e0743f}
+.sstar svg{width:100%;height:100%;fill:currentColor}
+.bigstar{position:fixed;z-index:70;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none;color:#e0743f;filter:drop-shadow(0 6px 16px rgb(242 154 110/.7))}
+.bigstar svg{width:100%;height:100%;fill:currentColor}
+.spsw{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,#f29a6e 12%,transparent)}
+.spsw b{display:block}.spsw .mu{font-size:13px}
+/* salvarea: cardul nou zboară din foaie în listă */
+.flyc{position:fixed;z-index:65;left:0;top:0;background:var(--card);border-radius:22px;box-shadow:0 0 0 1px var(--ln),0 20px 40px -16px rgb(var(--sd)/.4);padding:14px 16px;pointer-events:none;transform-origin:0 0;overflow:hidden}
+.flyc b{display:block;font-size:17px}.flyc span{color:var(--mu);font-size:14px}
+/* invitația la notificări: previzualizarea notificării intră cu arc */
+.npv{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border-radius:20px;padding:12px 14px;margin:4px 0 14px;box-shadow:0 0 0 1px var(--ln),0 16px 34px -14px rgb(var(--sd)/.4)}
+.npv .pi{width:38px;height:38px;border-radius:10px;background:var(--ac);color:#fff;display:grid;place-items:center;flex:0 0 auto}
+.npv .pi svg{width:24px;height:24px}
+.npv small{display:block;color:var(--mu);font-size:12px}.npv b{display:block}
+/* Uiverse: comutatorul zi/noapte */
+/* From Uiverse.io by JustCode14 - https://uiverse.io/JustCode14/red-dingo-61
+   MIT License, Copyright (c) JustCode14 */
+.ltsw{font-size:17px;position:relative;display:inline-block;width:4em;height:2.2em;border-radius:30px;box-shadow:0 0 10px rgba(0,0,0,.1);flex:0 0 auto}
+.ltsw input{opacity:0;width:0;height:0}
+.ltsw .slider{position:absolute;cursor:pointer;inset:0;background-color:#2a2a2a;transition:.4s;border-radius:30px;overflow:hidden}
+.ltsw .slider:before{position:absolute;content:"";height:1.2em;width:1.2em;border-radius:20px;left:.5em;bottom:.5em;transition:.4s;transition-timing-function:cubic-bezier(.81,-.04,.38,1.5);box-shadow:inset 8px -4px 0 0 #fff}
+.ltsw input:checked+.slider{background-color:#00a6ff}
+.ltsw input:checked+.slider:before{transform:translateX(1.8em);box-shadow:inset 15px -4px 0 15px #ffcf48}
+.ltsw input:focus-visible+.slider{outline:3px solid var(--ac);outline-offset:3px}
+.ltsw .star{background-color:#fff;border-radius:50%;position:absolute;width:5px;transition:all .4s;height:5px}
+.ltsw .star_1{left:2.5em;top:.5em}.ltsw .star_2{left:2.2em;top:1.2em}.ltsw .star_3{left:3em;top:.9em}
+.ltsw input:checked~.slider .star{opacity:0}
+.ltsw .cloud{width:3.5em;position:absolute;bottom:-1.4em;left:-1.1em;opacity:0;transition:all .4s}
+.ltsw input:checked~.slider .cloud{opacity:1}
+.thr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.thr .chip{border-radius:99px;padding:8px 12px;font-weight:700;font-size:13px;background:var(--bg);color:var(--mu)}
+.thr .chip.on{background:var(--ac);color:#fff}
+/* Uiverse: butonul de recomandare (eticheta se retrage, apar pictogramele) */
+/* From Uiverse.io by gagan-gv - https://uiverse.io/gagan-gv/fat-pug-54
+   MIT License, Copyright (c) gagan-gv (Gagan Chordia) */
+.rfb{position:relative;display:flex;overflow:hidden;cursor:pointer;width:100%;height:54px;background-color:color-mix(in srgb,var(--ac) 14%,var(--card));border-radius:80px;border:none;padding:0;transition:all .2s ease;justify-content:center;align-items:center;margin-top:12px}
+.rfb:active{transform:scale(1.04)}
+.rfb span{position:absolute;inset:0;z-index:2;border-radius:80px;font-weight:700;font-size:16px;text-align:center;line-height:54px;color:#fff;background-color:var(--ac);transition:all 1.2s ease}
+.rfb .rfc{display:flex;gap:10px;justify-content:center;color:var(--ac)}
+.rfb svg{width:30px;height:30px;padding:0 5px;opacity:0;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:opacity .3s}
+.rfb .rfc svg:nth-of-type(1){transition-delay:.65s}.rfb .rfc svg:nth-of-type(2){transition-delay:.8s}.rfb .rfc svg:nth-of-type(3){transition-delay:.5s}
+.rfb.go span{opacity:0}.rfb.go svg{opacity:1}
+/* ecranul de pornire: pictogramele din aplicație apar pe laterale, apoi sigla urcă */
+.spi{position:absolute;inset:0;pointer-events:none}
+.spi i{position:absolute;left:50%;top:calc(50% - 3vh);width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:16px;background:rgb(244 242 234/.14);box-shadow:inset 0 0 0 1px rgb(244 242 234/.22);display:grid;place-items:center;transform:translate(var(--x),var(--y)) scale(0);animation:spi .6s var(--bo) both;animation-delay:var(--d)}
+.spi svg{width:26px;height:26px;fill:none;stroke:#f4f2ea;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@keyframes spi{to{transform:translate(var(--x),var(--y)) scale(1)}}
+#spl.q .spi{display:none}
+#spl{transition:opacity .4s ease .18s}
+#spl.off{transform:none}
+#spl .spx,#spl .spm{transition:transform .55s var(--sp),opacity .4s}
+#spl.off .spx{transform:translateY(-34vh) scale(.32)}
+#spl.off .spm{transform:translateY(-30vh) scale(.5);opacity:0}
+#spl.off .spi i{transition:transform .32s cubic-bezier(.4,0,1,1),opacity .25s;opacity:0;transform:translate(calc(var(--x)*1.6),calc(var(--y)*1.6)) scale(.4)}
+@media (prefers-reduced-motion:reduce){.spi i{animation:none;transform:translate(var(--x),var(--y))}#spl.off .spx,#spl.off .spm,#spl.off .spi i{transform:none}}
+html[data-motion=off] .spi i{animation:none;transform:translate(var(--x),var(--y))}
+</style>
+<script>
+/* ---------- 1.28: arcul (spring) comun: o curbă CSS linear() calculată o dată, cu rezervă pentru browserele vechi ---------- */
+const SPR=(()=>{const mk=(k,d,n)=>{let x=0,v=0;const dt=1/60,p=[];for(let i=0;i<n;i++){v+=(k*(1-x)-d*v)*dt;x+=v*dt;p.push(Math.round(x*1000)/1000)}p[p.length-1]=1;return"linear(0,"+p.join(",")+")"};
+ const ok=typeof CSS!="undefined"&&CSS.supports&&CSS.supports("transition-timing-function","linear(0,1)");
+ return{soft:ok?mk(170,19,36):"cubic-bezier(.22,1,.36,1)",pop:ok?mk(260,14,36):"cubic-bezier(.34,1.56,.64,1)"}})();
+const mOK=()=>!reduce();
+const anim=(el,kf,o)=>{if(!el||!mOK()||typeof el.animate!="function")return null;return el.animate(kf,Object.assign({duration:600,easing:SPR.soft,fill:"none"},o))};
+
+/* ---------- meniul Adaugă (ca meniul de stare care urcă din bară) ---------- */
+const ADDM=[["sub","Abonament","repeat"],["fac","Factură","receipt"],["auto","Mașină","car"],["zi","Zi de naștere","cake"],["alt","Altceva","plus"]];
+const AIC={repeat:'<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>',receipt:'<path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/>',car:'<path d="M5 16v-5l2-5h10l2 5v5M5 16h14M7.5 16v2M16.5 16v2M5 11h14"/>',cake:'<path d="M4 20h16M5 20v-7h14v7M5 16c2 1.5 4.5 1.5 7 0s5-1.5 7 0M12 13V9M12 6v.5"/>',plus:'<path d="M12 5v14M5 12h14"/>',gift:'<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9zm0 0c2-4 6-4 6-1.5S14 9 12 9z"/>',compass:'<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',msg:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',star:'<path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.5 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'};
+const aic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${AIC[n]}</svg>`;
+(function(){
+ const fab=document.createElement("button");fab.className="afab";fab.id="afab";fab.setAttribute("aria-label","Adaugă un termen");fab.setAttribute("aria-expanded","false");fab.setAttribute("aria-controls","amenu");
+ fab.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+ const sc=document.createElement("div");sc.className="ascrim";sc.hidden=true;
+ const m=document.createElement("div");m.className="amenu";m.id="amenu";m.hidden=true;m.setAttribute("role","menu");
+ m.innerHTML=ADDM.map(a=>`<button role="menuitem" data-k="${a[0]}">${aic(a[2])}<span>${a[1]}</span></button>`).join("");
+ document.body.append(sc,m,fab);
+ const open=()=>!m.hidden;
+ function show(){m.hidden=false;sc.hidden=false;fab.setAttribute("aria-expanded","true");
+  anim(m,[{transform:"scale(.3)",opacity:0},{transform:"none",opacity:1}],{duration:520,easing:SPR.pop});
+  [...m.children].forEach((b,i)=>anim(b,[{transform:"translateY(14px)",opacity:0},{transform:"none",opacity:1}],{duration:420,delay:40+i*35,fill:"backwards"}));
+  setTimeout(()=>{const f=m.querySelector("button");if(f)f.focus({preventScroll:true})},60)}
+ function hide(then){if(!open()){if(then)then();return}fab.setAttribute("aria-expanded","false");sc.hidden=true;
+  const a=anim(m,[{transform:"none",opacity:1},{transform:"scale(.3)",opacity:0}],{duration:220,easing:"cubic-bezier(.4,0,1,1)"});
+  const fin=()=>{m.hidden=true;if(then)then()};if(a)a.onfinish=fin;else fin()}
+ window.addMenuOpen=open;window.addMenuHide=()=>hide();
+ fab.onclick=()=>open()?hide():show();sc.onclick=()=>hide();
+ m.addEventListener("keydown",e=>{const b=[...m.children],i=b.indexOf(document.activeElement);
+  if(e.key=="Escape"){hide();fab.focus()}else if(e.key=="ArrowDown"){e.preventDefault();b[(i+1)%b.length].focus()}else if(e.key=="ArrowUp"){e.preventDefault();b[(i-1+b.length)%b.length].focus()}});
+ m.onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;
+  hide(()=>{if(k=="alt"){editItem();return}
+   if(k=="zi"){const f0=FIL;FIL="per";editItem();FIL=f0;if(cur&&cur.g=="per"&&cur.t!="zi")setT("zi");return}
+   const f0=FIL;FIL=k;editItem();FIL=f0;if(cur&&cur.g!=k&&typeof setG=="function")setG(k)})}})();
+
+/* ---------- termene speciale: comutatorul „Special”, lumina și steaua ---------- */
+const SPT=["zi","onom","anv","ev"];
+const spOn=x=>x&&(x.sp===true||(x.sp===undefined&&x.g=="per"&&SPT.includes(x.t)));
+const STAR=`<svg viewBox="0 0 24 24" aria-hidden="true">${AIC.star}</svg>`;
+{const cd=card;card=function(x){let h=cd.apply(this,arguments);if(!spOn(x)||x.ex)return h;
+ h=h.replace('<div class="li"','<div class="li lisp"');
+ const done=x.spd&&x.spd==x.d,st=done?`<span class="sstar" title="Sărbătorit" aria-label="sărbătorit">${STAR}</span>`:"";
+ h=h.replace(/(<strong>[\s\S]*?)(<\/strong>)/,(a,b,c)=>b+c+st);
+ const ai=h.lastIndexOf('<div class="acts">');
+ if(x.g=="per"&&x.auto&&!done&&left(x.d)<=1&&ai>=0)h=h.slice(0,ai+18)+`<button onclick="spDone('${x.id}',this)">Am sărbătorit</button>`+h.slice(ai+18);
+ return h}}
+function starBurst(from,to,then){
+ if(!mOK()||!from){if(then)then();return}
+ const r=from.getBoundingClientRect(),s=document.createElement("div");s.className="bigstar";s.innerHTML=STAR;
+ s.style.left=(r.left+r.width/2)+"px";s.style.top=(r.top+r.height/2)+"px";document.body.appendChild(s);
+ const a=s.animate([{transform:"scale(.2) rotate(-40deg)",opacity:0},{transform:"scale(1.9) rotate(0deg)",opacity:1,offset:.45},{transform:"scale(1.5)",opacity:1,offset:.7}],{duration:620,easing:SPR.pop,fill:"forwards"});
+ a.onfinish=()=>{const t=to&&to();if(!t){s.remove();if(then)then();return}
+  const q=t.getBoundingClientRect(),dx=q.left+q.width/2-(r.left+r.width/2),dy=q.top+q.height/2-(r.top+r.height/2);
+  const b=s.animate([{transform:"scale(1.5)"},{transform:`translate(${dx}px,${dy}px) scale(.25)`,opacity:.9}],{duration:420,easing:SPR.soft,fill:"forwards"});
+  b.onfinish=()=>{s.remove();if(then)then()}}}
+function spDone(id,btn){const x=S.items.find(i=>i.id==id);if(!x)return;x.spd=x.d;save();
+ if(typeof haptic=="function")haptic();
+ starBurst(btn,null,()=>{render();const c=$("c_"+id),st=c&&c.querySelector(".sstar");if(st)anim(st,[{transform:"scale(0)"},{transform:"none"}],{duration:520,easing:SPR.pop})});
+ toast(x.t=="zi"?"La mulți ani! Steaua rămâne până la anul":"Bifat. Steaua rămâne lângă el")}
+/* „Gata” pe un termen special care nu se repetă (de exemplu un concert): întâi steaua, apoi pleacă din agendă */
+{const rn=renew;renew=function(id){const x=S.items.find(i=>i.id==id);
+ if(x&&spOn(x)&&x.g=="per"&&!x.auto&&mOK()){const c=$("c_"+id),ac=c&&[...c.querySelectorAll(".acts")].pop(),b=ac&&ac.querySelector("button");starBurst(b||c,null,()=>rn.call(this,id));return}
+ return rn.apply(this,arguments)}}
+/* comutatorul în formular */
+{const diS=drawItem;drawItem=function(ed){diS(ed);const c=cur;if(!c||c.g=="sub"||c.ex)return;const nt=$("f_note");if($("f_sp"))return;
+ const on=spOn(c),w=document.createElement("div");w.className="spsw";
+ w.innerHTML=`<span><b>${STAR.replace("<svg",'<svg class="sstar" style="margin:0 6px 0 0"')}Special</b><span class="mu">Îl evidențiem în agendă și îl sărbătorim când e gata.</span></span><button type="button" class="sw${on?" on":""}" role="switch" id="f_sp" aria-checked="${on}" aria-label="Termen special" onclick="this.classList.toggle('on');this.setAttribute('aria-checked',this.classList.contains('on'));if(cur)cur.sp=this.classList.contains('on')"></button>`;
+ const ref=nt?(nt.previousElementSibling&&nt.previousElementSibling.tagName=="LABEL"?nt.previousElementSibling:nt):null;
+ if(ref)ref.before(w);else{const sb=$("sb"),bt=sb&&sb.querySelector(".btn");if(bt)bt.before(w)}}}
+{const siS=saveItem;saveItem=function(ed){const e=$("f_sp"),sp=e?e.classList.contains("on"):undefined,id=cur&&cur.id,n0=S.items.length,c0=cur;
+ const r=siS.apply(this,arguments);
+ if(sp!==undefined){const x=id?S.items.find(i=>i.id==id):S.items.length>n0?S.items[S.items.length-1]:null;
+  if(x){const def=x.g=="per"&&SPT.includes(x.t);if(sp===def)delete x.sp;else x.sp=sp;save();render()}}
+ return r}}
+
+/* ---------- salvarea unui termen nou: cardul se strânge din foaie și urcă la locul lui în listă ---------- */
+{const siF=saveItem;saveItem=function(ed){
+ const sh=$("sheet"),was=$("ov").classList.contains("on"),isNew=!(cur&&cur.id),r0=was&&sh?sh.getBoundingClientRect():null,n0=S.items.length,nm=cur&&(cur.n||TYN[cur.t]||""),dd=cur&&cur.d;
+ const r=siF.apply(this,arguments);
+ if(!isNew||!r0||!mOK()||S.items.length<=n0||$("ov").classList.contains("on"))return r;
+ const x=S.items[S.items.length-1];
+ setTimeout(()=>{const c=$("c_"+x.id);if(!c)return;
+  const cr0=c.getBoundingClientRect();if(cr0.top<0||cr0.bottom>innerHeight)c.scrollIntoView({block:"center"});
+  const cr=c.getBoundingClientRect(),f=document.createElement("div");f.className="flyc";
+  f.innerHTML=`<b>${esc(ttl(x)||nm)}</b><span>${esc(nice(x.d||dd))}</span>`;
+  const h0=Math.min(r0.height,220);f.style.width=r0.width+"px";f.style.height=h0+"px";document.body.appendChild(f);
+  c.style.opacity="0";
+  const sx=cr.width/r0.width,sy=cr.height/h0;
+  const a=f.animate([{transform:`translate(${r0.left}px,${r0.top}px)`,borderRadius:"28px"},{transform:`translate(${cr.left}px,${cr.top}px) scale(${sx},${sy})`,borderRadius:"18px"}],{duration:560,easing:SPR.soft,fill:"forwards"});
+  const done=()=>{f.remove();c.style.opacity="";anim(c,[{transform:"scale(.97)"},{transform:"none"}],{duration:420,easing:SPR.pop})};
+  a.onfinish=done;a.oncancel=done},40);
+ return r}}
+
+/* ---------- notificările din aplicație: intră cu arc, ca previzualizarea de la Runmo ---------- */
+{const pb0=pushBanner;pushBanner=function(){const r=pb0.apply(this,arguments);const b=document.querySelector("#pb button");
+ anim(b,[{transform:"translateY(-30px) scale(.86)",opacity:0},{transform:"none",opacity:1}],{duration:640,easing:SPR.pop});return r}}
+if(typeof primeOpen=="function"){const po=primeOpen;primeOpen=function(){const r=po.apply(this,arguments);const sb=$("sb"),pr=sb&&sb.querySelector(".prm");if(!pr)return r;
+ const x=S.items.find(i=>!i.ex);if(!x)return r;const d=Math.max(0,left(x.d));
+ const n=document.createElement("div");n.className="npv";n.setAttribute("aria-hidden","true");
+ n.innerHTML=`<span class="pi">${LOGO}</span><span><small>LaTimp · acum</small><b>${esc(ttl(x))}</b><span class="mu">${d==0?"Termenul e azi.":"Termenul e în "+(d==1?"o zi":d+" zile")+", pe "+esc(nice(x.d))+"."}</span></span>`;
+ pr.replaceWith(n);anim(n,[{transform:"translateY(-26px) scale(.82)",opacity:0},{transform:"none",opacity:1}],{duration:700,delay:160,easing:SPR.pop,fill:"backwards"});return r}}
+
+/* ---------- tema: „Ca telefonul” + comutatorul zi/noapte de pe Uiverse ---------- */
+function themeSw(dark){S.theme=dark?"dark":"light";save();theme();thPaint()}
+function themeAuto(){S.theme=S.theme=="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):"auto";save();theme();thPaint()}
+function thHtml(){const sysDark=matchMedia("(prefers-color-scheme: dark)").matches,day=S.theme=="auto"?!sysDark:S.theme=="light";
+ return `<span class="thr"><button class="chip${S.theme=="auto"?" on":""}" onclick="themeAuto()" aria-pressed="${S.theme=="auto"}">Ca telefonul</button><label class="ltsw" title="Zi sau noapte"><input type="checkbox" ${day?"checked":""} aria-label="Mod zi" onchange="themeSw(!this.checked)"><span class="slider"><div class="star star_1"></div><div class="star star_2"></div><div class="star star_3"></div><svg viewBox="0 0 16 16" class="cloud_1 cloud"><path transform="matrix(.77976 0 0 .78395-299.99-418.63)" fill="#fff" d="m391.84 540.91c-.421-.329-.949-.524-1.523-.524-1.351 0-2.451 1.084-2.485 2.435-1.395.526-2.388 1.88-2.388 3.466 0 1.874 1.385 3.423 3.182 3.667v.034h12.73v-.006c1.775-.104 3.182-1.584 3.182-3.395 0-1.747-1.309-3.186-2.994-3.379.007-.106.011-.214.011-.322 0-2.707-2.271-4.901-5.072-4.901-2.073 0-3.856 1.202-4.643 2.925"></path></svg></span></label></span>`}
+/* fără redesenarea paginii: doar comutatorul se actualizează, ca animația lui să ruleze până la capăt */
+function thPaint(){const h=document.getElementById("thx");if(!h)return;const ch=h.querySelector(".chip"),inp=h.querySelector("input");
+ ch.classList.toggle("on",S.theme=="auto");ch.setAttribute("aria-pressed",S.theme=="auto");
+ const day=S.theme=="auto"?!matchMedia("(prefers-color-scheme: dark)").matches:S.theme=="light";if(inp.checked!=day)inp.checked=day}
+{const moT=more;more=function(){const h=moT.apply(this,arguments);const k=seg("theme",[["auto","Auto"],["light","Zi"],["dark","Noapte"]]);
+ return h.includes(k)?h.replace(k,`<span id="thx">${thHtml()}</span>`):h}}
+
+/* ---------- recomandarea: butonul de pe Uiverse; codul pleacă printr-un mesaj ---------- */
+const RFT=c=>`Folosește codul meu ${c} în LaTimp și primim amândoi o lună de Control: https://fercal-mix.github.io/Latimp/`;
+function refShare(btn){const c=S.ref?S.ref.slice(0,4)+"-"+S.ref.slice(4):"";if(!c)return;
+ btn.classList.add("go");btn.disabled=true;
+ setTimeout(async()=>{let ok=false;
+  try{if(navigator.share){await navigator.share({title:"LaTimp",text:RFT(c)});ok=true}}catch(e){if(e&&e.name=="AbortError")ok=true}
+  if(!ok){try{await navigator.clipboard.writeText(RFT(c));toast("Mesajul cu codul e copiat. Lipește-l unui prieten.")}catch(e){toast("Codul tău: "+c)}}
+  setTimeout(()=>{btn.classList.remove("go");btn.disabled=false},900)},mOK()?950:0)}
+{const rfO=refOpen;refOpen=async function(){const r=await rfO.apply(this,arguments);const sb=$("sb");if(!sb||($("sheet").dataset.k||"")!="ref")return r;
+ const cp=sb.querySelector('button[onclick="refCopy()"]');
+ if(cp){const b=document.createElement("button");b.className="rfb";b.type="button";b.setAttribute("aria-label","Trimite codul unui prieten");
+  b.innerHTML=`<span>Trimite codul</span><div class="rfc">${["msg","link","gift"].map(n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${AIC[n]}</svg>`).join("")}</div>`;
+  b.onclick=()=>refShare(b);cp.before(b);cp.className="btn alt";cp.textContent="Copiază doar codul"}
+ /* în perioada de lansare totul e gratuit: luna de Control începe când pornesc planurile */
+ if(typeof ACC!="undefined"&&ACC&&ACC.free_mode){const mu=sb.querySelector(".mu");if(mu)mu.textContent="Când un prieten folosește codul tău, amândoi primiți o lună de Control. Acum totul e gratuit, așa că luna voastră începe când pornesc planurile."}
+ if(typeof ACC!="undefined"&&ACC&&+ACC.ref_pending>0){const n=document.createElement("div");n.className="note";n.textContent="Ai strânse "+(+ACC.ref_pending)+" de zile de Control. Încep când pornesc planurile.";const cd=sb.querySelector(".code");if(cd)cd.after(n)}
+ return r}}
+if(typeof refUse=="function"){const ru=refUse;refUse=async function(){const t0=toast;
+ toast=function(m){if(typeof m=="string"&&/^Gata: ai \d+ de zile/.test(m)&&ACC&&(ACC.free_mode||ACC.ref_pending))m="Gata: amândoi aveți o lună de Control, care începe când pornesc planurile.";return t0.call(this,m)};
+ try{return await ru.apply(this,arguments)}finally{toast=t0}}}
+
+/* ---------- ecranul de pornire: pictogramele aplicației pe laterale ---------- */
+(function(){const s=document.getElementById("spl");if(!s||s.classList.contains("q"))return;
+ const L=[["car",-1,-1],["receipt",-1,0],["repeat",-1,1],["cake",1,-1],["gift",1,0],["compass",1,1]];
+ const w=document.createElement("div");w.className="spi";
+ w.innerHTML=L.map((a,i)=>`<i style="--x:calc(${a[1]} * min(36vw,150px));--y:calc(${a[2]} * min(24vw,96px) + ${a[2]==0?0:a[2]*0}px);--d:${(.95+i%3*.09+(a[1]>0?.05:0)).toFixed(2)}s"><svg viewBox="0 0 24 24">${AIC[a[0]]}</svg></i>`).join("");
+ s.appendChild(w)})();
+</script>

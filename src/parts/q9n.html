@@ -86,7 +86,9 @@ if(NAT){(function(){
  if(typeof undoToast=="function"){const ut0=undoToast;undoToast=function(){buzz("MEDIUM");return ut0.apply(this,arguments)}}
  /* butonul Înapoi (Android) */
  if(AP&&AP.addListener)AP.addListener("backButton",()=>{
+  if(window.addMenuOpen&&addMenuOpen()){addMenuHide();return}
   if($("ov").classList.contains("on")){closeSheet();return}
+  if(TAB=="more"&&typeof VIEW!="undefined"&&VIEW=="abst"&&typeof ABOPEN!="undefined"&&ABOPEN){abBack();return}
   if(TAB=="more"&&typeof VIEW!="undefined"&&VIEW!="main"){VIEW="main";swap(-1);return}
   if(TAB!="agenda"){tab("agenda");return}
   try{AP.exitApp()}catch(e){}});

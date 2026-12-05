@@ -1,0 +1,131 @@
+<style>
+/* ---------- 1.28: abonamente și facturi pe categorii (bule care se împart) ---------- */
+.abfig{position:relative;aspect-ratio:1;max-width:440px;margin:6px auto 0;touch-action:manipulation}
+.abmem{position:absolute;left:0;top:0;width:200px;height:200px;border-radius:50%;background:color-mix(in srgb,var(--tx) 7%,transparent);will-change:transform}
+.abb{position:absolute;left:0;top:0;width:100px;height:100px;margin:-50px 0 0 -50px;border-radius:50%;border:0;padding:0;cursor:pointer;display:grid;place-items:center;text-align:center;font:inherit;will-change:transform;-webkit-tap-highlight-color:transparent}
+.abb i{font-style:normal;font-weight:700;font-size:13px;line-height:1.15;display:block;max-width:84px}
+.abb em{font-style:normal;font-size:12px;opacity:.85;display:block;font-variant-numeric:tabular-nums}
+.abb:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+.abtot{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:4px}
+.abtot b{font-size:36px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.abls{transition:opacity .22s,transform .32s cubic-bezier(.22,1,.36,1)}
+.abls.out{opacity:0;transform:translateY(10px)}
+.abr{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--ln)}
+.abr:last-child{border-bottom:0}
+.abr i{width:14px;height:14px;border-radius:50%}
+.abr small{display:block;color:var(--mu);font-size:13px}
+.abr .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.abbk{transition:transform .32s cubic-bezier(.34,1.56,.64,1),opacity .2s}
+.abbk{animation:abpop .34s cubic-bezier(.34,1.56,.64,1)}@keyframes abpop{from{transform:scale(.4);opacity:0}}
+</style>
+<script>
+/* ---------- 1.28: Mai mult → Abonamente și facturi: categorii ca bule; atinsă, o bulă se împarte în abonamentele ei ---------- */
+const ABC=[["str","Streaming",/netflix|hbo|\bmax\b|disney|prime video|amazon prime|voyo|skyshowtime|apple tv|antena play|youtube premium|crunchyroll|paramount/i],
+ ["muz","Muzică și cărți",/spotify|deezer|tidal|apple music|youtube music|audible|storytel|bookbeat|kindle/i],
+ ["clo","Cloud și aplicații",/icloud|google one|dropbox|onedrive|microsoft|office|\b365\b|adobe|chatgpt|openai|claude|canva|notion|1password|bitwarden|vpn|duolingo|github|figma|evernote/i],
+ ["tel","Telefon și internet",/orange|vodafone|digi|telekom|\brcs\b|\bupc\b|internet|telefon|mobil/i],
+ ["spo","Sport și sănătate",/sal[aă]|fitness|gym|world class|stay fit|7card|esx|yoga|bazin|pilates|medical|regina maria|medlife|sanador/i],
+ ["joc","Jocuri",/playstation|ps plus|xbox|game pass|nintendo|steam|ea play|ubisoft/i],
+ ["pre","Presă",/ziar|gazeta|news|times|revista|libertatea|g4media|recorder|digi24|substack/i],
+ ["fac","Facturi",null],["alt","Altele",null]];
+const ABN=Object.fromEntries(ABC.map(a=>[a[0],a[1]]));
+const ABCOL={str:["#11523a","#f4f2ea"],spo:["#b03d0b","#f4f2ea"],tel:["#1c7752","#f4f2ea"],muz:["#f29a6e","#1b1f16"],clo:["#8fae9a","#1b1f16"],pre:["#c96f4a","#f4f2ea"],joc:["#4f6b5c","#f4f2ea"],fac:["#a8865a","#1b1f16"],alt:["#7d8378","#f4f2ea"]};
+const abCatOf=x=>{if(x.g=="fac")return"fac";if(x.cat&&ABN[x.cat]&&x.cat!="fac")return x.cat;const n=String(x.n||"");for(const a of ABC)if(a[2]&&a[2].test(n))return a[0];return"alt"};
+/* cât costă pe lună: anualul împărțit la 12; în euro, prețul e deja transformat în lei la cursul din aplicație */
+const abMo=x=>{const p=+x.p;if(!(p>0))return 0;return x.g=="sub"?(x.c=="y"?p/12:p):p};
+function abData(){
+ const by={};
+ S.items.filter(x=>!x.ex&&(x.g=="sub"||x.g=="fac")&&abMo(x)>0).forEach(x=>{const k=abCatOf(x);(by[k]=by[k]||{k,n:ABN[k],s:[],v:0});
+  const nm=x.g=="fac"?(TYN[x.t]||"Factură")+(x.n?" · "+x.n:""):x.n;by[k].s.push({id:x.id,n:nm,v:abMo(x),y:x.c=="y",d:x.d});by[k].v+=abMo(x)});
+ const l=Object.values(by).sort((a,b)=>b.v-a.v);l.forEach(c=>c.s.sort((a,b)=>b.v-a.v));return l}
+let ABOPEN=null;
+const abLei=v=>money(Math.round(v))+" lei";
+function abView(){
+ const D=abData(),T=D.reduce((a,c)=>a+c.v,0),c=ABOPEN&&D.find(x=>x.k==ABOPEN);if(ABOPEN&&!c)ABOPEN=null;
+ let h=backBtn()+head(c?esc(c.n):"Abonamente și facturi",c?`${c.s.length} ${c.s.length==1?"plată":"plăți"} · ${Math.round(c.v/T*100)}% din total`:"Cât plătești pe lună, pe categorii");
+ if(!D.length)return h+`<div class="card"><b>Încă nu ai ce arăta</b><div class="mu" style="margin-top:4px">Adaugă abonamente sau facturi cu sumă și le vezi aici, pe categorii.</div><button class="btn" style="margin-top:12px" onclick="tab('agenda');setTimeout(()=>editItem(),260)">Adaugă un abonament</button></div>`;
+ h+=`<div class="abtot"><button class="pill abbk" id="abbk" onclick="abBack()" aria-label="Înapoi la toate categoriile"${c?"":" hidden"}>‹ Toate</button><b id="abtot">${abLei(c?c.v:T)}</b><span class="mu" id="absub">pe lună, ${abLei((c?c.v:T)*12)} pe an</span></div>`;
+ h+=`<div class="abfig" id="abfig" role="group" aria-label="Plățile lunare pe categorii"><div class="abmem" id="abmem"></div></div>`;
+ h+=`<div class="card abls" id="abls">${abList(D,T)}</div><div class="note">Anualele sunt împărțite la 12. Sumele în euro sunt transformate în lei la cursul din aplicație. Categoria unui abonament o schimbi din formularul lui.</div>`;
+ return h}
+function abList(D,T){
+ const c=ABOPEN&&D.find(x=>x.k==ABOPEN);
+ if(!c)return D.map(x=>`<button class="abr" style="width:100%;background:none;border:0;border-bottom:1px solid var(--ln);font:inherit;color:inherit;text-align:left;cursor:pointer" onclick="abOpen('${x.k}')"><i style="background:${ABCOL[x.k][0]}"></i><span><b>${esc(x.n)}</b><small>${x.s.length} ${x.s.length==1?"plată":"plăți"}</small></span><span class="v"><b>${abLei(x.v)}</b><small>${Math.round(x.v/T*100)}%</small></span></button>`).join("");
+ return c.s.map(s=>`<button class="abr" style="width:100%;background:none;border:0;border-bottom:1px solid var(--ln);font:inherit;color:inherit;text-align:left;cursor:pointer" onclick="editItem('${s.id}')"><i style="background:${ABCOL[c.k][0]}"></i><span><b>${esc(s.n)}</b><small>${s.y?"anual, ":""}următoarea plată: ${esc(nice(s.d))}</small></span><span class="v"><b>${abLei(s.v)}</b><small>${abLei(s.v*12)} pe an</small></span></button>`).join("")}
+/* motorul: fiecare bulă are un arc propriu (poziție, rază); doar transform și opacitate, ca să rămână la 60 de cadre */
+const AB={n:new Map(),M:{x:0,y:0,r:0,vx:0,vy:0,vr:0,tx:0,ty:0,tr:0},raf:0,last:0,fig:null};
+function abNode(id,label,val,k,tap){
+ let e=AB.n.get(id);if(e&&e.el.isConnected)return e;
+ const el=document.createElement("button");el.className="abb";el.style.background=ABCOL[k][0];el.style.color=ABCOL[k][1];
+ el.innerHTML=`<span><i>${esc(label)}</i><em>${esc(abLei(val))}</em></span>`;el.setAttribute("aria-label",label+", "+abLei(val)+" pe lună");el.onclick=tap;
+ AB.fig.appendChild(el);const o=e||{x:0,y:0,r:0,vx:0,vy:0,vr:0,o:0};Object.assign(o,{el,tx:0,ty:0,tr:0,to:0,lab:1});AB.n.set(id,o);return o}
+function abPack(rs,cx,cy,lim){
+ const p=rs.map((r,i)=>{const a=i*2.4,d=8*Math.sqrt(i);return{x:cx+Math.cos(a)*d,y:cy+Math.sin(a)*d,r}});
+ for(let it=0;it<260;it++){if(it<140)for(const a of p){a.x+=(cx-a.x)*.03;a.y+=(cy-a.y)*.03}
+  for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++){const a=p[i],b=p[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,m=a.r+b.r+4;if(d<m){const k=(m-d)/2/d;a.x-=dx*k;a.y-=dy*k;b.x+=dx*k;b.y+=dy*k}}}
+ const R=Math.max(...p.map(q=>Math.hypot(q.x-cx,q.y-cy)+q.r));if(R>lim){const k=lim/R;p.forEach(q=>{q.x=cx+(q.x-cx)*k;q.y=cy+(q.y-cy)*k;q.r*=k})}
+ return p}
+function abLayout(){
+ const f=AB.fig;if(!f||!f.isConnected)return;const W=f.clientWidth,cx=W/2,cy=W/2,D=abData(),T=D.reduce((a,c)=>a+c.v,0);if(!D.length)return;
+ AB.n.forEach(e=>{e.to=0;e.lab=0});
+ const pos={};
+ if(!ABOPEN){
+  const list=D.map(c=>Math.max(24,W*.46*Math.sqrt(c.v/T)*1.05)),p=abPack(list,cx,cy,cx*.86);
+  D.forEach((c,i)=>{const e=abNode(c.k,c.n,c.v,c.k,()=>abOpen(c.k));Object.assign(e,{tx:p[i].x,ty:p[i].y,tr:p[i].r,to:1,lab:p[i].r>34?1:0});pos[c.k]=p[i]});
+  AB.M.tx=cx;AB.M.ty=cy;AB.M.tr=Math.max(...p.map(q=>Math.hypot(q.x-cx,q.y-cy)+q.r))+12}
+ else{
+  const c=D.find(x=>x.k==ABOPEN),cy2=cy*.96,rs=c.s.map(s=>Math.max(28,W*.36*Math.sqrt(s.v/c.v)*(c.s.length>1?1:.8))),p=abPack(rs,cx,cy2,cx*.62);
+  c.s.forEach((s,i)=>{const e=abNode(c.k+":"+s.id,s.n,s.v,c.k,()=>editItem(s.id));Object.assign(e,{tx:p[i].x,ty:p[i].y,tr:p[i].r,to:1,lab:p[i].r>30?1:0});
+   if(!e.r){const pe=AB.n.get(c.k);if(pe){e.x=pe.x;e.y=pe.y}else{e.x=cx;e.y=cy2}e.r=4}});
+  const pr=Math.min(W*.4,Math.max(...p.map(q=>Math.hypot(q.x-cx,q.y-cy2)+q.r))+12);AB.M.tx=cx;AB.M.ty=cy2;AB.M.tr=pr;
+  const ot=D.filter(x=>x.k!=ABOPEN);
+  ot.forEach((o,i)=>{const e=abNode(o.k,o.n,o.v,o.k,()=>abOpen(o.k)),a=Math.PI*(.62+i*(1.76/Math.max(1,ot.length-1)))+Math.PI*.5,d=Math.min(W*.47,pr+30);
+   Object.assign(e,{tx:cx+Math.cos(a)*d,ty:cy2+Math.sin(a)*d,tr:17,to:1,lab:0})});
+  const pe=AB.n.get(c.k);if(pe){pe.tx=cx;pe.ty=cy2;pe.tr=pr*.6;pe.to=0}}
+ /* subcategoriile ascunse se strâng în bula părintelui */
+ AB.n.forEach((e,id)=>{if(e.to||id.indexOf(":")<0)return;const pk=id.split(":")[0],pe=AB.n.get(pk);if(pe){e.tx=pe.tx;e.ty=pe.ty;e.tr=4}});
+ if(reduce())AB.n.forEach(e=>{e.x=e.tx;e.y=e.ty;e.r=e.tr;e.o=e.to?1:0;e.vx=e.vy=e.vr=0}),Object.assign(AB.M,{x:AB.M.tx,y:AB.M.ty,r:AB.M.tr,vx:0,vy:0,vr:0});
+ abKick()}
+function abKick(){if(!AB.raf){AB.last=performance.now();AB.raf=requestAnimationFrame(abStep)}}
+function abStep(now){
+ const dt=Math.min(1/30,(now-AB.last)/1000);AB.last=now;let mv=false;
+ const sp=(o,k,v,t,K,Dm)=>{o[v]+=(K*(o[t]-o[k])-Dm*o[v])*dt;o[k]+=o[v]*dt};
+ const all=[...AB.n.values(),AB.M];
+ for(const e of all){sp(e,"x","vx","tx",170,19);sp(e,"y","vy","ty",170,19);sp(e,"r","vr","tr",190,16);
+  if(Math.abs(e.tx-e.x)+Math.abs(e.ty-e.y)+Math.abs(e.tr-e.r)+Math.abs(e.vx)+Math.abs(e.vy)+Math.abs(e.vr)>.05)mv=true}
+ AB.n.forEach(e=>{if(!e.el.isConnected)return;e.o+=((e.to?1:0)-e.o)*Math.min(1,dt*14);if(Math.abs((e.to?1:0)-e.o)>.01)mv=true;
+  const op=e.o*Math.min(1,Math.max(0,e.r)/12);e.el.style.transform=`translate3d(${e.x}px,${e.y}px,0) scale(${Math.max(0,e.r/50)})`;e.el.style.opacity=op;
+  e.el.style.pointerEvents=e.to&&op>.5?"auto":"none";e.el.firstChild.style.opacity=e.lab;e.el.tabIndex=e.to&&e.r>14?0:-1});
+ const m=$("abmem");if(m)m.style.transform=`translate3d(${AB.M.x-100}px,${AB.M.y-100}px,0) scale(${Math.max(0,AB.M.r/100)})`;
+ AB.raf=mv&&AB.fig&&AB.fig.isConnected?requestAnimationFrame(abStep):0}
+function abMount(){
+ const f=$("abfig");if(!f)return;
+ /* pagina redesenată: bulele noi cresc din centru, cu arc */
+ if(AB.fig!==f){AB.fig=f;AB.n=new Map();const W=f.clientWidth;Object.assign(AB.M,{x:W/2,y:W/2,r:0,vx:0,vy:0,vr:0})}
+ abLayout();AB.n.forEach(e=>{if(!e.r&&!e.x){e.x=e.tx;e.y=e.ty}});if(!AB.ro){AB.ro=new ResizeObserver(()=>abLayout())}AB.ro.disconnect();AB.ro.observe(f)}
+function abText(){
+ const D=abData(),T=D.reduce((a,c)=>a+c.v,0),c=ABOPEN&&D.find(x=>x.k==ABOPEN);
+ const hd=$("main").querySelector(".hd");if(hd){hd.querySelector("h1").textContent=c?c.n:"Abonamente și facturi";hd.querySelector(".mu").textContent=c?`${c.s.length} ${c.s.length==1?"plată":"plăți"} · ${Math.round(c.v/T*100)}% din total`:"Cât plătești pe lună, pe categorii"}
+ const tot=$("abtot"),to=c?c.v:T,from=+(tot&&tot.dataset.v)||T;if(tot){tot.dataset.v=to;if(reduce())tot.textContent=abLei(to);else{const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/600);tot.textContent=abLei(from+(to-from)*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(t0)}}
+ const sb=$("absub");if(sb)sb.textContent="pe lună, "+abLei(to*12)+" pe an";
+ const bk=$("abbk");if(bk)bk.hidden=!c;
+ const ls=$("abls");if(!ls)return;if(reduce()){ls.innerHTML=abList(D,T);return}
+ ls.classList.add("out");clearTimeout(abText.h);abText.h=setTimeout(()=>{ls.innerHTML=abList(D,T);ls.classList.remove("out")},200)}
+function abOpen(k){if(ABOPEN==k)return;ABOPEN=k;abText();abLayout()}
+function abBack(){ABOPEN=null;abText();abLayout()}
+function abGo(){ABOPEN=null;VIEW="abst";TAB="more";render();enter(1);scrollTo(0,0)}
+{const mo0=more;more=function(){if(VIEW=="abst")return abView();
+ const h=mo0.apply(this,arguments),k=`<button class="it" onclick="notifGo()">`;
+ return h.includes(k)?h.replace(k,`<button class="it" onclick="abGo()"><span><b>Abonamente și facturi</b><div class="mu">Cât plătești pe lună, pe categorii</div></span><span class="mu">›</span></button>`+k):h}}
+{const rdA=render;render=function(){const r=rdA.apply(this,arguments);if(TAB=="more"&&VIEW=="abst")abMount();else{AB.fig=null}return r}}
+/* butonul Înapoi de pe Android și Escape: întâi ies din categorie */
+document.addEventListener("keydown",e=>{if(e.key=="Escape"&&TAB=="more"&&VIEW=="abst"&&ABOPEN&&!$("ov").classList.contains("on"))abBack()});
+/* categoria în formularul abonamentului (Automat = după nume) */
+{const diC=drawItem;drawItem=function(ed){diC(ed);const c=cur;if(!c||c.g!="sub")return;const p=$("f_n");if(!p||$("f_cat"))return;
+ const auto=ABN[abCatOf({n:c.n,g:"sub"})],w=document.createElement("div");
+ w.innerHTML=`<label for="f_cat">Categorie</label><select id="f_cat"><option value="">Automat (${esc(auto)})</option>${ABC.filter(a=>a[0]!="fac").map(a=>`<option value="${a[0]}"${c.cat==a[0]?" selected":""}>${a[1]}</option>`).join("")}</select>`;
+ const row=p.nextElementSibling&&p.nextElementSibling.classList.contains("row")?p.nextElementSibling:p;row.after(...w.childNodes)}}
+{const grC=grab;grab=function(){grC.apply(this,arguments);const e=$("f_cat");if(e&&cur)cur.cat=e.value||undefined}}
+{const siC=saveItem;saveItem=function(ed){const e=$("f_cat"),cat=e?e.value:undefined,id=cur&&cur.id,n0=S.items.length;const r=siC.apply(this,arguments);
+ if(cat!==undefined){const x=id?S.items.find(i=>i.id==id):S.items.length>n0?S.items[S.items.length-1]:null;if(x&&x.g=="sub"){if(cat)x.cat=cat;else delete x.cat;save()}}return r}}
+</script>
