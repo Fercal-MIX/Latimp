@@ -114,7 +114,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           B=$(cat www/.build); NK=$(cat www/.native); R=https://github.com/${{ github.repository }}/releases/download/ota-latest
-          (cd www && zip -qr ../latimp-web.zip .)
+          # arhivă simplă (fără câmpuri extra și fără intrări pentru dosare), pe care o despachetează sigur și Java pe Android
+          python3 -c "import zipfile,os;z=zipfile.ZipFile('latimp-web.zip','w',zipfile.ZIP_DEFLATED);[z.write(os.path.join(r,f),os.path.relpath(os.path.join(r,f),'www')) for r,d,fs in os.walk('www') for f in sorted(fs) if not f.startswith('.')];z.close()"
+          unzip -l latimp-web.zip | tail -3
           cp android/app/build/outputs/apk/debug/app-debug.apk latimp.apk
           node -e "const fs=require('fs');const n=fs.readFileSync('whatsnew.txt','utf8').split('\n').map(s=>s.trim()).filter(Boolean).slice(0,5);
             fs.writeFileSync('latimp-web.json',JSON.stringify({build:process.argv[1],native:process.argv[2],notes:n,web:{url:process.argv[3]+'/latimp-web.zip'},apk:{url:process.argv[3]+'/latimp.apk',code:+process.env.GITHUB_RUN_NUMBER+100},at:new Date().toISOString()}))" "$B" "$NK" "$R"
