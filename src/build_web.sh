@@ -39,7 +39,7 @@ window.LT_SB={{url:"https://jzcwmucmxxedvwbtzrvp.supabase.co",key:"sb_publishabl
 window.claude={{use:async function(n){{return n=="downloads"?dl:null}}}};}})();
 if("serviceWorker" in navigator&&!window.Capacitor)addEventListener("load",function(){{navigator.serviceWorker.register("sw.js").catch(function(){{}})}});
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" async onload="window.sbReady&&sbReady()"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous" async onload="window.sbReady&&sbReady()"></script>
 </head><body>
 '''
 open(W+"/index.html","w").write(head+body+"\n</body></html>\n")

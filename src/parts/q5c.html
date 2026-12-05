@@ -128,7 +128,11 @@ const uiRows=()=>rw("Mărimea textului","Pentru tot ce vezi în aplicație.",`<d
  rw("Animații","Mișcarea la schimbarea ecranelor și a cardurilor.",swb(S.ui.motion!="off","Animații",`uiSet('motion','${S.ui.motion=="off"?"auto":"off"}')`));
 
 /* ---- blocare cu PIN (Control); rămâne pe acest dispozitiv ---- */
-const LK="latimp.lock";let LKIN="",LKF={n:0,t:0},LKH=0,LKM="lock",LKP="",LKB=false;
+const LK="latimp.lock",LKFK="latimp.lkf";let LKIN="",LKH=0,LKM="lock",LKP="",LKB=false;
+/* încercările greșite rămân și după repornirea aplicației; după fiecare serie de 5, pauza se dublează (30 s … o oră) */
+let LKF=(()=>{try{const o=JSON.parse(localStorage.getItem(LKFK)||"null");return o&&typeof o=="object"?{n:+o.n||0,t:+o.t||0,k:+o.k||0}:{n:0,t:0,k:0}}catch(e){return{n:0,t:0,k:0}}})();
+const lkfSave=()=>{try{localStorage.setItem(LKFK,JSON.stringify(LKF))}catch(e){}};
+function lkfWait(){const s=Math.ceil((LKF.t-Date.now())/1000);return s>90?"Prea multe încercări. Mai așteaptă "+Math.ceil(s/60)+" de minute.":"Prea multe încercări. Mai așteaptă "+s+" de secunde."}
 function lockGet(){try{const o=JSON.parse(localStorage.getItem(LK)||"null");return o&&/^[0-9a-f]{32}$/.test(o.s)&&/^[0-9a-f]{64}$/.test(o.h)?o:null}catch(e){return null}}
 function lockPut(o){try{if(o)localStorage.setItem(LK,JSON.stringify(o));else localStorage.removeItem(LK)}catch(e){}}
 async function pinHash(p,s){const en=new TextEncoder(),k=await crypto.subtle.importKey("raw",en.encode(p),"PBKDF2",false,["deriveBits"]);return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:en.encode(s),iterations:150000,hash:"SHA-256"},k,256))}
@@ -146,7 +150,7 @@ function lockDraw(msg){
 function dotsUpd(no){const d=$("lkd");if(!d)return;[...d.children].forEach((x,i)=>x.classList.toggle("on",i<LKIN.length));d.setAttribute("aria-label",LKIN.length+" din 4 cifre");if(no){d.classList.remove("no");void d.offsetWidth;d.classList.add("no")}}
 async function lockKey(k){
  if(LKB||!$("lk")||$("lkx"))return;
- if(LKF.t&&Date.now()<LKF.t){lockDraw("Prea multe încercări. Mai așteaptă "+Math.ceil((LKF.t-Date.now())/1000)+" de secunde.");return}
+ if(LKF.t&&Date.now()<LKF.t){lockDraw(lkfWait());return}
  if(k=="del")LKIN=LKIN.slice(0,-1);else if(/^\d$/.test(k)&&LKIN.length<4)LKIN+=k;
  dotsUpd();const m=$("lkm");if(m)m.textContent="";
  if(LKIN.length<4)return;
@@ -156,16 +160,41 @@ async function lockKey(k){
   if(LKM=="set2"){if(pin!=LKP){LKM="set1";LKP="";lockDraw("PIN-urile nu se potrivesc. Încearcă din nou.");return}
    const o=lockGet()||{b:false,t:0},s=hex(crypto.getRandomValues(new Uint8Array(16)));lockPut({s,h:await pinHash(pin,s),b:!!o.b,t:+o.t||0});lockHide();render();toast("Blocarea cu PIN este pornită");return}
   const o=lockGet(),ok=!!o&&await pinHash(pin,o.s)==o.h;
-  if(!ok){if(++LKF.n>=5){LKF.t=Date.now()+30000;LKF.n=0}dotsUpd(true);const m2=$("lkm");if(m2)m2.textContent="PIN greșit.";return}
-  LKF.n=0;
+  if(!ok){if(++LKF.n>=5){LKF.k++;LKF.t=Date.now()+Math.min(3600000,30000*Math.pow(2,LKF.k-1));LKF.n=0}lkfSave();dotsUpd(true);const m2=$("lkm");if(m2)m2.textContent=LKF.t>Date.now()?lkfWait():"PIN greșit.";return}
+  LKF={n:0,t:0,k:0};lkfSave();
   if(LKM=="off"){lockPut(null);lockHide();render();toast("Blocarea cu PIN este oprită");return}
   lockHide();remCheck()}
  finally{LKB=false}}
 function lockBio(){lockHide();remCheck()}
 function lockForgot(){
  const e=$("lk");if(!e)return;
- e.innerHTML=`<div class="lkw" id="lkx"><span class="lkl">${LOGO}</span><h2>Ai uitat PIN-ul?</h2>`+(S.acct?`<div class="mu" style="margin-top:8px">Conectează-te din nou cu contul tău ca să ștergi PIN-ul.</div><input id="lk_e" type="email" autocomplete="email" placeholder="Adresa contului"><div class="lkm" id="lkm" role="alert"></div><button class="btn" onclick="lockReset()">Șterge PIN-ul</button>`:`<div class="mu" style="margin-top:8px">Fără cont, PIN-ul nu poate fi resetat. Poți șterge toate datele de pe acest telefon și începi din nou.</div><div class="lkm" id="lkm" role="alert"></div><button class="btn dg" id="lkw" onclick="lockWipe()">Șterge datele de pe telefon</button>`)+`<button class="btn alt" onclick="lockShow('lock')">Înapoi</button></div>`}
-function lockReset(){const v=(($("lk_e")||{}).value||"").trim().toLowerCase();if(!S.acct||v!=S.acct.e){$("lkm").textContent="Adresa nu se potrivește cu contul.";return}lockPut(null);lockHide();render();toast("PIN-ul a fost șters. Îl poți seta din nou din Mai mult.")}
+ e.innerHTML=`<div class="lkw" id="lkx"><span class="lkl">${LOGO}</span><h2>Ai uitat PIN-ul?</h2>`+(S.acct?`<div class="mu" style="margin-top:8px">Îți trimitem un cod pe e-mailul contului (${esc(lkMask(S.acct.e))}). Cu el ștergi PIN-ul.</div><div id="lkr"><button class="btn" id="lk_s" onclick="lockSend()">Trimite codul</button></div><div class="lkm" id="lkm" role="alert"></div>`:`<div class="mu" style="margin-top:8px">Fără cont, PIN-ul nu poate fi resetat. Poți șterge toate datele de pe acest telefon și începi din nou.</div><div class="lkm" id="lkm" role="alert"></div><button class="btn dg" id="lkw" onclick="lockWipe()">Șterge datele de pe telefon</button>`)+`<button class="btn alt" onclick="lockShow('lock')">Înapoi</button></div>`}
+/* adresa contului, ascunsă pe jumătate (cine ține telefonul în mână nu o află de aici) */
+const lkMask=a=>{const m=/^([^@]*)@(.*)$/.exec(String(a||""));if(!m)return"";const u=m[1];return(u.length<3?u.slice(0,1):u.slice(0,2))+"•••@"+m[2]};
+const LKRK="latimp.lkreset";let LKRT=0;
+const lkm=t=>{const m=$("lkm");if(m)m.textContent=t||""};
+async function lockSend(){
+ if(!S.acct)return;
+ const sb=typeof SB!="undefined"&&SB;if(!sb){lkm("Ai nevoie de internet ca să primești codul.");return}
+ const w=Math.ceil((LKRT-Date.now())/1000);if(w>0){lkm("Poți cere alt cod peste "+w+" de secunde.");return}
+ const b=$("lk_s");if(b)b.disabled=true;lkm("");
+ try{const{error}=await sb.auth.signInWithOtp({email:S.acct.e,options:{shouldCreateUser:false,emailRedirectTo:(window.LT_SB&&LT_SB.home)||(location.origin+location.pathname)}});
+  if(error){if(b)b.disabled=false;lkm(error.status==429?"Ai cerut prea multe coduri. Încearcă din nou peste un minut.":"Nu am putut trimite codul. Încearcă din nou.");return}
+  LKRT=Date.now()+60000;try{localStorage.setItem(LKRK,JSON.stringify({e:S.acct.e,at:Date.now()}))}catch(x){}
+  const r=$("lkr");if(r)r.innerHTML=`<div class="mu" style="margin-top:8px">Scrie codul din e-mail. Poți apăsa și pe linkul din el.</div><input id="lk_c" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" aria-label="Codul din e-mail" onkeydown="if(event.key=='Enter')lockVerify()"><button class="btn" id="lk_v" onclick="lockVerify()">Șterge PIN-ul</button><button class="btn alt" onclick="lockSend()">Trimite alt cod</button>`;
+  setTimeout(()=>{const c=$("lk_c");if(c)try{c.focus()}catch(x){}},100)}
+ catch(x){if(b)b.disabled=false;lkm("Nu am putut trimite codul. Verifică internetul.")}}
+async function lockVerify(){
+ const sb=typeof SB!="undefined"&&SB,t=(($("lk_c")||{}).value||"").replace(/\D/g,"");
+ if(!sb||!S.acct)return;if(t.length<6){lkm("Codul are cel puțin 6 cifre.");return}
+ const b=$("lk_v");if(b)b.disabled=true;
+ try{const{data,error}=await sb.auth.verifyOtp({email:S.acct.e,token:t,type:"email"});
+  if(error||!data||!data.user||String(data.user.email||"").toLowerCase()!=String(S.acct.e).toLowerCase()){if(b)b.disabled=false;lkm("Codul nu e bun sau a expirat. Cere alt cod.");return}
+  lockCleared()}
+ catch(x){if(b)b.disabled=false;lkm("Nu am putut verifica codul. Verifică internetul.")}}
+function lockCleared(){try{localStorage.removeItem(LKRK)}catch(x){}LKF={n:0,t:0,k:0};lkfSave();lockPut(null);lockHide();render();toast("PIN-ul a fost șters. Îl poți seta din nou din Mai mult.")}
+/* linkul din e-mail (în loc de cod), deschis pe același telefon: dacă ai cerut resetarea în ultima oră, PIN-ul se șterge */
+function lockLinkReset(e){try{const p=JSON.parse(localStorage.getItem(LKRK)||"null");if(p&&String(p.e).toLowerCase()==e&&Date.now()-p.at<3600000&&lockGet())setTimeout(lockCleared,300)}catch(x){}}
 function lockWipe(){
  const b=$("lkw");if(b&&!b.dataset.c){b.dataset.c=1;b.textContent="Apasă din nou: se șterge tot";return}
  lockPut(null);S=fresh();S.at=Date.now();store();IDEAS=[];GL=[];lockHide();theme();uiApply();render();setTimeout(onboard,300)}

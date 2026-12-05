@@ -13,7 +13,9 @@ def must(old, new, count=1):
 # 1. antet: fără indexare, biblioteca Supabase (aceeași versiune ca aplicația), pictograma aplicației
 must('<title>LaTimp Admin</title>',
      '<title>LaTimp Admin</title>\n<meta name="robots" content="noindex,nofollow">\n<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">\n'
-     '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>')
+     "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://jzcwmucmxxedvwbtzrvp.supabase.co; connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co wss://jzcwmucmxxedvwbtzrvp.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'\">\n"
+     '<meta name="referrer" content="no-referrer">\n'
+     '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>')
 
 # 2. ecranul de conectare și stilurile lui
 LOGIN_CSS = """

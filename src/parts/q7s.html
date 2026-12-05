@@ -10,6 +10,7 @@ function sbReady(){
  if(LERR){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}setTimeout(()=>toast("Linkul de conectare a expirat sau a fost folosit. Cere altul din Mai mult, Cont."),900)}
  SB.auth.getSession().then(async({data})=>{const u=data&&data.session&&data.session.user;if(!u)return;SBU=u;
   const e=String(u.email||"").toLowerCase();
+  if(LINK&&typeof lockLinkReset=="function")lockLinkReset(e);
   if(LINK&&!SBJ){try{history.replaceState(null,"",location.pathname+location.search)}catch(x){}if(!S.acct||String(S.acct.e||"").toLowerCase()!=e){AC=Object.assign({},AC||{},{e});await sbJoin();return}}
   if(!S.acct||String(S.acct.e||"").toLowerCase()!=e){S.acct={p:"email",e,n:S.acct&&S.acct.n||"",at:Date.now(),v:true};store()}
   await sbPull();softMore()}).catch(()=>{});
