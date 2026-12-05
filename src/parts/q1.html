@@ -206,6 +206,21 @@ html.nsp #spl{display:none!important}
 @keyframes spp{from{transform:scale(0)}to{transform:scale(1)}}
 @keyframes spq{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#spl .d{stroke-dasharray:none;stroke-dashoffset:0}#spl .pp{transform:none}}
+/* ecranul de pornire: pictogramele din aplicație apar pe laterale, apoi sigla urcă */
+.spi{position:absolute;inset:0;pointer-events:none}
+.spi i{position:absolute;left:50%;top:calc(50% - 3vh);width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:16px;background:rgb(244 242 234/.14);box-shadow:inset 0 0 0 1px rgb(244 242 234/.22);display:grid;place-items:center;transform:translate(var(--x),var(--y)) scale(0);animation:spi .6s var(--bo) both;animation-delay:var(--d)}
+.spi svg{width:26px;height:26px;fill:none;stroke:#f4f2ea;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@keyframes spi{to{transform:translate(var(--x),var(--y)) scale(1)}}
+#spl.q .spi i{animation-duration:.45s;animation-delay:calc(var(--d) - .45s)}
+#spl{transition:opacity .4s ease .18s}
+#spl.off{transform:none}
+#spl .spx,#spl .spm{transition:transform .55s var(--sp),opacity .4s}
+#spl.off .spx{transform:translateY(-34vh) scale(.32)}
+#spl.off .spm{transform:translateY(-30vh) scale(.5);opacity:0}
+#spl.off .spi i{transition:transform .32s cubic-bezier(.4,0,1,1),opacity .25s;opacity:0;transform:translate(calc(var(--x)*1.6),calc(var(--y)*1.6)) scale(.4)}
+@media (prefers-reduced-motion:reduce){.spi i{animation:none;transform:translate(var(--x),var(--y))}#spl.off .spx,#spl.off .spm,#spl.off .spi i{transform:none}}
+html[data-motion=off] .spi i{animation:none;transform:translate(var(--x),var(--y))}
+
 
 /* ---- etapa 1: cont, notificări, afișare, blocare ---- */
 .nr{display:flex;align-items:center;gap:10px}.nr input{max-width:120px}
