@@ -40,10 +40,17 @@ jobs:
       # aceeași cheie de test la fiecare compilare, ca APK-ul nou să se instaleze peste cel vechi (fără ștergere);
       # e cheia de depanare standard (parola „android”), nu cheia pentru Google Play
       - name: Cheia de test
-        run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
+        run: |
+          mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
+          grep -q "latimp-debug-key" android/app/build.gradle || cat >> android/app/build.gradle <<'G'
+          // latimp-debug-key: semnează APK-ul de test mereu cu mobile/debug.keystore
+          android { signingConfigs { debug { storeFile file("../../debug.keystore"); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } } }
+          G
       - name: APK de test
         working-directory: mobile/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          ./gradlew assembleDebug --no-daemon
+          keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA256:" | head -1
       - uses: actions/upload-artifact@v4
         with:
           name: latimp-android-test
