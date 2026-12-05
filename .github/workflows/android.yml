@@ -35,7 +35,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - name: Dependențe
-        run: npm install --no-audit --no-fund
+        run: |
+          npm install --no-audit --no-fund
+          npm ls --depth=0
       - name: Fișierele web
         run: bash prep.sh
       - name: Proiectul Android
