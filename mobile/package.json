@@ -17,7 +17,7 @@
     "@capacitor/local-notifications": "7.0.7",
     "@capacitor/push-notifications": "7.0.7",
     "@supabase/supabase-js": "2.45.4",
-    "@capgo/capacitor-updater": "^7.0.0"
+    "@capgo/capacitor-updater": "7.53.0"
   },
   "devDependencies": {
     "@capacitor/assets": "3.0.5",
