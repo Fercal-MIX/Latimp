@@ -1,3 +1,3 @@
-Meniurile din bara de jos cresc acum direct din bară, mai fluid
-Conținutul meniului apare limpezindu-se, ca o singură mișcare
-Alegerea unui filtru se aplică imediat, fără să aștepte închiderea meniului
+Blocarea cu PIN e mai sigură: PIN-ul uitat se șterge doar cu un cod primit pe e-mail
+După mai multe încercări greșite, pauza crește și rămâne și după repornire
+Memento-urile și notificările sunt protejate mai bine pe server
