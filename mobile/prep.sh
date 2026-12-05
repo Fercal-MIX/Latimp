@@ -13,4 +13,11 @@ cp node_modules/@supabase/supabase-js/dist/umd/supabase.js www/vendor/supabase.j
 sed -i 's#https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js#vendor/supabase.js#; s# https://cdn.jsdelivr.net##g' www/index.html
 grep -q 'src="vendor/supabase.js"' www/index.html
 ! grep -q 'cdn.jsdelivr.net' www/index.html
-echo "www gata: $(du -sh www | cut -f1)"
+# versiunea acestei compilări și amprenta părții native (pluginuri, configurare): aplicația le compară cu ultima versiune publicată
+NK=$(node -e "const p=require('./package.json');console.log(JSON.stringify(p.dependencies))" | cat - capacitor.config.json google-services.json | sha256sum | cut -c1-12)
+VN=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+BUILD="${LT_BUILD:-$VN.0}"
+sed -i "s#<head>#<head><script>window.LT_BUILD=\"$BUILD\";window.LT_NATIVE=\"$NK\"</script>#" www/index.html
+grep -q "LT_NATIVE=\"$NK\"" www/index.html
+echo "$BUILD" > www/.build; echo "$NK" > www/.native
+echo "www gata: $(du -sh www | cut -f1), versiunea $BUILD, nativ $NK"

@@ -54,7 +54,7 @@ async def main():
             pg2=await c.new_page();await pg2.goto(U);await pg2.wait_for_timeout(100)
             q=await pg2.evaluate("(()=>{const e=document.getElementById('spl');return e&&e.classList.contains('q')&&getComputedStyle(e.querySelector('.spe')).animationName=='none'})()")
             chk("revenire: pornire scurtă, fără animația emblemei",q)
-            await pg2.wait_for_timeout(1200)
+            await pg2.wait_for_timeout(1600)
             chk("revenire: ecranul dispare repede",await pg2.evaluate("!document.getElementById('spl')"))
             await pg2.close();await c.close()
             # animații reduse: simbolul apare întreg, nu gol

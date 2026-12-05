@@ -1,0 +1,77 @@
+<style>
+/* ---------- actualizări: fereastra „Versiune nouă” ---------- */
+.upd{text-align:center}
+.upd .ui{width:64px;height:64px;margin:4px auto 10px;border-radius:20px;background:var(--ac);color:#fff;display:grid;place-items:center}
+.upd .ui svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.upd .uv{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--ac) 12%,transparent);color:var(--ac);font-weight:700;font-size:13px}
+.upd ul{text-align:left;margin:12px 0 4px;padding-left:20px}
+.upd .bar{height:6px;border-radius:3px;background:var(--ln);overflow:hidden;margin:14px 0 4px}
+.upd .bar i{display:block;height:100%;width:100%;background:var(--ac);transform-origin:0 50%;transform:scaleX(var(--p,0));transition:transform .25s}
+</style>
+<script>
+/* ---------- actualizări ----------
+   Aplicația (Android): la pornire și la revenire verifică ultima versiune publicată.
+   - Doar s-a schimbat aplicația web: o descarcă singură în fundal, apoi întreabă „Repornește acum” sau „La următoarea pornire”.
+     Dacă versiunea nouă nu pornește bine, pluginul revine singur la cea veche (notifyAppReady).
+   - S-a schimbat partea nativă (pluginuri, permisiuni): cere instalarea noului APK (pe Google Play: actualizarea din magazin).
+   Site-ul și aplicația instalată din browser: când noul service worker preia pagina, fereastra „Versiune nouă” cere o reîncărcare. */
+const UPJ="https://github.com/Fercal-MIX/Latimp/releases/download/ota-latest/latimp-web.json";
+const UPIC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>';
+const bNum=s=>{const m=/(\d+)\s*$/.exec(String(s||""));return m?+m[1]:0};
+const UPS={busy:false,last:0,j:null,id:null};
+function upSheet(o){
+ const notes=(o.notes||[]).filter(Boolean).slice(0,5);
+ openSheet(`<div class="upd"><div class="ui">${UPIC}</div><h2>${esc(o.title)}</h2><div class="mu">${esc(o.sub)}</div>${o.ver?`<span class="uv">${esc(o.ver)}</span>`:""}${notes.length?`<ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:""}${o.bar?`<div class="bar" aria-hidden="true"><i id="upbar"></i></div>`:""}<div id="upact">${o.acts}</div></div>`,"upd");
+ const ic=$("sb").querySelector(".ui");if(typeof anim=="function")anim(ic,[{transform:"scale(.4) rotate(-20deg)",opacity:0},{transform:"none",opacity:1}],{duration:620,easing:typeof SPR!="undefined"?SPR.pop:"ease"})}
+if(NAT){(function(){
+ const P=Capacitor.Plugins||{},UP=P.CapacitorUpdater,H=P.CapacitorHttp;
+ /* versiunea care rulează acum a pornit bine: fără asta, pluginul revine la cea veche */
+ try{UP&&UP.notifyAppReady&&UP.notifyAppReady().catch(()=>{})}catch(e){}
+ async function getJ(){
+  if(H&&H.get){const r=await H.get({url:UPJ+"?t="+Date.now(),responseType:"json",headers:{"Cache-Control":"no-cache"}});let d=r&&r.data;if(typeof d=="string")d=JSON.parse(d);return d}
+  const r=await fetch(UPJ,{cache:"no-store"});return r.json()}
+ async function upCheck(manual){
+  if(UPS.busy)return;UPS.busy=true;UPS.last=Date.now();
+  try{
+   const j=await getJ();if(!j||!j.build){if(manual)toast("Nu am putut verifica actualizările.");return}
+   UPS.j=j;const cur=window.LT_BUILD||"",curN=bNum(cur),newN=bNum(j.build);
+   if(j.native&&window.LT_NATIVE&&j.native!=window.LT_NATIVE){
+    /* partea nativă e alta: doar un APK nou o aduce */
+    if(j.apk&&j.apk.url&&!(sessionStorage.getItem("latimp.apkask")==j.build&&!manual)){sessionStorage.setItem("latimp.apkask",j.build);
+     upSheet({title:"Versiune nouă a aplicației",sub:"Are schimbări care cer instalarea din nou. Datele tale rămân.",ver:j.build,notes:j.notes,
+      acts:`<button class="btn" onclick="upApk()">Descarcă și instalează</button><button class="btn alt" onclick="closeSheet()">Mai târziu</button><div class="note">Android îți cere să confirmi instalarea. Aplicația se actualizează peste cea veche.</div>`})}
+    else if(manual)toast("Ai ultima versiune.");return}
+   if(!(newN>curN)){if(manual)toast("Ai ultima versiune ("+cur+")");return}
+   if(!UP||!j.web||!j.web.url){if(manual)toast("Actualizarea automată nu e disponibilă aici.");return}
+   /* se descarcă singură în fundal; fereastra apare când e gata de instalat */
+   if(manual)upSheet({title:"Se descarcă actualizarea",sub:"Durează câteva secunde.",ver:j.build,notes:j.notes,bar:1,acts:""});
+   let lis=null;try{lis=await UP.addListener("download",e=>{const b=$("upbar");if(b)b.style.setProperty("--p",Math.max(0,Math.min(1,(+e.percent||0)/100)))})}catch(e){}
+   const b=await UP.download({url:j.web.url,version:j.build});try{lis&&lis.remove&&lis.remove()}catch(e){}
+   UPS.id=b&&b.id;if(!UPS.id)throw new Error("download");
+   upSheet({title:"Actualizarea e gata",sub:"Repornirea durează o secundă. Datele tale rămân.",ver:j.build,notes:j.notes,
+    acts:`<button class="btn" onclick="upNow()">Repornește acum</button><button class="btn alt" onclick="upLater()">La următoarea pornire</button>`})}
+  catch(e){if(manual)toast("Nu am putut descărca actualizarea. Încearcă din nou.")}
+  finally{UPS.busy=false}}
+ window.upCheck=upCheck;
+ window.upNow=async function(){if(!UPS.id||!UP)return;const a=$("upact");if(a)a.innerHTML=`<div class="mu">Se instalează…</div>`;try{await UP.set({id:UPS.id})}catch(e){toast("Nu am putut instala. Încearcă din nou.")}};
+ window.upLater=async function(){if(UPS.id&&UP){try{await UP.next({id:UPS.id})}catch(e){}}closeSheet();toast("Se instalează singură la următoarea pornire")};
+ window.upApk=function(){const u=UPS.j&&UPS.j.apk&&UPS.j.apk.url;if(!u)return;closeSheet();try{window.open(u,"_system")}catch(e){location.href=u}};
+ /* la pornire (după ecranul de pornire) și la revenirea în aplicație, cel mult o dată la 30 de minute */
+ setTimeout(()=>upCheck(false),4000);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&Date.now()-UPS.last>30*60e3)upCheck(false)});
+})()}
+/* versiunea și „Caută actualizări” în Mai mult */
+{const moU=more;more=function(){const h=moU.apply(this,arguments);if(VIEW!="main")return h;
+ const k=`<button class="it" onclick="notifGo()">`;if(!h.includes(k))return h;
+ const row=NAT?`<button class="it" onclick="upCheck(true)"><span><b>Actualizări</b><div class="mu">Versiunea ${esc(window.LT_BUILD||VER)}. Atinge ca să cauți una nouă.</div></span><span class="mu">›</span></button>`:"";
+ return h.replace(k,row+k)}}
+/* site și aplicația din browser: noul service worker a preluat pagina → o fereastră care cere reîncărcarea */
+if(!NAT&&"serviceWorker" in navigator){const had=!!navigator.serviceWorker.controller;let shown=false;
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!had||shown)return;shown=true;
+  const show=()=>upSheet({title:"Versiune nouă",sub:"LaTimp s-a actualizat. Reîncarcă pagina ca s-o folosești. Datele tale rămân.",acts:`<button class="btn" onclick="location.reload()">Reîncarcă acum</button><button class="btn alt" onclick="closeSheet()">Mai târziu</button>`});
+  if($("ov").classList.contains("on"))setTimeout(show,4000);else show()});
+ /* caută o versiune nouă și la revenirea în pagină */
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible")navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})})}
+Object.assign(I18N.d,{"Versiune nouă a aplicației":"New app version","Are schimbări care cer instalarea din nou. Datele tale rămân.":"It has changes that need a new install. Your data stays.","Descarcă și instalează":"Download and install","Mai târziu":"Later","Android îți cere să confirmi instalarea. Aplicația se actualizează peste cea veche.":"Android asks you to confirm the install. The app updates over the old one.","Ai ultima versiune.":"You have the latest version.","Actualizarea automată nu e disponibilă aici.":"Automatic updates aren't available here.","Se descarcă actualizarea":"Downloading the update","Durează câteva secunde.":"It takes a few seconds.","Actualizarea e gata":"The update is ready","Repornirea durează o secundă. Datele tale rămân.":"Restarting takes a second. Your data stays.","Repornește acum":"Restart now","La următoarea pornire":"Next time I open the app","Se instalează…":"Installing…","Se instalează singură la următoarea pornire":"It installs itself next time you open the app","Nu am putut verifica actualizările.":"Couldn't check for updates.","Nu am putut descărca actualizarea. Încearcă din nou.":"Couldn't download the update. Try again.","Nu am putut instala. Încearcă din nou.":"Couldn't install. Try again.","Actualizări":"Updates","Versiune nouă":"New version","LaTimp s-a actualizat. Reîncarcă pagina ca s-o folosești. Datele tale rămân.":"LaTimp was updated. Reload the page to use it. Your data stays.","Reîncarcă acum":"Reload now"});
+I18N.r.unshift([/^Versiunea (.+)\. Atinge ca să cauți una nouă\.$/,"Version $1. Tap to look for a new one."],[/^Ai ultima versiune \((.+)\)$/,"You have the latest version ($1)"]);
+</script>

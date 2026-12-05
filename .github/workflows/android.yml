@@ -13,8 +13,9 @@ on:
   push:
     branches: [main]
     paths: ["index.html", "i18n-en.js", "mobile/**", ".github/workflows/android.yml"]
+# contents: write doar ca să publice actualizarea (pachetul web și APK-ul) în versiunea „ota-latest”
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -39,7 +40,9 @@ jobs:
           npm install --no-audit --no-fund
           npm ls --depth=0
       - name: Fișierele web
-        run: bash prep.sh
+        run: |
+          VN=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          LT_BUILD="$VN.$GITHUB_RUN_NUMBER" bash prep.sh
       - name: Proiectul Android
         run: |
           [ -d android ] || npx cap add android
@@ -102,3 +105,20 @@ jobs:
           name: latimp-google-play
           path: mobile/android/app/build/outputs/bundle/release/*.aab
           retention-days: 7
+      # ---------- actualizarea din aplicație: doar la schimbările de pe main ----------
+      # aplicația citește latimp-web.json; dacă partea nativă e aceeași, descarcă latimp-web.zip și se actualizează singură,
+      # altfel cere APK-ul nou. Totul stă în versiunea (release) „ota-latest” a depozitului.
+      - name: Actualizarea pentru aplicație
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          B=$(cat www/.build); NK=$(cat www/.native); R=https://github.com/${{ github.repository }}/releases/download/ota-latest
+          (cd www && zip -qr ../latimp-web.zip .)
+          cp android/app/build/outputs/apk/debug/app-debug.apk latimp.apk
+          node -e "const fs=require('fs');const n=fs.readFileSync('whatsnew.txt','utf8').split('\n').map(s=>s.trim()).filter(Boolean).slice(0,5);
+            fs.writeFileSync('latimp-web.json',JSON.stringify({build:process.argv[1],native:process.argv[2],notes:n,web:{url:process.argv[3]+'/latimp-web.zip'},apk:{url:process.argv[3]+'/latimp.apk',code:+process.env.GITHUB_RUN_NUMBER+100},at:new Date().toISOString()}))" "$B" "$NK" "$R"
+          cat latimp-web.json
+          gh release view ota-latest >/dev/null 2>&1 || gh release create ota-latest --prerelease --title "Actualizarea aplicației" --notes "Folosită de aplicație pentru actualizări. Nu o șterge."
+          gh release upload ota-latest latimp-web.zip latimp.apk --clobber
+          gh release upload ota-latest latimp-web.json --clobber
