@@ -118,8 +118,15 @@ jobs:
           python3 -c "import zipfile,os;z=zipfile.ZipFile('latimp-web.zip','w',zipfile.ZIP_DEFLATED);[z.write(os.path.join(r,f),os.path.relpath(os.path.join(r,f),'www')) for r,d,fs in os.walk('www') for f in sorted(fs) if not f.startswith('.')];z.close()"
           unzip -l latimp-web.zip | tail -3
           cp android/app/build/outputs/apk/debug/app-debug.apk latimp.apk
+          # pachetul web stă și pe ramura „ota” (un singur commit, rescris la fiecare versiune): de acolo se descarcă
+          # fără redirecționare (raw.githubusercontent.com), pe care descărcătorul pluginului o urmează greu
+          O=$(mktemp -d); cp latimp-web.zip $O/; (cd $O && git init -q && git checkout -q -b ota && git add latimp-web.zip \
+            && git -c user.name="LaTimp CI" -c user.email="ci@latimp.invalid" commit -qm "Pachetul web $B" \
+            && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ota)
+          OS=$(cd $O && git rev-parse HEAD); WURL="https://raw.githubusercontent.com/${{ github.repository }}/$OS/latimp-web.zip"
+          curl -sfI "$WURL" | head -1 || true
           node -e "const fs=require('fs');const n=fs.readFileSync('whatsnew.txt','utf8').split('\n').map(s=>s.trim()).filter(Boolean).slice(0,5);
-            fs.writeFileSync('latimp-web.json',JSON.stringify({build:process.argv[1],native:process.argv[2],notes:n,web:{url:process.argv[3]+'/latimp-web.zip'},apk:{url:process.argv[3]+'/latimp.apk',code:+process.env.GITHUB_RUN_NUMBER+100},at:new Date().toISOString()}))" "$B" "$NK" "$R"
+            fs.writeFileSync('latimp-web.json',JSON.stringify({build:process.argv[1],native:process.argv[2],notes:n,web:{url:process.argv[4],url2:process.argv[3]+'/latimp-web.zip',sha256:process.argv[5]},apk:{url:process.argv[3]+'/latimp.apk',code:+process.env.GITHUB_RUN_NUMBER+100},at:new Date().toISOString()}))" "$B" "$NK" "$R" "$WURL" "$(sha256sum latimp-web.zip | cut -c1-64)"
           cat latimp-web.json
           gh release view ota-latest >/dev/null 2>&1 || gh release create ota-latest --prerelease --title "Actualizarea aplicației" --notes "Folosită de aplicație pentru actualizări. Nu o șterge."
           gh release upload ota-latest latimp-web.zip latimp.apk --clobber
