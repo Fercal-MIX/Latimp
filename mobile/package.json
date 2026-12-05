@@ -9,17 +9,17 @@
     "capacitor:sync:after": "[ -d android/app ] && cp google-services.json android/app/google-services.json || true"
   },
   "dependencies": {
-    "@capacitor/android": "^7.0.0",
-    "@capacitor/app": "^7.0.0",
-    "@capacitor/core": "^7.0.0",
-    "@capacitor/haptics": "^7.0.0",
-    "@capacitor/ios": "^7.0.0",
-    "@capacitor/local-notifications": "^7.0.0",
-    "@capacitor/push-notifications": "^7.0.0",
+    "@capacitor/android": "7.6.11",
+    "@capacitor/app": "7.1.2",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/haptics": "7.0.5",
+    "@capacitor/ios": "7.6.11",
+    "@capacitor/local-notifications": "7.0.7",
+    "@capacitor/push-notifications": "7.0.7",
     "@supabase/supabase-js": "2.45.4"
   },
   "devDependencies": {
-    "@capacitor/assets": "^3.0.0",
-    "@capacitor/cli": "^7.0.0"
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "7.6.11"
   }
 }
