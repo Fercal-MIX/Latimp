@@ -50,7 +50,8 @@ if(NAT){(function(){
    UPS.id=b&&b.id;if(!UPS.id)throw new Error("download");
    upSheet({title:"Actualizarea e gata",sub:"Repornirea durează o secundă. Datele tale rămân.",ver:j.build,notes:j.notes,
     acts:`<button class="btn" onclick="upNow()">Repornește acum</button><button class="btn alt" onclick="upLater()">La următoarea pornire</button>`})}
-  catch(e){if(manual)toast("Nu am putut descărca actualizarea. Încearcă din nou.")}
+  catch(e){const why=String(e&&(e.message||e.errorMessage||e.code)||e||"").slice(0,160);try{localStorage.setItem("latimp.upe",why)}catch(x){}
+   if(manual){toast("Nu am putut descărca actualizarea. Încearcă din nou.");const a=$("upact");if(a)a.innerHTML=`<div class="note" style="word-break:break-word">${esc(why)}</div><button class="btn alt" onclick="closeSheet()">Închide</button>`}}
   finally{UPS.busy=false}}
  window.upCheck=upCheck;
  window.upNow=async function(){if(!UPS.id||!UP)return;const a=$("upact");if(a)a.innerHTML=`<div class="mu">Se instalează…</div>`;try{await UP.set({id:UPS.id})}catch(e){toast("Nu am putut instala. Încearcă din nou.")}};
