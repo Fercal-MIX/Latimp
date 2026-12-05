@@ -1,3 +1,4 @@
+window.__ltNav0=1;
 window.__ltNoCk=1;
 (function(){
 const store=new Map(),subs=[];

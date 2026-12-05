@@ -7,9 +7,10 @@ def chk(n, c, e=""): (ok if c else bad).append(n + (" -> " + str(e)[:300] if (e 
 def serve(port):
     p = subprocess.Popen(["python3", "-m", "http.server", str(port), "-d", SC + "web"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1); return p
-async def fake_route(c, fonts=False, ck=False):
+async def fake_route(c, fonts=False, ck=False, nav=False):
     # testele vechi nu știu de anunțul despre stocare (1.26); îl ascund, în afară de t43
     if not ck: await c.add_init_script("window.__ltNoCk=1")
+    if not nav: await c.add_init_script("window.__ltNav0=1")
     async def h(r): await r.fulfill(status=200, content_type="application/javascript", body=FAKE)
     await c.route("**/cdn.jsdelivr.net/**", h)
     if fonts: await c.route("**/fonts.googleapis.com/**", lambda r: r.abort())

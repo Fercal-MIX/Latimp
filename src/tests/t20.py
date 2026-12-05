@@ -3,6 +3,7 @@ from playwright.async_api import async_playwright
 from web import *
 U="http://localhost:8767/"
 async def route(ctx,fail=False):
+    await ctx.add_init_script("window.__ltNav0=1")
     async def h(r):
         if fail: await r.abort()
         else: await r.fulfill(status=200,content_type="application/javascript",body=FAKE)

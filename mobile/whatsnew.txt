@@ -1,4 +1,4 @@
-Versiune de probă: actualizarea a venit direct în aplicație (proba 4)
-Statistici noi: abonamentele și facturile pe categorii, în Mai mult
-Butonul + din Agendă, pentru adăugare rapidă
-Termenele speciale (zile de naștere, concerte) primesc o stea
+Ecran de pornire nou, cu obiectele din aplicație în jurul siglei
+Bara de jos: atinge din nou secțiunea în care ești și se deschide meniul ei
+Mai mult e împărțit în 6 grupuri, mai ușor de găsit
+Termenul șters se dezintegrează (și îl poți aduce înapoi)

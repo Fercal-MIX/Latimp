@@ -13,6 +13,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             ctx=await b.new_context(viewport={"width":390,"height":800},accept_downloads=True)
+            await ctx.add_init_script("window.__ltNav0=1")
             pg=await ctx.new_page();errs=[]
             pg.on("pageerror",lambda e:errs.append(str(e)))
             await pg.goto(U);await pg.wait_for_timeout(3000)

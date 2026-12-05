@@ -1,0 +1,81 @@
+import asyncio,json,datetime
+from playwright.async_api import async_playwright
+from web import *
+# 1.29: bara de jos cu meniuri care urcă, paginile simplificate, Mai mult pe grupuri, fundal neclar, particulele la ștergere, ecranul de pornire
+U="http://localhost:8795/"
+def d(n): return (datetime.date.today()+datetime.timedelta(days=n)).isoformat()
+items=[{"id":"s1","g":"sub","t":"sub","n":"Netflix","p":59,"c":"m","d":d(4)},{"id":"f1","g":"fac","t":"cur","n":"PPC","p":214,"d":d(6),"rep":1},{"id":"a1","g":"auto","t":"rca","n":"B 1 ABC","d":d(30),"rep":12}]
+ST={"onb":True,"ckv":1,"items":items,"nt":{"d":7,"h":"09:00","ask":"x"}}
+FR="window.__f=[];(function f(t){__f.push(t);if(__f.length<60)requestAnimationFrame(f)})(performance.now())"
+async def frames(p):
+    fr=await p.evaluate("__f.slice(1).map((t,i)=>t-__f[i])");return sum(1 for x in fr if x>34)
+async def main():
+    srv=serve(8795)
+    try:
+      async with async_playwright() as pw:
+        b=await pw.chromium.launch()
+        for W in (320,390):
+          c=await b.new_context(viewport={"width":W,"height":800});await fake_route(c,fonts=True,nav=True)
+          await c.add_init_script("if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('fake.cfg','{\"mon\":{\"free\":true}}');localStorage.setItem('buzunar.v2',%s)}"%json.dumps(json.dumps(ST)))
+          p=await c.new_page();errs=[];p.on("pageerror",lambda e:errs.append(str(e)));await p.goto(U);await p.wait_for_timeout(3500)
+          chk(f"{W}px: Agenda page without filter row and view toggle",await p.evaluate("!document.querySelector('#main .chips.f.sc')&&!document.querySelector('#main .seg.vw')&&![...document.querySelectorAll('#main .gt')].some(g=>g.textContent.trim()=='Instrumente')"))
+          await p.evaluate(FR);await p.click("#t-agenda");await p.wait_for_timeout(700)
+          chk(f"{W}px: tapping the active tab opens its menu, at 60 fps",await p.evaluate("!$('nmenu').hidden&&NAVM.open=='agenda'") and await frames(p)==0)
+          box=await p.evaluate("(()=>{const r=$('nmenu').getBoundingClientRect();return [r.left,r.right,r.top]})()")
+          chk(f"{W}px: menu stays inside the screen",box[0]>=0 and box[1]<=W and box[2]>=0,box)
+          chk(f"{W}px: background blurred behind the menu",await p.evaluate("document.querySelector('.ascrim').classList.contains('on')&&getComputedStyle(document.querySelector('.ascrim')).visibility=='visible'"))
+          if W==320:
+            await c.close();continue
+          t=await p.inner_text("#nmenu")
+          chk("Agenda menu: all filters, list/month, stats and tools",all(k in t for k in ["Toate","Abonamente","Facturi","Auto","Casă","Sănătate","Documente","Taxe","Personal","Listă","Lună","Statistici pe categorii","Următoarele 12 luni"]),t.replace("\n"," ")[:400])
+          await p.click("#nmenu .nc:has-text('Facturi')");await p.wait_for_timeout(800)
+          chk("choosing Facturi filters the agenda and closes the menu",await p.evaluate("FIL=='fac'&&$('nmenu').hidden&&!!$('c_f1')&&!$('c_s1')"))
+          await p.click("#t-agenda");await p.wait_for_timeout(600);await p.click("#nmenu .nc:has-text('Lună')");await p.wait_for_timeout(800)
+          chk("Lună switches to the calendar",await p.evaluate("CALV=='month'&&!!document.querySelector('#main .cal')"))
+          await p.evaluate("CALV='list';FIL='all';render()")
+          await p.click("#t-agenda");await p.wait_for_timeout(500);await p.keyboard.press("Escape");await p.wait_for_timeout(400)
+          chk("Escape closes the menu",await p.evaluate("$('nmenu').hidden&&!NAVM.open"))
+          await p.click("#t-agenda");await p.wait_for_timeout(500);await p.mouse.click(12,300);await p.wait_for_timeout(400)
+          chk("tapping the blurred background closes it",await p.evaluate("$('nmenu').hidden"))
+          # Timp liber
+          await p.click("#t-free");await p.wait_for_timeout(700)
+          chk("Timp liber page has no segment row",await p.evaluate("!document.querySelector('#main .seg.full')"))
+          await p.click("#t-free");await p.wait_for_timeout(600);await p.click("#nmenu .nr:has-text('Cadouri')");await p.wait_for_timeout(800)
+          chk("Timp liber menu switches to Cadouri",await p.evaluate("FSEG=='gifts'"))
+          # Mai mult
+          await p.click("#t-more");await p.wait_for_timeout(700)
+          chk("Mai mult shows group cards instead of the long list",await p.evaluate("document.querySelectorAll('.mgr button').length")>=5)
+          await p.click(".mgr button:has-text('Afișare și limbă')");await p.wait_for_timeout(700)
+          t=await p.inner_text("#main")
+          chk("Afișare și limbă holds theme, language and text size",all(k in t for k in ["Temă","Limba","Mărimea textului"]) and "Blocare cu PIN" not in t,t[:200])
+          await p.click("#t-more");await p.wait_for_timeout(600);await p.click("#nmenu .nr:has-text('Ajutor')");await p.wait_for_timeout(700)
+          t=await p.inner_text("#main");chk("help group from the bar menu: legal pages and data deletion",all(k in t for k in ["Termeni și condiții","Politica de confidențialitate","Ștergerea datelor"]))
+          await p.click(".back");await p.wait_for_timeout(600)
+          chk("back returns to the cards",await p.evaluate("VIEW=='main'&&!!document.querySelector('.mgr')"))
+          # meniul + cu fundal neclar
+          await p.click("#t-agenda");await p.wait_for_timeout(600);await p.click("#afab");await p.wait_for_timeout(500)
+          chk("+ menu also blurs the background",await p.evaluate("document.querySelector('.ascrim').classList.contains('on')"))
+          await p.mouse.click(12,300);await p.wait_for_timeout(500)
+          chk("closing + removes the blur",await p.evaluate("!document.querySelector('.ascrim').classList.contains('on')"))
+          # particule la ștergere
+          await p.evaluate("editItem('s1');cur.del=1");await p.wait_for_timeout(400);await p.evaluate("delItem()");await p.wait_for_timeout(420)
+          chk("deleting: the card turns into particles",await p.evaluate("[...document.body.children].some(e=>e.style&&e.style.zIndex=='64'&&e.children.length>=24)"))
+          await p.wait_for_timeout(1500)
+          chk("then it's gone, with Undo",not await p.evaluate("S.items.some(x=>x.id=='s1')") and await p.evaluate("!!$('utoast')"))
+          chk("no page errors",not errs,errs);await c.close()
+        # ecranul de pornire: colajul, plecarea spre inel, durata
+        c=await b.new_context(viewport={"width":390,"height":844});await fake_route(c,fonts=True,nav=True)
+        await c.add_init_script("if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('fake.cfg','{\"mon\":{\"free\":true}}');localStorage.setItem('buzunar.v2',%s)}"%json.dumps(json.dumps(ST)))
+        p=await c.new_page();errs=[];p.on("pageerror",lambda e:errs.append(str(e)));await p.goto(U,wait_until="commit")
+        await p.wait_for_timeout(700)
+        st=await p.evaluate("(()=>{const e=document.getElementById('spl');const it=[...e.querySelectorAll('.wni')];return {n:it.length,vis:it.filter(x=>+getComputedStyle(x).opacity>.9).length,anims:it.filter(x=>x.getAnimations().length).length}})()")
+        chk("splash: 18 objects, each with its own animation",st["n"]==18 and st["anims"]==18,st)
+        chk("splash: the objects are out around the logo",st["vis"]>=14,st)
+        await p.wait_for_timeout(1500);chk("first launch: still showing after 2.2 s (longer, as asked)",await p.evaluate("!!document.getElementById('spl')"))
+        await p.wait_for_timeout(1300);chk("then it leaves into the app",await p.evaluate("!document.getElementById('spl')&&document.documentElement.dataset.rdy=='1'"))
+        chk("no page errors (splash)",not errs,errs)
+        await c.close();await b.close()
+    finally:
+        srv.terminate()
+    done()
+asyncio.run(main())

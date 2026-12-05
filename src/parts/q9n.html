@@ -87,6 +87,7 @@ if(NAT){(function(){
  /* butonul Înapoi (Android) */
  if(AP&&AP.addListener)AP.addListener("backButton",()=>{
   if(window.addMenuOpen&&addMenuOpen()){addMenuHide();return}
+  if(window.navMenuOpen&&navMenuOpen()){navMenuHide();return}
   if($("ov").classList.contains("on")){closeSheet();return}
   if(TAB=="more"&&typeof VIEW!="undefined"&&VIEW=="abst"&&typeof ABOPEN!="undefined"&&ABOPEN){abBack();return}
   if(TAB=="more"&&typeof VIEW!="undefined"&&VIEW!="main"){VIEW="main";swap(-1);return}

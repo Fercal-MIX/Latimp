@@ -78,7 +78,7 @@ const aic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${AIC[n]}</
  const m=document.createElement("div");m.className="amenu";m.id="amenu";m.hidden=true;m.setAttribute("role","menu");
  m.innerHTML=ADDM.map(a=>`<button role="menuitem" data-k="${a[0]}">${aic(a[2])}<span>${a[1]}</span></button>`).join("");
  document.body.append(sc,m,fab);
- const open=()=>!m.hidden;
+ const open=()=>fab.getAttribute("aria-expanded")=="true";
  function show(){m.hidden=false;sc.hidden=false;fab.setAttribute("aria-expanded","true");
   anim(m,[{transform:"scale(.3)",opacity:0},{transform:"none",opacity:1}],{duration:520,easing:SPR.pop});
   [...m.children].forEach((b,i)=>anim(b,[{transform:"translateY(14px)",opacity:0},{transform:"none",opacity:1}],{duration:420,delay:40+i*35,fill:"backwards"}));

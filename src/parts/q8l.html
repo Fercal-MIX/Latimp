@@ -1,0 +1,141 @@
+<style>
+/* ---------- 1.29: bara de jos cu meniuri care urcă (ca meniul de stare), paginile mai simple ---------- */
+/* fundalul neclar: vizibil doar cu .on (fără atributul hidden, ca să nu se încurce temporizările) */
+.ascrim,.ascrim[hidden]{display:block!important;background:rgb(var(--sd)/.18);-webkit-backdrop-filter:blur(10px) saturate(1.1);backdrop-filter:blur(10px) saturate(1.1);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility 0s .25s}
+.ascrim.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s}
+.nmenu{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:12;width:min(330px,calc(100vw - 32px));max-height:min(68vh,560px);overflow:auto;overscroll-behavior:contain;background:color-mix(in srgb,var(--card) 94%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-radius:26px;padding:8px;box-shadow:0 0 0 1px var(--ln),0 24px 46px -14px rgb(var(--sd)/.4)}
+.nmenu[hidden]{display:none}
+.nmenu .nh{display:flex;align-items:baseline;justify-content:space-between;padding:8px 10px 6px;font-weight:800;font-size:17px}
+.nmenu .nh span{font-size:13px;font-weight:600;color:var(--mu)}
+.nmenu .nl{font-size:12px;font-weight:700;color:var(--mu);padding:10px 10px 4px}
+.nmenu .nr{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border-radius:16px;font-weight:700;font-size:15px;color:var(--tx);text-align:left}
+.nmenu .nr .ic{width:19px;height:19px;color:var(--ac)}
+.nmenu .nr small{display:block;font-weight:500;font-size:12px;color:var(--mu)}
+.nmenu .nr:active,.nmenu .nr:focus-visible,.nmenu .nc:focus-visible{background:color-mix(in srgb,var(--ac) 12%,transparent)}
+.nmenu .nr.on{background:color-mix(in srgb,var(--ac) 14%,transparent)}
+.nmenu .nr .ck{margin-left:auto;color:var(--ac);font-weight:800}
+.nmenu .ncs{display:flex;flex-wrap:wrap;gap:6px;padding:2px 6px 6px}
+.nmenu .nc{border-radius:99px;padding:8px 12px;font-weight:700;font-size:14px;background:var(--bg);color:var(--tx)}
+.nmenu .nc.on{background:var(--ac);color:#fff}
+.nmenu .nc i{font-style:normal;opacity:.7;margin-left:4px;font-variant-numeric:tabular-nums}
+.nmenu hr{border:0;border-top:1px solid var(--ln);margin:6px 8px}
+.pn button .nch{position:absolute;top:2px;left:50%;width:14px;height:6px;margin-left:-7px;opacity:0;transform:translateY(3px);transition:opacity .25s,transform .35s var(--sp)}
+.pn button .nch svg{width:14px;height:6px;stroke:currentColor;stroke-width:2;fill:none;display:block}
+.pn button.on .nch{opacity:.9;transform:none}
+.pn button[aria-expanded=true] .nch{transform:rotate(180deg)}
+/* Mai mult: șase cartonașe, fiecare cu pagina lui */
+.mgr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px}
+.mgr button{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;background:var(--card);border-radius:22px;padding:14px;box-shadow:0 0 0 1px var(--ln);color:var(--tx);min-height:118px}
+.mgr button .ic{width:24px;height:24px;color:var(--ac)}
+.mgr b{font-size:15px;line-height:1.2}
+.mgr small{color:var(--mu);font-size:13px;line-height:1.3}
+</style>
+<script>
+/* ---------- 1.29: meniurile barei de jos ----------
+   Atingi butonul secțiunii în care ești și meniul ei urcă din bară (cu arc, elementele pe rând).
+   Filtrele Agendei, vederile, ideile și grupurile din Mai mult stau acum aici; paginile rămân mai simple. */
+const NAVM={agenda:null,free:null,open:"",btn:null};
+const NIC={grid:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01"/>',chart:'<circle cx="8" cy="14" r="4"/><circle cx="16" cy="9" r="5"/>',cal:'<rect x="3.5" y="5" width="17" height="15" rx="3.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/>',tool:'<path d="M14 6l4 4M4 20l7-7M13 5l6 6-3 3-6-6z"/>',home:'<path d="M4 11l8-7 8 7v9H4z"/>'};
+const nic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${NIC[n]||AIC[n]||""}</svg>`;
+/* grupurile din Mai mult: fiecare secțiune veche (și unele rânduri) merg într-unul din cele 6 */
+const MGR=[["cont","Cont și copii de siguranță","Conectare, copie, export",["user"]],["notif","Notificări","",["bell"]],["afis","Afișare și limbă","Temă, text, limbă, preferințe",["eye"]],["inv","Invită un prieten","Recomandări și cod de invitație",["gift"]],["sec","Securitate","Blocare cu PIN",["lock"]],["help","Ajutor și documente legale","Primii pași, probleme, termeni",["help"]]];
+const MSEC={"Cont și copie de siguranță":"cont","Setări":"afis","Afișare":"afis","Securitate":"sec","Informații":"help","Ajutor":"help","Date":"help"};
+function mgOf(sec,txt){if(/Invită un prieten|cod de invitație/i.test(txt))return"inv";if(/^Notificări/.test(txt))return"notif";if(/^Abonamente și facturi/.test(txt))return"";return MSEC[sec]||"afis"}
+/* desparte pagina Mai mult (HTML) în grupuri */
+function mgSplit(h){const d=document.createElement("div");d.innerHTML=h;const out={};let sec="";
+ [...d.children].forEach(el=>{if(el.classList.contains("gt")){sec=el.textContent.trim();return}
+  if(!sec)return;
+  if(el.classList.contains("grp")){[...el.children].forEach(r=>{const t=(r.querySelector("b")||r).textContent.trim(),g=mgOf(sec,t);if(!g)return;(out[g]=out[g]||{});(out[g][sec]=out[g][sec]||[]).push(r.outerHTML)})}
+  else{const g=MSEC[sec]||"afis";(out[g]=out[g]||{});(out[g]["__"+sec]=out[g]["__"+sec]||[]).push(el.outerHTML)}});
+ return{d,out}}
+{const moL=more;more=function(){
+ if(typeof VIEW=="string"&&VIEW.indexOf("mg:")==0){const g=VIEW.slice(3),v0=VIEW;VIEW="main";let h;try{h=moL.apply(this,arguments)}finally{VIEW=v0}
+  const {out}=mgSplit(h),G=MGR.find(x=>x[0]==g)||MGR[0],o=out[g]||{};
+  let r=backBtn()+head(esc(G[1]),esc(G[2]||""));
+  Object.keys(o).forEach(k=>{const isGrp=k.indexOf("__")!=0;if(isGrp){if(Object.keys(o).filter(x=>x.indexOf("__")!=0).length>1)r+=`<div class="gt">${esc(k)}</div>`;r+=`<div class="grp">${o[k].join("")}</div>`}else r+=o[k].join("")});
+  return r}
+ const h=moL.apply(this,arguments);if(VIEW!="main"||NAV0())return h;
+ const {d,out}=mgSplit(h);
+ /* păstrez antetul, cardurile de sus (de exemplu instalarea) și rândul cu versiunea; restul devine grila */
+ const keep=[],tail=[];let seen=false;[...d.children].forEach(el=>{if(el.classList.contains("gt")){seen=true;return}if(!seen)keep.push(el.outerHTML);else if(el.classList.contains("mu"))tail.push(el.outerHTML)});
+ const desc={notif:typeof remSum=="function"?remSum():"",sec:S.pin?"PIN pornit":"Blocare cu PIN"};
+ const cards=MGR.filter(g=>g[0]=="notif"||out[g[0]]).map(g=>`<button onclick="${g[0]=="notif"?"notifGo()":`mgGo('${g[0]}')`}">${nic(g[3][0])}<b>${esc(g[1])}</b><small>${esc(desc[g[0]]||g[2])}</small></button>`).join("");
+ return keep.join("")+`<div class="mgr">${cards}</div>`+tail.join("")}}
+function mgGo(g){VIEW="mg:"+g;TAB="more";render();enter(1);scrollTo(0,0)}
+
+/* după fiecare desen: filtrele, vederile și instrumentele Agendei, plus filele din Timp liber, pleacă în meniuri */
+/* testele vechi (de dinainte de 1.29) cer pagina veche: __ltNav0, ca __ltNoCk la anunțul despre stocare */
+const NAV0=()=>!!window.__ltNav0;
+function navHarvest(){if(NAV0())return;const m=$("main");
+ if(TAB=="agenda"){const A={f:[],v:[],t:[]};
+  const ch=m.querySelector(".chips.f.sc");if(ch){[...ch.children].forEach(b=>{const t=b.textContent.trim(),mm=/^(.*?)\s*(\d+)?$/.exec(t);A.f.push({t:mm[1],n:mm[2]||"",on:b.classList.contains("on"),oc:b.getAttribute("onclick")})});ch.remove()}
+  const vw=m.querySelector(".tb .seg.vw");if(vw){[...vw.children].forEach(b=>A.v.push({t:b.textContent.trim(),on:b.classList.contains("on"),oc:b.getAttribute("onclick")}));vw.remove()}
+  const gts=[...m.querySelectorAll(":scope > .gt")].filter(g=>g.textContent.trim()=="Instrumente");
+  gts.forEach(g=>{const gr=g.nextElementSibling;if(gr&&gr.classList.contains("grp")){[...gr.children].forEach(r=>{const bb=r.querySelector("b"),ac=r.hasAttribute("onclick")?r:r.querySelector("[onclick]");if(bb&&ac)A.t.push({t:bb.textContent.trim(),s:"",oc:ac.getAttribute("onclick")})});gr.remove()}g.remove()});
+  if(A.f.length||A.v.length)NAVM.agenda=A}
+ if(TAB=="free"){const sg=m.querySelector(".seg.full");if(sg){NAVM.free=[...sg.children].map(b=>({t:b.textContent.trim(),on:b.classList.contains("on"),oc:b.getAttribute("onclick")}));sg.remove()}}}
+{const rdL=render;render=function(){const r=rdL.apply(this,arguments);try{navHarvest();navCaret()}catch(e){}return r}}
+function navCaret(){ORDER.forEach(k=>{const b=$("t-"+k);if(b&&!b.querySelector(".nch"))b.insertAdjacentHTML("beforeend",'<i class="nch" aria-hidden="true"><svg viewBox="0 0 14 6"><path d="M2 5l5-3 5 3"/></svg></i>');if(b){b.setAttribute("aria-haspopup","menu");b.setAttribute("aria-expanded",NAVM.open==k?"true":"false")}})}
+
+function navMenuHtml(k){
+ const row=(ic,t,s,oc,on)=>`<button class="nr${on?" on":""}" role="menuitem" data-oc="${esc(oc)}">${nic(ic)}<span>${esc(t)}${s?`<small>${esc(s)}</small>`:""}</span>${on?'<span class="ck" aria-hidden="true">✓</span>':""}</button>`;
+ if(k=="agenda"){const A=NAVM.agenda||{f:[],v:[],t:[]},fon=(A.f.find(x=>x.on)||{}).t||"Toate";
+  let h=`<div class="nh">Agendă<span>${esc(fon)}</span></div>`;
+  if(A.f.length)h+=`<div class="nl">Ce vezi</div><div class="ncs">${A.f.map(f=>`<button class="nc${f.on?" on":""}" role="menuitemradio" aria-checked="${f.on}" data-oc="${esc(f.oc)}">${esc(f.t)}${f.n?`<i>${esc(f.n)}</i>`:""}</button>`).join("")}</div>`;
+  if(A.v.length)h+=`<hr><div class="nl">Cum arată</div><div class="ncs">${A.v.map(v=>`<button class="nc${v.on?" on":""}" role="menuitemradio" aria-checked="${v.on}" data-oc="${esc(v.oc)}">${esc(v.t)}</button>`).join("")}</div>`;
+  h+=`<hr>`+row("chart","Statistici pe categorii","Abonamente și facturi","abGo()",false);
+  A.t.forEach(t=>{h+=row(/calendar/i.test(t.t)?"cal":/12 luni/.test(t.t)?"grid":/Familie/.test(t.t)?"user":"tool",t.t,"",t.oc,false)});
+  return h}
+ if(k=="free"){const F=NAVM.free||[],on=(F.find(x=>x.on)||{}).t||"";
+  return `<div class="nh">Timp liber<span>${esc(on)}</span></div>`+F.map(f=>row(/Cadouri/.test(f.t)?"gift":/Salvate/.test(f.t)?"star":/Lângă/.test(f.t)?"compass":"grid",f.t,"",f.oc,f.on)).join("")}
+ const on=typeof VIEW=="string"&&VIEW.indexOf("mg:")==0?VIEW.slice(3):VIEW=="notif"?"notif":"";
+ return `<div class="nh">Mai mult</div>`+row("home","Toate setările","","VIEW='main';render();enter(-1);scrollTo(0,0)",VIEW=="main")+MGR.map(g=>row(g[3][0],g[1],g[0]=="notif"&&typeof remSum=="function"?remSum():g[2],g[0]=="notif"?"notifGo()":`mgGo('${g[0]}')`,on==g[0])).join("")}
+(function(){
+ const sc=document.querySelector(".ascrim")||(()=>{const s=document.createElement("div");s.className="ascrim";s.hidden=true;document.body.appendChild(s);return s})();
+ const m=document.createElement("div");m.className="nmenu";m.id="nmenu";m.hidden=true;m.setAttribute("role","menu");document.body.appendChild(m);
+ const scOn=v=>sc.classList.toggle("on",!!v);
+ window.scrimOn=scOn;
+ function show(k){const b=$("t-"+k);if(!b)return;NAVM.open=k;m.innerHTML=navMenuHtml(k);m.hidden=false;
+  const r=b.getBoundingClientRect(),w=m.offsetWidth,x=Math.max(16,Math.min(innerWidth-16-w,r.left+r.width/2-w/2));m.style.left=x+"px";m.style.transformOrigin=`${r.left+r.width/2-x}px calc(100% + 40px)`;
+  scOn(true);navCaret();
+  anim(m,[{transform:"scale(.35)",opacity:0},{transform:"none",opacity:1}],{duration:520,easing:SPR.pop});
+  [...m.querySelectorAll(".nh,.nl,.nr,.nc,hr")].forEach((e,i)=>anim(e,[{transform:"translateY(12px)",opacity:0},{transform:"none",opacity:1}],{duration:420,delay:30+Math.min(i,10)*28,fill:"backwards"}));
+  setTimeout(()=>{const f=m.querySelector(".nc.on,.nr.on,.nr,.nc");if(f)f.focus({preventScroll:true})},60)}
+ function hide(then){if(!NAVM.open){if(then)then();return}NAVM.open="";navCaret();scOn(false);
+  const a=anim(m,[{transform:"none",opacity:1},{transform:"scale(.35)",opacity:0}],{duration:220,easing:"cubic-bezier(.4,0,1,1)"});
+  const fin=()=>{m.hidden=true;if(then)then()};if(a)a.onfinish=fin;else fin()}
+ window.navMenuOpen=()=>!!NAVM.open;window.navMenuHide=()=>hide();window.navMenuShow=show;
+ /* atingerea butonului secțiunii în care ești deschide meniul; celelalte butoane schimbă secțiunea, ca înainte */
+ document.querySelector(".pn").addEventListener("click",e=>{const b=e.target.closest("button[id^='t-']");if(!b)return;const k=b.id.slice(2);
+  if(NAVM.open){e.stopImmediatePropagation();e.preventDefault();const was=NAVM.open;hide(()=>{if(was!=k)tab(k)});return}
+  if(k==TAB&&!NAV0()){e.stopImmediatePropagation();e.preventDefault();show(k)}},true);
+ sc.addEventListener("click",()=>{if(NAVM.open)hide();else setTimeout(()=>{if(!(window.addMenuOpen&&addMenuOpen()))scOn(false)},0)});
+ /* Escape închide meniul și când focusul nu e încă în el */
+ document.addEventListener("keydown",e=>{if(e.key=="Escape"&&NAVM.open&&!m.contains(document.activeElement)){const k=NAVM.open;hide();const b=$("t-"+k);if(b)b.focus()}});
+ m.addEventListener("click",e=>{const b=e.target.closest("[data-oc]");if(!b)return;const oc=b.dataset.oc;
+  /* aceeași execuție ca la butoanele vechi din pagină (atributul onclick) */
+  hide(()=>{const t=document.createElement("button");t.setAttribute("onclick",oc);t.hidden=true;document.body.appendChild(t);try{t.click()}finally{t.remove()}})});
+ m.addEventListener("keydown",e=>{const it=[...m.querySelectorAll(".nr,.nc")],i=it.indexOf(document.activeElement);
+  if(e.key=="Escape"){const k=NAVM.open;hide();const b=$("t-"+k);if(b)b.focus()}
+  else if(e.key=="ArrowDown"||e.key=="ArrowRight"){e.preventDefault();it[(i+1)%it.length].focus()}
+  else if(e.key=="ArrowUp"||e.key=="ArrowLeft"){e.preventDefault();it[(i-1+it.length)%it.length].focus()}});
+ /* o dată: indiciu că meniurile există */
+ setTimeout(()=>{try{if(!NAV0()&&!localStorage.getItem("latimp.nmh")&&S.onb&&!$("toast").classList.contains("on")){localStorage.setItem("latimp.nmh","1");toast("Atinge din nou Agendă pentru filtre și vederi")}}catch(e){}},6500)})();
+/* scrimul neclar și pentru meniul Adaugă */
+{const f=$("afab");if(f){f.addEventListener("click",()=>setTimeout(()=>{if(window.addMenuOpen&&addMenuOpen())scrimOn(true);else if(!NAVM.open)scrimOn(false)},0))}
+ const am=$("amenu");if(am)am.addEventListener("click",()=>setTimeout(()=>{if(!(window.addMenuOpen&&addMenuOpen())&&!NAVM.open)scrimOn(false)},240));
+ document.addEventListener("keydown",e=>{if(e.key=="Escape")setTimeout(()=>{if(!(window.addMenuOpen&&addMenuOpen())&&!NAVM.open)scrimOn(false)},240)})}
+
+/* ---------- ștergerea unui termen: cardul se dezintegrează în particule (ca la Sucodee), apoi „Anulează” ca înainte ---------- */
+function dust(el){if(!el||!mOK())return;const r=el.getBoundingClientRect();if(!r.width||r.bottom<0||r.top>innerHeight)return;
+ const C=Math.max(8,Math.round(r.width/30)),R=Math.max(4,Math.round(r.height/30)),tw=r.width/C,th=r.height/R,box=document.createElement("div");
+ box.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:64;pointer-events:none`;
+ for(let i=0;i<R;i++)for(let j=0;j<C;j++){const c=el.cloneNode(true);c.removeAttribute("id");c.querySelectorAll("[id]").forEach(n=>n.removeAttribute("id"));
+  c.style.cssText=`position:absolute;left:0;top:0;width:${r.width}px;height:${r.height}px;margin:0;clip-path:inset(${i*th}px ${r.width-(j+1)*tw}px ${r.height-(i+1)*th}px ${j*tw}px);will-change:transform,opacity`;
+  box.appendChild(c);const dx=30+Math.random()*70,dy=-(10+Math.random()*50),rt=(Math.random()-.5)*50;
+  c.animate([{transform:"none",opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${rt}deg) scale(.5)`,opacity:0}],{duration:650+Math.random()*350,delay:(j/C)*380+Math.random()*90+i*12,easing:"cubic-bezier(.3,.6,.4,1)",fill:"both"})}
+ document.body.appendChild(box);el.style.visibility="hidden";setTimeout(()=>box.remove(),1500)}
+if(typeof delItem=="function"){const dI=delItem;delItem=function(){const id=typeof cur!="undefined"&&cur&&cur.del?cur.id:null;
+ if(id&&mOK())setTimeout(()=>dust($("c_"+id)),225);return dI.apply(this,arguments)}}
+Object.assign(I18N.d,{"Cont și copii de siguranță":"Account and backups","Conectare, copie, export":"Sign-in, backup, export","Afișare și limbă":"Display and language","Temă, text, limbă, preferințe":"Theme, text, language, preferences","Recomandări și cod de invitație":"Referrals and invite code","Ajutor și documente legale":"Help and legal","Primii pași, probleme, termeni":"Getting started, problems, terms","Blocare cu PIN":"PIN lock","PIN pornit":"PIN on","Toate setările":"All settings","Ce vezi":"Show","Cum arată":"View","Statistici pe categorii":"Stats by category","Atinge din nou Agendă pentru filtre și vederi":"Tap Agenda again for filters and views","Securitate":"Security"});
+</script>

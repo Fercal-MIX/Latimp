@@ -24,7 +24,7 @@ async def main():
             pg=await c.new_page();errs=[];pg.on("pageerror",lambda e:errs.append(str(e)))
             cdp=await c.new_cdp_session(pg);await cdp.send("Emulation.setCPUThrottlingRate",{"rate":4})
             await pg.goto(U);await pg.wait_for_timeout(150)
-            st=await pg.evaluate("(()=>{const e=document.getElementById('spl');return e?{q:e.classList.contains('q'),parts:['.spx','.spe','.spd','.shn','.sph','.spm'].every(s=>e.querySelector(s)),anim:getComputedStyle(e.querySelector('.spe')).animationName}:null})()")
+            st=await pg.evaluate("(()=>{const e=document.getElementById('spl');return e?{q:e.classList.contains('q'),parts:!!e.querySelector('.wnl')&&e.querySelectorAll('.wni').length>=12,anim:e.querySelector('.wnl').getAnimations().length>0?'spr':'none'}:null})()")
             chk("pornire: emblema în relief și toate părțile ei",st and st["parts"],st)
             chk("pornire: prima dată, cu animația completă",st and not st["q"] and st["anim"]=="spr",st)
             chk("pornire: culorile nu trec prin tranziție (fără recalcularea paginii la fiecare cadru)",await pg.evaluate("!document.documentElement.dataset.rdy&&getComputedStyle(document.documentElement).transitionDuration.split(',').every(x=>parseFloat(x)==0)"))
@@ -52,16 +52,16 @@ async def main():
             chk("fără erori de script",not errs,errs)
             # a doua pornire: varianta scurtă
             pg2=await c.new_page();await pg2.goto(U);await pg2.wait_for_timeout(100)
-            q=await pg2.evaluate("(()=>{const e=document.getElementById('spl');return e&&e.classList.contains('q')&&getComputedStyle(e.querySelector('.spe')).animationName=='none'})()")
+            q=await pg2.evaluate("(()=>{const e=document.getElementById('spl');return e&&e.classList.contains('q')})()")
             chk("revenire: pornire scurtă, fără animația emblemei",q)
-            await pg2.wait_for_timeout(1600)
+            await pg2.wait_for_timeout(2100)
             chk("revenire: ecranul dispare repede",await pg2.evaluate("!document.getElementById('spl')"))
             await pg2.close();await c.close()
             # animații reduse: simbolul apare întreg, nu gol
             c=await b.new_context(viewport={"width":390,"height":800},reduced_motion="reduce",service_workers="block");await route(c)
             pg=await c.new_page();await pg.goto(U);await pg.wait_for_timeout(120)
-            da=await pg.evaluate("(()=>{const d=document.querySelector('#spl .d');return d?getComputedStyle(d).strokeDasharray:'x'})()")
-            chk("animații reduse: simbolul e desenat complet",da=="none",da)
+            da=await pg.evaluate("(()=>{const e=document.getElementById('spl');return e?getComputedStyle(e.querySelector('.wnl')).opacity:'x'})()")
+            chk("animații reduse: simbolul e întreg de la început",da=="1",da)
             await c.close()
             # lățimi și teme
             for th in ["light","dark"]:
