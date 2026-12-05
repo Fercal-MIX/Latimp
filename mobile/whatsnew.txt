@@ -1,5 +1,4 @@
+Versiune de probă: actualizarea a venit direct în aplicație
 Statistici noi: abonamentele și facturile pe categorii, în Mai mult
 Butonul + din Agendă, pentru adăugare rapidă
 Termenele speciale (zile de naștere, concerte) primesc o stea
-Animații noi și ecran de pornire nou
-Actualizările vin acum direct în aplicație
