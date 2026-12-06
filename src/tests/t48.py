@@ -81,6 +81,12 @@ async def main():
         await p.wait_for_timeout(1500);chk("first launch: still showing after 2.2 s (longer, as asked)",await p.evaluate("!!document.getElementById('spl')"))
         await p.wait_for_timeout(1300);chk("then it leaves into the app",await p.evaluate("!document.getElementById('spl')&&document.documentElement.dataset.rdy=='1'"))
         chk("no page errors (splash)",not errs,errs)
+        await c.close()
+        # telefoane cu WebView mai vechi (fără getAnimations): ecranul de pornire pleacă fără erori
+        c=await b.new_context(viewport={"width":390,"height":844});await fake_route(c,fonts=True,nav=True)
+        await c.add_init_script("delete Element.prototype.getAnimations;delete Document.prototype.getAnimations")
+        p=await c.new_page();errs=[];p.on("pageerror",lambda e:errs.append(str(e)));await p.goto(U);await p.wait_for_timeout(6000)
+        chk("old WebView without getAnimations: splash leaves, no errors",await p.evaluate("!document.getElementById('spl')&&typeof Element.prototype.getAnimations=='undefined'") and not errs,errs)
         await c.close();await b.close()
     finally:
         srv.terminate()

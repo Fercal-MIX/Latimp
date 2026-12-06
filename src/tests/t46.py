@@ -67,6 +67,9 @@ async def main():
           chk("tapping outside closes it",await p.evaluate("document.querySelector('.isl .ix').hidden"))
           await p.evaluate("scrollTo(0,0)");await p.wait_for_timeout(500)
           chk("island hides back at the top",await p.evaluate("!ISL.on"))
+          await p.wait_for_timeout(700)
+          # nimic din insulă nu rămâne pe ecran (nici sub bara de stare, pe Android 15+)
+          chk("hidden island is invisible and fully above the screen",await p.evaluate("(()=>{const e=document.querySelector('.isl');return getComputedStyle(e).visibility=='hidden'&&e.getBoundingClientRect().bottom<=0})()"))
           # Ce urmează
           await p.evaluate("CALV='month';render()");await p.wait_for_timeout(500)
           chk("month view shows the Coming up carousel",await p.evaluate("document.querySelectorAll('.nxc button').length>=4"))

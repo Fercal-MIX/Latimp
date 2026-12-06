@@ -12,10 +12,10 @@ function splashOff(){return new Promise(res=>{
    iar sigla zboară în inelul cu următorul termen (sau sus, în mijloc) */
 function splExit(e){return new Promise(done=>{
  const E=window.__splE||{SOFT:"cubic-bezier(.22,1,.36,1)"},lg=e.querySelector(".wnl"),bg=e.querySelector(".wnb"),it=[...e.querySelectorAll(".wni")];
- it.forEach((el,i)=>{const cs=getComputedStyle(el).transform;if(el._drift)try{el._drift.cancel()}catch(x){}el.getAnimations().forEach(a=>a.cancel());
+ it.forEach((el,i)=>{const cs=getComputedStyle(el).transform;if(el._drift)try{el._drift.cancel()}catch(x){}anims(el).forEach(a=>a.cancel());
   const x=+el.dataset.x,y=+el.dataset.y,dist=Math.hypot(x,y);
   el.animate([{transform:cs=="none"?"none":cs,opacity:1},{transform:"translate(0,0) scale(.1) rotate(0deg)",opacity:0}],{duration:150+dist*45,delay:20+dist*25,easing:"cubic-bezier(.42,0,1,1)",fill:"both"})});
- lg.getAnimations().forEach(a=>{try{a.commitStyles()}catch(x){}a.cancel()});
+ anims(lg).forEach(a=>{try{a.commitStyles()}catch(x){}a.cancel()});
  const ring=document.querySelector("#main .rf"),rr=ring&&ring.closest("svg")?ring.closest("svg").getBoundingClientRect():null;
  const okR=rr&&rr.width>20&&rr.top>=0&&rr.bottom<=innerHeight,cx=innerWidth/2,cy=innerHeight/2;
  const tx=okR?rr.left+rr.width/2-cx:0,ty=okR?rr.top+rr.height/2-cy:-(cy-56-(parseFloat(getComputedStyle(document.documentElement).paddingTop)||0)),sc=okR?rr.width/128:.34;

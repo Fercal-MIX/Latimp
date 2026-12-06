@@ -112,7 +112,7 @@ function navMenuHtml(k){
  const GLIDE=(()=>{if(!(CSS.supports&&CSS.supports("transition-timing-function","linear(0,1)")))return"cubic-bezier(.2,.9,.25,1)";let x=0,v=0;const p=[];for(let i=0;i<26;i++){v+=(230*(1-x)-28*v)/60;x+=v/60;p.push(Math.round(x*1000)/1000)}p[p.length-1]=1;return"linear(0,"+p.join(",")+")"})();
  /* decupajul care arată doar locul barei: de aici crește meniul și aici se strânge la loc */
  const barClip=()=>{const bh=pn.offsetHeight;return`inset(${Math.max(0,m.offsetHeight-bh)}px 0 0 0 round ${bh/2}px)`};
- const stop=()=>m.getAnimations({subtree:true}).forEach(a=>a.cancel());
+ const stop=()=>anims(m,{subtree:true}).forEach(a=>a.cancel());
  function show(k){const b=$("t-"+k);if(!b)return;stop();NAVM.open=k;
   m.innerHTML=`<div class="nbox"><div class="nin">${navMenuHtml(k)}</div></div>`;
   const r=pn.getBoundingClientRect();m.style.left=r.left+"px";m.style.width=r.width+"px";m.style.bottom=(innerHeight-r.bottom)+"px";m.style.setProperty("--nbh",(r.height+8)+"px");
