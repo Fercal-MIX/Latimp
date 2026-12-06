@@ -1,0 +1,67 @@
+# LaTimp: copia de siguranță zilnică a bazei de date, în afara Supabase.
+# 1. pg_dump din baza de date (prin „Session pooler”, pentru că rulatoarele GitHub nu au IPv6);
+# 2. proba de restaurare: copia se pune într-un Postgres gol și se compară numărul de rânduri din fiecare tabel;
+# 3. copia se criptează cu cheia publică din .github/backup (doar cheia privată, păstrată de proprietar, o deschide)
+#    și se păstrează 30 de zile ca artefact al rulării.
+# Are nevoie de un singur secret: SUPABASE_DB_URL (ghidul: documentul „LaTimp: copii de siguranță” din Project).
+name: Copie de siguranță
+on:
+  schedule:
+    - cron: "40 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      test:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["55432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: .github/backup
+      - name: Copia, proba de restaurare, criptarea
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DB" ]; then echo "::warning::Lipsește secretul SUPABASE_DB_URL, deci nu s-a făcut nicio copie. Vezi ghidul din Project."; exit 0; fi
+          PG="docker run --rm --network host -e PGCONNECT_TIMEOUT=20 -v $PWD:/w -w /w postgres:17"
+          D=latimp-$(date -u +%Y-%m-%d).dump
+          SCH="--schema=public --schema=private --schema=admin --schema=auth --schema=storage"
+          $PG pg_dump "$DB" -Fc --no-owner --no-privileges $SCH -f "$D"
+          ls -la "$D"
+          # proba de restaurare într-un Postgres gol (rolurile Supabase există, ca politicile să se poată crea)
+          T="postgresql://postgres:test@localhost:55432/postgres"
+          $PG psql "$T" -qc "create role anon; create role authenticated; create role service_role; create role supabase_auth_admin; create role supabase_storage_admin; create schema if not exists extensions;" >/dev/null
+          $PG pg_restore -d "$T" --no-owner --no-privileges "$D" 2> restore.log || true
+          echo "Avertismente la restaurare (normale pentru funcțiile care depind de extensii Supabase): $(grep -c 'error' restore.log || true)"
+          Q="select schemaname||'.'||relname from pg_stat_user_tables where schemaname in ('public','private','admin','auth') order by 1"
+          bad=0; n=0
+          for t in $($PG psql "$DB" -Atc "$Q"); do
+            a=$($PG psql "$DB" -Atc "select count(*) from $t"); b=$($PG psql "$T" -Atc "select count(*) from $t" 2>/dev/null || echo lipsă)
+            n=$((n+1))
+            # baza e vie (se scriu memento-uri între timp), deci acceptăm o diferență mică
+            if [ "$b" = lipsă ] || [ $(( a>b ? a-b : b-a )) -gt $(( a/50>5 ? a/50 : 5 )) ]; then echo "::error::$t: $a rânduri în baza de date, $b în copia restaurată"; bad=1; fi
+          done
+          echo "Tabele verificate: $n"; [ "$n" -gt 10 ] || { echo "::error::Prea puține tabele în copie"; exit 1; }
+          [ "$bad" = 0 ] || exit 1
+          sha256sum "$D" > "$D.sha256"
+          openssl cms -encrypt -binary -aes-256-gcm -stream -outform DER -in "$D" -out "$D.cms" .github/backup/latimp-backup-public.crt
+          rm -f "$D"; mkdir out; mv "$D.cms" "$D.sha256" out/
+          ls -la out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: copie-${{ github.run_number }}
+          path: out/
+          retention-days: 30
+          if-no-files-found: ignore
