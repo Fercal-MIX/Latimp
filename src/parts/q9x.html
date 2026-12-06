@@ -69,7 +69,7 @@ window.ltShare=t=>{setTimeout(()=>inboxOpen(t),S.onb?0:400)};
  if(t){history.replaceState(null,"",location.pathname);setTimeout(()=>inboxOpen(t),2600)}}catch(e){}})();
 /* în meniul „+”: Din mesaj sau e-mail */
 {const am=$("amenu");if(am&&!am.querySelector("[data-k=inbox]")){const b=document.createElement("button");b.setAttribute("role","menuitem");b.dataset.k="inbox";b.innerHTML=aic("receipt").replace('class="ic"','class="ic"')+"<span>Din mesaj sau e-mail</span>";
- am.insertBefore(b,am.querySelector("[data-k=alt]"));b.addEventListener("click",e=>{e.stopPropagation();addMenuHide();setTimeout(()=>inboxOpen(""),240)})}}
+ am.insertBefore(b,am.querySelector("[data-k=alt]"));b.addEventListener("click",e=>{e.stopPropagation();addMenuHide();if(!NAVM.open&&window.scrimOn)scrimOn(false);setTimeout(()=>inboxOpen(""),240)})}}
 /* în aplicația Android: textul primit din „Partajează” și datele pentru widget (pluginul LtNative din APK-ul 1.32+) */
 if(typeof NAT!="undefined"&&NAT&&window.Capacitor&&typeof Capacitor.isPluginAvailable=="function"&&Capacitor.isPluginAvailable("LtNative")){const LT=Capacitor.Plugins.LtNative;
  try{LT.addListener("share",e=>{if(e&&e.text)ltShare(e.text)})}catch(e){}
