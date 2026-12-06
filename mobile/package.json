@@ -1,7 +1,7 @@
 {
   "name": "latimp-mobile",
   "private": true,
-  "version": "1.32.0",
+  "version": "1.33.0",
   "description": "LaTimp pentru Android și iPhone (Capacitor). Codul aplicației e același cu site-ul; aici e doar ambalajul nativ.",
   "scripts": {
     "prep": "bash prep.sh",

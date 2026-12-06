@@ -44,9 +44,9 @@ async def main():
         t=await p.inner_text("#sb")
         chk("native change: asks to install the new APK",await p.evaluate("__up.dl==0") and "Descarcă și instalează" in t,t[:160])
         chk("no page errors (native change)",not errs,errs);await c.close()
-        # 1.32: aplicația din Google Play nu cere niciodată un APK din afară (regula magazinului); trimite la Google Play
+        # 1.33: aplicația din Google Play nu cere niciodată un APK din afară (regula magazinului); trimite la Google Play
         c=await b.new_context(viewport={"width":390,"height":800});await fake_route(c,fonts=True)
-        await c.add_init_script("window.__ver='1.32.0';window.__open=[];window.open=u=>{__open.push(u)};"+CAP+"window.__j="+json.dumps(dict(J,native="bbb"))+";")
+        await c.add_init_script("window.__ver='1.33.0';window.__open=[];window.open=u=>{__open.push(u)};"+CAP+"window.__j="+json.dumps(dict(J,native="bbb"))+";")
         await c.add_init_script("if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('buzunar.v2','{\"onb\":true,\"ckv\":1,\"items\":[],\"nt\":{\"d\":7,\"h\":\"09:00\",\"ask\":\"x\"}}')}")
         p=await c.new_page();errs=[];p.on("pageerror",lambda e:errs.append(str(e)));await p.goto(U);await p.wait_for_timeout(5500)
         t=await p.inner_text("#sb")
@@ -58,12 +58,12 @@ async def main():
         await p.evaluate("closeSheet();sessionStorage.removeItem('latimp.apkask');__j.native='aaa';upCheck(true)");await p.wait_for_timeout(800)
         chk("Play build: web updates still install from inside the app",await p.evaluate("__up.dl==1"))
         chk("no page errors (Play build)",not errs,errs);await c.close()
-        # APK-ul de test instalat înainte de 1.32 (fără „-test” în versiune) cere mai departe APK-ul nou
+        # APK-ul de test instalat până la 1.32 (fără „-test” în versiune) cere mai departe APK-ul nou
         c=await b.new_context(viewport={"width":390,"height":800});await fake_route(c,fonts=True)
-        await c.add_init_script("window.__ver='1.31.0';"+CAP+"window.__j="+json.dumps(dict(J,native="bbb"))+";")
+        await c.add_init_script("window.__ver='1.32.0';"+CAP+"window.__j="+json.dumps(dict(J,native="bbb"))+";")
         await c.add_init_script("if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('buzunar.v2','{\"onb\":true,\"ckv\":1,\"items\":[],\"nt\":{\"d\":7,\"h\":\"09:00\",\"ask\":\"x\"}}')}")
         p=await c.new_page();await p.goto(U);await p.wait_for_timeout(5500)
-        chk("old test APK (1.31, no suffix) still gets the APK offer","Descarcă și instalează" in await p.inner_text("#sb"))
+        chk("old test APK (1.32, no suffix) still gets the APK offer","Descarcă și instalează" in await p.inner_text("#sb"))
         await c.close()
         # web: noul service worker a preluat pagina
         c=await b.new_context(viewport={"width":390,"height":800});await fake_route(c,fonts=True)

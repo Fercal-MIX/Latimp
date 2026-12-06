@@ -52,8 +52,14 @@ jobs:
           python3 native/install.py android
           # versiunea din package.json; numărul de versiune crește la fiecare compilare (Google Play îl cere mereu mai mare)
           VN=$(node -p "require('./package.json').version"); VC=$((GITHUB_RUN_NUMBER+100))
-          sed -i -E "s/versionCode [0-9]+/versionCode $VC/; s/versionName \"[^\"]*\"/versionName \"$VN\"/" android/app/build.gradle
+          # APK-ul de test are versiunea „…-test”: aplicația știe așa că poate cere un APK nou; cea din Google Play nu are voie
+          sed -i -E "s/versionCode [0-9]+/versionCode $VC/; s/versionName \"[^\"]*\"/versionName \"$VN-test\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
+          # Google Play cere Android 16 (API 36) pentru aplicațiile noi și actualizări din 31 august 2026; nivelul stă în android-sdk.txt
+          SDK=$(cat android-sdk.txt)
+          sed -i -E "s/compileSdkVersion = [0-9]+/compileSdkVersion = $SDK/; s/targetSdkVersion = [0-9]+/targetSdkVersion = $SDK/" android/variables.gradle
+          grep -q "suppressUnsupportedCompileSdk" android/gradle.properties || echo "android.suppressUnsupportedCompileSdk=$SDK" >> android/gradle.properties
+          grep -E "compileSdkVersion|targetSdkVersion|minSdkVersion" android/variables.gradle
       # aceeași cheie de test la fiecare compilare, ca APK-ul nou să se instaleze peste cel vechi (fără ștergere);
       # e cheia de depanare standard (parola „android”), nu cheia pentru Google Play
       - name: Cheia de test
@@ -87,6 +93,9 @@ jobs:
           keytool -list -keystore upload.keystore -storepass "$SP" -alias "$KA" >/dev/null || { echo "::error::Cheia nu se deschide: verifică parola și aliasul din secrete."; exit 1; }
           echo "Amprentele cheii de încărcare (publice, pentru Firebase și Play Console):"
           keytool -list -v -keystore upload.keystore -storepass "$SP" -alias "$KA" | grep -E "SHA1:|SHA256:"
+          # pachetul din Google Play are versiunea fără „-test”
+          sed -i -E "s/versionName \"([^\"]*)-test\"/versionName \"\\1\"/" android/app/build.gradle
+          grep -E "versionName" android/app/build.gradle
           cat >> android/app/build.gradle <<'G'
           // latimp-upload-key: pachetul pentru Google Play, semnat cu cheia de încărcare din secretele GitHub
           android { signingConfigs { release { storeFile file("../../upload.keystore"); storePassword System.getenv("PLAY_KEYSTORE_PASSWORD"); keyAlias System.getenv("PLAY_KEY_ALIAS"); keyPassword System.getenv("PLAY_KEY_PASSWORD") } }; buildTypes { release { signingConfig signingConfigs.release } } }
@@ -101,12 +110,21 @@ jobs:
         run: |
           ./gradlew bundleRelease --no-daemon
           rm -f ../upload.keystore
+          echo "Permisiunile din pachet:"; grep -o 'android:name="android.permission[^"]*"' app/build/intermediates/merged_manifests/release/*/AndroidManifest.xml app/build/intermediates/merged_manifests/release/AndroidManifest.xml 2>/dev/null | sort -u || true
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.play }}
         with:
           name: latimp-google-play
           path: mobile/android/app/build/outputs/bundle/release/*.aab
           retention-days: 7
+      # copia pe ramura „play-aab”, ca pachetul să poată fi încărcat în Play Console direct din browser (raw.githubusercontent)
+      - name: Pachetul pe ramura play-aab
+        if: ${{ inputs.play }}
+        run: |
+          d=$(mktemp -d); cp mobile/android/app/build/outputs/bundle/release/*.aab "$d/latimp.aab"; cd "$d"
+          git init -q && git checkout -q --orphan play-aab && git add latimp.aab
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "AAB run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" play-aab
       # ---------- actualizarea din aplicație: doar la schimbările de pe main ----------
       # aplicația citește latimp-web.json; dacă partea nativă e aceeași, descarcă latimp-web.zip și se actualizează singură,
       # altfel cere APK-ul nou. Totul stă în versiunea (release) „ota-latest” a depozitului.

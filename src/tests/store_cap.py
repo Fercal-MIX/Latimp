@@ -12,14 +12,14 @@ items=[{"id":"a1","g":"auto","t":"rca","n":"B 21 LTM","d":d(4),"rep":12,"note":"
  {"id":"i1","g":"auto","t":"itp","n":"B 21 LTM","d":d(98),"rep":24,"note":""},
  {"id":"v1","g":"auto","t":"rov","n":"B 21 LTM","d":d(40),"rep":12,"note":""}]
 ST={"onb":True,"at":5,"ckv":1,"items":items,"cars":[{"id":"c1","n":"B 21 LTM","eu":"e6"}],"saved":[],"theme":"light","nt":{"d":7,"h":"09:00","ask":"x"},"fs":{"hide":1}}
-SCR=[("agenda","FIL='all';tab('agenda')",None,None),("auto","FIL='all';tab('agenda')","#main button:has-text('Auto')","AUTO"),("ideas","tab('free')","#main .seg button:has-text('Idei')","IDEAS"),("gifts","tab('free')","#main .seg button:has-text('Cadouri')",None),("notif","VIEW='notif';tab('more')",None,None)]
+SCR=[("agenda","FIL='all';CALV='list';tab('agenda')",None,None),("auto","tab('agenda');FIL='auto';render()",None,"AUTO"),("ideas","tab('free');FSEG='ideas';render()",None,"IDEAS"),("gifts","tab('free');FSEG='gifts';render()",None,None),("notif","tab('more');notifGo()",None,None)]
 async def go():
     srv=serve(8813)
     async with async_playwright() as p:
         b=await p.chromium.launch()
         c=await b.new_context(viewport={"width":390,"height":740},device_scale_factor=2.4)
-        await fake_route(c,fonts=True)
-        await c.add_init_script("if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('fake.cfg',%s);localStorage.setItem('buzunar.v2',%s)}"%(json.dumps(json.dumps({"mon":{"free":True}})),json.dumps(json.dumps(ST))))
+        await fake_route(c,fonts=True,nav=True)
+        await c.add_init_script("if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('latimp.nmh','1');localStorage.setItem('fake.cfg',%s);localStorage.setItem('buzunar.v2',%s)}"%(json.dumps(json.dumps({"mon":{"free":True}})),json.dumps(json.dumps(ST))))
         pg=await c.new_page();await pg.goto("http://localhost:8813/");await pg.wait_for_timeout(3000)
         await pg.wait_for_timeout(6000)
         for n,js,cl,ex in SCR:
@@ -31,7 +31,7 @@ async def go():
                 await pg.evaluate("askIdeas()");await pg.wait_for_timeout(2500)
                 await pg.evaluate("(()=>{const e=[...document.querySelectorAll('#main .card,#main .it')].find(x=>/Salvează|minute|gratis|lei/.test(x.textContent)&&x.getBoundingClientRect().top>300);if(e)scrollTo(0,scrollY+e.getBoundingClientRect().top-120)})()");await pg.wait_for_timeout(300);await pg.evaluate("scrollBy(0,250)");await pg.wait_for_timeout(500)
             if ex=="AUTO":
-                await pg.evaluate("(()=>{const e=document.querySelector('#main .seg, #main .chips')||[...document.querySelectorAll('#main button')].find(b=>/Auto/.test(b.textContent));scrollTo(0,scrollY+e.getBoundingClientRect().top-90)})()");await pg.wait_for_timeout(300);await pg.evaluate("scrollBy(0,180)");await pg.wait_for_timeout(500)
+                await pg.evaluate("(()=>{const e=[...document.querySelectorAll('#main h2,#main h3,#main .gt,#main .car,#main .li')].find(x=>/ITP|Rovinieta|B 21 LTM/.test(x.textContent)&&!x.closest('.hero')&&x.getBoundingClientRect().top>380);if(e)scrollTo(0,scrollY+e.getBoundingClientRect().top-14)})()");await pg.wait_for_timeout(700);await pg.evaluate("document.querySelectorAll('.isl').forEach(e=>e.style.display='none')")
             await pg.evaluate("[...document.querySelectorAll('body *')].filter(e=>getComputedStyle(e).position=='fixed'&&/acum/.test(e.textContent||'')&&!e.closest('nav')&&e.textContent.length<200).forEach(e=>e.remove())")
             await pg.screenshot(path=f"store/raw_{n}.png")
         await b.close()

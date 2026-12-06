@@ -14,7 +14,7 @@ sed -i 's#https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/sup
 grep -q 'src="vendor/supabase.js"' www/index.html
 ! grep -q 'cdn.jsdelivr.net' www/index.html
 # versiunea acestei compilări și amprenta părții native (pluginuri, configurare): aplicația le compară cu ultima versiune publicată
-NK=$(node -e "const p=require('./package.json');console.log(JSON.stringify(p.dependencies))" | cat - capacitor.config.json google-services.json $(find native -type f | sort) | sha256sum | cut -c1-12)
+NK=$(node -e "const p=require('./package.json');console.log(JSON.stringify(p.dependencies))" | cat - capacitor.config.json google-services.json android-sdk.txt $(find native -type f | sort) | sha256sum | cut -c1-12)
 VN=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
 BUILD="${LT_BUILD:-$VN.0}"
 sed -i "s#<head>#<head><script>window.LT_BUILD=\"$BUILD\";window.LT_NATIVE=\"$NK\"</script>#" www/index.html

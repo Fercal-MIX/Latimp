@@ -203,7 +203,12 @@ async def main():
             chk("reminder: catch-up when the early reminder already passed",len(cu)==1 and ("mâine" in cu[0]["body"] or "azi" in cu[0]["body"]) and await p.evaluate("(s=>new Date(s)>new Date())(%s)"%json.dumps(cu[0]["at"])),cu)
             await p.evaluate(f"S.items=[{{id:'c2',g:'auto',t:'itp',n:'B 2 XYZ',d:{plus}(25)}}];store()")
             cu=await p.evaluate("remPlan().filter(x=>!/^lt-mr-/.test(x.tag))")
-            chk("reminder: normal 7 days before, no extra",len(cu)==1 and "7 zile" in cu[0]["body"],cu)
+            # 1.32: în plus, un memento de pregătire (lt-rn-) la începutul pregătirii pentru ITP
+            chk("reminder: normal 7 days before, no extra",len([x for x in cu if not x["tag"].startswith("lt-rn-")])==1 and "7 zile" in [x for x in cu if not x["tag"].startswith("lt-rn-")][0]["body"],cu)
+            chk("reminder: one preparation reminder for ITP (1.32)",len([x for x in cu if x["tag"].startswith("lt-rn-")])==1,cu)
+            await p.evaluate("S.items[0].mu=true")
+            chk("reminder: a muted item gets no preparation reminder either",await p.evaluate("!remPlan().some(x=>/^lt-(rn|sz)-/.test(x.tag))"))
+            await p.evaluate("S.items[0].mu=false")
             chk("no errors 6",not e,e)
             await c.close()
             await b.close()

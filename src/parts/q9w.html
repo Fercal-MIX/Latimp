@@ -94,11 +94,12 @@ function snzSet(id,t,lab){const x=S.items.find(i=>i.id==id);if(!x)return;x.snz=n
 const snzOn=x=>!!(x&&x.snz&&+new Date(x.snz)>Date.now());
 {const al=alerts;alerts=function(){const k=S.items;S.items=k.filter(x=>!snzOn(x));try{return al.apply(this,arguments)}finally{S.items=k}}}
 /* memento-urile: unul la ora amânării și unul la începutul pregătirii (Smart Renewal) */
-{const rpS=remPlan;remPlan=function(){const l=rpS.apply(this,arguments),now=Date.now(),end=now+60*DAY,en=S.lang=="en",tx=x=>typeof remTagX=="function"?remTagX(x):"";
- S.items.filter(x=>!x.ex&&okDate(x.d)).forEach(x=>{
-  if(snzOn(x)){const t=+new Date(x.snz);if(t<=end)l.push({at:new Date(t).toISOString(),title:String(ttl(x)||"LaTimp").slice(0,120),body:en?"You asked to be reminded now.":"Ai cerut să-ți amintim acum.",tag:"lt-sz-"+t+tx(x)})}
+{const rpS=remPlan;remPlan=function(){const l=rpS.apply(this,arguments),now=Date.now(),end=now+60*DAY,en=S.lang=="en",tx=x=>typeof remTagX=="function"?remTagX(x):"",pz=typeof pauseOn=="function"&&pauseOn()?+pd(S.np)+DAY:0;
+ /* ca la memento-urile obișnuite: nimic pentru termenele fără memento (oprite) și nimic în pauza memento-urilor */
+ S.items.filter(x=>!x.ex&&!x.mu&&okDate(x.d)).forEach(x=>{
+  if(snzOn(x)){const t=+new Date(x.snz);if(t<=end&&t>=pz)l.push({at:new Date(t).toISOString(),title:String(ttl(x)||"LaTimp").slice(0,120),body:en?"You asked to be reminded now.":"Ai cerut să-ți amintim acum.",tag:"lt-sz-"+t+tx(x)})}
   const g=guideOf(x);if(g&&+g.lead>0){const at=new Date(+pd(x.d)-(+g.lead)*DAY),[h,m]=ntH().split(":").map(Number);at.setHours(h,m,0,0);const t=+at;
-   if(t>now+60000&&t<=end)l.push({at:at.toISOString(),title:String(ttl(x)||"LaTimp").slice(0,120),body:en?"Time to get ready: see what you need in LaTimp.":"E momentul să te pregătești: vezi în LaTimp ce îți trebuie.",tag:"lt-rn-"+t+tx(x)})}});
+   if(t>now+60000&&t<=end&&t>=pz)l.push({at:at.toISOString(),title:String(ttl(x)||"LaTimp").slice(0,120),body:en?"Time to get ready: see what you need in LaTimp.":"E momentul să te pregătești: vezi în LaTimp ce îți trebuie.",tag:"lt-rn-"+t+tx(x)})}});
  return l.sort((a,b)=>a.at<b.at?-1:1).slice(0,200)}}
 /* pe card: Rezolvă (cu „Pregătește” când a venit vremea) și Amână pentru termenele apropiate */
 {const cd=card;card=function(x){let h=cd.apply(this,arguments);if(!x||x.ex)return h;const g=guideOf(x),n=left(x.d),i=h.lastIndexOf('<div class="acts">');if(i<0)return h;

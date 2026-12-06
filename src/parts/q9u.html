@@ -29,8 +29,8 @@ if(NAT){(function(){
     partea nativă nouă vine doar prin Google Play (pachetul web se actualizează mai departe, e permis: rulează în WebView). */
  const PLAY="https://play.google.com/store/apps/details?id=ro.latimp.app";
  let STORE=null;async function fromStore(){if(STORE!==null)return STORE;try{const i=AP&&AP.getInfo&&await AP.getInfo();const v=String(i&&i.version||""),m=/^(\d+)\.(\d+)/.exec(v);
-  /* shortcut: APK-urile de test de până la 1.31 nu aveau „-test”; Google Play primește doar versiuni de la 1.32 în sus */
-  STORE=!!(m&&!/-test$/.test(v)&&(+m[1]>1||+m[2]>=32))}catch(e){STORE=false}return STORE}
+  /* shortcut: APK-urile de test de până la 1.32 nu aveau „-test”; Google Play primește doar versiuni de la 1.33 în sus */
+  STORE=!!(m&&!/-test$/.test(v)&&(+m[1]>1||+m[2]>=33))}catch(e){STORE=false}return STORE}
  /* versiunea care rulează acum a pornit bine: fără asta, pluginul revine la cea veche */
  try{UP&&UP.notifyAppReady&&UP.notifyAppReady().catch(()=>{})}catch(e){}
  async function getJ(){

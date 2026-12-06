@@ -15,5 +15,6 @@ for i,b in enumerate(blocks):
     if r.returncode: print("SYNTAX ERR in block",i,r.stderr[:400]); raise SystemExit(1)
 print("syntax ok")
 PY
-if [ -d /mnt/user-data/outputs ]; then cp new.html /mnt/user-data/outputs/buzunar.html; fi
+# copia pentru teste declară codarea; fără ea Chrome ghicește uneori alta și diacriticele se strică
+if [ -d /mnt/user-data/outputs ]; then { echo '<meta charset="utf-8">'; cat new.html; } > /mnt/user-data/outputs/buzunar.html; fi
 echo built $(wc -c < new.html) bytes
