@@ -57,7 +57,8 @@ jobs:
           grep -E "versionCode|versionName" android/app/build.gradle
           # Google Play cere Android 16 (API 36) pentru aplicațiile noi și actualizări din 31 august 2026; nivelul stă în android-sdk.txt
           SDK=$(cat android-sdk.txt)
-          sed -i -E "s/compileSdkVersion = [0-9]+/compileSdkVersion = $SDK/; s/targetSdkVersion = [0-9]+/targetSdkVersion = $SDK/" android/variables.gradle
+          # minSdk 24 (Android 7.0): Protecția automată Play nu acceptă pachete pentru Android 6
+          sed -i -E "s/compileSdkVersion = [0-9]+/compileSdkVersion = $SDK/; s/targetSdkVersion = [0-9]+/targetSdkVersion = $SDK/; s/minSdkVersion = [0-9]+/minSdkVersion = 24/" android/variables.gradle
           grep -q "suppressUnsupportedCompileSdk" android/gradle.properties || echo "android.suppressUnsupportedCompileSdk=$SDK" >> android/gradle.properties
           grep -E "compileSdkVersion|targetSdkVersion|minSdkVersion" android/variables.gradle
       # aceeași cheie de test la fiecare compilare, ca APK-ul nou să se instaleze peste cel vechi (fără ștergere);
