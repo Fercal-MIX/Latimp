@@ -59,6 +59,7 @@ if(WEB){addEventListener("appinstalled",()=>fsMark("inst"));const ig1=instGo;ins
 
 /* Mai mult → Ajutor: ghidul se poate redeschide oricând */
 {const mo2=more;more=function(){const h=mo2();if(VIEW!="main")return h;const k='<div class="gt">Ajutor</div><div class="grp">',i=h.indexOf(k);return i<0?h:h.slice(0,i+k.length)+`<button class="it" onclick="fsShow()"><span><b>Primii pași</b><div class="mu">Ce merită făcut ca să nu ratezi niciun termen</div></span><span class="mu">›</span></button>`+h.slice(i+k.length)}}
-/* administratorii: legătura spre panoul web (admin.html, lângă aplicație), doar pe web */
-{const mo3=more;more=function(){const h=mo3();if(VIEW!="main"||!WEB||typeof ISADM=="undefined"||!ISADM)return h;const k='<div class="gt">Ajutor</div>',i=h.indexOf(k);const row=`<div class="gt">Administrare</div><div class="grp"><a class="it" href="admin.html"><span><b>Panou de administrare</b><div class="mu">Utilizatori, rapoarte, configurare, conținut</div></span><span class="mu">›</span></a></div>`;return i<0?h+row:h.slice(0,i)+row+h.slice(i)}}
+/* administratorii: legătura spre panoul web; pe web e lângă aplicație, iar în aplicația Android (care nu conține panoul) se deschide în browser */
+{const mo3=more;more=function(){const h=mo3();if(VIEW!="main"||!WEB||typeof ISADM=="undefined"||!ISADM)return h;const k='<div class="gt">Ajutor</div>',i=h.indexOf(k),nat=typeof NAT!="undefined"&&NAT;
+ const row=`<div class="gt">Administrare</div><div class="grp"><a class="it" href="${nat?"https://fercal-mix.github.io/Latimp/admin.html":"admin.html"}"${nat?' target="_blank" rel="noopener"':""}><span><b>Panou de administrare</b><div class="mu">${nat?"Se deschide în browser":"Utilizatori, rapoarte, configurare, conținut"}</div></span><span class="mu">›</span></a></div>`;return i<0?h+row:h.slice(0,i)+row+h.slice(i)}}
 </script>

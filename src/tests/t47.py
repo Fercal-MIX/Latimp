@@ -57,6 +57,10 @@ async def main():
         chk("Play build: even the APK call goes to Google Play",await p.evaluate("!__open.some(u=>/\\.apk/.test(u))"))
         await p.evaluate("closeSheet();sessionStorage.removeItem('latimp.apkask');__j.native='aaa';upCheck(true)");await p.wait_for_timeout(800)
         chk("Play build: web updates still install from inside the app",await p.evaluate("__up.dl==1"))
+        # panoul de administrare nu e în aplicația Android: legătura deschide panoul web în browser
+        await p.evaluate("closeSheet();ISADM=true;tab('more')");await p.wait_for_timeout(600)
+        chk("in the app, the admin link opens the web panel in the browser",await p.locator("a[href='https://fercal-mix.github.io/Latimp/admin.html'][target='_blank']").count()==1 and await p.locator("a[href='admin.html']").count()==0)
+        await p.evaluate("ISADM=false")
         chk("no page errors (Play build)",not errs,errs);await c.close()
         # APK-ul de test instalat până la 1.32 (fără „-test” în versiune) cere mai departe APK-ul nou
         c=await b.new_context(viewport={"width":390,"height":800});await fake_route(c,fonts=True)
