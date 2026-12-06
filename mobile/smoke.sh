@@ -7,7 +7,12 @@ adb logcat -c
 adb shell am start -W -n ro.latimp.app/.MainActivity
 sleep 30
 adb exec-out screencap -p > ../smoke.png
-adb logcat -d > ../smoke-log.txt
-if ! adb shell pidof ro.latimp.app >/dev/null; then echo "::error::Aplicația s-a oprit pe emulator"; tail -150 ../smoke-log.txt; exit 1; fi
-if grep -E "FATAL EXCEPTION|ClassNotFoundException|NoSuchMethodException|NoClassDefFoundError|Unable to find plugin" ../smoke-log.txt; then echo "::error::Lipsesc clase sau metode după R8"; exit 1; fi
+PID=$(adb shell pidof ro.latimp.app | tr -d '\r')
+# doar jurnalul aplicației LaTimp (restul emulatorului are erorile lui) și jurnalul de blocări
+adb logcat -d -b crash > ../smoke-crash.txt
+if [ -z "$PID" ]; then echo "::error::Aplicația s-a oprit pe emulator"; cat ../smoke-crash.txt | tail -80; exit 1; fi
+adb logcat -d --pid="$PID" > ../smoke-log.txt
+if grep -E "ro\.latimp\.app" ../smoke-crash.txt; then echo "::error::Aplicația a avut o blocare"; exit 1; fi
+if grep -E "ClassNotFoundException|NoSuchMethodException|NoClassDefFoundError|Unable to find plugin|PluginLoadException" ../smoke-log.txt; then echo "::error::Lipsesc clase sau metode după R8"; exit 1; fi
+echo "Jurnalul aplicației: $(wc -l < ../smoke-log.txt) rânduri"; grep -iE "Capacitor|LtNative|Console" ../smoke-log.txt | tail -20
 echo "Proba pe emulator: aplicația rulează"
