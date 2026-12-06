@@ -8,7 +8,7 @@ sugg=function(x,allow){const h=sg0(x,allow);if(!h)return"";const s=SG[x.t],n=lef
 let LASTF=null;const os0=openSheet,cs0=closeSheet;
 const bgInert=v=>{document.querySelectorAll(".w,.nav").forEach(e=>{e.inert=!!v;if(v)e.setAttribute("aria-hidden","true");else e.removeAttribute("aria-hidden")})};
 openSheet=function(h,k){const was=$("ov").classList.contains("on");if(!was)LASTF=document.activeElement;os0(h,k);bgInert(true);const t=$("sb").querySelector("h2")||$("sheet");if(!t.hasAttribute("tabindex"))t.setAttribute("tabindex","-1");try{t.focus({preventScroll:true})}catch(e){}};
-closeSheet=function(e){if(e&&e.target.id!="ov")return;const was=$("ov").classList.contains("on");cs0(e);bgInert(false);if(was&&LASTF&&document.contains(LASTF)&&LASTF!==document.body){try{LASTF.focus({preventScroll:true})}catch(x){}}LASTF=null};
+closeSheet=function(e){if(e&&e.target.id!="ov")return;const was=$("ov").classList.contains("on");cs0(e);bgInert(false);if(was&&LASTF&&LASTF!==document.body){let f=LASTF;if(!document.contains(f)){/* pagina s-a redesenat cât era foaia deschisă: butonul cu același onclick */const k=f.getAttribute&&f.getAttribute("onclick");f=k?[...document.querySelectorAll("#main [onclick]")].find(x=>x.getAttribute("onclick")==k):null}if(f){try{f.focus({preventScroll:true})}catch(x){}}}LASTF=null};
 
 /* viteză: lista lungă se afișează pe bucăți, iar minivacanțele se calculează o dată pe zi */
 let LIM=60;
