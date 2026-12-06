@@ -1,2 +1,4 @@
-Aplicația folosește tot ecranul, cu bara de stare și bara de navigare în culorile ei, pe orice versiune Android
-Pachet mai mic și mai rapid la pornire
+Codul de familie rămâne doar pe telefon; poți schimba codul oricând din Familie
+Actualizările aplicației sunt semnate digital și verificate înainte de instalare
+Ideile generate cu AI sunt marcate și le poți raporta direct de pe card
+Politica de confidențialitate actualizată: furnizorii numiți, datele trimise și păstrarea lor

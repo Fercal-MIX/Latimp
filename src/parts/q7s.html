@@ -25,8 +25,10 @@ const sbBase=()=>lsGet(sbK())||{rev:0,s:null};
 const sbKeep=(rev,st)=>lsSet(sbK(),{rev,s:st});
 const sbPlain=o=>JSON.parse(JSON.stringify(o));
 const sbJ=o=>JSON.stringify(o===undefined?null:o);
-/* chei doar ale acestui telefon (ora salvării, ultima verificare a memento-urilor, contul): nu contează ca schimbare */
-const SBLOC=["at","nl","acct"],sbCmp=o=>{const c=Object.assign({},o||{});SBLOC.forEach(k=>delete c[k]);return sbJ(c)};
+/* chei doar ale acestui telefon (ora salvării, ultima verificare a memento-urilor, contul): nu contează ca schimbare.
+   „fam” ține codul de familie, adică cheia de criptare: nu pleacă niciodată pe server */
+const SBPRIV=["fam"],sbUp=o=>{const c=sbPlain(o);SBPRIV.forEach(k=>delete c[k]);return c};
+const SBLOC=["at","nl","acct","fam"],sbCmp=o=>{const c=Object.assign({},o||{});SBLOC.forEach(k=>delete c[k]);return sbJ(c)};
 /* unire în trei: o cheie schimbată aici câștigă, altfel rămâne cea din cont; listele cu id (termene, mașini) se unesc element cu element */
 function merge3(b,l,r){b=b||{};const o={};
  new Set(Object.keys(l).concat(Object.keys(r))).forEach(k=>{
@@ -42,8 +44,8 @@ async function sbPull(){
   if(!data){if(S.acct)sbPush();return}
   const b=sbBase(),rs=data.state||{},rev=+data.rev||0,mine=sbCmp(sbPlain(S))!==sbCmp(b.s);
   if(rev===b.rev){if(mine)sbPush();else{SY.ok=true;SY.t=SY.t||Date.now()}return}
-  const keep=S.acct;
-  S=mig(mine?merge3(b.s,sbPlain(S),rs):rs);if(keep)S.acct=keep;
+  const keep=S.acct,keepF=S.fam;
+  S=mig(mine?merge3(b.s,sbPlain(S),rs):rs);if(keep)S.acct=keep;S.fam=keepF||null;
   if(mine)S.at=Date.now();
   sbKeep(rev,mine?sbPlain(Object.assign(mig(rs),{acct:keep})):sbPlain(S));
   store();theme();uiApply();SY.ok=true;SY.t=Date.now();soft();
@@ -53,7 +55,7 @@ async function sbPull(){
 const sbPush=writer(async()=>{
  if(!SB||!SBU||!S.acct||!S.at)return;
  if(!sbBase().rev){await sbPull();if(sbBase().rev)return}
- const st=sbPlain(S),b=sbBase(),dev=String(navigator.userAgent||"").slice(0,80);
+ const st=sbUp(S),b=sbBase(),dev=String(navigator.userAgent||"").slice(0,80);
  try{let q;
   if(b.rev)q=SB.from("user_state").update({state:st,schema_ver:2,device:dev}).eq("user_id",SBU.id).eq("rev",b.rev).select("rev");
   else q=SB.from("user_state").insert({user_id:SBU.id,state:st,schema_ver:2,device:dev}).select("rev");

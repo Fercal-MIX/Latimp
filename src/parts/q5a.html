@@ -43,6 +43,9 @@ async function wipe(){
 /* ---------- Raportează o problemă ---------- */
 let SHOT=null,RK="Problemă",RTXT="",RBUSY=false,LASTR=0;
 function reportOpen(){SHOT=null;RTXT="";RK="Problemă";RBUSY=false;drawReport()}
+/* 1.35: conținutul generat cu AI e marcat (vizibil și în date: data-ai-generated) și se poate raporta direct de pe card */
+const aiTag=()=>`<span class="tag ait" title="Generat cu inteligență artificială">Generat cu AI</span>`;
+function aiRep(x){if(!x)return;reportOpen();RK="Problemă";RTXT=("Idee generată cu AI, nepotrivită: „"+String(x.t||"")+"”. "+String(x.d||"")).slice(0,700)+"\n\nCe nu e în regulă: ";drawReport()}
 function repGrab(){const t=$("rt");if(t)RTXT=t.value}
 function drawReport(msg){
  const can=!!(DB&&UID&&!DBOFF);

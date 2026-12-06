@@ -13,25 +13,28 @@ on:
   push:
     branches: [main]
     paths: ["index.html", "i18n-en.js", "mobile/**", ".github/workflows/android.yml"]
-# contents: write doar ca să publice actualizarea (pachetul web și APK-ul) în versiunea „ota-latest”
+# implicit doar citire; fiecare job cere în plus numai ce-i trebuie
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
+    # contents: write doar pentru ramura play-aab (pachetul pentru Google Play)
+    permissions:
+      contents: write
     timeout-minutes: 45
     defaults:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: 21
@@ -75,7 +78,7 @@ jobs:
         run: |
           ./gradlew assembleDebug --no-daemon
           keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA256:" | head -1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: latimp-android-test
           path: mobile/android/app/build/outputs/apk/debug/*.apk
@@ -112,7 +115,7 @@ jobs:
           ./gradlew bundleRelease assembleRelease --no-daemon
           rm -f ../upload.keystore
           echo "Permisiunile din pachet:"; grep -o 'android:name="android.permission[^"]*"' app/build/intermediates/merged_manifests/release/*/AndroidManifest.xml app/build/intermediates/merged_manifests/release/AndroidManifest.xml 2>/dev/null | sort -u || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ inputs.play }}
         with:
           name: latimp-google-play
@@ -126,7 +129,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Proba pe emulator
         if: ${{ inputs.play }}
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
           target: google_apis
@@ -144,18 +147,46 @@ jobs:
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "AAB run ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" play-aab
       # ---------- actualizarea din aplicație: doar la schimbările de pe main ----------
-      # aplicația citește latimp-web.json; dacă partea nativă e aceeași, descarcă latimp-web.zip și se actualizează singură,
-      # altfel cere APK-ul nou. Totul stă în versiunea (release) „ota-latest” a depozitului.
-      - name: Actualizarea pentru aplicație
+      # aici doar se pregătesc fișierele; semnarea și publicarea le face jobul „publish”, separat,
+      # care nu rulează acțiuni din afara GitHub și singurul care poate cere tokenul pentru semnătură
+      - name: Pachetul de actualizare
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          O="$GITHUB_WORKSPACE/ota"; mkdir -p "$O"
+          # arhivă simplă (fără câmpuri extra și fără intrări pentru dosare), pe care o despachetează sigur și Java pe Android
+          python3 -c "import zipfile,os,sys;z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED);[z.write(os.path.join(r,f),os.path.relpath(os.path.join(r,f),'www')) for r,d,fs in os.walk('www') for f in sorted(fs) if not f.startswith('.')];z.close()" "$O/latimp-web.zip"
+          unzip -l "$O/latimp-web.zip" | tail -3
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$O/latimp.apk"
+          cp www/.build "$O/build.txt"; cp www/.native "$O/native.txt"; cp whatsnew.txt "$O/whatsnew.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        with:
+          name: ota
+          path: ota/
+          retention-days: 3
+  publish:
+    needs: build
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ota
+          path: ota
+      # aplicația citește latimp-web.json; dacă partea nativă e aceeași, descarcă latimp-web.zip și se actualizează singură,
+      # altfel cere APK-ul nou. Manifestul e semnat de funcția ota-sign (cheia privată stă doar în Supabase Vault),
+      # care semnează numai pentru acest workflow pe main, dovedit cu tokenul OIDC de la GitHub.
+      - name: Actualizarea pentru aplicație (semnată)
+        working-directory: ota
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          B=$(cat www/.build); NK=$(cat www/.native); R=https://github.com/${{ github.repository }}/releases/download/ota-latest
-          # arhivă simplă (fără câmpuri extra și fără intrări pentru dosare), pe care o despachetează sigur și Java pe Android
-          python3 -c "import zipfile,os;z=zipfile.ZipFile('latimp-web.zip','w',zipfile.ZIP_DEFLATED);[z.write(os.path.join(r,f),os.path.relpath(os.path.join(r,f),'www')) for r,d,fs in os.walk('www') for f in sorted(fs) if not f.startswith('.')];z.close()"
-          unzip -l latimp-web.zip | tail -3
-          cp android/app/build/outputs/apk/debug/app-debug.apk latimp.apk
+          set -euo pipefail
+          B=$(cat build.txt); NK=$(cat native.txt); R=https://github.com/${{ github.repository }}/releases/download/ota-latest
           # pachetul web stă și pe ramura „ota” (un singur commit, rescris la fiecare versiune): de acolo se descarcă
           # fără redirecționare (raw.githubusercontent.com), pe care descărcătorul pluginului o urmează greu
           O=$(mktemp -d); cp latimp-web.zip $O/; (cd $O && git init -q && git checkout -q -b ota && git add latimp-web.zip \
@@ -163,9 +194,20 @@ jobs:
             && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ota)
           OS=$(cd $O && git rev-parse HEAD); WURL="https://raw.githubusercontent.com/${{ github.repository }}/$OS/latimp-web.zip"
           curl -sfI "$WURL" | head -1 || true
-          node -e "const fs=require('fs');const n=fs.readFileSync('whatsnew.txt','utf8').split('\n').map(s=>s.trim()).filter(Boolean).slice(0,5);
-            fs.writeFileSync('latimp-web.json',JSON.stringify({build:process.argv[1],native:process.argv[2],notes:n,web:{url:process.argv[4],url2:process.argv[3]+'/latimp-web.zip',sha256:process.argv[5]},apk:{url:process.argv[3]+'/latimp.apk',code:+process.env.GITHUB_RUN_NUMBER+100},at:new Date().toISOString()}))" "$B" "$NK" "$R" "$WURL" "$(sha256sum latimp-web.zip | cut -c1-64)"
+          SHA=$(sha256sum latimp-web.zip | cut -c1-64)
+          export OIDC=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=latimp-ota" | node -pe "JSON.parse(require('fs').readFileSync(0,'utf8')).value")
+          node - "$B" "$NK" "$R" "$WURL" "$SHA" <<'JS'
+          const fs=require('fs');const [B,NK,R,W,SHA]=process.argv.slice(2);
+          const notes=fs.readFileSync('whatsnew.txt','utf8').split('\n').map(s=>s.trim()).filter(Boolean).slice(0,5);
+          const apk=R+'/latimp.apk',payload=JSON.stringify(['latimp-ota-v1',B,NK,W,SHA,apk,notes]);
+          (async()=>{
+            const r=await fetch('https://jzcwmucmxxedvwbtzrvp.supabase.co/functions/v1/ota-sign',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+process.env.OIDC},body:JSON.stringify({payload})});
+            const j=await r.json().catch(()=>({}));
+            if(!r.ok||!j.sig){console.error('::error::Semnarea actualizării a eșuat:',r.status,JSON.stringify(j));process.exit(1)}
+            fs.writeFileSync('latimp-web.json',JSON.stringify({build:B,native:NK,notes,web:{url:W,url2:R+'/latimp-web.zip',sha256:SHA},apk:{url:apk,code:+process.env.GITHUB_RUN_NUMBER+100},at:new Date().toISOString(),sig:j.sig,kid:j.kid}));
+          })();
+          JS
           cat latimp-web.json
-          gh release view ota-latest >/dev/null 2>&1 || gh release create ota-latest --prerelease --title "Actualizarea aplicației" --notes "Folosită de aplicație pentru actualizări. Nu o șterge."
-          gh release upload ota-latest latimp-web.zip latimp.apk --clobber
-          gh release upload ota-latest latimp-web.json --clobber
+          gh release view ota-latest -R "${{ github.repository }}" >/dev/null 2>&1 || gh release create ota-latest -R "${{ github.repository }}" --prerelease --title "Actualizarea aplicației" --notes "Folosită de aplicație pentru actualizări. Nu o șterge."
+          gh release upload ota-latest -R "${{ github.repository }}" latimp-web.zip latimp.apk --clobber
+          gh release upload ota-latest -R "${{ github.repository }}" latimp-web.json --clobber
