@@ -19,13 +19,13 @@
 @keyframes icin{from{opacity:0;transform:scale(.6);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
 .icx .ic,.icx>svg{animation:icin .22s var(--sp)}
 /* U8: momentul „totul e la zi” */
-.peak{position:fixed;left:16px;right:16px;margin:0 auto;bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:55;background:var(--card);color:var(--tx);border:1px solid var(--ln);border-radius:16px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:var(--e3);width:max-content;max-width:min(calc(100vw - 32px),420px);animation:in .32s var(--sp)}
+.peak{position:fixed;left:16px;right:16px;margin:0 auto;bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--sab,0px)));z-index:55;background:var(--card);color:var(--tx);border:1px solid var(--ln);border-radius:16px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:var(--e3);width:max-content;max-width:min(calc(100vw - 32px),420px);animation:in .32s var(--sp)}
 .peak svg{width:36px;height:36px;flex:0 0 auto}
 .peak .pa{fill:none;stroke:var(--ac);stroke-width:4;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:pk .7s var(--sp) .1s forwards}
 @keyframes pk{to{stroke-dashoffset:0}}
 .peak b{display:block}
 /* U9: anularea ștergerii */
-.utoast{position:fixed;left:16px;right:16px;margin:0 auto;bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:56;background:var(--tx);color:var(--bg);border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:var(--e3);width:max-content;max-width:calc(100vw - 32px);animation:in .22s var(--sp)}
+.utoast{position:fixed;left:16px;right:16px;margin:0 auto;bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--sab,0px)));z-index:56;background:var(--tx);color:var(--bg);border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:var(--e3);width:max-content;max-width:calc(100vw - 32px);animation:in .22s var(--sp)}
 .utoast button{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;padding:8px 10px;min-height:40px;cursor:pointer}
 </style>
 <script>

@@ -1,2 +1,2 @@
-Pregătită pentru Google Play: aplicația folosește acum Android 16
-Meniurile de jos se deschid mai ușor pe telefoanele mai vechi
+Aplicația folosește tot ecranul, cu bara de stare și bara de navigare în culorile ei, pe orice versiune Android
+Pachet mai mic și mai rapid la pornire

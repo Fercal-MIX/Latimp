@@ -1,5 +1,5 @@
 /* LaTimp: funcționare fără internet. Pagina vine de pe rețea când se poate (ca să primești versiunea nouă), altfel din copia salvată. */
-const V="latimp-1.33";
+const V="latimp-1.34";
 const CORE=["./","index.html","manifest.webmanifest","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/apple-touch-icon-180.png","icons/favicon.svg","icons/favicon-32.png","fonts/plus-jakarta-sans.woff","i18n-en.js"];
 const FONTS=/^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 /* biblioteca Supabase se încarcă cu amprenta ei (integrity): păstrăm doar răspunsuri întregi (CORS), nu „opaque”, care ar fi refuzate */

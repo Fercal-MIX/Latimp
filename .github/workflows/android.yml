@@ -22,7 +22,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: mobile
@@ -109,7 +109,7 @@ jobs:
           PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
           PLAY_KEY_PASSWORD: ${{ secrets.PLAY_KEY_PASSWORD }}
         run: |
-          ./gradlew bundleRelease --no-daemon
+          ./gradlew bundleRelease assembleRelease --no-daemon
           rm -f ../upload.keystore
           echo "Permisiunile din pachet:"; grep -o 'android:name="android.permission[^"]*"' app/build/intermediates/merged_manifests/release/*/AndroidManifest.xml app/build/intermediates/merged_manifests/release/AndroidManifest.xml 2>/dev/null | sort -u || true
       - uses: actions/upload-artifact@v4
@@ -118,12 +118,29 @@ jobs:
           name: latimp-google-play
           path: mobile/android/app/build/outputs/bundle/release/*.aab
           retention-days: 7
+      # proba pe emulator (Android 15, unde fără margini e obligatoriu): pachetul micșorat cu R8 pornește și rămâne deschis
+      - name: KVM pentru emulator
+        if: ${{ inputs.play }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Proba pe emulator
+        if: ${{ inputs.play }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          working-directory: mobile/android
+          script: bash ../smoke.sh
       # copia pe ramura „play-aab”, ca pachetul să poată fi încărcat în Play Console direct din browser (raw.githubusercontent)
       - name: Pachetul pe ramura play-aab
         if: ${{ inputs.play }}
         run: |
-          d=$(mktemp -d); cp "$GITHUB_WORKSPACE"/mobile/android/app/build/outputs/bundle/release/*.aab "$d/latimp.aab"; cd "$d"
-          git init -q && git checkout -q --orphan play-aab && git add latimp.aab
+          d=$(mktemp -d); cp "$GITHUB_WORKSPACE"/mobile/android/app/build/outputs/bundle/release/*.aab "$d/latimp.aab"
+          cp "$GITHUB_WORKSPACE"/mobile/smoke.png "$d/smoke.png" 2>/dev/null || true; cd "$d"
+          git init -q && git checkout -q --orphan play-aab && git add latimp.aab $( [ -f smoke.png ] && echo smoke.png )
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "AAB run ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" play-aab
       # ---------- actualizarea din aplicație: doar la schimbările de pe main ----------

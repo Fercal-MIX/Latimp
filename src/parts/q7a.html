@@ -137,7 +137,7 @@ function accBoot(){if(accBoot.on||!SB)return;accBoot.on=true;cfgLoad();SB.auth.g
 if(WEB){const sR0=sbReady;sbReady=function(){sR0();accBoot()};if(SB)accBoot();else if(window.supabase)sbReady();cfgApply()}
 </script>
 <style>
-#mnt{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:24px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:linear-gradient(135deg,var(--br1),var(--br2));color:#fff;text-align:center}
+#mnt{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:24px max(16px,max(env(safe-area-inset-right,0px),var(--sar,0px))) calc(24px + max(env(safe-area-inset-bottom,0px),var(--sab,0px))) max(16px,max(env(safe-area-inset-left,0px),var(--sal,0px)));background:linear-gradient(135deg,var(--br1),var(--br2));color:#fff;text-align:center}
 .mntw{max-width:340px}.mntw h2{font-size:24px;margin:0 0 8px}.mntw p{margin:0 0 18px;opacity:.92}
 #mnt .btn{background:#fff;color:#11523a;box-shadow:none}
 </style>
