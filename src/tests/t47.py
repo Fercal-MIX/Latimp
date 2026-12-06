@@ -5,7 +5,7 @@ from web import *
 U="http://localhost:8794/"
 CAP="""window.__up={dl:0,set:0,next:0,ready:0};window.__j=null;
 window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{
- App:{addListener:(e,f)=>{(window.__ap=window.__ap||{})[e]=f}},
+ App:{addListener:(e,f)=>{(window.__ap=window.__ap||{})[e]=f},getInfo:async()=>({version:window.__ver||'1.31.0-test'})},
  CapacitorHttp:{get:async(o)=>({status:200,data:window.__j})},
  CapacitorUpdater:{notifyAppReady:async()=>{__up.ready++},addListener:async(e,f)=>{setTimeout(()=>f({percent:60}),5);return{remove(){}}},
   download:async(o)=>{__up.dl++;__up.url=o.url;__up.ck=o.checksum;return{id:'b1',version:o.version}},set:async(o)=>{__up.set++},next:async(o)=>{__up.next++}}}};
@@ -44,6 +44,27 @@ async def main():
         t=await p.inner_text("#sb")
         chk("native change: asks to install the new APK",await p.evaluate("__up.dl==0") and "Descarcă și instalează" in t,t[:160])
         chk("no page errors (native change)",not errs,errs);await c.close()
+        # 1.32: aplicația din Google Play nu cere niciodată un APK din afară (regula magazinului); trimite la Google Play
+        c=await b.new_context(viewport={"width":390,"height":800});await fake_route(c,fonts=True)
+        await c.add_init_script("window.__ver='1.32.0';window.__open=[];window.open=u=>{__open.push(u)};"+CAP+"window.__j="+json.dumps(dict(J,native="bbb"))+";")
+        await c.add_init_script("if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('buzunar.v2','{\"onb\":true,\"ckv\":1,\"items\":[],\"nt\":{\"d\":7,\"h\":\"09:00\",\"ask\":\"x\"}}')}")
+        p=await c.new_page();errs=[];p.on("pageerror",lambda e:errs.append(str(e)));await p.goto(U);await p.wait_for_timeout(5500)
+        t=await p.inner_text("#sb")
+        chk("Play build: native change sends to Google Play, never an APK",await p.evaluate("__up.dl==0") and "Deschide Google Play" in t and "Descarcă și instalează" not in t,t[:160])
+        await p.click("text=Deschide Google Play");await p.wait_for_timeout(300)
+        chk("Play build: the button opens the LaTimp page in Google Play",await p.evaluate("__open.some(u=>u.includes('play.google.com/store/apps/details?id=ro.latimp.app'))"))
+        await p.evaluate("upApk()");await p.wait_for_timeout(200)
+        chk("Play build: even the APK call goes to Google Play",await p.evaluate("!__open.some(u=>/\\.apk/.test(u))"))
+        await p.evaluate("closeSheet();sessionStorage.removeItem('latimp.apkask');__j.native='aaa';upCheck(true)");await p.wait_for_timeout(800)
+        chk("Play build: web updates still install from inside the app",await p.evaluate("__up.dl==1"))
+        chk("no page errors (Play build)",not errs,errs);await c.close()
+        # APK-ul de test instalat înainte de 1.32 (fără „-test” în versiune) cere mai departe APK-ul nou
+        c=await b.new_context(viewport={"width":390,"height":800});await fake_route(c,fonts=True)
+        await c.add_init_script("window.__ver='1.31.0';"+CAP+"window.__j="+json.dumps(dict(J,native="bbb"))+";")
+        await c.add_init_script("if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('buzunar.v2','{\"onb\":true,\"ckv\":1,\"items\":[],\"nt\":{\"d\":7,\"h\":\"09:00\",\"ask\":\"x\"}}')}")
+        p=await c.new_page();await p.goto(U);await p.wait_for_timeout(5500)
+        chk("old test APK (1.31, no suffix) still gets the APK offer","Descarcă și instalează" in await p.inner_text("#sb"))
+        await c.close()
         # web: noul service worker a preluat pagina
         c=await b.new_context(viewport={"width":390,"height":800});await fake_route(c,fonts=True)
         await c.add_init_script("Object.defineProperty(navigator,'serviceWorker',{value:Object.assign(new EventTarget(),{controller:{},register:async()=>({}),getRegistration:async()=>null})});if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('buzunar.v2','{\"onb\":true,\"ckv\":1,\"items\":[],\"nt\":{\"d\":7,\"h\":\"09:00\",\"ask\":\"x\"}}')}")

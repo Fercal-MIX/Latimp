@@ -1,10 +1,14 @@
 <style>
 /* ---------- 1.29: bara de jos cu meniuri care urcă (ca meniul de stare), paginile mai simple ---------- */
 /* fundalul neclar: vizibil doar cu .on (fără atributul hidden, ca să nu se încurce temporizările) */
-.ascrim,.ascrim[hidden]{display:block!important;background:rgb(var(--sd)/.18);-webkit-backdrop-filter:blur(10px) saturate(1.1);backdrop-filter:blur(10px) saturate(1.1);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility 0s .25s}
+/* 1.32: pagina din spate se încețoșează ea însăși (o dată), nu printr-un backdrop-filter recalculat la fiecare cadru al meniului */
+.ascrim,.ascrim[hidden]{display:block!important;background:rgb(var(--sd)/.18);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility 0s .25s}
 .ascrim.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s}
+html.mblur body>.w,html.mblur .isl,html.mblur .nav:not(.mx){filter:blur(8px)}
 /* 1.30: meniul e bara care crește (ca în video-ul 60fps): o singură suprafață, bara rămâne jos în ea, conținutul se limpezește din neclar */
-.nmenu{position:fixed;z-index:12;filter:drop-shadow(0 12px 26px rgb(var(--sd)/.26))}
+/* umbra apare după ce meniul s-a deschis: în timpul animației ar trebui redesenată la fiecare cadru */
+.nmenu{position:fixed;z-index:12}
+.nmenu.sh{filter:drop-shadow(0 12px 26px rgb(var(--sd)/.26))}
 .nmenu[hidden]{display:none}
 .nmenu .nbox{background:var(--card);border-radius:26px;box-shadow:inset 0 0 0 1px var(--ln);padding:8px 8px var(--nbh,62px)}
 .nmenu .nin{max-height:min(calc(68vh - var(--nbh,62px)),500px);overflow:auto;overscroll-behavior:contain;will-change:transform,opacity,filter}
@@ -101,7 +105,7 @@ function navMenuHtml(k){
 (function(){
  const sc=document.querySelector(".ascrim")||(()=>{const s=document.createElement("div");s.className="ascrim";s.hidden=true;document.body.appendChild(s);return s})();
  const m=document.createElement("div");m.className="nmenu";m.id="nmenu";m.hidden=true;m.setAttribute("role","menu");document.body.appendChild(m);
- const scOn=v=>sc.classList.toggle("on",!!v);
+ const scOn=v=>{sc.classList.toggle("on",!!v);document.documentElement.classList.toggle("mblur",!!v)};
  window.scrimOn=scOn;
  const nav=document.querySelector(".nav"),pn=document.querySelector(".pn");
  /* arcul aproape fără săritură din video: ~0,4 s */
@@ -114,10 +118,11 @@ function navMenuHtml(k){
   const r=pn.getBoundingClientRect();m.style.left=r.left+"px";m.style.width=r.width+"px";m.style.bottom=(innerHeight-r.bottom)+"px";m.style.setProperty("--nbh",(r.height+8)+"px");
   m.hidden=false;nav.classList.add("mx");scOn(true);navCaret();
   const bx=m.firstChild,inn=bx.firstChild;
-  anim(bx,[{clipPath:barClip()},{clipPath:`inset(0 0 0 0 round ${pn.offsetHeight/2}px)`}],{duration:430,easing:GLIDE});
+  m.classList.remove("sh");const ao=anim(bx,[{clipPath:barClip()},{clipPath:`inset(0 0 0 0 round ${pn.offsetHeight/2}px)`}],{duration:430,easing:GLIDE});
+  if(ao)ao.onfinish=()=>{if(NAVM.open)m.classList.add("sh")};else m.classList.add("sh");
   anim(inn,[{filter:"blur(10px)",opacity:0,transform:"translateY(22px) scale(.97)"},{filter:"blur(0)",opacity:1,transform:"none"}],{duration:400,delay:50,easing:GLIDE,fill:"backwards"});
   setTimeout(()=>{const f=m.querySelector(".nc.on,.nr.on,.nr,.nc");if(f)f.focus({preventScroll:true})},60)}
- function hide(then){if(!NAVM.open){if(then)then();return}NAVM.open="";navCaret();scOn(false);stop();
+ function hide(then){if(!NAVM.open){if(then)then();return}NAVM.open="";navCaret();scOn(false);stop();m.classList.remove("sh");
   const bx=m.firstChild;
   /* acțiunea pornește cât conținutul se încețoșează, ca să nu aștepte închiderea */
   if(then)setTimeout(then,mOK()?120:0);

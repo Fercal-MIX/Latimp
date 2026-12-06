@@ -23,7 +23,7 @@ async def main():
           chk(f"{W}px: tapping the active tab opens its menu, at 60 fps",await p.evaluate("!$('nmenu').hidden&&NAVM.open=='agenda'") and await frames(p)==0)
           box=await p.evaluate("(()=>{const r=$('nmenu').getBoundingClientRect();return [r.left,r.right,r.top]})()")
           chk(f"{W}px: menu stays inside the screen",box[0]>=0 and box[1]<=W and box[2]>=0,box)
-          chk(f"{W}px: background blurred behind the menu",await p.evaluate("document.querySelector('.ascrim').classList.contains('on')&&getComputedStyle(document.querySelector('.ascrim')).visibility=='visible'"))
+          chk(f"{W}px: background blurred behind the menu",await p.evaluate("document.querySelector('.ascrim').classList.contains('on')&&getComputedStyle(document.querySelector('.ascrim')).visibility=='visible'&&/blur/.test(getComputedStyle(document.querySelector('body>.w')).filter)&&getComputedStyle(document.querySelector('.nav')).filter=='none'"))
           g=await p.evaluate("(()=>{const a=$('nmenu').getBoundingClientRect(),b=document.querySelector('.pn').getBoundingClientRect(),e=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);return {dl:Math.abs(a.left-b.left),dw:Math.abs(a.width-b.width),db:Math.abs(a.bottom-b.bottom),bar:!!(e&&e.closest('.pn')),mx:document.querySelector('.nav').classList.contains('mx')}})()")
           chk(f"{W}px: the menu grows out of the bar (same width and bottom, bar still on top inside it)",g["dl"]<1 and g["dw"]<1 and g["db"]<1 and g["bar"] and g["mx"],g)
           if W==320:
@@ -61,9 +61,9 @@ async def main():
           chk("back returns to the cards",await p.evaluate("VIEW=='main'&&!!document.querySelector('.mgr')"))
           # meniul + cu fundal neclar
           await p.click("#t-agenda");await p.wait_for_timeout(600);await p.click("#afab");await p.wait_for_timeout(500)
-          chk("+ menu also blurs the background",await p.evaluate("document.querySelector('.ascrim').classList.contains('on')"))
+          chk("+ menu also blurs the background",await p.evaluate("document.querySelector('.ascrim').classList.contains('on')&&/blur/.test(getComputedStyle(document.querySelector('body>.w')).filter)"))
           await p.mouse.click(12,300);await p.wait_for_timeout(500)
-          chk("closing + removes the blur",await p.evaluate("!document.querySelector('.ascrim').classList.contains('on')"))
+          chk("closing + removes the blur",await p.evaluate("!document.querySelector('.ascrim').classList.contains('on')&&getComputedStyle(document.querySelector('body>.w')).filter=='none'"))
           # particule la ștergere
           await p.evaluate("editItem('s1');cur.del=1");await p.wait_for_timeout(400);await p.evaluate("delItem()");await p.wait_for_timeout(420)
           chk("deleting: the card turns into particles",await p.evaluate("[...document.body.children].some(e=>e.style&&e.style.zIndex=='64'&&e.children.length>=24)"))

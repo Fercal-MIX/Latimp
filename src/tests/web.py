@@ -9,9 +9,12 @@ def serve(port):
     time.sleep(1); return p
 # 1.31: pagina cere biblioteca cu amprenta ei (integrity); serverul simulat nu are acea amprentă, deci în teste o scoatem din HTML
 async def strip_sri(c):
+    # citim pagina direct de pe disc (fără o a doua cerere la server, care uneori întârzia)
     async def strip(r):
-        res = await r.fetch(); body = await res.text()
-        await r.fulfill(response=res, body=re.sub(r' integrity="sha384-[^"]+" crossorigin="anonymous"', "", body))
+        path = r.request.url.split("?")[0].split("/", 3)[3] or "index.html"
+        try: body = open(SC + "web/" + path, encoding="utf-8").read()
+        except OSError: await r.continue_(); return
+        await r.fulfill(status=200, content_type="text/html; charset=utf-8", body=re.sub(r' integrity="sha384-[^"]+" crossorigin="anonymous"', "", body))
     await c.route(re.compile(r"^http://localhost:\d+/([a-z]+\.html)?(\?.*)?$"), strip)
 async def fake_route(c, fonts=False, ck=False, nav=False):
     # testele vechi nu știu de anunțul despre stocare (1.26); îl ascund, în afară de t43
