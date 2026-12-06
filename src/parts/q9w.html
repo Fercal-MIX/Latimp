@@ -1,0 +1,152 @@
+<style>
+/* ---------- 1.32: Rezolvă (Life Radar, Smart Renewal), Smart Snooze, Weekly Briefing, Life Events ---------- */
+.rz .pg{height:8px;border-radius:4px;background:var(--bg);overflow:hidden;margin:8px 0 4px}
+.rz .pg i{display:block;height:8px;border-radius:4px;background:var(--gr);transition:width .5s var(--sp)}
+.rz .seg.full{margin:12px 0 10px}
+.rz .rk{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
+.rz .rk span:first-child{flex:none;font-size:11px;font-weight:800;padding:3px 8px;border-radius:8px;background:color-mix(in srgb,var(--bd) 14%,transparent);color:var(--bd)}
+.rz .rk.m span:first-child{background:color-mix(in srgb,var(--wn) 16%,transparent);color:var(--wn)}
+.rz .ck{display:flex;gap:12px;align-items:center;width:100%;padding:10px 4px;text-align:left;color:var(--tx);font-size:15px}
+.rz .ck b{flex:none;width:24px;height:24px;border-radius:8px;box-shadow:inset 0 0 0 2px var(--h1);display:grid;place-items:center;color:#fff;font-size:14px;transition:background .25s,transform .4s var(--sp)}
+.rz .ck.on b{background:var(--gr);transform:scale(1.08)}
+.rz .ck.on span{color:var(--mu);text-decoration:line-through}
+.rz ol{margin:4px 0 0;padding-left:22px}.rz li{margin:6px 0}
+.rz .tp{animation:rzIn .35s var(--sp) both}
+@keyframes rzIn{from{opacity:0;transform:translateY(8px)}}
+.snz button.btn{text-align:left;display:flex;justify-content:space-between;align-items:center}
+.snz button.btn small{font-weight:600;opacity:.75}
+.wkb{display:flex;gap:6px;align-items:flex-end;height:96px;margin:12px 0 4px}
+.wkb div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.wkb i{display:block;width:100%;border-radius:99px;background:color-mix(in srgb,var(--h1) 22%,var(--bg));transform-origin:bottom;animation:wkG .7s var(--sp) both}
+.wkb i.on{background:var(--gr)}
+.wkb span{font-size:11px;font-weight:700;color:var(--mu)}
+@keyframes wkG{from{transform:scaleY(0)}}
+.wks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.wks div{background:var(--bg);border-radius:14px;padding:8px 10px}
+.wks b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.wks span{font-size:12px;color:var(--mu)}
+.lev{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.lev button{min-height:56px;border-radius:16px;background:var(--bg);font-weight:700;font-size:13.5px;color:var(--tx);padding:6px;transition:transform .35s var(--sp),background .25s}
+.lev button.on{background:var(--gr);color:#fff}
+.lev button:active{transform:scale(.95)}
+.lpl .ck{padding:9px 2px}
+.lpl .ck small{display:block;color:var(--mu);font-size:12.5px;text-decoration:none}
+.lpl .ck span{flex:1}
+.lpl .ck.on span{text-decoration:none;color:var(--tx)}
+@media (prefers-reduced-motion:reduce){.wkb i,.rz .tp{animation:none}}
+</style>
+<script>
+/* ---------- 1.32: Life Radar + motorul de rezolvare + Smart Renewal ----------
+   Pentru actele și termenele obișnuite, LaTimp spune ce riști, ce pregătești și cum rezolvi.
+   Textele implicite stau aici; din panou se pot înlocui sau completa (content.rules.guides, cu aceeași formă). */
+const GUIDE0={
+ ci:{lead:60,r:[["Mare","Fără buletin valabil nu îți poți dovedi identitatea la bancă, notar, spital sau la vot."],["Mediu","Poți primi amendă dacă nu ceri actul nou la timp."]],p:["Buletinul vechi","Certificatul de naștere (original)","Certificatul de căsătorie, dacă e cazul","Dovada adresei, dacă te-ai mutat"],s:["Cere actul nou cu cel mult 180 de zile și cel târziu cu 15 zile înainte de expirare.","Fă-ți programare online la serviciul de evidență a persoanelor.","Mergi cu actele la programare.","Ridică buletinul nou când primești mesajul că e gata."],l:[["Programare online (MAI)","https://hub.mai.gov.ro"]]},
+ pas:{lead:75,r:[["Mare","Nu poți călători în afara UE, iar biletele și rezervările făcute pe pașaport se pot pierde."],["Mediu","Unele țări cer pașaport valabil încă cel puțin 6 luni de la intrare."]],p:["Buletinul valabil","Pașaportul vechi","Dovada plății taxei"],s:["Fă-ți programare online la Serviciul de pașapoarte.","Plătește taxa și păstrează dovada.","Mergi la programare pentru poză și amprente.","Ridică pașaportul când e gata (de obicei în câteva săptămâni)."],l:[["Programare pașaport","https://www.epasapoarte.ro"]]},
+ pc:{lead:45,r:[["Mare","Nu ai voie să conduci cu permisul expirat."],["Mediu","Poți primi amendă la un control în trafic."]],p:["Buletinul valabil","Permisul vechi","Fișa medicală pentru conducători auto","Dovada plății taxei"],s:["Fă controlul medical pentru permis.","Programează-te online la serviciul de permise (DRPCIV).","Depune actele și primește permisul nou."],l:[["Programare DRPCIV","https://www.drpciv.ro"]]},
+ cb:{lead:30,r:[["Mediu","Plățile automate făcute cu cardul vechi (abonamente, facturi) nu mai trec."]],p:["Cardul nou de la bancă","Lista abonamentelor plătite cu cardul"],s:["Verifică dacă banca trimite singură cardul nou sau trebuie cerut.","Activează cardul nou.","Schimbă cardul în abonamentele și aplicațiile unde plătești automat."]},
+ itp:{lead:21,r:[["Mare","Fără ITP valabil riști amendă și reținerea certificatului de înmatriculare."],["Mediu","La o daună, asigurătorul poate face probleme dacă mașina nu avea ITP."]],p:["Talonul (certificatul de înmatriculare)","Buletinul","RCA valabil"],s:["Alege o stație ITP autorizată RAR și programează-te.","Du mașina la stație cu actele.","Pune data noului ITP în LaTimp."]},
+ rca:{lead:21,r:[["Mare","Fără RCA valabil riști amendă mare și reținerea plăcuțelor de înmatriculare."],["Mare","Dacă produci un accident fără RCA, plătești tu toate daunele."]],p:["Talonul","Buletinul","Polița veche, pentru bonus-malus"],s:["Cere oferte de la cel puțin doi asigurători sau brokeri autorizați.","Alege polița și plătește-o înainte de ultima zi.","Verifică polița nouă pe AIDA."]},
+ rov:{lead:5,r:[["Mare","Fără rovinietă valabilă riști amendă de la camerele de pe drumurile naționale."]],p:["Numărul de înmatriculare","Seria de șasiu (ultimele cifre)"],s:["Cumpără rovinieta doar de pe site-ul oficial sau de la distribuitori autorizați.","Păstrează dovada plății."]},
+ imp:{lead:30,r:[["Mediu","După termen se adaugă majorări de întârziere în fiecare lună."],["Mic","Pierzi reducerea pentru plata integrală până la 31 martie, dacă primăria o oferă."]],p:["CNP-ul","Datele de autentificare pe ghiseul.ro sau la primărie"],s:["Intră pe ghiseul.ro sau pe site-ul primăriei.","Verifică suma și plătește cu cardul.","Păstrează chitanța."]},
+ imp2:{lead:14,r:[["Mediu","După termen se adaugă majorări de întârziere."]],p:["Datele de autentificare pe ghiseul.ro"],s:["Plătește a doua rată pe ghiseul.ro sau la primărie.","Păstrează chitanța."]},
+ du:{lead:30,r:[["Mediu","Depunerea târzie poate aduce amendă, iar plata târzie aduce majorări."]],p:["Veniturile din anul trecut (chirii, dividende, activități independente)","Contul în Spațiul Privat Virtual ANAF"],s:["Intră în Spațiul Privat Virtual ANAF.","Completează declarația unică.","Plătește suma rezultată și păstrează dovada."]},
+ pad:{lead:21,r:[["Mare","Asigurarea PAD este obligatorie pentru locuințe; fără ea, riști amendă și nu primești despăgubire la cutremur, inundație sau alunecare de teren."]],p:["Datele locuinței (adresă, suprafață, an)","Polița veche"],s:["Reînnoiește polița la un asigurător autorizat.","Verifică polița pe site-ul PAID."]},
+ cen:{lead:21,r:[["Mare","Fără verificare la zi, centrala poate fi sigilată și siguranța ta e în pericol."]],p:["Numărul de telefon al firmei autorizate","Cartea tehnică a centralei"],s:["Sună o firmă autorizată și programează verificarea.","Păstrează raportul de verificare."]},
+ igz:{lead:30,r:[["Mare","Fără verificarea instalației de gaz, furnizorul poate opri gazul."]],p:["Contractul cu furnizorul","Datele locuinței"],s:["Programează verificarea cu operatorul de distribuție sau o firmă autorizată.","Păstrează documentul primit."]}};
+const guideOf=x=>{if(!x)return null;const r=typeof CNT!="undefined"&&CNT&&CNT.rules&&CNT.rules.guides&&typeof CNT.rules.guides=="object"?CNT.rules.guides:{};const g=r[x.t]&&typeof r[x.t]=="object"?Object.assign({},GUIDE0[x.t]||{},r[x.t]):GUIDE0[x.t];return g&&(g.r||g.s)?g:null};
+const gLinks=(x,g)=>{const a=(g&&Array.isArray(g.l)?g.l:[]).concat(typeof RL=="function"&&RL().links&&Array.isArray(RL().links[x.t])?RL().links[x.t]:[]);const seen=new Set();return a.filter(l=>Array.isArray(l)&&okUrl(l[1])&&!seen.has(l[1])&&seen.add(l[1]))};
+let RZ={id:"",tab:"r"};
+function rzPct(x,g){const n=(g.p||[]).length;if(!n)return 0;return Math.round((x.chk||[]).filter(i=>i<n).length/n*100)}
+function solve(id,tb){const x=S.items.find(i=>i.id==id),g=guideOf(x);if(!x||!g)return;if(RZ.id!=id)RZ={id,tab:"r"};if(tb)RZ.tab=tb;
+ const n=left(x.d),lead=+g.lead||30,pct=rzPct(x,g),rs=n<0?"A expirat. Rezolvă cât mai repede.":n<=lead?"E momentul să te apuci de el.":"Îți amintesc pe "+nice(fmt(new Date(+pd(x.d)-lead*DAY)))+", cu "+lead+" de zile înainte.";
+ const tabs=[["r","Ce riști"],["p","Ce pregătești"],["s","Cum rezolvi"]],ti=tabs.findIndex(t=>t[0]==RZ.tab);
+ let body="";
+ if(RZ.tab=="r")body=(g.r||[]).map(r=>`<div class="rk${r[0]!="Mare"?" m":""}"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join("");
+ else if(RZ.tab=="p")body=(g.p||[]).map((p,i)=>{const on=(x.chk||[]).includes(i);return `<button class="ck${on?" on":""}" role="checkbox" aria-checked="${on}" onclick="rzChk('${x.id}',${i})"><b aria-hidden="true">${on?"✓":""}</b><span>${esc(p)}</span></button>`}).join("")||`<div class="mu">Nu ai nimic de pregătit.</div>`;
+ else{const L=gLinks(x,g);body=`<ol>${(g.s||[]).map(s=>`<li>${esc(s)}</li>`).join("")}</ol>`+(L.length?`<div class="ofl">${L.map(l=>`<a href="${esc(l[1])}" target="_blank" rel="noopener noreferrer">${esc(l[0])}</a>`).join("")}</div>`:"")}
+ openSheet(`<div class="rz"><h2>${esc(ttl(x))}</h2><div class="mu">${n<0?"a expirat pe ":"expiră pe "}${esc(nice(x.d))}${n>=0?" · "+(n==0?"azi":n==1?"mâine":"peste "+n+" zile"):""}</div>
+ ${(g.p||[]).length?`<div class="pg" role="progressbar" aria-label="Pregătire" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><div class="mu sm">Pregătire pentru reînnoire: ${pct}%</div>`:""}
+ <div class="note" style="margin-top:8px">${esc(rs)}</div>
+ <div class="seg full" style="--n:3;--i:${ti}" data-i="${ti}">${tabs.map(t=>`<button class="${t[0]==RZ.tab?"on":""}" onclick="solve('${x.id}','${t[0]}')">${t[1]}</button>`).join("")}</div>
+ <div class="tp">${body}</div>
+ <div class="two" style="margin-top:16px"><button class="btn" onclick="closeSheet();renew('${x.id}')">${esc(DONE[x.g]||"Gata")}</button><button class="btn alt" onclick="snooze('${x.id}')">Amână</button></div></div>`,"rz")}
+function rzChk(id,i){const x=S.items.find(k=>k.id==id);if(!x)return;const c=new Set(x.chk||[]);c.has(i)?c.delete(i):c.add(i);x.chk=[...c].sort((a,b)=>a-b);save();solve(id)}
+
+/* ---------- Smart Snooze: amânarea propune momentul în care chiar rezolvi lucrurile ---------- */
+/* obiceiul: ziua și ora la care bifezi de obicei termenele (ultimele 40) */
+function habit(){const h=(S.hab||[]).filter(a=>Array.isArray(a)&&a.length==2);if(h.length<3)return{d:6,h:10,n:h.length};
+ const c=[0,0,0,0,0,0,0];h.forEach(a=>c[a[0]]++);const d=c.indexOf(Math.max(...c)),hs=h.filter(a=>a[0]==d).map(a=>a[1]).sort((a,b)=>a-b);return{d,h:hs[Math.floor(hs.length/2)],n:h.length}}
+function habRec(){S.hab=(S.hab||[]).concat([[new Date().getDay(),new Date().getHours()]]).slice(-40)}
+{const rn=renew;renew=function(){habRec();return rn.apply(this,arguments)}}
+const DZ=["duminică","luni","marți","miercuri","joi","vineri","sâmbătă"];
+function snzOpts(x){const now=Date.now(),due=+pd(x.d)+DAY-1,o=[],[hh,mm]=ntH().split(":").map(Number),H=habit();
+ const add=(d,t)=>{if(+d>now+30*60000&&+d<=Math.max(due,+now+DAY)&&!o.some(z=>Math.abs(+z[0]-d)<3600000))o.push([d,t])};
+ if(new Date().getHours()<20){const d=new Date(now);d.setHours(d.getHours()+3,0,0,0);add(d,"Peste 3 ore")}
+ {const d=new Date(now);d.setDate(d.getDate()+1);d.setHours(hh,mm,0,0);add(d,"Mâine, "+ntH())}
+ {const d=new Date(now);d.setHours(H.h,0,0,0);let k=(H.d-d.getDay()+7)%7;if(k==0&&+d<=now)k=7;d.setDate(d.getDate()+k);add(d,(k==1?"Mâine":DZ[H.d][0].toUpperCase()+DZ[H.d].slice(1))+", "+String(H.h).padStart(2,"0")+":00")}
+ {const d=new Date(+pd(x.d)-DAY);d.setHours(hh,mm,0,0);add(d,"Cu o zi înainte de termen")}
+ return o.sort((a,b)=>a[0]-b[0])}
+function snooze(id){const x=S.items.find(i=>i.id==id);if(!x)return;const H=habit(),o=snzOpts(x),c=+x.snc||0;
+ const tip=c>=2?`Ai amânat de ${c} ori. ${H.n>=3?`De obicei rezolvi lucrurile ${DZ[H.d]} pe la ${H.h}:00, așa că îți propun atunci.`:"Alege un moment în care chiar ai timp."}`:H.n>=3?`De obicei rezolvi lucrurile ${DZ[H.d]} pe la ${H.h}:00.`:"";
+ openSheet(`<div class="snz"><h2>Amână ${esc(ttl(x))}</h2>${tip?`<div class="mu">${esc(tip)}</div>`:""}<div style="display:grid;gap:8px;margin-top:14px">${o.map((z,i)=>`<button class="btn${i?" alt":""}" onclick="snzSet('${x.id}',${+z[0]},'${esc(z[1])}')"><span>${esc(z[1])}</span><small>${esc(nice(fmt(z[0])))}</small></button>`).join("")||`<div class="mu">Termenul e prea aproape ca să-l mai amâni. Rezolvă-l acum sau schimbă data.</div>`}</div><button class="btn alt" style="margin-top:8px" onclick="closeSheet()">Renunță</button></div>`,"snz")}
+function snzSet(id,t,lab){const x=S.items.find(i=>i.id==id);if(!x)return;x.snz=new Date(t).toISOString();x.snc=(+x.snc||0)+1;save();closeSheet();render();toast("Îți amintesc: "+lab.toLowerCase())}
+/* termenul amânat iese din „De rezolvat curând” până la ora aleasă */
+const snzOn=x=>!!(x&&x.snz&&+new Date(x.snz)>Date.now());
+{const al=alerts;alerts=function(){const k=S.items;S.items=k.filter(x=>!snzOn(x));try{return al.apply(this,arguments)}finally{S.items=k}}}
+/* memento-urile: unul la ora amânării și unul la începutul pregătirii (Smart Renewal) */
+{const rpS=remPlan;remPlan=function(){const l=rpS.apply(this,arguments),now=Date.now(),end=now+60*DAY,en=S.lang=="en",tx=x=>typeof remTagX=="function"?remTagX(x):"";
+ S.items.filter(x=>!x.ex&&okDate(x.d)).forEach(x=>{
+  if(snzOn(x)){const t=+new Date(x.snz);if(t<=end)l.push({at:new Date(t).toISOString(),title:String(ttl(x)||"LaTimp").slice(0,120),body:en?"You asked to be reminded now.":"Ai cerut să-ți amintim acum.",tag:"lt-sz-"+t+tx(x)})}
+  const g=guideOf(x);if(g&&+g.lead>0){const at=new Date(+pd(x.d)-(+g.lead)*DAY),[h,m]=ntH().split(":").map(Number);at.setHours(h,m,0,0);const t=+at;
+   if(t>now+60000&&t<=end)l.push({at:at.toISOString(),title:String(ttl(x)||"LaTimp").slice(0,120),body:en?"Time to get ready: see what you need in LaTimp.":"E momentul să te pregătești: vezi în LaTimp ce îți trebuie.",tag:"lt-rn-"+t+tx(x)})}});
+ return l.sort((a,b)=>a.at<b.at?-1:1).slice(0,200)}}
+/* pe card: Rezolvă (cu „Pregătește” când a venit vremea) și Amână pentru termenele apropiate */
+{const cd=card;card=function(x){let h=cd.apply(this,arguments);if(!x||x.ex)return h;const g=guideOf(x),n=left(x.d),i=h.lastIndexOf('<div class="acts">');if(i<0)return h;
+ let b="";if(g)b+=`<button onclick="solve('${x.id}')">Rezolvă</button>`;
+ if(n>=0&&n<=mT(x)&&x.g!="sub")b+=`<button class="g" onclick="snooze('${x.id}')">${snzOn(x)?"Amânat":"Amână"}</button>`;
+ if(g&&n<=(+g.lead||30)&&n>=0)h=h.replace('<div class="mt">','<div class="mt"><span class="tag wn">Pregătește</span>');
+ const j=h.lastIndexOf('<div class="acts">');return b?h.slice(0,j+18)+b+h.slice(j+18):h}}
+
+/* ---------- Weekly Briefing: rezumatul săptămânii, cu zilele ca bare ---------- */
+{const wb=wkBody;wkBody=function(){const h=wb.apply(this,arguments),a=S.items.filter(x=>!x.ex&&okDate(x.d)&&left(x.d)>=0&&left(x.d)<=6);if(!a.length)return h;
+ const days=[...Array(7)].map((_,i)=>{const d=new Date(+td()+i*DAY);return{d,n:a.filter(x=>left(x.d)==i).length}}),mx=Math.max(1,...days.map(d=>d.n)),top=days.reduce((p,c)=>c.n>p.n?c:p,days[0]);
+ const pay=a.reduce((s,x)=>s+(+x.p>0?+x.p:0),0),bd=a.filter(x=>x.g=="per"&&["zi","onom"].includes(x.t)).length;
+ const pri=a.filter(x=>guideOf(x)||x.g=="fac"||x.g=="fis").slice(0,2);
+ return h+`<div class="wkb" aria-hidden="true">${days.map((d,i)=>`<div><i class="${d===top&&d.n?"on":""}" style="height:${8+d.n/mx*70}px;animation-delay:${i*45}ms"></i><span>${esc(d.d.toLocaleDateString(LOC(),{weekday:"narrow"}))}</span></div>`).join("")}</div>
+ <div class="wks"><div><b>${a.length}</b><span>${a.length==1?"termen":"termene"}</span></div><div><b>${money(pay)}</b><span>lei de plătit</span></div><div><b>${bd}</b><span>${bd==1?"zi de naștere":"zile de naștere"}</span></div></div>
+ ${top.n>1?`<div class="mu sm" style="margin-top:8px">Cea mai plină zi: ${esc(top.d.toLocaleDateString(LOC(),{weekday:"long"}))}.</div>`:""}
+ ${pri.length?`<div class="acts">${pri.map(x=>guideOf(x)?`<button onclick="closeSheet();solve('${x.id}')">Rezolvă: ${esc(ttl(x))}</button>`:`<button onclick="closeSheet();jumpTo('${x.id}')">${esc(ttl(x))}</button>`).join("")}</div>`:""}`}}
+function jumpTo(id){FIL="all";CALV="list";if(TAB!="agenda")tab("agenda");else render();setTimeout(()=>{const c=$("c_"+id);if(c){c.scrollIntoView({block:"center"});flashCard(id)}},TAB=="agenda"?80:380)}
+
+/* ---------- Life Events + Life Autopilot: alegi evenimentul, LaTimp face planul ---------- */
+/* [eticheta, grupa, tipul, nume, zile de la azi, repetare în luni, sumă] — doar termene obișnuite din agendă */
+const LEV={
+ car:["Mașină nouă",[["auto","rca","",0,12],["auto","rov","",0,12],["auto","itp","",730,24],["auto","rev","",365,12],["fis","imp","Impozit mașină",-1,12]]],
+ move:["Mă mut",[["per","alt","Preaviz la chirie",3,0],["fac","cur","Curent: contract nou",10,0],["fac","gaz","Gaz: contract nou",10,0],["fac","net","Internet: contract nou",10,0],["doc","ci","Adresa nouă în buletin",15,0]]],
+ baby:["Bebeluș",[["doc","xd","Certificat de naștere",14,0],["doc","xd","Cerere alocație",30,0],["san","med","Control pediatru",30,1],["doc","xd","Cerere concediu creștere copil",45,0]]],
+ wed:["Nuntă",[["per","alt","Locația și avansul",-180,0],["per","alt","Invitațiile",-90,0],["doc","xd","Actele la starea civilă",-30,0],["doc","ci","Buletin pe numele nou",30,0]]],
+ trip:["Călătorie",[["doc","pas","Verifică pașaportul",-60,0],["per","alt","Asigurare de călătorie",-14,0],["per","alt","Check-in online",-1,0]]],
+ job:["Job nou",[["per","alt","Contract și fișa postului",0,0],["per","alt","Primul salariu",30,0],["per","alt","Sfârșitul perioadei de probă",90,0]]]};
+let LE={k:"car",d:"",off:{}};
+function lifeOpen(k){if(k)LE.k=k;if(!LE.d)LE.d=plus(LE.k=="wed"||LE.k=="trip"?60:0);const E=LEV[LE.k],base=pd(LE.d),car=(S.cars||[])[0];
+ const rows=E[1].map((r,i)=>{let d=new Date(+base+r[3]*DAY);if(LE.k=="car"&&r[2]=="imp"){d=new Date(base.getFullYear()+1,2,31)}
+  /* Autopilot: ce există deja în agendă nu se mai adaugă */
+  const nm=r[2]||(TYN[r[1]]||"")+(LE.k=="car"&&car?" · "+car.n:""),dup=S.items.some(x=>!x.ex&&x.g==r[0]&&x.t==r[1]&&(!r[2]||x.n==r[2])&&(LE.k!="car"||!car||x.car==car.id));
+  return{i,g:r[0],t:r[1],n:nm,d:fmt(d<td()&&LE.k!="wed"&&LE.k!="trip"?td():d),rep:r[4],on:!dup&&!LE.off[i],dup}});
+ LE.rows=rows;
+ openSheet(`<div class="rz"><h2>Ce se schimbă în viața ta?</h2><div class="mu">Alegi evenimentul, iar LaTimp face planul. Tu doar confirmi.</div>
+ <div class="lev">${Object.keys(LEV).map(k=>`<button class="${k==LE.k?"on":""}" onclick="LE.k='${k}';LE.d='';LE.off={};lifeOpen()">${esc(LEV[k][0])}</button>`).join("")}</div>
+ <label for="le_d">${LE.k=="wed"?"Data nunții":LE.k=="trip"?"Data plecării":"Data"}</label><input type="date" id="le_d" value="${LE.d}" onchange="LE.d=this.value;lifeOpen()">
+ <div class="lpl" style="margin-top:10px">${rows.map(r=>`<button class="ck${r.on?" on":""}" role="checkbox" aria-checked="${r.on}" ${r.dup?"disabled":""} onclick="LE.off[${r.i}]=!LE.off[${r.i}];lifeOpen()"><b aria-hidden="true">${r.on?"✓":""}</b><span>${esc(r.n)}<small>${r.dup?"există deja în agendă":esc(nice(r.d))+(r.rep?" · se repetă":"")}</small></span></button>`).join("")}</div>
+ <div class="note">Datele pornesc de la ziua aleasă și le poți schimba oricând din agendă. Ce ai deja în agendă nu se dublează.</div>
+ <button class="btn" onclick="lifeAdd()">Adaugă ${rows.filter(r=>r.on).length} termene</button><button class="btn alt" onclick="closeSheet()">Renunță</button></div>`,"life")}
+function lifeAdd(){const add=(LE.rows||[]).filter(r=>r.on);if(!add.length){closeSheet();return}
+ if(!S.pro&&S.items.filter(x=>!x.ex).length+add.length>FREE_ITEMS){toast("Planul depășește limita gratuită de "+FREE_ITEMS+" de termene.");openPlan("agenda");return}
+ let car=(S.cars||[])[0];if(LE.k=="car"&&!car){car={id:uid(),n:"Mașina mea"};S.cars.push(car)}
+ add.forEach(r=>{const o={id:uid(),g:r.g,t:r.t,n:r.g=="auto"&&car?car.n:r.n,d:r.d,rep:r.rep||0,note:""};if(r.g=="auto"&&car)o.car=car.id;if(r.g=="per")o.auto=false;S.items.push(o)});
+ S.items=S.items.filter(x=>!x.ex);habRec();save();closeSheet();FIL="all";if(TAB!="agenda")tab("agenda");else render();toast(add.length+" termene adăugate din planul „"+LEV[LE.k][0]+"”");LE={k:LE.k,d:"",off:{}}}
+/* în meniul „+”: Eveniment de viață */
+{const am=$("amenu");if(am&&!am.querySelector("[data-k=life]")){const b=document.createElement("button");b.setAttribute("role","menuitem");b.dataset.k="life";b.innerHTML=nic("grid")+"<span>Eveniment de viață</span>";
+ am.insertBefore(b,am.querySelector("[data-k=alt]"));b.addEventListener("click",e=>{e.stopPropagation();addMenuHide();setTimeout(()=>lifeOpen(),240)})}}
+Object.assign(I18N.d,{"Rezolvă":"Solve","Amână":"Snooze","Amânat":"Snoozed","Pregătește":"Get ready","Ce riști":"What's at risk","Ce pregătești":"What to prepare","Cum rezolvi":"How to solve","Mare":"High","Mediu":"Medium","Mic":"Low","Renunță":"Cancel","Peste 3 ore":"In 3 hours","Cu o zi înainte de termen":"The day before it's due","Eveniment de viață":"Life event","Ce se schimbă în viața ta?":"What's changing in your life?","Alegi evenimentul, iar LaTimp face planul. Tu doar confirmi.":"Pick the event and LaTimp makes the plan. You just confirm.","Mașină nouă":"New car","Mă mut":"Moving","Bebeluș":"Baby","Nuntă":"Wedding","Călătorie":"Trip","Job nou":"New job","Data":"Date","Data nunții":"Wedding date","Data plecării":"Departure date","există deja în agendă":"already in your agenda","lei de plătit":"lei to pay","Ai cerut să-ți amintim acum.":"You asked to be reminded now."});
+</script>

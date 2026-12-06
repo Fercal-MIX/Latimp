@@ -1,0 +1,99 @@
+<style>
+/* ---------- 1.32: reorganizarea paginilor (bara de jos și meniurile ei rămân cum erau) ---------- */
+.tb.tb3 .srch{flex:0 0 auto;padding:0;width:44px;justify-content:center}
+.tb.tb3 .srch span{display:none}
+.tb.tb3 .seg.vw{flex:1;background:var(--card);box-shadow:0 0 0 1px var(--ln)}
+.tb.tb3 .seg.vw button{flex:1}
+.fbtn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:99px;background:var(--card);box-shadow:0 0 0 1px var(--ln);color:var(--tx);font-weight:700;font-size:13px;white-space:nowrap;transition:box-shadow .25s,transform .35s var(--sp)}
+.fbtn svg{width:16px;height:16px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
+.fbtn.on{box-shadow:0 0 0 2px var(--ac)}
+.fbtn:active{transform:scale(.96)}
+.fsub{display:flex;margin:-6px 0 12px;width:max-content}
+/* Banii mei, sus în Mai mult */
+.mny{display:block;width:100%;text-align:left;background:var(--card);border-radius:24px;padding:16px;box-shadow:0 0 0 1px var(--ln);color:var(--tx);margin:6px 0 10px}
+.mny .t{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:17px}
+.mny .t span{font-size:12.5px;font-weight:600;color:var(--mu)}
+.mny .v{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-top:6px;font-variant-numeric:tabular-nums}
+.mny .v small{font-size:13px;font-weight:600;color:var(--mu);letter-spacing:0}
+.mny .k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.mny .k div{background:var(--bg);border-radius:16px;padding:10px}
+.mny .k i{display:block;font-style:normal;font-size:11.5px;color:var(--mu);font-weight:600}
+.mny .k b{font-size:15px;font-variant-numeric:tabular-nums}
+.mny .br{display:flex;gap:3px;height:8px;margin-top:12px;border-radius:4px;overflow:hidden}
+.mny .br span{transform-origin:left;animation:mnyIn .7s var(--sp) both}
+.mny .br span:nth-child(2){animation-delay:.06s}.mny .br span:nth-child(3){animation-delay:.12s}
+@keyframes mnyIn{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.mny .br span{animation:none}}
+</style>
+<script>
+/* ---------- 1.32: Agendă, Timp liber și Mai mult reorganizate ----------
+   Agendă: „Ce urmează” sus, Listă / Calendar la vedere, butonul Filtre (deschide meniul Agendei din bară).
+   Timp liber: Idei · Lângă mine · Salvate la vedere; Cadouri e o opțiune în Idei.
+   Mai mult: Banii mei sus, apoi Familie, Cont și date, Setări, Ajutor.
+   Meniurile din bara de jos rămân; ele se umplu din aceleași date ca înainte. */
+const FIC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
+navHarvest=function(){if(NAV0())return;const m=$("main");
+ if(TAB=="agenda"){const A={f:[],v:[],t:[]};
+  const ch=m.querySelector(".chips.f.sc");if(ch){[...ch.children].forEach(b=>{const t=b.textContent.trim(),mm=/^(.*?)\s*(\d+)?$/.exec(t);A.f.push({t:mm[1],n:mm[2]||"",on:b.classList.contains("on"),oc:b.getAttribute("onclick")})});ch.remove()}
+  const vw=m.querySelector(".tb .seg.vw");if(vw)[...vw.children].forEach(b=>{if(b.textContent.trim()=="Lună"||b.textContent.trim()=="Month")b.textContent="Calendar";A.v.push({t:b.textContent.trim(),on:b.classList.contains("on"),oc:b.getAttribute("onclick")})});
+  const gts=[...m.querySelectorAll(":scope > .gt")].filter(g=>g.textContent.trim()=="Instrumente"||g.textContent.trim()=="Tools");
+  gts.forEach(g=>{const gr=g.nextElementSibling;if(gr&&gr.classList.contains("grp")){[...gr.children].forEach(r=>{const bb=r.querySelector("b"),ac=r.hasAttribute("onclick")?r:r.querySelector("[onclick]");if(bb&&ac)A.t.push({t:bb.textContent.trim(),s:"",oc:ac.getAttribute("onclick")})});gr.remove()}g.remove()});
+  if(A.f.length||A.v.length)NAVM.agenda=A;
+  /* bara de unelte: Caută, Listă / Calendar, Filtre */
+  const tb=m.querySelector(".tb");if(tb&&!tb.querySelector(".fbtn")){const on=A.f.find(x=>x.on),act=on&&FIL!="all";
+   tb.classList.add("tb3");tb.insertAdjacentHTML("beforeend",`<button class="fbtn${act?" on":""}" onclick="navMenuShow('agenda')" aria-haspopup="menu">${FIC}${esc("Filtre")}${act?" · "+esc(on.t):""}</button>`)}
+  /* „Ce urmează” sus, sub cardul cu următorul termen, apoi bara de unelte */
+  const hero=m.querySelector(":scope > .hero");
+  if(hero&&tb)hero.after(tb);
+  if(hero){let nx=m.querySelector("#nxc");
+   if(!nx&&CALV!="month"){const d=document.createElement("div");d.innerHTML=nxHtml();const b=d.querySelector("#nxc");
+    /* în listă, primul termen e deja în cardul de sus */
+    if(b&&b.children.length>1&&left(S.items.filter(x=>!x.ex&&okDate(x.d)&&left(x.d)>=0).sort((p,q)=>left(p.d)-left(q.d))[0].d)>0){b.firstElementChild.remove();hero.after(...d.childNodes)}}
+   else if(nx){const g=nx.previousElementSibling;hero.after(nx);if(g&&g.classList.contains("gt"))hero.after(g)}}
+  /* bara de unelte vine după „Ce urmează” */
+  const nx2=m.querySelector("#nxc");if(nx2&&tb)nx2.after(tb)}
+ if(TAB=="free"){const sg=m.querySelector(".seg.full");if(sg){NAVM.free=[...sg.children].map(b=>({t:b.textContent.trim(),on:b.classList.contains("on"),oc:b.getAttribute("onclick")}));
+  const gb=[...sg.children].find(b=>/^(Cadouri|Gifts)/.test(b.textContent.trim()));
+  /* ordinea: Idei · Lângă mine · Salvate */
+  const nb=[...sg.children].find(b=>/^(Lângă mine|Nearby)/.test(b.textContent.trim()));if(nb&&gb)gb.parentNode.insertBefore(nb,[...sg.children].find(b=>/^(Salvate|Saved)/.test(b.textContent.trim()))||null);
+  if(gb){gb.remove();const bs=[...sg.children],gi=FSEG=="gifts";let i=gi?0:bs.findIndex(b=>b.classList.contains("on"));if(i<0)i=0;
+   if(gi)bs[0].classList.add("on");
+   sg.style.setProperty("--n",bs.length);sg.style.setProperty("--i",navHarvest.fp??i);sg.dataset.i=i;navHarvest.fp=i;
+   if(FSEG=="ideas"||gi)sg.insertAdjacentHTML("afterend",`<div class="seg fsub" role="group" aria-label="${esc("Ce cauți")}"><button class="${gi?"":"on"}" onclick="FSEG='ideas';swap()">${esc("Pentru tine")}</button><button class="${gi?"on":""}" onclick="FSEG='gifts';swap()">${esc("Cadouri")}</button></div>`)}}}};
+/* atingerea unui termen din „Ce urmează”: în listă, du-mă la el; în calendar, deschide ziua */
+{const nG=nxGo;nxGo=function(ds){if(CALV=="month")return nG.apply(this,arguments);const x=S.items.find(i=>i.d==ds&&!i.ex);if(!x)return;const c=$("c_"+x.id);if(c){c.scrollIntoView({block:"center",behavior:reduce()?"auto":"smooth"});if(typeof flashCard=="function")flashCard(x.id)}}}
+
+/* Mai mult: Banii mei + patru grupuri */
+MGR.splice(0,MGR.length,["cont","Cont și date","Conectare, copie, export, invitații",["user"]],["set","Setări","Notificări, afișare, limbă, PIN",["eye"]],["help","Ajutor","Primii pași, probleme, termeni",["help"]]);
+Object.assign(MSEC,{"Cont și copie de siguranță":"cont","Setări":"set","Afișare":"set","Securitate":"set","Informații":"help","Ajutor":"help","Date":"cont"});
+mgOf=function(sec,txt){if(/^(Abonamente și facturi|Banii mei)/.test(txt))return"";if(/Invită un prieten|cod de invitație/i.test(txt))return"cont";if(/^Notificări/.test(txt))return"set";return MSEC[sec]||"set"};
+/* cât te costă pe lună: abonamente, facturi și estimări (plățile rare, împărțite pe luni) */
+function moneySum(){const it=S.items.filter(x=>!x.ex&&+x.p>0);
+ const sub=it.filter(x=>x.g=="sub").reduce((s,x)=>s+abMo(x),0),fac=it.filter(x=>x.g=="fac").reduce((s,x)=>s+abMo(x),0),
+  est=it.filter(x=>x.g!="sub"&&x.g!="fac"&&+x.rep>0).reduce((s,x)=>s+(+x.p)/(+x.rep),0);
+ return{sub,fac,est,t:sub+fac+est}}
+function moneyBlock(){const M=moneySum(),T=M.t||1;
+ if(!M.t)return `<button class="mny" onclick="abGo()"><div class="t">${esc("Banii mei")}<span>›</span></div><div class="mu" style="margin-top:6px">${esc("Adaugă sume la abonamente și facturi și vezi aici cât te costă pe lună.")}</div></button>`;
+ return `<button class="mny" onclick="abGo()" aria-label="${esc("Banii mei")}: ${esc(abLei(M.t))} ${esc("pe lună")}"><div class="t">${esc("Banii mei")}<span>${esc("pe lună")} ›</span></div><div class="v">${esc(abLei(M.t))}</div>
+ <div class="k"><div><i>${esc("Abonamente")}</i><b>${esc(abLei(M.sub))}</b></div><div><i>${esc("Facturi")}</i><b>${esc(abLei(M.fac))}</b></div><div><i>${esc("Estimări")}</i><b>${esc(abLei(M.est))}</b></div></div>
+ <div class="br" aria-hidden="true"><span style="flex:${M.sub/T};background:var(--ac)"></span><span style="flex:${M.fac/T};background:color-mix(in srgb,var(--ac) 55%,var(--card))"></span><span style="flex:${M.est/T};background:color-mix(in srgb,var(--ac) 25%,var(--card))"></span></div></button>`}
+{const moV=more;more=function(){const h=moV.apply(this,arguments);
+ if(VIEW=="abst"&&h.indexOf("abfig")<0)return h.replace(">Abonamente și facturi<",">Banii mei<");
+ if(VIEW=="abst")return h.replace(">Abonamente și facturi<",">"+esc("Banii mei")+"<").replace("Cât plătești pe lună, pe categorii",esc("Cât te costă pe lună, pe categorii"))+`<div class="note">${esc("Aceeași factură apare și în Agendă, la data la care trebuie plătită. Aici vezi doar cât te costă pe lună.")}</div>`;
+ if(VIEW!="main"||NAV0()||h.indexOf('<div class="mgr">')<0)return h;
+ const fam=`<button onclick="famOpen()">${nic("home")}<b>${esc("Familie")}</b><small>${esc(S.fam?"Termenele împărțite":"Împarte termenele cu cei apropiați")}</small></button>`;
+ return h.replace('<div class="mgr">',moneyBlock()+'<div class="mgr">'+fam)}}
+/* în Banii mei intră și estimările: plățile rare (RCA, ITP, impozite), împărțite pe lunile dintre ele */
+ABC.push(["est","Estimări",null]);ABN.est="Estimări";ABCOL.est=["#6f7d8c","#f4f2ea"];
+{const abD=abData;abData=function(){const l=abD.apply(this,arguments),it=S.items.filter(x=>!x.ex&&+x.p>0&&x.g!="sub"&&x.g!="fac"&&+x.rep>0);
+ if(it.length){const c={k:"est",n:"Estimări",s:it.map(x=>({id:x.id,n:ttl(x),v:(+x.p)/(+x.rep),y:false,d:x.d})).sort((a,b)=>b.v-a.v),v:0};c.v=c.s.reduce((a,b)=>a+b.v,0);l.push(c);l.sort((a,b)=>b.v-a.v)}
+ return l}}
+{const abT=abText;abText=function(){abT.apply(this,arguments);const hd=$("main").querySelector(".hd h1");if(hd&&!ABOPEN)hd.textContent="Banii mei"}}
+/* meniul Mai mult din bară: aceleași rânduri, plus Banii mei și Familie */
+{const nmH=navMenuHtml;navMenuHtml=function(k){const h=nmH.apply(this,arguments);if(k!="more")return h;
+ const r=(ic,t,s,oc,on)=>`<button class="nr${on?" on":""}" role="menuitem" data-oc="${esc(oc)}">${nic(ic)}<span>${esc(t)}<small>${esc(s)}</small></span>${on?'<span class="ck" aria-hidden="true">✓</span>':""}</button>`;
+ const i=h.indexOf('<button class="nr',h.indexOf('<button class="nr')+1);
+ const add=r("chart","Banii mei","Abonamente, facturi, estimări","abGo()",VIEW=="abst")+r("home","Familie","Împarte termenele","famOpen()",false);
+ return i<0?h+add:h.slice(0,i)+add+h.slice(i)}}
+Object.assign(I18N.d,{"Filtre":"Filters","Calendar":"Calendar","Ce cauți":"What you're looking for","Pentru tine":"For you","Cadouri":"Gifts","Banii mei":"My money","pe lună":"per month","Abonamente":"Subscriptions","Facturi":"Bills","Estimări":"Estimates","Adaugă sume la abonamente și facturi și vezi aici cât te costă pe lună.":"Add amounts to subscriptions and bills to see what they cost you each month.","Cât te costă pe lună, pe categorii":"What it costs you each month, by category","Aceeași factură apare și în Agendă, la data la care trebuie plătită. Aici vezi doar cât te costă pe lună.":"The same bill also shows in Agenda on the day it's due. Here you only see what it costs per month.","Familie":"Family","Termenele împărțite":"Shared dates","Împarte termenele cu cei apropiați":"Share dates with the people close to you","Împarte termenele":"Share dates","Abonamente, facturi, estimări":"Subscriptions, bills, estimates","Cont și date":"Account and data","Conectare, copie, export, invitații":"Sign-in, backup, export, invites","Setări":"Settings","Notificări, afișare, limbă, PIN":"Notifications, display, language, PIN","Ajutor":"Help"});
+</script>

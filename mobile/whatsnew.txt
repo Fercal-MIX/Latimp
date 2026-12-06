@@ -1,3 +1,5 @@
-Blocarea cu PIN e mai sigură: PIN-ul uitat se șterge doar cu un cod primit pe e-mail
-După mai multe încercări greșite, pauza crește și rămâne și după repornire
-Memento-urile și notificările sunt protejate mai bine pe server
+Agenda are „Ce urmează” sus, Listă / Calendar la vedere și butonul Filtre
+Timp liber: Idei, Lângă mine și Salvate; cadourile sunt în Idei
+Mai mult începe cu Banii mei: cât te costă pe lună abonamentele, facturile și plățile rare
+Rezolvă și Amână pe termene: ce riști, ce pregătești, cum rezolvi, plus amânare inteligentă
+Planuri pentru evenimente de viață și „Din mesaj sau e-mail” în meniul +

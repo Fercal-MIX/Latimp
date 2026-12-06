@@ -48,6 +48,8 @@ jobs:
           [ -d android ] || npx cap add android
           npx capacitor-assets generate --android --iconBackgroundColor '#f4f2ea' --iconBackgroundColorDark '#1b1f16' --splashBackgroundColor '#f4f2ea' --splashBackgroundColorDark '#1b1f16'
           npx cap sync android
+          # partea nativă LaTimp: widgetul și primirea textului din „Partajează”
+          python3 native/install.py android
           # versiunea din package.json; numărul de versiune crește la fiecare compilare (Google Play îl cere mereu mai mare)
           VN=$(node -p "require('./package.json').version"); VC=$((GITHUB_RUN_NUMBER+100))
           sed -i -E "s/versionCode [0-9]+/versionCode $VC/; s/versionName \"[^\"]*\"/versionName \"$VN\"/" android/app/build.gradle

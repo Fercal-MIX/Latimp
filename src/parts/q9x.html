@@ -1,0 +1,79 @@
+<style>
+/* ---------- 1.32: Life Inbox (trimite orice către LaTimp) ---------- */
+.lib textarea{width:100%;min-height:96px;box-sizing:border-box;border-radius:14px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);padding:10px 12px;font:inherit;resize:vertical}
+.lib .fd{background:var(--card);border-radius:18px;box-shadow:0 0 0 1px var(--ln);padding:4px 14px;margin-top:12px}
+.lib .fd div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ln)}
+.lib .fd div:last-child{border-bottom:0}
+.lib .fd span{color:var(--mu)}
+.lib .fd b{text-align:right}
+.lib .fd{animation:rzIn .35s var(--sp) both}
+</style>
+<script>
+/* ---------- 1.32: Life Inbox ----------
+   Din meniul de partajare al telefonului (sau lipind textul), LaTimp citește mesajul, e-mailul sau linkul
+   și propune termenul: ce este, suma, data și dacă se repetă. Tu doar confirmi. Totul se face pe telefon. */
+const LMO=["ianuarie","februarie","martie","aprilie","mai","iunie","iulie","august","septembrie","octombrie","noiembrie","decembrie"];
+const LKW=[
+ [/\b(enel|e-?on|electrica|ppc|hidroelectrica|energie electric|curent electric|cez)\b/i,"fac","cur"],[/\b(engie|gaz natural|distrigaz|gaz)\b/i,"fac","gaz"],
+ [/\b(apa nova|apavital|compania de ap|ap[aă] canal|apă|apa)\b/i,"fac","apa"],[/\b(digi|rcs|rds|orange|vodafone|telekom|internet|cablu|tv)\b/i,"fac","net"],
+ [/\b(chiri[ae])\b/i,"fac","chi"],[/\b(între[tț]inere|asocia[tț]ia de proprietari)\b/i,"fac","int"],
+ [/\b(rca)\b/i,"auto","rca"],[/\b(itp|inspec[tț]ia tehnic)/i,"auto","itp"],[/\b(rovinie?t)/i,"auto","rov"],
+ [/\b(pa[sș]aport)/i,"doc","pas"],[/\b(buletin|carte(a)? de identitate)\b/i,"doc","ci"],[/\b(permis(ul)? de conducere)\b/i,"doc","pc"],
+ [/\b(impozit)\b/i,"fis","imp"],[/\b(declara[tț]ia unic)/i,"fis","du"],[/\b(pad|asigurarea locuin)/i,"casa","pad"],
+ [/\b(stomatolog|dentist)\b/i,"san","den"],[/\b(analize)\b/i,"san","anl"],
+ [/\b(zi(ua)? de na[sș]tere|aniversar)/i,"per","zi"]];
+const LSUB=/\b(netflix|spotify|hbo|max|disney\+?|youtube premium|apple (music|tv|one)|icloud|google one|amazon prime|prime video|voyo|skyshowtime|chatgpt|microsoft 365|xbox|playstation|canva|dropbox|deezer|audible|storytel)\b/i;
+function ltDate(s){
+ const near=s.search(/scaden|p[aâ]n[aă] (la|pe|în)|expir|valabil|termen|data limit|due/i),pick=a=>a.length?(near<0?a[0]:a.reduce((p,c)=>Math.abs(c.i-near)<Math.abs(p.i-near)?c:p)).d:"";
+ const out=[],y0=new Date().getFullYear(),ok=(y,m,d)=>{const t=new Date(y,m-1,d);return t.getMonth()==m-1&&t.getDate()==d?fmt(t):""};
+ let m;const r1=/\b(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})\b/g;while(m=r1.exec(s)){const y=+m[3]<100?2000+(+m[3]):+m[3],d=ok(y,+m[2],+m[1]);if(d)out.push({i:m.index,d})}
+ const r2=/\b(\d{4})-(\d{2})-(\d{2})\b/g;while(m=r2.exec(s)){const d=ok(+m[1],+m[2],+m[3]);if(d)out.push({i:m.index,d})}
+ const r3=new RegExp("\\b(\\d{1,2})\\s+("+LMO.map(x=>x.slice(0,3)).join("|")+")[a-zăâîșț]*\\.?(\\s+(\\d{4}))?","gi");
+ while(m=r3.exec(s)){const mo=LMO.findIndex(x=>x.slice(0,3)==m[2].toLowerCase().slice(0,3))+1;let y=m[4]?+m[4]:y0;let d=ok(y,mo,+m[1]);if(d&&!m[4]&&left(d)<-15)d=ok(y+1,mo,+m[1]);if(d)out.push({i:m.index,d})}
+ return pick(out)}
+function ltAmount(s){
+ const near=s.search(/total|de plat|sum[aă]|valoare|pre[tț]|cost/i),a=[];let m;const r=/(\d{1,3}(?:[.\s]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(lei|ron)\b/gi;
+ while(m=r.exec(s)){let v=m[1].replace(/\s/g,"");v=/[.,]\d{1,2}$/.test(v)?v.replace(/[.,](?=\d{3}\b)/g,"").replace(",","."):v.replace(/[.,]/g,"");const n=+v;if(n>0&&n<1e6)a.push({i:m.index,n})}
+ if(!a.length)return"";return Math.round((near<0?a[0]:a.reduce((p,c)=>Math.abs(c.i-near)<Math.abs(p.i-near)?c:p)).n*100)/100}
+function ltParse(raw){const s=String(raw||"").slice(0,4000),o={g:"per",t:"alt",n:"",d:ltDate(s),p:ltAmount(s),rep:0,note:""};
+ const sb=LSUB.exec(s);
+ if(sb){Object.assign(o,{g:"sub",t:"sub",e:"📦",n:sb[1].replace(/\b\w/g,c=>c.toUpperCase()),c:/\b(anual|pe an|yearly|annual)\b/i.test(s)?"y":"m"})}
+ else{const zn=/\b[Zz]iua\s+(?:lui\s+|ei\s+)?([A-ZĂÂÎȘȚ][a-zăâîșț]+)/.exec(s);
+  if(zn&&!/\bziua\s+(de|în|in|cu)\b/i.test(zn[0])){o.g="per";o.t="zi";o.n=zn[1];o.rep=12;o.auto=true}
+  else for(const k of LKW)if(k[0].test(s)){o.g=k[1];o.t=k[2];break}
+  if(o.g=="fac"){const b=/\b(enel|e-?on|electrica|ppc|hidroelectrica|engie|digi|rcs|orange|vodafone|telekom|apa nova|apavital)\b/i.exec(s);o.n=b?b[1].replace(/\b\w/g,c=>c.toUpperCase()):""}
+  else{const t=(XT[o.g]||[]).find(x=>x[0]==o.t);if(t)o.rep=t[2];if(o.g=="auto")o.rep=o.t=="itp"?24:12;if(o.g=="per"&&o.t=="alt")o.n=s.split(/\n/).map(x=>x.trim()).find(x=>x.length>2&&!/^https?:/.test(x))||"";if(o.g=="per"&&o.t=="zi"){o.rep=12;o.auto=true;if(!o.n){const w=/\b(?:lui|ei|pentru)\s+([A-ZĂÂÎȘȚ][a-zăâîșț]+)/.exec(s);if(w)o.n=w[1]}}}}
+ o.n=String(o.n).slice(0,60);
+ const u=/https?:\/\/[^\s]+/.exec(s);if(u)o.note=u[0].slice(0,300);
+ if(!o.d&&o.g=="sub")o.d=plus(30);
+ return o}
+let LIB={raw:"",o:null};
+function inboxOpen(text){LIB.raw=String(text||"").slice(0,4000);LIB.o=LIB.raw.trim()?ltParse(LIB.raw):null;inboxDraw()}
+function inboxDraw(){const o=LIB.o,nm=o?ttl(Object.assign({},o,{n:o.n||""}))||GN[o.g]||"Termen":"";
+ const rows=o?[["Ce",(GN[o.g]||(o.g=="per"?"Personal":"Altceva"))+(o.g=="sub"?"":" · "+((XT[o.g]||[]).concat(o.g=="auto"?[["rca","RCA"],["itp","ITP"],["rov","Rovinietă"]]:[]).find(x=>x[0]==o.t)||[,TYN[o.t]||""])[1])],["Nume",o.n||"–"],["Sumă",+o.p>0?money(+o.p)+" lei":"–"],["Data",o.d?nice(o.d):"nu am găsit-o"],["Se repetă",o.g=="sub"?(o.c=="y"?"anual":"lunar"):o.g=="fac"?"lunar":o.rep?"la "+o.rep+" luni":"nu"]]:[];
+ openSheet(`<div class="lib"><h2>Trimite către LaTimp</h2><div class="mu">Lipește un mesaj, un e-mail sau un link. Sau trimite-l direct din altă aplicație, cu Partajează → LaTimp.</div>
+ <label for="lib_t" style="margin-top:12px">Textul</label><textarea id="lib_t" placeholder="De exemplu: Factura Enel, total de plată 214,37 lei, scadentă 15.12.2026" oninput="LIB.raw=this.value;clearTimeout(LIB.h);LIB.h=setTimeout(()=>{LIB.o=LIB.raw.trim()?ltParse(LIB.raw):null;inboxDraw();const t=$('lib_t');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},500)">${esc(LIB.raw)}</textarea>
+ ${o?`<div class="fd" aria-live="polite">${rows.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}</div>
+ <div class="note">${o.g=="fac"?"Apare în Agendă la data de plată și în Banii mei la costul lunar.":"Citit pe telefon: textul nu pleacă nicăieri."}</div>
+ <div class="two"><button class="btn" onclick="inboxSave()"${o.d?"":" disabled"}>Salvează</button><button class="btn alt" onclick="inboxEdit()">Modifică</button></div>`:""}
+ <button class="btn alt" onclick="closeSheet()">${o?"Renunță":"Închide"}</button></div>`,"lib")}
+function inboxEdit(){const o=LIB.o;if(!o)return;const f0=FIL;FIL=GORD.includes(o.g)?o.g:"per";closeSheet();editItem();FIL=f0;if(!cur||cur.id)return;Object.assign(cur,o);drawItem(false)}
+function inboxSave(){const o=LIB.o;if(!o||!o.d)return;
+ if(!S.pro&&S.items.filter(x=>!x.ex).length>=FREE_ITEMS){toast("Ai atins limita gratuită de "+FREE_ITEMS+" de termene.");openPlan("agenda");return}
+ if(PAIDG.includes(o.g)&&gate("cat_extra",GN[o.g]+" fac parte din Control."))return;
+ const x=Object.assign({id:uid()},o);if(x.p==="")delete x.p;S.items.push(x);S.items=S.items.filter(i=>!i.ex);save();closeSheet();LIB={raw:"",o:null};
+ FIL="all";if(TAB!="agenda")tab("agenda");else render();setTimeout(()=>{const c=$("c_"+x.id);if(c){c.scrollIntoView({block:"center"});flashCard(x.id)}},TAB=="agenda"?120:400);toast("Am adăugat "+(ttl(x)||"termenul"))}
+window.ltShare=t=>{setTimeout(()=>inboxOpen(t),S.onb?0:400)};
+/* venit din meniul de partajare (aplicația instalată din browser): ?title=&text=&url= */
+(function(){try{const q=new URLSearchParams(location.search),t=[q.get("title"),q.get("text"),q.get("url")].filter(Boolean).join("\n");
+ if(t){history.replaceState(null,"",location.pathname);setTimeout(()=>inboxOpen(t),2600)}}catch(e){}})();
+/* în meniul „+”: Din mesaj sau e-mail */
+{const am=$("amenu");if(am&&!am.querySelector("[data-k=inbox]")){const b=document.createElement("button");b.setAttribute("role","menuitem");b.dataset.k="inbox";b.innerHTML=aic("receipt").replace('class="ic"','class="ic"')+"<span>Din mesaj sau e-mail</span>";
+ am.insertBefore(b,am.querySelector("[data-k=alt]"));b.addEventListener("click",e=>{e.stopPropagation();addMenuHide();setTimeout(()=>inboxOpen(""),240)})}}
+/* în aplicația Android: textul primit din „Partajează” și datele pentru widget (pluginul LtNative din APK-ul 1.32+) */
+if(typeof NAT!="undefined"&&NAT&&window.Capacitor&&typeof Capacitor.isPluginAvailable=="function"&&Capacitor.isPluginAvailable("LtNative")){const LT=Capacitor.Plugins.LtNative;
+ try{LT.addListener("share",e=>{if(e&&e.text)ltShare(e.text)})}catch(e){}
+ const wg=()=>{try{const a=S.items.filter(x=>!x.ex&&okDate(x.d)&&left(x.d)>=0).sort((p,q)=>left(p.d)-left(q.d)).slice(0,8).map(x=>({t:String(ttl(x)||"").slice(0,60),d:+pd(x.d),l:nice(x.d)}));LT.setWidget({data:JSON.stringify({lang:S.lang=="en"?"en":"ro",items:a})})}catch(e){}};
+ const svW=save;save=function(){const r=svW.apply(this,arguments);clearTimeout(wg.h);wg.h=setTimeout(wg,800);return r};setTimeout(wg,3000)}
+Object.assign(I18N.d,{"Trimite către LaTimp":"Send to LaTimp","Lipește un mesaj, un e-mail sau un link. Sau trimite-l direct din altă aplicație, cu Partajează → LaTimp.":"Paste a message, an email or a link. Or send it straight from another app with Share → LaTimp.","Textul":"Text","Ce":"What","Nume":"Name","Sumă":"Amount","Se repetă":"Repeats","nu am găsit-o":"not found","lunar":"monthly","anual":"yearly","nu":"no","Salvează":"Save","Modifică":"Edit","Din mesaj sau e-mail":"From a message or email","Citit pe telefon: textul nu pleacă nicăieri.":"Read on your phone: the text goes nowhere.","Apare în Agendă la data de plată și în Banii mei la costul lunar.":"Shows in Agenda on the due date and in My money as a monthly cost."});
+</script>
