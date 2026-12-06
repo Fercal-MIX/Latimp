@@ -6,7 +6,7 @@ pr,pe,tr,te=txt("confidentialitate.html"),txt("privacy.html"),txt("termeni.html"
 chk("privacy RO: automatic weather, ~10 km, kept on the phone","Vremea automată" in pr and "10 km" in pr and "rămân doar pe telefon" in pr)
 chk("privacy RO: MET Norway as recipient, without IP, CC BY 4.0","MET Norway" in pr and "Nu primește adresa ta IP" in pr and "CC BY 4.0" in pr)
 chk("privacy RO: payments data, no card details","Datele cardului nu ajung la noi" in pr)
-chk("privacy RO: weekly backups kept 35 days, removed with the account","35 de zile" in pr and "se șterg și din ele" in pr)
+chk("privacy RO: weekly backups kept 35 days, removed with the account (1.35: plus the daily encrypted copy)","35 de zile" in pr and "se șterg odată cu contul" in pr and "în cel mult 35 de zile" in pr)
 chk("privacy RO: legal obligation for payment records","obligație legală" in pr)
 chk("privacy EN mirrors RO","Automatic weather" in pe and "MET Norway" in pe and "35 days" in pe and "Card details never reach us" in pe and "legal obligation" in pe)
 chk("terms RO: trial without card, never converts by itself","nu cere card și nu se transformă singură" in tr)
@@ -15,7 +15,7 @@ chk("terms RO: 14-day withdrawal with request number","Dreptul de retragere" in 
 chk("terms RO: no discontinued EU ODR platform; ADR via ANPC","soluționare online a litigiilor" not in tr and "SAL" in tr)
 chk("terms EN mirrors RO","needs no card" in te and "Right of withdrawal" in te and "online dispute resolution platform" not in te and "ADR" in te)
 for t,n in ((pr,"privacy RO"),(pe,"privacy EN"),(tr,"terms RO"),(te,"terms EN")):
-    chk(n+": updated 4 December 2026","4 decembrie 2026" in t or "4 December 2026" in t)
+    chk(n+": updated 6 December 2026 (1.35)","6 decembrie 2026" in t or "6 December 2026" in t)
     chk(n+": operator filled in, no placeholders","Fercal Marius" in t and "{op}" not in t and "[numele" not in t and "{ml}" not in t)
 async def main():
     async with async_playwright() as p:
