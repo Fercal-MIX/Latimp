@@ -21,6 +21,8 @@ Format: `[ ] ID · ce · fișierele probabile · cum verifici`
 ## Securitate și conformitate
 - [ ] **R11** · Pentest Shannon pe copie locală + Supabase de test · — · **doar cu acordul scris al lui Marius** (cerut pe 5.12, fără răspuns).
 - [ ] **R12** · SBOM generat automat (CycloneDX) pentru aplicația Android, în workflow · `android.yml` · fișier `sbom.json` atașat la fiecare build. Necesar legal din dec. 2027 (Cyber Resilience Act), dacă aplicația intră în domeniu.
+- [ ] **R14** · Verifică mesajul „vorbești cu un AI” la ideile, cadourile și citirea din poză (AI Act art. 50, în vigoare din 2 aug. 2026) · `q3b.html`, ecranele cu idei AI · mesajul apare înainte de primul răspuns AI.
+- [ ] **R15** · Procedura scrisă pentru vulnerabilități exploatate: cui raportezi în 24h/72h (Cyber Resilience Act, din 11 sept. 2026) · document nou · pașii și contactul CERT-RO/DNSC notați.
 - [ ] **R13** · Proces de raportare a vulnerabilităților (pagină `security.txt` + adresă de contact) · `src/site/` · `/.well-known/security.txt` răspunde.
 
 ## Gata
