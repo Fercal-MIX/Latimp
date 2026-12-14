@@ -13,7 +13,7 @@ if(WEB){
  addEventListener("unhandledrejection",e=>{const r=e&&e.reason;if(!r)return;const m=r.message||String(r);if(/Failed to fetch|NetworkError|Load failed|AbortError/i.test(m))return;errSend(m,r.stack||"")});
 }
 /* conținutul din panou: provocarea lunii, ideile de rezervă, propuneri pentru liste */
-async function cntLoad(){if(!SB)return;try{const{data}=await SB.from("app_config").select("value").eq("key","content").maybeSingle();if(data&&data.value){CNT=data.value;lsSet("latimp.cnt",CNT);soft()}}catch(e){}}
+function cntLoad(){const v=CFGBY.content;if(v){CNT=v;lsSet("latimp.cnt",CNT);soft()}}
 const cntCh=()=>{const c=CNT&&CNT.challenge;return c&&c.month==mKey()&&(c.title||c.text)?c:null};
 /* ideile de rezervă din panou: „categorie | titlu | descriere | cost” (categoria și restul sunt opționale) */
 const CNTK={"acasa":"home","home":"home","afara":"out","out":"out","cu cineva":"soc","soc":"soc","social":"soc","pentru mine":"me","pentru tine":"me","me":"me"};
@@ -88,7 +88,7 @@ const ustSync=writer(async()=>{
  try{const{error}=await SB.from("usage_stats").upsert({user_id:SBU.id,data:d,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(!error){ustSync.last=j;ustSync.on=true}}catch(e){}},8000);
 if(WEB){
  const sv3=save;save=function(){sv3();ustSync()};
- const aL2=accLoad;accLoad=async function(){await aL2();errFlush();cntLoad();rplLoad();ustSync.last="";ustSync.on=true;ustSync()};
+ const aL2=accLoad;accLoad=async function(){await aL2();errFlush();rplLoad();ustSync.last="";ustSync.on=true;ustSync()};
 }
 </script>
 <style>.sgl+.sgl{margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)}</style>

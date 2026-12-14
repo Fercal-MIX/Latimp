@@ -31,9 +31,10 @@ function tierOpen(t){const x=PLT().find(y=>y&&y.id==t)||{name:t},m=MONC(),P=CFGW
  const F=PLF()||{},fs=Object.keys(F).filter(k=>fTier(k)==t).map(k=>String(F[k].name||k).slice(0,80)).sort((a,b)=>a.localeCompare(b,"ro"));
  const pr=[x.price_month&&x.price_month+" "+cur+" pe lună",x.price_year&&x.price_year+" "+cur+" pe an"].filter(Boolean).map(v=>String(v).slice(0,40)).join(" · ");
  openSheet(`<h2>${esc(String(x.name||t).slice(0,30))}</h2>${x.desc?`<div class="mu">${esc(String(x.desc).slice(0,160))}</div>`:""}${fs.length?`<div class="gt">Ce include</div><div class="card">${fs.map(n=>`<div class="ar"><span>${esc(n)}</span></div>`).join("")}</div>`:""}${pr?`<div class="mu" style="margin-top:10px">${esc(pr)}</div>`:""}<div class="mu" style="margin-top:10px">${x.sale&&!m.free?"Plata nu este disponibilă încă în versiunea web.":"Planul nu este disponibil încă. Te anunțăm când pornește."}</div><button class="btn alt" style="margin-top:14px" onclick="closeSheet()">Închide</button>`,"plan")}
+let CFGBY={};
 async function cfgLoad(){
  if(!SB)return;
- try{const{data,error}=await SB.from("app_config").select("value").eq("key","app").maybeSingle();if(error||!data)return;CFGW=data.value||{};lsSet("latimp.cfg",CFGW);cfgApply();soft()}catch(e){}}
+ try{const{data,error}=await SB.from("app_config").select("key,value").in("key",["app","texts","content"]);if(error||!Array.isArray(data))return;CFGBY=Object.fromEntries(data.map(r=>[r.key,r.value]));if(!CFGBY.app)return;CFGW=CFGBY.app||{};lsSet("latimp.cfg",CFGW);cfgApply();soft()}catch(e){}}
 async function accLoad(){
  if(!SB)return;
  if(!SBU){ACC=null;lsSet("latimp.acc",null);ISADM=false;soft();return}
@@ -133,7 +134,7 @@ function accPost(){
   if(/openPlan\('agenda'\)/.test(f))p.hidden=a.source=="free"||(!m.control&&!a.pro);
   else if(/openPlan\('free'\)/.test(f))p.hidden=a.source=="free"||!m.sparks})}
 /* pornire: configurarea și accesul se citesc o dată ce clientul Supabase e gata */
-function accBoot(){if(accBoot.on||!SB)return;accBoot.on=true;cfgLoad();SB.auth.getSession().then(()=>setTimeout(accLoad,50)).catch(()=>{});addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"){cfgLoad();accLoad()}})}
+function accBoot(){if(accBoot.on||!SB)return;accBoot.on=true;accBoot.t=Date.now();cfgLoad();SB.auth.getSession().then(()=>setTimeout(accLoad,50)).catch(()=>{});addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&Date.now()-accBoot.t>3e5){accBoot.t=Date.now();cfgLoad();accLoad()}})}
 if(WEB){const sR0=sbReady;sbReady=function(){sR0();accBoot()};if(SB)accBoot();else if(window.supabase)sbReady();cfgApply()}
 </script>
 <style>

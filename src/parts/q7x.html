@@ -58,7 +58,7 @@ if(WEB){
 
 /* textele din panou (Conținut → Texte): gol = textul implicit */
 let TXW=lsGet("latimp.txt");
-async function txtLoad(){if(!SB)return;try{const{data}=await SB.from("app_config").select("value").eq("key","texts").maybeSingle();if(data&&data.value&&typeof data.value=="object"){TXW=data.value;lsSet("latimp.txt",TXW)}}catch(e){}}
+function txtLoad(){const v=CFGBY.texts;if(v&&typeof v=="object"){TXW=v;lsSet("latimp.txt",TXW)}}
 function TXT(k,d){const l=S.lang=="en"?"en":"ro",o=TXW&&TXW[l],v=o&&typeof o[k]=="string"?o[k].trim():"";return v?v.slice(0,200):d}
 function txtSheet(){
  const sh=$("sheet");if(!sh)return;const h=sh.querySelector("h2");if(!h)return;
@@ -69,7 +69,7 @@ function txtSheet(){
  if(/^Scântei/.test(h.textContent))set(h,"sparks_title")}
 if(WEB){
  const op1=openPlan;openPlan=function(k){op1(k);try{txtSheet()}catch(e){}};
- const cl1=cfgLoad;cfgLoad=async function(){await cl1();await txtLoad()};
+ const cl1=cfgLoad;cfgLoad=async function(){await cl1();txtLoad();cntLoad()};
 }
 
 /* conectare cu Google: apare doar după ce e pornită în panou (app.auth.google) și configurată în Supabase */
