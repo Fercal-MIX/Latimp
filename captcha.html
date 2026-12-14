@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ro"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LaTimp: verificare</title>
+<style>html,body{margin:0;background:transparent;font:14px system-ui,sans-serif;color:#1b1f16}#w{display:flex;justify-content:center;min-height:65px}</style>
+</head><body><div id="w"></div>
+<script>
+/* LaTimp 1.36: pagina CAPTCHA (Cloudflare Turnstile), deschisă invizibil din aplicație într-un iframe.
+   Turnstile nu acceptă adresa internă a aplicației Android (localhost), așa că rulează aici, pe site,
+   și trimite rezultatul înapoi doar către adresele aplicației. */
+(function(){
+  var ALLOW=["https://fercal-mix.github.io","https://localhost","http://localhost","capacitor://localhost"];
+  var q=new URLSearchParams(location.search),k=q.get("k")||"",o=q.get("o")||"",l=q.get("l")=="en"?"en":"ro";
+  function send(m){if(ALLOW.indexOf(o)<0||window.parent===window)return;m.lt="captcha";try{window.parent.postMessage(m,o)}catch(e){}}
+  if(!/^[0-9A-Za-z_-]{10,80}$/.test(k)){send({err:"key"});return}
+  window.ltReady=function(){
+    try{turnstile.render("#w",{sitekey:k,language:l,appearance:"interaction-only",
+      callback:function(t){send({token:t})},
+      "error-callback":function(c){send({err:String(c||"error")});return true},
+      "expired-callback":function(){send({err:"expired"})},
+      "timeout-callback":function(){send({err:"timeout"})}})}
+    catch(e){send({err:"render"})}};
+  var s=document.createElement("script");s.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=ltReady";s.async=true;
+  s.onerror=function(){send({err:"load"})};document.head.appendChild(s);
+})();
+</script></body></html>

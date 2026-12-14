@@ -89,10 +89,26 @@ async function sbSend(again){
  if(!again&&!S.age16){const a=$("ac_age");if(!a||!a.checked){acctErr("Ca să-ți faci cont, confirmă că ai cel puțin 16 ani.");return}S.age16=Date.now();save()}
  const w=Math.ceil((SBT-Date.now())/1000);if(w>0){acctErr("Poți cere alt e-mail peste "+w+" secunde.");return}
  sbBusy(true,"Se trimite…");
- try{const{error}=await SB.auth.signInWithOtp({email:AC.e,options:{shouldCreateUser:true,emailRedirectTo:LT_SB.home||(location.origin+location.pathname)}});
-  if(error){sbBusy(false,"Trimite e-mailul");acctErr(error.status==429?"Ai cerut prea multe e-mailuri. Încearcă din nou peste un minut.":"Nu am putut trimite e-mailul. Verifică adresa și încearcă din nou.");return}
+ const ct=await capGet();if(ct===false){sbBusy(false,"Trimite e-mailul");acctErr("Verificarea anti-robot n-a mers. Încearcă din nou.");return}
+ try{const{error}=await SB.auth.signInWithOtp({email:AC.e,options:Object.assign({shouldCreateUser:true,emailRedirectTo:LT_SB.home||(location.origin+location.pathname)},ct?{captchaToken:ct}:{})});
+  if(error){sbBusy(false,"Trimite e-mailul");acctErr(capErr(error)?"Verificarea anti-robot n-a mers. Încearcă din nou.":error.status==429?"Ai cerut prea multe e-mailuri. Încearcă din nou peste un minut.":"Nu am putut trimite e-mailul. Verifică adresa și încearcă din nou.");return}
   SBT=Date.now()+60000;AC.m="code";drawAcct();if(again)toast("Am trimis un e-mail nou")}
  catch(e){sbBusy(false,"Trimite e-mailul");acctErr("Nu am putut trimite e-mailul. Verifică internetul.")}}
+/* 1.36: CAPTCHA (Cloudflare Turnstile) la cererea unui cod pe e-mail, ca roboții să nu consume e-mailurile tuturor.
+   Cheia publică vine din panou (app_config.app.captcha.site); fără ea, totul merge ca înainte.
+   Widgetul rulează pe site (captcha.html), pentru că Turnstile nu acceptă adresa internă a aplicației Android. */
+const CAPO="https://fercal-mix.github.io";
+function capSite(){const s=CFGW&&CFGW.captcha&&CFGW.captcha.site;return typeof s=="string"&&/^[0-9A-Za-z_-]{10,80}$/.test(s)?s:""}
+function capGet(){const k=capSite();if(!k)return Promise.resolve(null);
+ return new Promise(res=>{let done=false;const old=$("capbox");if(old)old.remove();
+  const box=document.createElement("div");box.id="capbox";box.setAttribute("role","status");
+  box.innerHTML=`<div class="mu">Verificăm că nu ești robot…</div><iframe title="Verificare anti-robot" src="${CAPO}/Latimp/captcha.html?k=${encodeURIComponent(k)}&o=${encodeURIComponent(location.origin)}&l=${S.lang=="en"?"en":"ro"}" referrerpolicy="no-referrer"></iframe>`;
+  document.body.appendChild(box);if(typeof uiApply=="function")try{uiApply()}catch(x){}
+  const fin=v=>{if(done)return;done=true;removeEventListener("message",on);clearTimeout(tm);box.remove();res(v)};
+  const on=e=>{const d=e.data;if(e.origin!==CAPO||!d||d.lt!=="captcha")return;
+   if(typeof d.token=="string"&&d.token.length>10)fin(d.token);else if(d.err)fin(false)};
+  addEventListener("message",on);const tm=setTimeout(()=>fin(false),90000)})}
+const capErr=e=>!!e&&(e.code=="captcha_failed"||/captcha/i.test(String(e.message||"")));
 async function sbVerify(){
  const t=(($("ac_c")||{}).value||"").replace(/\D/g,"");
  if(t.length<6){acctErr("Codul are cel puțin 6 cifre.");return}

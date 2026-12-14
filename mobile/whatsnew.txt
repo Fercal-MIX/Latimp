@@ -1,4 +1,3 @@
-Codul de familie rămâne doar pe telefon; poți schimba codul oricând din Familie
-Actualizările aplicației sunt semnate digital și verificate înainte de instalare
-Ideile generate cu AI sunt marcate și le poți raporta direct de pe card
-Politica de confidențialitate actualizată: furnizorii numiți, datele trimise și păstrarea lor
+Protecție anti-robot la conectare: o verificare scurtă, de obicei invizibilă
+Mesaj clar dacă verificarea nu reușește, cu posibilitatea de a reîncerca
+Îmbunătățiri de stabilitate și siguranță

@@ -7,7 +7,7 @@ for f in ("index.html","prezentare.html","termeni.html","dezabonare.html","vot.h
     s=open(SC+"web/"+f,encoding="utf-8").read()
     chk(f+": security policy and referrer policy",'http-equiv="Content-Security-Policy"' in s and "object-src 'none'" in s and "base-uri 'none'" in s and 'name="referrer"' in s)
 ix=open(SC+"web/index.html",encoding="utf-8").read()
-chk("app policy allows only the services it uses","connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co" in ix and "photon.komoot.io" in ix and "frame-src 'none'" in ix)
+chk("app policy allows only the services it uses","connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co" in ix and "photon.komoot.io" in ix and "frame-src 'self' https://fercal-mix.github.io;" in ix)
 ad=open(SC+"web/admin.html",encoding="utf-8").read()
 chk("admin panel: real speed and suspicious activity cards","Viteza reală" in ad and "Activitate suspectă" in ad and "admin.suspicious()" in ad and "admin.speed()" in ad)
 def day(n): return (datetime.date.today()+datetime.timedelta(days=n)).isoformat()
