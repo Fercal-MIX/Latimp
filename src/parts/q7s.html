@@ -89,7 +89,8 @@ async function sbSend(again){
  if(!again&&!S.age16){const a=$("ac_age");if(!a||!a.checked){acctErr("Ca să-ți faci cont, confirmă că ai cel puțin 16 ani.");return}S.age16=Date.now();save()}
  const w=Math.ceil((SBT-Date.now())/1000);if(w>0){acctErr("Poți cere alt e-mail peste "+w+" secunde.");return}
  sbBusy(true,"Se trimite…");
- const ct=await capGet();if(ct===false){sbBusy(false,"Trimite e-mailul");acctErr("Verificarea anti-robot n-a mers. Încearcă din nou.");return}
+ // dacă verificarea nu merge, cerem codul fără ea: serverul decide (refuză doar când CAPTCHA e pornit în Supabase)
+  const ct=await capGet();
  try{const{error}=await SB.auth.signInWithOtp({email:AC.e,options:Object.assign({shouldCreateUser:true,emailRedirectTo:LT_SB.home||(location.origin+location.pathname)},ct?{captchaToken:ct}:{})});
   if(error){sbBusy(false,"Trimite e-mailul");acctErr(capErr(error)?"Verificarea anti-robot n-a mers. Încearcă din nou.":error.status==429?"Ai cerut prea multe e-mailuri. Încearcă din nou peste un minut.":"Nu am putut trimite e-mailul. Verifică adresa și încearcă din nou.");return}
   SBT=Date.now()+60000;AC.m="code";drawAcct();if(again)toast("Am trimis un e-mail nou")}

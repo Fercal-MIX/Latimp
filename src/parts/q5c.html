@@ -178,7 +178,7 @@ async function lockSend(){
  const sb=typeof SB!="undefined"&&SB;if(!sb){lkm("Ai nevoie de internet ca să primești codul.");return}
  const w=Math.ceil((LKRT-Date.now())/1000);if(w>0){lkm("Poți cere alt cod peste "+w+" de secunde.");return}
  const b=$("lk_s");if(b)b.disabled=true;lkm("");
- const ct=typeof capGet=="function"?await capGet():null;if(ct===false){if(b)b.disabled=false;lkm("Verificarea anti-robot n-a mers. Încearcă din nou.");return}
+ const ct=typeof capGet=="function"?await capGet():null;
  try{const{error}=await sb.auth.signInWithOtp({email:S.acct.e,options:Object.assign({shouldCreateUser:false,emailRedirectTo:(window.LT_SB&&LT_SB.home)||(location.origin+location.pathname)},ct?{captchaToken:ct}:{})});
   if(error){if(b)b.disabled=false;lkm(typeof capErr=="function"&&capErr(error)?"Verificarea anti-robot n-a mers. Încearcă din nou.":error.status==429?"Ai cerut prea multe coduri. Încearcă din nou peste un minut.":"Nu am putut trimite codul. Încearcă din nou.");return}
   LKRT=Date.now()+60000;try{localStorage.setItem(LKRK,JSON.stringify({e:S.acct.e,at:Date.now()}))}catch(x){}

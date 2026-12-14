@@ -47,12 +47,12 @@ async def main():
         chk("Turnstile asks for a click only if needed (interaction-only), in the app's language",await p.evaluate("JSON.stringify(__tsSeen)")=='{"a":"interaction-only","l":"ro"}')
         chk("the check disappears afterwards and the code screen opens",await p.evaluate("!document.getElementById('capbox')&&!!document.getElementById('ac_c')"))
         chk("no page errors (B)",not e,e);await c.close()
-        # C. verificarea eșuează: mesaj clar, niciun e-mail cerut
+        # C. verificarea eșuează în aplicație: codul se cere totuși, fără dovadă (serverul decide)
         c,p,e=await ctx(b,{"mon":{"free":True},"captcha":{"site":"0x4AAAAFAILKEY"}})
         await send(p,"ana@test.ro");await p.wait_for_timeout(1500)
         t=await p.inner_text("#sheet")
-        chk("CAPTCHA failed: clear message, nothing sent",("Verificarea anti-robot n-a mers" in t) and await p.evaluate("!__sb.sent.length&&!document.getElementById('capbox')"),t[-200:])
-        chk("the send button works again",await p.evaluate("!$('ac_go').disabled"))
+        chk("CAPTCHA failed in the app: code still requested, without a token",await p.evaluate("__sb.sent.includes('ana@test.ro')&&!__sb.cap&&!document.getElementById('capbox')"),t[-200:])
+        chk("the code screen opens",await p.evaluate("!!document.getElementById('ac_c')"))
         await c.close()
         # D. serverul refuză dovada (captcha_failed): același mesaj clar
         c,p,e=await ctx(b,{"mon":{"free":True},"captcha":{"site":"0x4AAAATESTKEY"}})
