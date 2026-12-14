@@ -65,14 +65,15 @@ async def main():
         chk("no errors (1)",not e,e)
         await c.close()
         # 6. notificarea deschide termenul și „Am reînnoit”
-        st=dict(ST);st["items"]=[{"id":"it1","g":"auto","t":"itp","n":"B 1 XYZ","d":"2026-12-10","rep":24,"note":""}]
+        st=dict(ST);_d0=__import__('datetime').date.today()+__import__('datetime').timedelta(days=5);_d=_d0.isoformat();_d2=_d0.replace(year=_d0.year+2).isoformat()
+        st["items"]=[{"id":"it1","g":"auto","t":"itp","n":"B 1 XYZ","d":_d,"rep":24,"note":""}]
         c,p,e=await mk(b,st,U+"?from=push&it=it1&done=1")
         await p.wait_for_timeout(1500)
         t=await p.inner_text("#sheet")
         chk("push link opens confirm sheet","Am reînnoit?" in t and "B 1 XYZ" in t,t[:200])
         chk("URL cleaned",await p.evaluate("location.search")=="")
         await p.click("#sheet button:text-is('Am reînnoit')");await p.wait_for_timeout(500)
-        chk("renewed after confirm",await p.evaluate("S.items[0].d")=="2028-12-10")
+        _rv=await p.evaluate("S.items[0].d");chk("renewed after confirm",_rv==_d2,_rv)
         chk("no errors (2)",not e,e)
         await c.close()
         # 7. service worker
