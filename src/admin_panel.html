@@ -728,7 +728,7 @@ $('qa').addEventListener('click',e=>{
   }
   if(k==='invite'){act(b,async()=>{
     const r=await fn('admin.create_invite('+lit('Rapid '+new Date().toLocaleDateString('ro-RO'))+', 1, '+lit(dayPlus(30))+'::date)');const cd=fmtCode(r.code);
-    $('qa_more').innerHTML='<div class="new"><div class="mut">Cod nou, pentru o persoană, valabil 30 de zile</div><div class="code" style="font-size:26px">'+esc(cd)+'</div><div class="row" style="margin-top:8px"><button class="b sm" data-copy="'+esc(cd)+'">Copiază</button><button class="b s sm" id="qa_x">Gata</button></div>'+(((c.mon||{}).invites)?'':'<p class="mut" style="margin:8px 0 0">Atenție: codurile de invitație sunt oprite din Monetizare, deci câmpul pentru cod nu apare în aplicație.</p>')+'</div>';
+    $('qa_more').innerHTML='<div class="new"><div class="mut">Cod nou, pentru o persoană, valabil 30 de zile. Copiază-l acum: din motive de siguranță nu se mai poate vedea după ce închizi.</div><div class="code" style="font-size:26px">'+esc(cd)+'</div><div class="row" style="margin-top:8px"><button class="b sm" data-copy="'+esc(cd)+'">Copiază</button><button class="b s sm" id="qa_x">Gata</button></div>'+(((c.mon||{}).invites)?'':'<p class="mut" style="margin:8px 0 0">Atenție: codurile de invitație sunt oprite din Monetizare, deci câmpul pentru cod nu apare în aplicație.</p>')+'</div>';
     $('qa_x').onclick=()=>$('qa_more').innerHTML='';toast('Cod creat');
   });return}
   if(k==='news'){
@@ -756,7 +756,7 @@ async function loadInv(){
     const today=new Date().toISOString().slice(0,10);
     $('c_list').innerHTML=L.length?L.map(c=>{
       const st=c.revoked?['Retras','n']:(c.expires&&c.expires<today)?['Expirat','n']:(c.used>=c.max)?['Epuizat','r']:['Activ',''];
-      return '<div class="item"><div class="row" style="justify-content:space-between"><span class="code">'+(c.code?esc(fmtCode(c.code)):'<span class="mut">cod ascuns</span>')+'</span><span class="pill '+st[1]+'">'+st[0]+'</span></div>'+
+      return '<div class="item"><div class="row" style="justify-content:space-between"><span class="code">'+(c.code?esc(fmtCode(c.code)):'<span class="mut">cod ascuns (se vede doar la creare)</span>')+'</span><span class="pill '+st[1]+'">'+st[0]+'</span></div>'+
       '<div class="mut">'+esc(c.label||'fără notă')+' · folosit de '+esc(c.used)+' din '+esc(c.max)+' · '+(c.expires?'până la '+esc(fmtD(c.expires)):'fără limită')+'</div>'+
       '<div class="row" style="margin-top:8px">'+(c.code?'<button class="b s sm" data-copy="'+esc(fmtCode(c.code))+'">Copiază</button>':'')+
       (!c.revoked?'<button class="b d sm" data-rev="'+esc(c.hash)+'">Retrage</button>':'')+'</div></div>'}).join(''):'<div class="empty">Niciun cod încă.</div>';
@@ -767,7 +767,7 @@ $('c_make').onclick=e=>act(e.target,async()=>{
   const exp=d?lit(dayPlus(parseInt(d,10)))+'::date':'null';
   const r=await fn('admin.create_invite('+lit($('c_label').value.trim())+', '+max+', '+exp+')');
   const c=fmtCode(r.code);
-  $('c_new').innerHTML='<div class="new"><div class="mut">Codul nou</div><div class="code" style="font-size:26px">'+esc(c)+'</div><div class="row" style="margin-top:8px"><button class="b sm" data-copy="'+esc(c)+'">Copiază</button></div></div>';
+  $('c_new').innerHTML='<div class="new"><div class="mut">Codul nou. Copiază-l acum: din motive de siguranță nu se mai poate vedea după ce închizi pagina.</div><div class="code" style="font-size:26px">'+esc(c)+'</div><div class="row" style="margin-top:8px"><button class="b sm" data-copy="'+esc(c)+'">Copiază</button></div></div>';
   $('c_label').value='';loadInv();toast('Cod creat');
 });
 document.addEventListener('click',async e=>{

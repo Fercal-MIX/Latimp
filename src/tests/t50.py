@@ -7,7 +7,7 @@ def d(n): return (datetime.date.today()+datetime.timedelta(days=n)).isoformat()
 items=[{"id":"s%d"%i,"g":"sub","t":"sub","n":"Abonament %d"%i,"p":10+i,"c":"m","d":d(3+i)} for i in range(8)]
 ST={"onb":True,"ckv":1,"items":items,"theme":"light","nt":{"d":7,"h":"09:00","ask":"x"}}
 def cap(old):
-    lt="{addListener:(e,f)=>{(window.__lt=window.__lt||{})[e]=f;return Promise.resolve({remove(){}})},takeShare:async()=>({text:''}),setWidget:async()=>{},"+\
+    lt="{addListener:(e,f)=>{(window.__lt=window.__lt||{})[e]=f;return Promise.resolve({remove(){}})},takeShare:async()=>({text:''}),setWidget:async(o)=>{(window.__wg=window.__wg||[]).push(JSON.parse(o.data))},"+\
        ("getInsets:async()=>{throw new Error('not implemented')},setBars:async()=>{throw new Error('not implemented')}}" if old else
         "getInsets:async()=>({top:32,bottom:24,left:0,right:0}),setBars:async(o)=>{(window.__bars=window.__bars||[]).push(o.light)}}")
     return "window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',isPluginAvailable:n=>n=='LtNative',Plugins:{LtNative:"+lt+",App:{addListener:()=>{},getInfo:async()=>({version:'1.34.0'})}}};"
@@ -37,6 +37,14 @@ async def main():
         chk("dark theme: light icons in the system bars",await p.evaluate("(window.__bars||[]).slice(-1)[0]===false"),await p.evaluate("window.__bars"))
         await p.evaluate("__lt.insets({top:40,bottom:16,left:0,right:0})");await p.wait_for_timeout(200)
         chk("rotating or changing bars updates the margins",await p.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sat').trim()=='40px'"))
+        # 1.41: cu PIN pornit, widgetul primește doar date, fără titluri
+        w0=await p.evaluate("(window.__wg||[]).slice(-1)[0]")
+        chk("widget gets the titles without PIN",bool(w0) and w0["items"][0]["t"].startswith("Abonament"),w0)
+        await p.evaluate("lockPut({s:'0'.repeat(32),h:'a'.repeat(64),b:false,t:0})");await p.wait_for_timeout(700)
+        w1=await p.evaluate("(window.__wg||[]).slice(-1)[0]")
+        chk("PIN on: widget shows only dates",w1 and all(x["t"]=="Termen" for x in w1["items"]) and w1["items"][0]["l"]==w0["items"][0]["l"],w1)
+        await p.evaluate("lockPut(null)");await p.wait_for_timeout(700)
+        chk("PIN off: titles come back",(await p.evaluate("(window.__wg||[]).slice(-1)[0]"))["items"][0]["t"].startswith("Abonament"))
         chk("no page errors (new app)",not errs,errs);await c.close()
         # APK-uri mai vechi (fără getInsets): pagina rămâne ca înainte, fără erori
         c,p,errs=await page(b,True)
