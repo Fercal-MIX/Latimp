@@ -41,7 +41,7 @@ async def main():
         # APK-uri mai vechi (fără getInsets): pagina rămâne ca înainte, fără erori
         c,p,errs=await page(b,True)
         g=await p.evaluate("(()=>({sat:getComputedStyle(document.documentElement).getPropertyValue('--sat').trim(),top:document.querySelector('body>.w').getBoundingClientRect().top}))()")
-        chk("older app: no margins, same layout as before",g["sat"]=="" and g["top"]<2,g)
+        chk("older app: no status-bar margin, only the 46 px kept for the island (1.39)",g["sat"]=="" and 44<=g["top"]<=48,g)
         chk("no page errors (older app)",not errs,errs);await c.close();await b.close()
     finally: srv.terminate()
     done()

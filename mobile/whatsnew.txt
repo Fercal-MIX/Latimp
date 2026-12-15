@@ -1,3 +1,3 @@
+Insula de sus: mesajele, ce a expirat și o față care îți răspunde, totul într-un singur loc
+Agenda mai aerisită: o singură acțiune pe card, restul în „⋯”
 Dacă serverul e ocupat, agenda se salvează automat puțin mai târziu, fără să pierzi nimic
-Aplicația pornește mai repede: setările vin dintr-o singură cerere
-Protecție anti-robot la conectare: o verificare scurtă, de obicei invizibilă
