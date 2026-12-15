@@ -16,6 +16,11 @@ window.__rpc={am_i_admin:async(a,s)=>!!(s&&s.user&&/admin/.test(s.user.email)),
   if(['users','reports','invites','errors','testers','history','schedule_list','presets_list','export'].includes(a.p_fn))return [];
   return {};}};
 """
+async def tabgo(p,t):
+    # 1.41: pe ecrane înguste secțiunile sunt în lista deschisă de butonul „Secțiuni”
+    if await p.locator("#secb").is_visible(): await p.click("#secb")
+    await p.click(f"#tabs button[data-t={t}]")
+
 async def mk(b,sess=None,pin=False,w=390,dark=False):
     c=await b.new_context(viewport={"width":w,"height":850},color_scheme="dark" if dark else "light")
     await fake_route(c)
@@ -68,7 +73,7 @@ async def main():
             chk(f"{w}: no error banner",errshown=="",errshown)
             for tb in ["monetizare","utilizatori","rapoarte","configurare","rezumat"]:
                 if await p.locator(f"#tabs button[data-t={tb}]").count():
-                    await p.click(f"#tabs button[data-t={tb}]");await p.wait_for_timeout(250)
+                    await tabgo(p,tb);await p.wait_for_timeout(250)
             ov=await p.evaluate("document.documentElement.scrollWidth-innerWidth")
             chk(f"{w}: no horizontal overflow",ov<=0,ov)
             if w==390: await p.screenshot(path=SC+"adm_390.png")
@@ -77,7 +82,7 @@ async def main():
         c,p,e=await mk(b,"admin@test.ro",False)
         await p.evaluate("window.__set=null;const o=__rpc.admin_call;__rpc.admin_call=async a=>{if(a.p_fn=='set_key'){__set=a.p_args;return JSON.parse(a.p_args[1])}if(a.p_fn=='get_keys')return {content:{fallback_ideas:[]},texts:{}};return o(a)};0")
         if await p.locator("#tabs button[data-t=continut]").count():
-            await p.click("#tabs button[data-t=continut]");await p.wait_for_timeout(400)
+            await tabgo(p,"continut");await p.wait_for_timeout(400)
         chk("rules editor present",await p.locator("#cc_rules").count()==1)
         await p.click("#cc_rules_def");await p.wait_for_timeout(100)
         chk("defaults filled","etoll.ro" in await p.input_value("#cc_rules"))
@@ -87,7 +92,7 @@ async def main():
         sv=await p.evaluate("__set")
         chk("rules saved inside content",sv and sv[0]=="content" and '"e6":260' in sv[1],sv)
         await p.evaluate("const o2=__rpc.admin_call;__rpc.admin_call=async a=>a.p_fn=='activation'?{users:10,activated:4,push:3,mail:1,delivered:2,hours_to_first:5.5,cohort1:8,ret1:6}:o2(a);0")
-        await p.click("#tabs button[data-t=statistici]");await p.wait_for_timeout(800)
+        await tabgo(p,"statistici");await p.wait_for_timeout(800)
         t=await p.inner_text("#st_act")
         chk("activation stats shown","40%" in t and "4 din 10" in t and "5.5 ore" in t,t[:300])
         chk("no page errors (rules)",not e,e);await c.close()
@@ -98,7 +103,7 @@ async def main():
         chk("wrong PIN message","greșit" in await p.inner_text("#lk_e"))
         await p.fill("#lk_pin","1234");await p.click("#lk_go");await p.wait_for_timeout(800)
         chk("PIN unlocks and data loads",await p.evaluate("!document.getElementById('lock').classList.contains('on')&&__calls.some(x=>x.startsWith('overview:'))"))
-        await p.evaluate("__open=false");await p.click("#tabs button[data-t=utilizatori]");await p.wait_for_timeout(600)
+        await p.evaluate("__open=false");await tabgo(p,"utilizatori");await p.wait_for_timeout(600)
         chk("server lock reopens PIN dialog",await p.evaluate("document.getElementById('lock').classList.contains('on')"))
         await p.fill("#lk_pin","1234");await p.click("#lk_go");await p.wait_for_timeout(800)
         chk("request retried after PIN",await p.evaluate("__calls.filter(x=>x.startsWith('users:')).length>=1"))

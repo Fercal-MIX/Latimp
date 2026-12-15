@@ -22,9 +22,30 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,syste
 header{background:#11523a;color:#f4f2ea;padding:22px max(5vw,16px) 18px}
 header h1{margin:0;font-size:clamp(26px,5vw,36px);line-height:1.05;font-weight:800}
 header p{margin:4px 0 0;opacity:.85;font-size:14px}
-nav{position:sticky;top:0;z-index:5;background:#11523a;display:flex;gap:6px;overflow-x:auto;padding:0 max(5vw,16px) 10px;scrollbar-width:none}
-nav button{flex:none;background:transparent;color:#f4f2ea;border:1px solid #ffffff40;border-radius:999px;padding:9px 15px;font:600 14px Manrope,sans-serif;min-height:40px;cursor:pointer}
-nav button[aria-selected=true]{background:#f4f2ea;color:#11523a;border-color:#f4f2ea}
+/* meniul: pe telefon și ecrane înguste o bară cu secțiunea curentă și butonul „Secțiuni”; pe computer o coloană în stânga, pe grupuri */
+nav{position:sticky;top:0;z-index:5;background:#11523a;color:#f4f2ea;padding:0 max(5vw,16px) 10px}
+.nbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.nbar b{font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#secb{flex:none;display:inline-flex;align-items:center;gap:8px;background:#f4f2ea;color:#11523a;border:0;border-radius:999px;padding:9px 16px;font:700 14px Manrope,sans-serif;min-height:44px;cursor:pointer}
+#secb svg{transition:transform .2s}nav.open #secb svg{transform:rotate(180deg)}
+#tabs-l{display:none;padding:6px 0 4px;max-height:calc(100vh - 140px);overflow-y:auto;overscroll-behavior:contain}
+nav.open #tabs-l{display:grid;gap:14px}
+.ng{display:flex;flex-wrap:wrap;gap:6px}
+.ngh{flex-basis:100%;font:800 11px/1.2 Manrope,sans-serif;letter-spacing:.07em;text-transform:uppercase;opacity:.7;margin:2px 0 0}
+#tabs-l button{background:transparent;color:#f4f2ea;border:1px solid #ffffff40;border-radius:999px;padding:9px 15px;font:600 14px Manrope,sans-serif;min-height:44px;cursor:pointer}
+#tabs-l button[aria-current=page]{background:#f4f2ea;color:#11523a;border-color:#f4f2ea}
+@media(min-width:1000px){
+ body{padding-left:224px}
+ nav{position:fixed;top:0;bottom:0;left:0;width:224px;padding:18px 12px 24px;overflow-y:auto}
+ .nbar{display:none}
+ #tabs-l,nav.open #tabs-l{display:grid;gap:12px;max-height:none;overflow:visible;padding:0}
+ .ng{flex-direction:column;flex-wrap:nowrap;gap:1px}
+ .ngh{padding:0 12px 3px}
+ #tabs-l button{text-align:left;border-color:transparent;border-radius:10px;padding:6px 12px;min-height:34px}
+ #tabs-l button:hover{background:#ffffff1a}
+ #tabs-l button[aria-current=page]:hover{background:#f4f2ea}
+}
+@media(prefers-reduced-motion:reduce){#secb svg{transition:none}}
 main{max-width:980px;margin:0 auto;padding:20px max(4vw,14px) 60px}
 section{display:none}section.on{display:block}
 h2{font-size:22px;margin:6px 0 12px;line-height:1.2}
@@ -155,24 +176,14 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
 </head>
 <body>
 <header><h1>LaTimp Admin</h1><p id="sub">Panou privat · conectat la baza de date latimp (Supabase)</p></header>
-<nav role="tablist" id="tabs">
-  <button role="tab" data-t="rezumat" aria-selected="true">Rezumat</button>
-  <button role="tab" data-t="monetizare">Monetizare</button>
-  <button role="tab" data-t="planuri">Planuri</button>
-  <button role="tab" data-t="lansari">Lansări</button>
-  <button role="tab" data-t="programari">Programări</button>
-  <button role="tab" data-t="coduri">Coduri</button>
-  <button role="tab" data-t="recomandari">Recomandări</button>
-  <button role="tab" data-t="utilizatori">Utilizatori</button>
-  <button role="tab" data-t="statistici">Statistici</button>
-  <button role="tab" data-t="venituri">Venituri</button>
-  <button role="tab" data-t="ai">AI</button>
-  <button role="tab" data-t="server">Server</button>
-  <button role="tab" data-t="rapoarte">Rapoarte</button>
-  <button role="tab" data-t="erori">Erori</button>
-  <button role="tab" data-t="continut">Conținut</button>
-  <button role="tab" data-t="configurare">Configurare</button>
-  <button role="tab" data-t="istoric">Istoric</button>
+<nav id="tabs" aria-label="Secțiuni">
+  <div class="nbar"><b id="seccur">Rezumat</b><button id="secb" aria-expanded="false" aria-controls="tabs-l">Secțiuni <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+  <div id="tabs-l">
+  <div class="ng" role="group" aria-labelledby="ng0"><div class="ngh" id="ng0">Zilnic</div><button data-t="rezumat" aria-current="page">Rezumat</button><button data-t="utilizatori">Utilizatori</button><button data-t="rapoarte">Rapoarte</button><button data-t="erori">Erori</button></div>
+  <div class="ng" role="group" aria-labelledby="ng1"><div class="ngh" id="ng1">Bani</div><button data-t="monetizare">Monetizare</button><button data-t="planuri">Planuri</button><button data-t="coduri">Coduri</button><button data-t="recomandari">Recomandări</button><button data-t="venituri">Venituri</button></div>
+  <div class="ng" role="group" aria-labelledby="ng2"><div class="ngh" id="ng2">Conținut și lansări</div><button data-t="continut">Conținut</button><button data-t="lansari">Lansări</button><button data-t="programari">Programări</button><button data-t="ai">AI</button></div>
+  <div class="ng" role="group" aria-labelledby="ng3"><div class="ngh" id="ng3">Sistem</div><button data-t="statistici">Statistici</button><button data-t="server">Server</button><button data-t="configurare">Configurare</button><button data-t="istoric">Istoric</button></div>
+  </div>
 </nav>
 <main>
 <div class="err" id="err"></div>
@@ -584,9 +595,14 @@ async function act(btn,work){
 }
 
 /* Tabs */
-const tabs=[...document.querySelectorAll('#tabs button')];
+const tabs=[...document.querySelectorAll('#tabs-l button')];
+function navOpen(o){$('tabs').classList.toggle('open',o);$('secb').setAttribute('aria-expanded',o)}
+$('secb').onclick=()=>{const o=!$('tabs').classList.contains('open');navOpen(o);if(o){const c=tabs.find(b=>b.getAttribute('aria-current'));(c||tabs[0]).focus()}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('tabs').classList.contains('open')){navOpen(false);$('secb').focus()}});
+document.addEventListener('click',e=>{if($('tabs').classList.contains('open')&&!e.target.closest('#tabs'))navOpen(false)});
 function go(t){
-  tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+  tabs.forEach(b=>{if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  const cur=tabs.find(b=>b.dataset.t===t);$('seccur').textContent=cur?cur.textContent:'';navOpen(false);
   document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===t));
   if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
   ({lansari:loadLaunch,recomandari:loadRef,erori:loadErr,continut:loadContent,programari:loadSched,venituri:loadRev,ai:loadAI,server:loadHealth,planuri:loadPlans,coduri:loadInv,utilizatori:loadUsers,rapoarte:loadRep,statistici:loadStats,istoric:loadHist}[t]||(()=>{}))();
