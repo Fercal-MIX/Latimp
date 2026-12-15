@@ -10,6 +10,7 @@ TS="""window.turnstile={render:function(el,o){window.__tsOpts=o;var m=(location.
 setTimeout(function(){window.ltReady&&window.ltReady()},20);"""
 async def site(r):
     u=r.request.url.split("?")[0]; f=W+(u[len(BASE):] or "index.html")
+    if "/vendor/supabase-" in u: return await r.fallback()  # 1.41: biblioteca de pe site rămâne cea simulată (fake_route)
     if not os.path.isfile(f): return await r.fulfill(status=404,body="nu")
     body=open(f,"rb").read()
     if f.endswith(".html"): body=re.sub(rb'\s(integrity|crossorigin)="[^"]*"',b"",body)  # ca strip_sri: biblioteca simulată nu are amprenta reală

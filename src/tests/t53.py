@@ -11,7 +11,7 @@ async def main():
     chk("privacy no longer claims an unnamed US AI provider or encrypted Android notifications",("furnizor din Statele Unite" not in pr) and ("transmite memento-urile, criptate" not in pr))
     chk("deletion pages name the developer FMix",("„FMix”" in de) and ("“FMix”" in dd))
     chk("terms: AI label and report explained","Generat cu AI" in te and "Raportează" in te)
-    chk("legal pages dated 6 December 2026","6 decembrie 2026" in pr and "6 December 2026" in en)
+    chk("legal pages dated 15 December 2026","15 decembrie 2026" in pr and "15 December 2026" in en)
     srv=serve(8798)
     try:
       async with async_playwright() as pw:
