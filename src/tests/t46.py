@@ -88,11 +88,12 @@ async def main():
           chk("reflection goes away on other tabs",await p.evaluate("!document.querySelector('.pn .prfl.on')"))
           # tema
           await p.evaluate("tab('more')");await p.wait_for_timeout(600)
-          chk("theme row has Like the phone + day/night switch",await p.evaluate("!!document.querySelector('#thx .ltsw')&&/Ca telefonul/.test(document.getElementById('thx').textContent)"))
+          chk("theme row: day/night switch, no separate chip, 'Follows the phone' line",await p.evaluate("!!document.querySelector('#thx .ltsw')&&!document.querySelector('#thx .chip')&&$('thd').textContent=='Urmează telefonul'"))
           await p.click("#thx .ltsw");await p.wait_for_timeout(400)
           chk("switch to night sets the dark theme",await p.evaluate("S.theme=='dark'&&document.documentElement.dataset.theme=='dark'"))
-          await p.click("#thx .chip");await p.wait_for_timeout(300)
-          chk("Like the phone returns to auto",await p.evaluate("S.theme=='auto'&&!document.documentElement.dataset.theme"))
+          chk("after the switch the line offers the way back",await p.evaluate("/Noapte · Revino la tema telefonului/.test($('thd').textContent)"))
+          await p.click("#thd button");await p.wait_for_timeout(300)
+          chk("Back to the phone theme returns to auto",await p.evaluate("S.theme=='auto'&&!document.documentElement.dataset.theme"))
           # statistici cu bule
           await p.click("button[onclick='abGo()']");await p.wait_for_timeout(1400)
           chk("stats: one bubble per category (streaming, music, cloud, other, bills)",await p.evaluate("[...document.querySelectorAll('.abb')].filter(e=>getComputedStyle(e).opacity>.5).length")==5)
