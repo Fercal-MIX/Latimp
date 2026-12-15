@@ -18,9 +18,6 @@
 .chips button::after,.tb button::after{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
 button,a,summary,label,select{touch-action:manipulation}
 .acts button:active,.acts a:active{background:color-mix(in srgb,var(--ac) 12%,transparent)}
-/* tema: cele trei butoane pe rândul lor, sub „Temă”, ca la „Mărimea textului” */
-:has(>#thx){flex-wrap:wrap;row-gap:10px}
-#thx{flex:1 0 100%}#thx .seg{display:flex;width:100%}#thx .seg button{flex:1}
 </style>
 <script>
 /* sfârșitul unui <div> din HTML, numărând <div> deschise și închise */
@@ -70,8 +67,12 @@ function cardMore(b){if(CM.open()){CM.hide();return}const l=b.nextElementSibling
 {let y0=scrollY;addEventListener("scroll",()=>{const f=$("afab");if(!f)return;const y=scrollY,d=y-y0;if(Math.abs(d)<6&&y>0)return;y0=y;
  f.classList.toggle("hid",d>0&&y>80&&!(window.addMenuOpen&&addMenuOpen()))},{passive:true})}
 
-/* tema: un singur control, Zi · Noapte · Ca telefonul */
-thHtml=function(){return seg("theme",[["light","Zi"],["dark","Noapte"],["auto","Ca telefonul"]])};
-thPaint=function(){};
-Object.assign(I18N.d,{"Situația":"Situation","Mai multe acțiuni":"More actions","Ca telefonul":"Like the phone","Zi":"Day","Noapte":"Night"});
+/* tema: rămâne comutatorul soare/lună; „Ca telefonul” devine o linie discretă sub „Temă” */
+{const th0=thHtml;thHtml=function(){return th0().replace(/<button class="chip[^>]*>Ca telefonul<\/button>/,"")}}
+const thDesc=()=>S.theme=="auto"?"Urmează telefonul":`${S.theme=="dark"?"Noapte":"Zi"} · <button class="lkb" onclick="themeFollow()">Revino la tema telefonului</button>`;
+function themeFollow(){S.theme="auto";save();theme();thPaint()}
+thPaint=function(){const h=$("thx"),d=$("thd");if(d)d.innerHTML=thDesc();if(!h)return;const inp=h.querySelector("input");
+ const day=S.theme=="auto"?!matchMedia("(prefers-color-scheme: dark)").matches:S.theme=="light";if(inp&&inp.checked!=day)inp.checked=day};
+{const mo=more;more=function(){const h=mo.apply(this,arguments);return h.includes('<span id="thx">')?h.replace("Cum arată aplicația",`<span id="thd">${thDesc()}</span>`):h}}
+Object.assign(I18N.d,{"Situația":"Situation","Mai multe acțiuni":"More actions","Urmează telefonul":"Follows the phone","Revino la tema telefonului":"Use the phone theme","Zi":"Day","Noapte":"Night"});
 </script>
