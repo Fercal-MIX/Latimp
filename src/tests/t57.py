@@ -23,9 +23,20 @@ async def main():
         c,p,e=await mk(b,ST)
         # un singur card de alertă
         chk("no separate green 'expired' card",await p.evaluate("![...document.querySelectorAll('#main .hero')].some(h=>/A expirat ceva/.test(h.textContent))"))
-        al=await p.evaluate("(()=>{const a=document.querySelector('#main .al.almx');return a&&a.textContent})()")
-        chk("one alert card with the headline and the dates inside",bool(al) and "A expirat ceva" in al and "Factura curent" in al and "Netflix" in al,al)
-        chk("'Ce urmează' stays under the alert card",await p.evaluate("(()=>{const a=document.querySelector('#main .al.almx');let n=a&&a.nextElementSibling;return !!n&&(n.id=='nxc'||/Ce urmează/.test(n.textContent))})()"))
+        # insula de sus ține alerta (cardul „Atenție” nu mai e în pagină)
+        chk("no alert card in the page",await p.evaluate("!document.querySelector('#main .card.al')"))
+        chk("island shows only a red '!' for what expired",await p.evaluate("LTI.mode=='alert'&&document.querySelector('#lti .lbang')&&!document.querySelector('#lti .lbang.y')&&document.getElementById('lin').textContent.trim()=='!'"))
+        chk("island reads out what it means",await p.evaluate("$('lti').getAttribute('aria-label')")=="A expirat ceva. Atinge pentru detalii")
+        chk("'Ce urmează' still shown",await p.evaluate("!!document.getElementById('nxc')"))
+        await p.click("#lti");await p.wait_for_timeout(800)
+        big=await p.evaluate("document.getElementById('lin').textContent")
+        chk("tapping the island shows the dates and the reminder",("A expirat ceva" in big and "Factura curent" in big and "Netflix" in big and "Memento" in big),big)
+        await p.click("#lti");await p.wait_for_timeout(700)
+        chk("tapping again folds it",await p.evaluate("LTI.mode")=="alert")
+        await p.evaluate("toast('Termen salvat')");await p.wait_for_timeout(600)
+        chk("messages go into the island (and stay in #toast for screen readers)",await p.evaluate("LTI.mode=='msg'&&/Termen salvat/.test($('lin').textContent)&&$('toast').textContent=='Termen salvat'&&!!document.querySelector('#lin .lic.ok')"))
+        chk("the face is happy for a success",await p.evaluate("document.querySelector('#lti .lface').dataset.m")=="ok")
+        await p.evaluate("LTI.Q=[];ltiClose()");await p.wait_for_timeout(500)
         # „Adaugă” lat doar la agenda goală
         chk("no wide 'Adaugă' when the agenda has dates",await p.evaluate("![...document.querySelectorAll('#main .btn')].some(x=>x.textContent.trim()=='Adaugă')"))
         # o acțiune pe card + „⋯”
