@@ -9,9 +9,10 @@ rm -rf www && mkdir -p www/vendor
 cp $R/index.html $R/i18n-en.js $R/manifest.webmanifest www/
 cp -r $R/fonts $R/icons www/
 for f in confidentialitate privacy termeni terms rambursare refunds cookie cookies stergerea-datelor data-deletion; do cp $R/$f.html www/; done
-cp node_modules/@supabase/supabase-js/dist/umd/supabase.js www/vendor/supabase.js
-sed -i 's#https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js#vendor/supabase.js#; s# https://cdn.jsdelivr.net##g' www/index.html
-grep -q 'src="vendor/supabase.js"' www/index.html
+# 1.41: site-ul folosește deja biblioteca de pe site (vendor/supabase-<versiune>.js); aici vine din pachetul npm fixat, cu aceeași versiune
+L=$(grep -o 'src="vendor/supabase-[0-9.]*\.js"' www/index.html | cut -d'"' -f2)
+[ "$L" = "vendor/supabase-$(node -p "require('@supabase/supabase-js/package.json').version").js" ]
+cp node_modules/@supabase/supabase-js/dist/umd/supabase.js "www/$L"
 ! grep -q 'cdn.jsdelivr.net' www/index.html
 # versiunea acestei compilări și amprenta părții native (pluginuri, configurare): aplicația le compară cu ultima versiune publicată
 NK=$(node -e "const p=require('./package.json');console.log(JSON.stringify(p.dependencies))" | cat - capacitor.config.json google-services.json android-sdk.txt $(find native -type f | sort) | sha256sum | cut -c1-12)

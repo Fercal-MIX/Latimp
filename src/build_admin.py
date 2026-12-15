@@ -13,9 +13,9 @@ def must(old, new, count=1):
 # 1. antet: fără indexare, biblioteca Supabase (aceeași versiune ca aplicația), pictograma aplicației
 must('<title>LaTimp Admin</title>',
      '<title>LaTimp Admin</title>\n<meta name="robots" content="noindex,nofollow">\n<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">\n'
-     "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://jzcwmucmxxedvwbtzrvp.supabase.co; connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co wss://jzcwmucmxxedvwbtzrvp.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'\">\n"
+     "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://jzcwmucmxxedvwbtzrvp.supabase.co; connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co wss://jzcwmucmxxedvwbtzrvp.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'\">\n"
      '<meta name="referrer" content="no-referrer">\n'
-     '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>')
+     '<script src="vendor/supabase-2.45.4.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>')
 
 # 2. ecranul de conectare și stilurile lui
 LOGIN_CSS = """
@@ -42,6 +42,7 @@ LOGIN_HTML = """<div id="login" role="dialog" aria-modal="true" aria-labelledby=
 <div id="lg_1"><label for="lg_e">Adresa de e-mail</label><input id="lg_e" type="email" autocomplete="email" maxlength="254"><button class="go" id="lg_send">Trimite codul</button></div>
 <div id="lg_2" hidden><label for="lg_c">Codul din e-mail</label><input id="lg_c" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"><button class="go" id="lg_ok">Intră</button><button class="ln" id="lg_back">Altă adresă</button></div>
 <div id="lg_3" hidden><button class="go" id="lg_out">Ieși din cont</button></div>
+<div id="lg_4" hidden><label for="lg_t2">Codul din aplicația de autentificare</label><input id="lg_t2" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"><button class="go" id="lg_t2ok">Confirmă</button></div>
 <div class="e" id="lg_err" role="alert"></div></div></div>
 """
 must('<header><h1>LaTimp Admin</h1><p id="sub">Panou privat · conectat la baza de date latimp (Supabase)</p></header>',
@@ -75,19 +76,22 @@ window.LT_SB={url:"https://jzcwmucmxxedvwbtzrvp.supabase.co",key:"sb_publishable
   if(!SB)throw {code:"web_off",message:"Fără conexiune"};
   const p=ADM.parse(sql);
   const {data,error}=await SB.rpc("admin_call",{p_fn:p.fn,p_args:p.args});
-  if(error){const m=String(error.message||"");throw {code:m=="pin_required"?"pin_required":m=="not_admin"?"not_admin":"tool_error",message:m=="pin_required"||m=="not_admin"?m:"ERROR: "+m}}
+  if(error){const m=String(error.message||"");const k=["pin_required","not_admin","mfa_required","mfa_missing"].includes(m);throw {code:k?m:"tool_error",message:k?m:"ERROR: "+m}}
   return [{r:data}]};
  /* conectarea */
  let EM="";
  const err=t=>{$("lg_err").textContent=t||""};
- const step=n=>{["lg_1","lg_2","lg_3"].forEach((k,j)=>$(k).hidden=j!=n-1)};
+ const step=n=>{["lg_1","lg_2","lg_3","lg_4"].forEach((k,j)=>$(k).hidden=j!=n-1)};
  ADM.ready=function(){return new Promise(async res=>{
-  if(!SB){$("login").classList.add("on");$("lg_p").textContent="Nu pot ajunge la server. Verifică internetul și reîncarcă pagina.";step(0);["lg_1","lg_2","lg_3"].forEach(k=>$(k).hidden=true);return}
+  if(!SB){$("login").classList.add("on");$("lg_p").textContent="Nu pot ajunge la server. Verifică internetul și reîncarcă pagina.";step(0);["lg_1","lg_2","lg_3","lg_4"].forEach(k=>$(k).hidden=true);return}
   const check=async()=>{
    const {data}=await SB.auth.getSession();const u=data&&data.session&&data.session.user;
    if(!u){$("login").classList.add("on");step(1);$("lg_p").textContent="Intră cu contul de administrator din LaTimp. Îți trimitem un cod pe e-mail.";setTimeout(()=>$("lg_e").focus(),50);return}
    let ok=false;try{const r=await SB.rpc("am_i_admin");ok=r.data===true}catch(e){}
    if(!ok){$("login").classList.add("on");step(3);$("lg_p").textContent="Contul "+(u.email||"")+" nu este administrator. Ieși și intră cu contul potrivit.";return}
+   /* 1.41: contul cu verificare în doi pași intră în panou doar după codul din aplicația de autentificare */
+   try{const a=await SB.auth.mfa.getAuthenticatorAssuranceLevel();
+    if(a.data&&a.data.nextLevel=="aal2"&&a.data.currentLevel!="aal2"){$("login").classList.add("on");step(4);$("lg_p").textContent="Contul are verificarea în doi pași. Scrie codul de 6 cifre din aplicația de autentificare.";setTimeout(()=>$("lg_t2").focus(),50);return}}catch(e){}
    $("login").classList.remove("on");$("who").hidden=false;$("who_e").textContent=u.email||"";$("sub").textContent="Panou privat · contul tău de administrator LaTimp";res(true)};
   $("lg_send").onclick=async()=>{const e=$("lg_e").value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){err("Scrie o adresă de e-mail validă.");return}
    $("lg_send").disabled=true;err("");
@@ -102,6 +106,14 @@ window.LT_SB={url:"https://jzcwmucmxxedvwbtzrvp.supabase.co",key:"sb_publishable
    finally{$("lg_ok").disabled=false}};
   $("lg_c").onkeydown=ev=>{if(ev.key=="Enter")$("lg_ok").click()};
   $("lg_back").onclick=()=>{step(1);err("")};
+  $("lg_t2ok").onclick=async()=>{const t=$("lg_t2").value.replace(/\D/g,"");if(t.length!=6){err("Scrie cele 6 cifre din aplicația de autentificare.");return}
+   $("lg_t2ok").disabled=true;err("");
+   try{const f=await SB.auth.mfa.listFactors();const v=((f.data&&f.data.totp)||[]).find(x=>x.status=="verified");
+    if(!v){err("Nu găsesc aplicația de autentificare pentru acest cont.");return}
+    const {error}=await SB.auth.mfa.challengeAndVerify({factorId:v.id,code:t});if(error){err("Codul nu e bun. Așteaptă codul următor și încearcă din nou.");return}
+    $("lg_t2").value="";await check()}
+   finally{$("lg_t2ok").disabled=false}};
+  $("lg_t2").onkeydown=ev=>{if(ev.key=="Enter")$("lg_t2ok").click()};
   const out=async()=>{try{await SB.auth.signOut({scope:"local"})}catch(e){}location.reload()};
   $("lg_out").onclick=out;$("who_out").onclick=out;
   SB.auth.onAuthStateChange((ev)=>{if(ev=="SIGNED_IN"&&$("login").classList.contains("on"))check();if(ev=="SIGNED_OUT")location.reload()});
@@ -126,6 +138,8 @@ must("""function errText(e){
   const c=e&&e.code;
   if(c==='not_admin')return 'Contul tău nu este administrator.';
   if(c==='pin_required')return 'Introdu PIN-ul ca să continui.';
+  if(c==='mfa_required')return 'Panoul cere verificarea în doi pași. Pornește-o din Configurare → Verificare în doi pași, apoi intră din nou.';
+  if(c==='mfa_missing')return 'Nu toți administratorii au pornit verificarea în doi pași. Cere-o tuturor după ce o pornesc.';
   if(c==='web_off')return 'Nu pot ajunge la server. Verifică internetul.';""")
 
 must("""  if(!mcp){showErr('Pagina nu poate ajunge la Supabase aici. Deschide-o în claude.ai sau în aplicația Claude, cu conectorul Supabase conectat.');$('monState').textContent='Neconectat';return}""",
@@ -184,6 +198,12 @@ const fdB=()=>{const v=$('fd_b').value.trim();if(v&&!/^\\d{4}-\\d{2}-\\d{2}$/.te
 $('fd_prev').onclick=e=>act(e.target,async()=>{const r=await fn('admin.founders_preview('+fdB()+')');$('fd_out').textContent=r.users+' conturi create înainte de data aleasă; '+r.already+' au primit deja mulțumirea.'});
 $('fd_go').onclick=e=>{if(!sure(e.target,'Acordă mulțumirea'))return;act(e.target,async()=>{const m=parseInt($('fd_m').value,10)||3;const g=await fn('admin.founders_grant('+m+','+fdB()+')');$('fd_out').textContent='Gata: '+g.granted+' conturi au primit '+g.months+' luni de Control gratuit.';toast('Mulțumirea a fost acordată')})};
 async function loadAct(){""")
+
+
+# 9. 1.41: verificarea în doi pași pentru administratori (cardul din Configurare și logica lui)
+must('    <p class="mut">Cere PIN-ul la deschidere, după 10 minute de pauză și înainte de acțiunile importante (pornirea plăților, aplicarea unui set, blocarea sau ștergerea unui cont).</p>\n  </div>', '    <p class="mut">Cere PIN-ul la deschidere, după 10 minute de pauză și înainte de acțiunile importante (pornirea plăților, aplicarea unui set, blocarea sau ștergerea unui cont).</p>\n  </div>\n  <div class="card" id="mfa_c">\n    <h3>Verificare în doi pași</h3>\n    <p class="mut" id="mfa_state">Se încarcă…</p>\n    <div id="mfa_list"></div>\n    <div class="row" style="margin-top:10px"><button class="b" id="mfa_start">Pornește pentru contul meu</button><button class="b g" id="mfa_req">Cere-o tuturor administratorilor</button></div>\n    <div id="mfa_new" hidden style="margin-top:12px"><p class="mut">Scanează codul cu o aplicație de autentificare (Google Authenticator, Microsoft Authenticator, 1Password, Aegis) sau scrie în ea cheia de sub cod.</p><img id="mfa_qr" alt="Cod QR pentru aplicația de autentificare" width="180" height="180" style="background:#fff;border-radius:12px;padding:8px"><p><code id="mfa_sec" style="word-break:break-all"></code></p><label class="f" for="mfa_code">Codul de 6 cifre din aplicație</label><input id="mfa_code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><div class="row" style="margin-top:10px"><button class="b" id="mfa_ok">Confirmă</button></div></div>\n    <p class="mut" id="mfa_reqp"></p>\n    <p class="mut">Dacă pierzi telefonul cu aplicația, celălalt administrator sau proprietarul proiectului din Supabase poate scoate verificarea (Authentication → Users → contul → Factori).</p>\n  </div>')
+must("async function loadAct(){", '\n/* 1.41: verificarea în doi pași pentru administratori (doar în panoul web; prin conectorul din claude.ai nu se aplică) */\nlet MFA=null,MFAID=null;\nasync function loadMfa(){const box=$(\'mfa_c\');if(!box)return;if(mcp||!window.ADM){box.hidden=true;return}\n try{const s=await fn(\'admin.mfa_status()\');MFA=s;const me=(s.admins||[]).find(a=>a.me)||{};\n  $(\'mfa_state\').textContent=me.on?\'Pornită pentru contul tău.\':\'Oprită pentru contul tău. La intrare se cere doar codul de pe e-mail.\';\n  $(\'mfa_list\').innerHTML=(s.admins||[]).map(a=>\'<div class="hb"><b>\'+esc(a.email||\'—\')+\'</b><span>\'+(a.on?\'pornită\':\'oprită\')+\'</span></div>\').join(\'\');\n  $(\'mfa_start\').hidden=!!me.on;$(\'mfa_req\').dataset.sure=\'\';$(\'mfa_req\').textContent=s.required?\'Nu o mai cere tuturor\':\'Cere-o tuturor administratorilor\';\n  $(\'mfa_reqp\').textContent=s.required?\'Cerută tuturor: panoul se deschide doar cu codul din aplicația de autentificare.\':\'Deocamdată e cerută doar administratorilor care au pornit-o. După ce o pornesc toți, cere-o tuturor.\'}\n catch(e){$(\'mfa_state\').textContent=errText(e)}}\n$(\'mfa_start\').onclick=e=>act(e.target,async()=>{const SB=ADM.SB;\n const l=await SB.auth.mfa.listFactors();for(const f of ((l.data&&l.data.all)||[]).filter(f=>f.status!==\'verified\'))await SB.auth.mfa.unenroll({factorId:f.id});\n const {data,error}=await SB.auth.mfa.enroll({factorType:\'totp\',friendlyName:\'LaTimp Admin \'+new Date().toISOString().slice(0,16)});\n if(error)throw new Error(\'Nu am putut porni verificarea: \'+error.message);\n MFAID=data.id;$(\'mfa_qr\').src=data.totp.qr_code;$(\'mfa_sec\').textContent=data.totp.secret;$(\'mfa_new\').hidden=false;$(\'mfa_code\').focus()});\n$(\'mfa_ok\').onclick=e=>act(e.target,async()=>{const c=$(\'mfa_code\').value.replace(/\\D/g,\'\');if(c.length!==6)throw new Error(\'Scrie cele 6 cifre din aplicație.\');\n const {error}=await ADM.SB.auth.mfa.challengeAndVerify({factorId:MFAID,code:c});if(error)throw new Error(\'Codul nu e bun. Așteaptă codul următor și încearcă din nou.\');\n $(\'mfa_new\').hidden=true;$(\'mfa_code\').value=\'\';$(\'mfa_sec\').textContent=\'\';toast(\'Verificarea în doi pași e pornită\');await loadMfa()});\n$(\'mfa_req\').onclick=e=>{if(!sure(e.target,MFA&&MFA.required?\'Nu o mai cere\':\'Cere-o tuturor\'))return;act(e.target,async()=>{await fn(\'admin.mfa_require(\'+!(MFA&&MFA.required)+\')\');toast(\'Salvat\');await loadMfa()})};\nasync function loadAct(){')
+must("function pinUI(){", "function pinUI(){setTimeout(loadMfa,0);")
 
 open(OUT, "w", encoding="utf-8").write(h)
 print("admin.html:", len(h.encode()), "bytes")

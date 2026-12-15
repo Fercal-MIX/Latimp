@@ -7,7 +7,7 @@ async def route(ctx,fail=False):
     async def h(r):
         if fail: await r.abort()
         else: await r.fulfill(status=200,content_type="application/javascript",body=FAKE)
-    await ctx.route("**/cdn.jsdelivr.net/**",h)
+    await ctx.route("**/vendor/supabase-*.js",h)
     await strip_sri(ctx)
     await ctx.route("**/fonts.googleapis.com/**",lambda r:r.abort())
 async def skip(pg):

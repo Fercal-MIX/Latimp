@@ -14,7 +14,7 @@ body=open(D+"/new.html").read()
 body=body.replace('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">','<style>@font-face{font-family:"Plus Jakarta Sans";src:url("fonts/plus-jakarta-sans.woff") format("woff");font-weight:200 800;font-style:normal;font-display:swap}</style>').replace('<title>LaTimp</title>\n','').replace('<meta name="claude:viewport-fit-sides" content="cover">\n','')
 # 1.27: politica de securitate a paginii (GitHub Pages nu permite antete HTTP, deci prin <meta>).
 # 'unsafe-inline' rămâne pentru că aplicația e un singur fișier cu onclick-uri; restul e închis la sursele folosite.
-CSP=("default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; "
+CSP=("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
  "img-src 'self' data: blob: https://jzcwmucmxxedvwbtzrvp.supabase.co; font-src 'self' data:; "
  "connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co wss://jzcwmucmxxedvwbtzrvp.supabase.co https://photon.komoot.io; "
  "worker-src 'self' blob:; manifest-src 'self'; frame-src 'self' https://fercal-mix.github.io; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests")
@@ -39,7 +39,7 @@ window.LT_SB={{url:"https://jzcwmucmxxedvwbtzrvp.supabase.co",key:"sb_publishabl
 window.claude={{use:async function(n){{return n=="downloads"?dl:null}}}};}})();
 if("serviceWorker" in navigator&&!window.Capacitor)addEventListener("load",function(){{navigator.serviceWorker.register("sw.js").catch(function(){{}})}});
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous" async onload="window.sbReady&&sbReady()"></script>
+<script src="vendor/supabase-2.45.4.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous" async onload="window.sbReady&&sbReady()"></script>
 </head><body>
 '''
 open(W+"/index.html","w").write(head+body+"\n</body></html>\n")
@@ -54,6 +54,8 @@ open(W+"/404.html","w").write('<!doctype html><meta charset="utf-8"><meta http-e
 PY
 cp $D/site/prezentare.html $D/site/vot.html $D/site/dezabonare.html $D/site/captcha.html $D/site/*.webp $D/site/logo-*.svg $W/
 mkdir -p $W/fonts && cp $D/fonts/plus-jakarta-sans.woff $D/fonts/OFL.txt $W/fonts/
+# 1.41: supabase-js 2.45.4 găzduit pe site (aceeași amprentă ca pe jsDelivr; versiunea în nume, ca o bibliotecă nouă să nu fie luată din copia veche), ca politica de securitate să nu mai permită tot CDN-ul
+mkdir -p $W/vendor && cp $D/vendor/supabase-2.45.4.js $W/vendor/
 python3 - $W/prezentare.html <<'PY2'
 import sys
 p=sys.argv[1];s=open(p).read()
@@ -75,7 +77,7 @@ PY3
 python3 - $W <<'PY4'
 import sys,glob,os
 W=sys.argv[1]
-CSP=("default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
+CSP=("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
  "connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests")
 for p in glob.glob(W+"/*.html"):
     if os.path.basename(p) in ("index.html","admin.html","404.html","captcha.html"):continue  # captcha.html are politica ei (Turnstile)

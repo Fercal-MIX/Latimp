@@ -26,6 +26,11 @@ if "LtWidget" not in s:
            '<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>'
            '<meta-data android:name="android.appwidget.provider" android:resource="@xml/lt_widget_info" /></receiver>')
     s = s.replace("</application>", rec + "</application>", 1)
+# 1.41: fără copie Google și fără transfer pe alt telefon (agenda și sesiunea stau necriptate în WebView); agenda revine din cont
+if "lt_data_rules" not in s:
+    s = re.sub(r'\s(android:allowBackup|android:fullBackupContent|android:dataExtractionRules)="[^"]*"', "", s)
+    s, n = re.subn(r"<application\b", '<application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/lt_data_rules"', s, count=1)
+    assert n == 1, "<application> not found in AndroidManifest"
 open(M, "w", encoding="utf-8").write(s)
 # 1.40: tema ecranului de pornire (Theme.SplashScreen are bară de titlu pe Android 12+) fără bară de titlu
 S = os.path.join(R, "values/styles.xml")

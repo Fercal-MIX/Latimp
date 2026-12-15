@@ -21,7 +21,7 @@ async def fake_route(c, fonts=False, ck=False, nav=False):
     if not ck: await c.add_init_script("window.__ltNoCk=1")
     if not nav: await c.add_init_script("window.__ltNav0=1")
     async def h(r): await r.fulfill(status=200, content_type="application/javascript", body=FAKE)
-    await c.route("**/cdn.jsdelivr.net/**", h)
+    await c.route("**/vendor/supabase-*.js", h)
     await strip_sri(c)
     if fonts: await c.route("**/fonts.googleapis.com/**", lambda r: r.abort())
 def done():

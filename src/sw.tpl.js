@@ -2,8 +2,8 @@
 const V="latimp-__VER__";
 const CORE=["./","index.html","manifest.webmanifest","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/apple-touch-icon-180.png","icons/favicon.svg","icons/favicon-32.png","fonts/plus-jakarta-sans.woff","i18n-en.js"];
 const FONTS=/^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
-/* biblioteca Supabase se încarcă cu amprenta ei (integrity): păstrăm doar răspunsuri întregi (CORS), nu „opaque”, care ar fi refuzate */
-const LIB=/^https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@/;
+/* biblioteca Supabase (de pe site, din 1.41) se păstrează între versiuni: doar răspunsuri întregi, verificate apoi cu amprenta (integrity) */
+const LIB=/\/vendor\/supabase-[\d.]+\.js$/;
 self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("latimp-")&&k!=V&&k!="latimp-fonts"&&k!="latimp-lib").map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{
