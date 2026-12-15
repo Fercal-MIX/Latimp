@@ -31,6 +31,7 @@
    async upsert(row){const db=L("fake.db")||{},o=db[row.user_id];db[row.user_id]={state:row.state,rev:o?(o.rev||1)+1:1,updated_at:new Date().toISOString()};P("fake.db",db);__sb.upserts++;return{error:null}},
    update(row){q._op="u";q._row=row;return q},insert(row){q._op="i";q._row=row;q._u=row.user_id;return q},
    then(res){const db=L("fake.db")||{},o=db[q._u];let out;
+    if((q._op=="i"||q._op=="u")&&window.__busy>0){window.__busy--;window.__busyHits=(window.__busyHits||0)+1;return res({data:null,error:{code:"PT429",message:"Prea multe cereri într-un timp scurt."},status:429})}
     if(q._op=="i"){if(o)out={data:null,error:{code:"23505",message:"dup"}};else{db[q._u]={state:q._row.state,rev:1,updated_at:new Date().toISOString()};P("fake.db",db);__sb.upserts++;out={data:[{rev:1}],error:null}}}
     else if(q._op=="u"){if(o&&(q._rev==null||(o.rev||1)==q._rev)){o.state=q._row.state;o.rev=(o.rev||1)+1;o.updated_at=new Date().toISOString();P("fake.db",db);__sb.upserts++;out={data:[{rev:o.rev}],error:null}}else out={data:[],error:null}}
     else out={data:o?[o]:[],error:null};

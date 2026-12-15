@@ -59,11 +59,15 @@ const sbPush=writer(async()=>{
  try{let q;
   if(b.rev)q=SB.from("user_state").update({state:st,schema_ver:2,device:dev}).eq("user_id",SBU.id).eq("rev",b.rev).select("rev");
   else q=SB.from("user_state").insert({user_id:SBU.id,state:st,schema_ver:2,device:dev}).select("rev");
-  const{data,error}=await q;
-  if(error||!data||!data.length){if(error&&!(b.rev===0&&error.code=="23505"))throw error;await sbPull();return}
-  sbKeep(+data[0].rev||0,st);SY.ok=true;SY.t=Date.now()}
- catch(e){SY.ok=false}
+  const{data,error,status}=await q;
+  if(error||!data||!data.length){if(error&&!(b.rev===0&&error.code=="23505"))throw Object.assign(error,{status});await sbPull();return}
+  sbKeep(+data[0].rev||0,st);SY.ok=true;SY.t=Date.now();sbPush.n=0}
+ catch(e){SY.ok=false;
+  // agenda rămâne pe telefon; reîncercăm singuri, cu pauze tot mai mari (1, 2, 4, apoi 5 minute)
+  sbPush.n=(sbPush.n||0)+1;clearTimeout(sbPush.rt);sbPush.rt=setTimeout(sbPush,Math.min(3e5,6e4*2**(sbPush.n-1)));
+  if(e&&(e.status==429||e.code=="PT429"))busyNote()}
  softMore()},1200);
+function busyNote(){if(Date.now()-(busyNote.t||0)<6e4)return;busyNote.t=Date.now();toast("Sunt multe cereri acum. Salvăm automat peste un minut.")}
 if(WEB){const sv1=save;save=function(){sv1();sbPush()}}
 
 /* ecranele de cont: e-mail și cod, fără parolă */

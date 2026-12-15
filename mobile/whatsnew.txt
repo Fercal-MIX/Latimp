@@ -1,3 +1,3 @@
+Dacă serverul e ocupat, agenda se salvează automat puțin mai târziu, fără să pierzi nimic
 Aplicația pornește mai repede: setările vin dintr-o singură cerere
-Mai puține cereri spre server când revii des în aplicație
 Protecție anti-robot la conectare: o verificare scurtă, de obicei invizibilă
