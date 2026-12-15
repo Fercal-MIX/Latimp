@@ -1,20 +1,39 @@
-# Ține proiectul Supabase activ pe planul gratuit: Supabase oprește proiectele fără activitate timp de 7 zile.
-# O cerere zilnică, publică (cheia publică a aplicației), la configurația aplicației. Nu atinge datele utilizatorilor.
-name: Supabase activ
+# Verificare din afară, la fiecare 15 minute: site-ul (cu versiunea din main), baza de date și conectarea răspund.
+# Dacă ceva pică, rularea eșuează și GitHub trimite e-mail proprietarului. E plasa de siguranță pentru cazul în care
+# pică chiar Supabase și alertele din aplicație nu mai pot pleca.
+# Tot ea ține proiectul Supabase activ pe planul gratuit (Supabase oprește proiectele fără activitate 7 zile).
+# Folosește doar cheia publică a aplicației; nu atinge datele utilizatorilor.
+name: Verificare că aplicația merge
 on:
   schedule:
-    - cron: "17 5 * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
-permissions: {}
+permissions:
+  contents: read
+concurrency:
+  group: uptime
 jobs:
-  ping:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
-      - name: Cerere la configurația aplicației
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: index.html
+          sparse-checkout-cone-mode: false
+      - name: Site, baza de date și conectarea
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" \
-            "https://jzcwmucmxxedvwbtzrvp.supabase.co/rest/v1/app_config?select=key&limit=1" \
-            -H "apikey: sb_publishable_qZDRrfEWVRhr9xeDBmME9A_y_7wIg5k")
-          echo "Răspuns: $code"
-          test "$code" = "200"
+          SB=https://jzcwmucmxxedvwbtzrvp.supabase.co
+          K=sb_publishable_qZDRrfEWVRhr9xeDBmME9A_y_7wIg5k
+          want=$(grep -o 'VER="[0-9.]*"' index.html | head -1)
+          code(){ curl -s -o /dev/null -m 20 -w "%{http_code}" "$@"; }
+          site(){ curl -sf -m 20 "https://fercal-mix.github.io/Latimp/?t=$(date +%s)" | grep -qF "$want"; }
+          db(){ test "$(code "$SB/rest/v1/app_config?select=key&limit=1" -H "apikey: $K")" = 200; }
+          auth(){ test "$(code "$SB/auth/v1/health" -H "apikey: $K")" = 200; }
+          # câteva încercări la rând, ca o sughițare de câteva secunde (sau publicarea site-ului după un push) să nu dea alarmă
+          retry(){ for i in 1 2 3 4 5; do "$1" && return 0; sleep 30; done; return 1; }
+          f=0
+          retry site && echo "Site: OK ($want)" || { echo "::error::Site-ul nu răspunde sau nu are versiunea $want"; f=1; }
+          retry db   && echo "Baza de date: OK"  || { echo "::error::Baza de date (Supabase) nu răspunde"; f=1; }
+          retry auth && echo "Conectarea: OK"    || { echo "::error::Serviciul de conectare (Supabase Auth) nu răspunde"; f=1; }
+          exit $f
