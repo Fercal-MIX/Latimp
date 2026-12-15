@@ -43,7 +43,7 @@ navHarvest=function(){if(NAV0())return;const m=$("main");
   const tb=m.querySelector(".tb");if(tb&&!tb.querySelector(".fbtn")){const on=A.f.find(x=>x.on),act=on&&FIL!="all";
    tb.classList.add("tb3");tb.insertAdjacentHTML("beforeend",`<button class="fbtn${act?" on":""}" onclick="navMenuShow('agenda')" aria-haspopup="menu">${FIC}${esc("Filtre")}${act?" · "+esc(on.t):""}</button>`)}
   /* „Ce urmează” sus, sub cardul cu următorul termen, apoi bara de unelte */
-  const hero=m.querySelector(":scope > .hero, :scope > .al.almx");
+  const hero=m.querySelector(":scope > .hero, :scope > .al.almx, :scope > .nxa");
   if(hero&&tb)hero.after(tb);
   if(hero){let nx=m.querySelector("#nxc");
    if(!nx&&CALV!="month"){const d=document.createElement("div");d.innerHTML=nxHtml();const b=d.querySelector("#nxc");

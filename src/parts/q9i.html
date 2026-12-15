@@ -1,0 +1,181 @@
+<style>
+/* ---------- 1.39: insula de sus (mesaje, alerte, față) ---------- */
+html.lti-on body{padding-top:calc(max(env(safe-area-inset-top,0px),var(--sat,0px)) + 46px)}
+html.lti-on .isl{display:none!important}
+/* mesajele vechi de jos rămân doar pentru cititoarele de ecran (role=status), insula le arată */
+html.lti-on .toast{position:fixed!important;left:0!important;bottom:0!important;width:1px!important;height:1px!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;animation:none!important}
+.lti{position:fixed;left:50%;top:calc(8px + max(env(safe-area-inset-top,0px),var(--sat,0px)));z-index:35;transform:translateX(-50%);display:flex;justify-content:center;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .25s}
+.lti.hid{opacity:0;pointer-events:none}
+.lti:focus-visible{outline:none}.lti:focus-visible .lbx{outline:3px solid var(--ac);outline-offset:2px}
+.lbx{position:relative;overflow:hidden;color:#f4f2ea;border-radius:22px;transform-origin:50% 0;
+ background:linear-gradient(180deg,#232a1f 0%,#11160f 45%,#090c07 100%);
+ box-shadow:inset 0 1px 0 rgb(255 255 255/.22),inset 0 -2px 3px rgb(0 0 0/.65),inset 0 0 0 1px rgb(255 255 255/.06),0 0 0 1px #000,0 2px 0 1px rgb(0 0 0/.35),0 14px 26px -10px rgb(0 0 0/.6)}
+.lbx.pill{border-radius:99px}.lbx.big{border-radius:30px}
+.lcw{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 10px;min-height:38px;transform-origin:50% 0}
+.lbx.idle .lcw,.lbx.cmp .lcw{padding:6px 18px}
+.lbx.big .lcw{align-items:flex-start;padding:14px 14px 14px 18px}
+.lin{display:flex;align-items:center;gap:8px;width:max-content;max-width:min(262px,calc(100vw - 128px));font-weight:700;font-size:14px;line-height:1.35}
+.lin:empty{display:none}
+.lbx.pill .lin{white-space:nowrap}
+.lbx.big .lin{display:block;width:min(278px,calc(100vw - 118px));font-weight:600}
+html[data-fs=l] .lin,html[data-fs=xl] .lin{font-size:16.5px}
+html[data-simple] .lface{display:none}
+.lin .t{min-width:0}
+.lic{width:24px;height:24px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;box-shadow:inset 0 1px 0 rgb(255 255 255/.3)}
+.lic svg{width:14px;height:14px;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.lic.ok{background:#1c7752}.lic.er{background:#c8261f}.lic.inf{background:#b03d0b}.lic.bz{box-shadow:none}
+.lspin{border-radius:50%;border:2.5px solid rgb(244 242 234/.25);border-top-color:#f4f2ea;animation:lsp .8s linear infinite;width:20px;height:20px;margin:2px}
+@keyframes lsp{to{transform:rotate(360deg)}}
+.lbang{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:800 16px/1 inherit;color:#fff;flex:0 0 auto;background:#d7332b;box-shadow:inset 0 1px 0 rgb(255 255 255/.35),0 0 10px rgb(200 38 31/.5)}
+.lbang.y{background:#e0a21c;color:#2a1d00;box-shadow:inset 0 1px 0 rgb(255 255 255/.4),0 0 10px rgb(224 162 28/.45)}
+.ldot{position:absolute;right:10px;top:7px;width:8px;height:8px;border-radius:50%;background:#d7332b;box-shadow:0 0 6px rgb(215 51 43/.7)}.ldot.y{background:#e0a21c}
+.lpin{position:absolute;right:9px;top:6px;width:6px;height:6px;border-radius:50%;background:#f29a6e}
+.lbh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.lbh .lb{font-size:13px;font-weight:700;color:#ff8f86}.lbx.calm .lbh .lb{color:#f2a950}
+.lbh .h{font-size:20px;font-weight:800;letter-spacing:-.02em;color:#fff;line-height:1.15}
+.lin .ar{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:3px 0}
+.lin .st.d{color:#ff8f86;font-weight:700}.lin .st.wa,.lin .st{color:#f2a950;font-weight:700}
+.lin .note{display:block;font-size:13px;color:#b9bdb0;margin-top:6px;background:none;padding:0;box-shadow:none;border:0}
+.lin .lkb{color:#74d3a3;background:none;border:0;padding:0;font:inherit;font-weight:700;text-decoration:underline}
+.lin .mu{color:#b9bdb0}
+.lacts{display:flex;gap:8px;margin-top:12px}
+.lacts button{min-height:44px;flex:1;border:0;border-radius:14px;font:700 15px/1 inherit;cursor:pointer;background:#1c7752;color:#fff;box-shadow:inset 0 1px 0 rgb(255 255 255/.2)}
+.lacts .g{background:rgb(244 242 234/.12);color:#f4f2ea}
+.lnum{display:inline-block;font-variant-numeric:tabular-nums;color:#f29a6e}
+.lscrim{position:fixed;inset:0;z-index:34;background:rgb(0 0 0/.25)}
+.lscrim[hidden]{display:none}
+/* fața: aceeași mereu, doar expresia se schimbă */
+.lface{width:40px;height:26px;flex:0 0 auto;overflow:visible}
+.lbx.big .lface{margin-top:2px}
+.lface *{transition:opacity .22s,transform .3s cubic-bezier(.3,1.4,.5,1);transform-box:fill-box;transform-origin:center}
+.lface .v{opacity:0}
+.lface .eyes{transition:transform .22s ease-out}
+.lface.blink .lid{transform:scaleY(.12)}
+[data-m=idle] .e-n,[data-m=idle] .m-s,[data-m=ok] .e-h,[data-m=ok] .m-b,[data-m=er] .e-n,[data-m=er] .b-w,[data-m=er] .m-f,
+[data-m=inf] .e-n,[data-m=inf] .b-c,[data-m=inf] .m-s,[data-m=busy] .e-n,[data-m=busy] .m-l,[data-m=wait] .e-z,[data-m=wait] .m-l,
+[data-m=red] .e-w,[data-m=red] .b-u,[data-m=red] .m-o,[data-m=yel] .e-n,[data-m=yel] .b-c,[data-m=yel] .m-l,
+[data-m=joy] .e-h,[data-m=joy] .m-b,[data-m=sleep] .e-z,[data-m=sleep] .m-s,[data-m=sleep] .zz{opacity:1}
+[data-m=busy] .eyes{animation:llook 1.2s ease-in-out infinite alternate}
+@keyframes llook{from{transform:translateX(-2.5px)}to{transform:translateX(2.5px)}}
+[data-m=sleep] .zz{animation:lzz 2.4s ease-in-out infinite}
+@keyframes lzz{0%{transform:translate(0,2px);opacity:0}30%{opacity:1}100%{transform:translate(3px,-4px);opacity:0}}
+@media(prefers-reduced-motion:reduce){[data-m=busy] .eyes,[data-m=sleep] .zz{animation:none}.lface *{transition:none}.lspin{animation-duration:2.4s}}
+html[data-motion=off] [data-m=busy] .eyes,html[data-motion=off] [data-m=sleep] .zz{animation:none}
+</style>
+<script>
+/* ---------- 1.39: insula de sus ----------
+   O singură pastilă neagră, mereu sus (în aspectul real; testele vechi cu __ltNav0 păstrează aspectul vechi):
+   - mesajele (toast) apar în ea, cu semnul în stânga și fața în dreapta; textul rămâne și în #toast pentru cititoarele de ecran;
+   - ce cere atenție (fostul card „De rezolvat curând”) e doar un „!” roșu (expirat) sau galben (curând); la atingere se desface;
+   - fața urmărește degetul, clipește, reacționează la mesaje și doarme noaptea (23–7).
+   Mișcarea: arcul din 1.28, prin scalare (placa video); la strângere arcul se oprește fix la mărimea finală. */
+const LTI={on:false,mode:"idle",tm:0,cd:0,pinned:false,curM:"",curT:"",Q:[],first:true,R:19,cmp:false,awake:0,sig:""};
+(function(){
+ if(typeof NAV0=="function"&&NAV0())return;
+ LTI.on=true;document.documentElement.classList.add("lti-on");
+ const FACE=`<svg class="lface" viewBox="0 0 40 26" aria-hidden="true" data-m="idle"><g class="eyes" fill="#f4f2ea" stroke="#f4f2ea" stroke-linecap="round" stroke-width="2.2"><g class="lid"><ellipse class="v e-n" cx="13" cy="10" rx="2.8" ry="3.8" stroke="none"/><ellipse class="v e-n" cx="27" cy="10" rx="2.8" ry="3.8" stroke="none"/></g><g class="lid"><circle class="v e-w" cx="13" cy="10" r="4.2" stroke="none"/><circle class="v e-w" cx="27" cy="10" r="4.2" stroke="none"/></g><path class="v e-h" fill="none" d="M10 11.5q3-4.5 6 0M24 11.5q3-4.5 6 0"/><path class="v e-z" fill="none" d="M10 10.5h6M24 10.5h6"/><path class="v b-w" fill="none" stroke-width="1.8" d="M9.5 4.5l6 2.2M30.5 4.5l-6 2.2"/><path class="v b-u" fill="none" stroke-width="1.8" d="M9.5 3.6q3.5-2 7 0M23.5 3.6q3.5-2 7 0"/><path class="v b-c" fill="none" stroke-width="1.8" d="M23.5 4q3.5-2.4 7 .2"/></g><g fill="none" stroke="#f4f2ea" stroke-width="2.2" stroke-linecap="round"><path class="v m-s" d="M15 18.5q5 4 10 0"/><path class="v m-b" d="M13.5 17.5q6.5 6.5 13 0z" fill="#f4f2ea"/><path class="v m-f" d="M15 21.5q5-4 10 0"/><path class="v m-l" d="M16 20h8"/><ellipse class="v m-o" cx="20" cy="20" rx="2.6" ry="3"/></g><text class="v zz" x="33" y="6" fill="#f29a6e" font-size="7" font-weight="800">z</text></svg>`;
+ const isl=document.createElement("div");isl.className="lti";isl.id="lti";isl.setAttribute("role","button");isl.tabIndex=0;
+ isl.innerHTML=`<div class="lbx pill idle" id="lbx"><div class="lcw" id="lcw"><div class="lin" id="lin"></div>${FACE}</div></div>`;
+ const scrim=document.createElement("div");scrim.className="lscrim";scrim.hidden=true;
+ document.body.append(scrim,isl);
+ const box=isl.querySelector(".lbx"),cw=isl.querySelector(".lcw"),inn=isl.querySelector(".lin"),face=isl.querySelector(".lface");
+ const IC={ok:'<span class="lic ok"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>',er:'<span class="lic er"><svg viewBox="0 0 24 24"><path d="M12 6.5v7M12 17.5v.01"/></svg></span>',
+  inf:'<span class="lic inf"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7.5v.01"/></svg></span>',busy:'<span class="lic bz"><span class="lspin"></span></span>'};IC.wait=IC.busy;
+ const POP=(()=>{let x=0,v=0;const p=[0];for(let i=0;i<36;i++){v+=(260*(1-x)-14*v)/60;x+=v/60;p.push(x)}p[p.length-1]=1;return p})();
+ const rm=()=>reduce(),ani=(el,k,o)=>rm()||typeof el.animate!="function"?null:el.animate(k,Object.assign({duration:520,easing:SPR.pop},o));
+ const HP=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Haptics;
+ const hap=k=>{try{if(HP){if(k=="tap")HP.impact({style:"LIGHT"});else HP.notification({type:k=="er"?"ERROR":"SUCCESS"})}else if(navigator.vibrate)navigator.vibrate(k=="er"?[14,70,14]:k=="ok"?12:8)}catch(e){}};
+
+ function paint(html,shape,mood,label){
+  const r0=box.getBoundingClientRect(),R0=LTI.R;
+  [box,cw,inn].forEach(e=>e.getAnimations&&e.getAnimations().forEach(a=>a.cancel()));
+  box.querySelectorAll(".lpin,.ldot").forEach(x=>x.remove());
+  inn.innerHTML=html;box.className="lbx "+shape;face.dataset.m=mood;isl.setAttribute("aria-label",label);
+  isl.classList.toggle("hid",!!(S.ui&&S.ui.simple)&&shape.includes("idle")&&!html);
+  const r1=box.getBoundingClientRect(),R1=shape.includes("big")?30:shape.startsWith("pill")?r1.height/2:Math.min(22,r1.height/2);LTI.R=R1;
+  if(LTI.first){LTI.first=false;ani(box,[{transform:"translateY(-70px) scale(.5)",opacity:0},{transform:"none",opacity:1}])}
+  else if(!rm()&&r0.width&&r1.width&&typeof box.animate=="function"){const grow=r1.width*r1.height>=r0.width*r0.height,K=[],C=[];
+   POP.forEach((v,i)=>{const t=grow?v:Math.min(v,1),sx=(r0.width+(r1.width-r0.width)*t)/r1.width,sy=(r0.height+(r1.height-r0.height)*t)/r1.height,R=R0+(R1-R0)*Math.min(t,1),o=i/(POP.length-1);
+    K.push({offset:o,transform:`scale(${sx.toFixed(4)},${sy.toFixed(4)})`,borderRadius:`${(R/sx).toFixed(2)}px / ${(R/sy).toFixed(2)}px`});C.push({offset:o,transform:`scale(${(1/sx).toFixed(4)},${(1/sy).toFixed(4)})`})});
+   box.animate(K,{duration:600,easing:"linear"});cw.animate(C,{duration:600,easing:"linear"})}
+  if(html)ani(inn,[{opacity:0,transform:"translateY(6px)"},{opacity:1,transform:"none"}],{duration:280,delay:60,easing:"ease-out",fill:"backwards"})}
+
+ /* ce cere atenție: aceleași termene ca fostul card „De rezolvat curând” (fără cele amânate) */
+ const urg=()=>{const m=maxT();return S.items.filter(x=>!x.ex&&!(typeof snzOn=="function"&&snzOn(x))&&left(x.d)<=Math.max(m,mT(x))&&left(x.d)<=mT(x)).sort((a,b)=>left(a.d)-left(b.d))};
+ const night=()=>{const h=new Date().getHours();return h>=23||h<7},idleMood=()=>night()&&Date.now()>LTI.awake?"sleep":"idle";
+ const compact=()=>$("ov").classList.contains("on")||(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+ function idle(force){clearTimeout(LTI.tm);clearInterval(LTI.cd);LTI.pinned=false;scrim.hidden=true;LTI.curM=LTI.curT="";
+  const u=urg(),r=u.some(x=>left(x.d)<0),cmp=compact(),sig=(u.length?(r?"r":"y"):"n")+(cmp?"c":"")+(S.ui&&S.ui.simple?"s":"");
+  if(!force&&LTI.mode!="msg"&&LTI.mode!="big"&&sig==LTI.sig)return;LTI.sig=sig;
+  if(u.length){LTI.mode="alert";const lab=r?"A expirat ceva. Atinge pentru detalii":"De rezolvat curând. Atinge pentru detalii";
+   if(cmp){paint("","pill cmp",r?"red":"yel",lab);const d=document.createElement("span");d.className="ldot"+(r?"":" y");box.appendChild(d)}
+   else paint(`<span class="lbang${r?"":" y"}" aria-hidden="true">!</span>`,"pill",r?"red":"yel",lab)}
+  else{LTI.mode="idle";paint("","pill idle",idleMood(),"Nimic de rezolvat")}}
+ function openBig(){const u=urg();if(!u.length)return idle(true);clearTimeout(LTI.tm);clearInterval(LTI.cd);LTI.mode="big";scrim.hidden=false;hap("tap");
+  const r=u.some(x=>left(x.d)<0),x=u[0],t=document.createElement("template");t.innerHTML=alertsPlus();
+  const body=[...(t.content.firstElementChild||t.content).children].filter(e=>e.tagName!="STRONG").map(e=>e.outerHTML).join("");
+  const done=left(x.d)<0&&!x.auto&&x.g!="sub"?`<button type="button" onclick="ltiClose();renew('${x.id}')">${esc(x.g=="auto"||XT[x.g]?DONE[x.g]:"Gata")}</button>`:"";
+  paint(`<div class="lbh"><span class="lbang${r?"":" y"}" aria-hidden="true">!</span><div><div class="lb">${r?"Atenție":"Curând"}</div><div class="h">${r?"A expirat ceva":"De rezolvat curând"}</div></div></div>${body}<div class="lacts">${done}<button type="button" class="g" onclick="ltiGo('${x.id}')">Deschide</button></div>`,"big"+(r?"":" calm"),r?"red":"yel",r?"A expirat ceva":"De rezolvat curând")}
+ function msg(m,text,ms){
+  if(LTI.mode=="msg"&&LTI.curT==text){clearTimeout(LTI.tm);if(ms)LTI.tm=setTimeout(next,ms);ani(box,[{transform:"scale(1)"},{transform:"scale(1.05)"},{transform:"scale(1)"}],{duration:380});return}
+  if(LTI.mode=="msg"&&LTI.curM=="er"&&m!="er"){if(!LTI.Q.some(q=>q[1]==text))LTI.Q.push([m,text,ms]);return}
+  LTI.mode="msg";LTI.curM=m;LTI.curT=text;clearTimeout(LTI.tm);clearInterval(LTI.cd);scrim.hidden=true;
+  paint(IC[m]+'<span class="t">'+text+'</span>',"note",m,text.replace(/<[^>]+>/g,""));
+  if(m=="ok"||m=="er")hap(m);if(ms)LTI.tm=setTimeout(next,ms)}
+ function next(){if(LTI.pinned)return;const q=LTI.Q.shift();if(q){LTI.mode="q";LTI.curM=LTI.curT="";return msg(...q)}idle(true)}
+ const sec=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+ function wait(ms){let s=Math.max(1,Math.round(ms/1000));msg("wait",esc("Sunt multe cereri. Salvăm automat în")+' <span class="lnum" id="lnum">'+sec(s)+"</span>");
+  LTI.cd=setInterval(()=>{s--;const n=$("lnum");if(s<=0||!n){clearInterval(LTI.cd);if(LTI.mode=="msg"&&LTI.curM=="wait")idle(true);return}n.textContent=sec(s);ani(n,[{transform:"translateY(70%)",opacity:0},{transform:"none",opacity:1}],{duration:300,easing:"ease-out"})},1000)}
+ /* mesajul: roșu pentru erori, verde pentru ce a reușit, teracotă pentru restul */
+ const kind=m=>/^(Nu am putut|Nu s-a putut|Nu pot|Nu se poate|Eroare|A apărut)|eșuat|nu a mers|n-a mers|nu (mai )?(este|e) disponibil|blocat|invalid|greșit|nu există|refuzat|lipsește/i.test(m)?"er":/(salvat|șters|adăugat|activat|copiat|trimis|gata|actualizat|restaurat|schimbat|reînnoit|plătit|mutat|exportat|importat|la zi|pornit|oprit|adusă|marcat|anulat)/i.test(m)?"ok":"inf";
+
+ /* public: pentru restul aplicației */
+ window.ltiMsg=(m,k,ms)=>{const c=k||kind(m);msg(c,esc(m),ms||(c=="er"?5200:3200))};
+ window.ltiBusy=t=>{msg("busy",esc(t||"Se salvează…"));LTI.busy=true};
+ window.ltiDone=t=>{if(!LTI.busy)return;LTI.busy=false;if(t)msg("ok",esc(t),2200);else if(LTI.mode=="msg"&&LTI.curM=="busy")idle(true)};
+ window.ltiWait=wait;window.ltiClose=()=>idle(true);
+ window.ltiGo=id=>{idle(true);const go=()=>{const c=$("c_"+id);if(c){c.scrollIntoView({block:"center",behavior:rm()?"auto":"smooth"});if(typeof flashCard=="function")flashCard(id)}};if(TAB!="agenda"){tab("agenda");setTimeout(go,320)}else go()};
+ window.ltiSync=()=>{if(LTI.mode=="big"){if(!urg().length)idle(true);return}if(LTI.mode!="msg")idle()};
+
+ /* fața: clipește, se uită spre deget (cel mult o dată pe cadru), adoarme și se trezește */
+ setInterval(()=>{const m=face.dataset.m;if(rm()||m=="sleep"||m=="wait"||document.hidden)return;face.classList.add("blink");setTimeout(()=>face.classList.remove("blink"),130)},3600);
+ let pq=0,px=0,py=0;
+ document.addEventListener("pointermove",e=>{px=e.clientX;py=e.clientY;if(!pq)pq=requestAnimationFrame(()=>{pq=0;const m=face.dataset.m;if(rm()||m=="busy"||m=="sleep")return;
+  const r=face.getBoundingClientRect(),dx=px-(r.left+r.width/2),dy=py-(r.top+r.height/2),d=Math.hypot(dx,dy)||1;
+  face.querySelector(".eyes").style.transform=`translate(${(dx/d*Math.min(1,d/160)*2.6).toFixed(2)}px,${(dy/d*Math.min(1,d/160)*1.8).toFixed(2)}px)`})},{passive:true});
+ setInterval(()=>{if(LTI.mode=="idle"&&face.dataset.m!="joy"){const m=idleMood();if(face.dataset.m!=m)face.dataset.m=m}},20000);
+
+ /* atingere, glisare în sus, tastatură */
+ let y0=null,moved=false;
+ isl.addEventListener("pointerdown",e=>{if(e.target.closest("button,a"))return;y0=e.clientY;moved=false;try{isl.setPointerCapture(e.pointerId)}catch(x){}});
+ isl.addEventListener("pointermove",e=>{if(y0==null)return;const dy=e.clientY-y0;if(dy<-6){moved=true;box.style.translate=`0 ${Math.max(dy,-40)}px`}});
+ isl.addEventListener("pointerup",e=>{if(y0==null)return;const dy=e.clientY-y0;y0=null;box.style.translate="";if(moved){if(dy<-24&&LTI.mode!="idle"&&LTI.mode!="alert")idle(true);return}tap()});
+ isl.addEventListener("pointercancel",()=>{y0=null;box.style.translate=""});
+ isl.addEventListener("keydown",e=>{if(e.target!==isl)return;if(e.key=="Enter"||e.key==" "){e.preventDefault();tap()}else if(e.key=="Escape"&&LTI.mode=="big")idle(true)});
+ function tap(){if(LTI.mode=="alert")return openBig();if(LTI.mode=="big")return idle(true);
+  if(LTI.mode=="idle"){if(face.dataset.m=="sleep")LTI.awake=Date.now()+20000;face.dataset.m="joy";hap("tap");ani(box,[{transform:"scale(1)"},{transform:"scale(1.08)"},{transform:"scale(1)"}],{duration:420});
+   clearTimeout(LTI.tm);LTI.tm=setTimeout(()=>{if(LTI.mode=="idle")face.dataset.m=idleMood()},1200);return}
+  if(LTI.mode=="msg"){if(LTI.pinned){LTI.pinned=false;next()}else{LTI.pinned=true;clearTimeout(LTI.tm);const p=document.createElement("span");p.className="lpin";box.appendChild(p)}}}
+ scrim.onclick=()=>idle(true);
+ /* un buton din cardul desfăcut (de ex. „Schimbă”) își face treaba și strânge insula */
+ isl.addEventListener("click",e=>{if(LTI.mode=="big"&&e.target.closest(".lin button,.lin a"))setTimeout(()=>{if(LTI.mode=="big")idle(true)},0)});
+ document.addEventListener("focusin",()=>setTimeout(ltiSync,0));document.addEventListener("focusout",()=>setTimeout(ltiSync,60));
+})();
+
+if(LTI.on){
+ /* mesajele trec prin insulă; #toast rămâne textul citit de cititoarele de ecran */
+ const toast0=toast;toast=function(m){toast0(m);ltiMsg(String(m))};
+ /* „prea multe cereri” (1.38): numărătoare inversă până la reîncercarea salvării */
+ busyNote=function(){if(Date.now()-(busyNote.t||0)<6e4)return;busyNote.t=Date.now();toast0("Sunt multe cereri acum. Salvăm automat peste un minut.");ltiWait(Math.min(3e5,6e4*2**((sbPush.n||1)-1)))};
+ /* insula veche (următorul termen la derulare) e înlocuită */
+ if(typeof islScroll=="function")islScroll=function(){};
+ /* insula își actualizează starea după fiecare desen și la deschiderea sau închiderea foilor */
+ {const r0=render;render=function(){const v=r0.apply(this,arguments);ltiSync();return v}}
+ {const o0=openSheet;openSheet=function(){const v=o0.apply(this,arguments);setTimeout(ltiSync,0);return v}}
+ {const c0=closeSheet;closeSheet=function(){const v=c0.apply(this,arguments);setTimeout(ltiSync,350);return v}}
+ /* Agenda: cardul „Atenție / De rezolvat curând” iese din pagină (e acum în insulă); rămâne un reper pentru „Ce urmează” */
+ {const ag=agenda;agenda=function(){let h=ag.apply(this,arguments);const a=h.indexOf('<div class="card al');if(a<0)return h;
+  const e=divEnd(h,a),mx=h.slice(a,a+60).includes("almx");return h.slice(0,a)+(mx?'<div class="nxa" aria-hidden="true"></div>':"")+h.slice(e)}}
+ Object.assign(I18N.d,{"Curând":"Soon","A expirat ceva. Atinge pentru detalii":"Something has expired. Tap for details","De rezolvat curând. Atinge pentru detalii":"Coming up. Tap for details","Nimic de rezolvat":"Nothing to do","Se salvează…":"Saving…","Salvat":"Saved","Sunt multe cereri. Salvăm automat în":"Lots of requests. Saving automatically in","Deschide":"Open"});
+}
+</script>

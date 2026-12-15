@@ -59,10 +59,10 @@ const sbPush=writer(async()=>{
  try{let q;
   if(b.rev)q=SB.from("user_state").update({state:st,schema_ver:2,device:dev}).eq("user_id",SBU.id).eq("rev",b.rev).select("rev");
   else q=SB.from("user_state").insert({user_id:SBU.id,state:st,schema_ver:2,device:dev}).select("rev");
-  const{data,error,status}=await q;
-  if(error||!data||!data.length){if(error&&!(b.rev===0&&error.code=="23505"))throw Object.assign(error,{status});await sbPull();return}
-  sbKeep(+data[0].rev||0,st);SY.ok=true;SY.t=Date.now();sbPush.n=0}
- catch(e){SY.ok=false;
+  const bt=setTimeout(()=>{if(window.ltiBusy)ltiBusy("Se salvează…")},700);let r;try{r=await q}finally{clearTimeout(bt)}const{data,error,status}=r;
+  if(error||!data||!data.length){if(error&&!(b.rev===0&&error.code=="23505"))throw Object.assign(error,{status});if(window.ltiDone)ltiDone();await sbPull();return}
+  sbKeep(+data[0].rev||0,st);SY.ok=true;SY.t=Date.now();sbPush.n=0;if(window.ltiDone)ltiDone("Salvat")}
+ catch(e){SY.ok=false;if(window.ltiDone)ltiDone();
   // agenda rămâne pe telefon; reîncercăm singuri, cu pauze tot mai mari (1, 2, 4, apoi 5 minute)
   sbPush.n=(sbPush.n||0)+1;clearTimeout(sbPush.rt);sbPush.rt=setTimeout(sbPush,Math.min(3e5,6e4*2**(sbPush.n-1)));
   if(e&&(e.status==429||e.code=="PT429"))busyNote()}
