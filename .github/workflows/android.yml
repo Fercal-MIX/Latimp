@@ -12,8 +12,6 @@ on:
         default: false
   push:
     branches: [main]
-    # modificările doar la panoul de administrare, teste, migrări sau documente nu produc o actualizare pentru aplicație
-    paths-ignore: ['admin.html', 'src/admin_panel.html', 'src/build_admin.py', 'src/tests/**', 'src/supabase/**', '**/*.md']
     paths: ["index.html", "i18n-en.js", "mobile/**", ".github/workflows/android.yml"]
 # implicit doar citire; fiecare job cere în plus numai ce-i trebuie
 permissions:
