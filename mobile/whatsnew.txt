@@ -1,3 +1,3 @@
 Agenda și contul nu mai intră în copia Google a telefonului; le recuperezi din contul LaTimp
-Mai sigur: biblioteca de conectare vine direct de la LaTimp, nu de la un serviciu extern
-Texte de confidențialitate actualizate
+Cu PIN pornit, widgetul arată doar datele, fără titlurile termenelor
+Mai sigur: biblioteca de conectare vine direct de la LaTimp; texte de confidențialitate actualizate
