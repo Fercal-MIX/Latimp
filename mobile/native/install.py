@@ -27,6 +27,14 @@ if "LtWidget" not in s:
            '<meta-data android:name="android.appwidget.provider" android:resource="@xml/lt_widget_info" /></receiver>')
     s = s.replace("</application>", rec + "</application>", 1)
 open(M, "w", encoding="utf-8").write(s)
+# 1.40: tema ecranului de pornire (Theme.SplashScreen are bară de titlu pe Android 12+) fără bară de titlu
+S = os.path.join(R, "values/styles.xml")
+t = open(S, encoding="utf-8").read()
+if "latimp-notitle" not in t:
+    t, n = re.subn(r'(<style name="AppTheme\.NoActionBarLaunch"[^>]*>)',
+                   r'\1<!-- latimp-notitle --><item name="android:windowActionBar">false</item><item name="android:windowNoTitle">true</item>', t, count=1)
+    assert n == 1, "AppTheme.NoActionBarLaunch not found in styles.xml"
+    open(S, "w", encoding="utf-8").write(t)
 # pachetul pentru Google Play e micșorat și obscurizat cu R8 (Play cere peste 25 %); clasele folosite prin reflexie rămân întregi
 G = os.path.join(A, "app/build.gradle")
 g = open(G, encoding="utf-8").read()

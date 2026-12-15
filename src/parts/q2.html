@@ -26,7 +26,7 @@
 <script>
 /* animațiile unui element; telefoanele cu WebView mai vechi de Chrome 84 nu au getAnimations */
 const anims=(e,o)=>e&&typeof e.getAnimations=="function"?e.getAnimations(o):[];
-const VER="1.39",K="buzunar.v2",K1="buzunar.v1",FREE_ITEMS=20,FREE_CARS=1,FREE_PHOTOS=3,FREE_IDEAS=3,DAY=864e5,ORDER=["agenda","free","more"];
+const VER="1.40",K="buzunar.v2",K1="buzunar.v1",FREE_ITEMS=20,FREE_CARS=1,FREE_PHOTOS=3,FREE_IDEAS=3,DAY=864e5,ORDER=["agenda","free","more"];
 const fresh=()=>({cars:[],saved:[],items:[],pro:false,credits:0,used:0,day:"",photos:0,theme:"auto",warn:30,onb:false,stats:false,aic:0,inv:null,fam:null,acct:null,nt:{d:7,h:"09:00",rep:false,n:3,i:7,day:false,wk:false},ui:{fs:"n",simple:false,motion:"auto"},nl:0,wkd:"",aiq:0,sub:null,prof:null,nh:[],np:"",ppl:{},bud:null,nd:"",lang:"ro",tl:[],ch:null,poll:null,ref:"",rfu:0,rfg:0,bx:null,bw:false,rep:0,at:0,st:{first:"",days:{},adds:0,reads:0,taps:{}}});
 let S=fresh(),TAB="agenda",FIL="all",FSEG="ideas",VIEW="main",DEV=false,first=true,PSEG=0;
 const $=i=>document.getElementById(i);
@@ -133,6 +133,7 @@ function flair(){
 function enter(dir){
  const m=$("main");m.style.setProperty("--dx",dir*56+"px");
  [...m.children].forEach((c,i)=>c.style.setProperty("--i",Math.min(i,8)));
+ m.style.setProperty("--g0","0ms");enter.t0=performance.now();
  m.classList.remove("go");void m.offsetWidth;m.classList.add("go");clearTimeout(enter.h);enter.h=setTimeout(()=>m.classList.remove("go"),1200);
  flair()}
 function swap(dir){
@@ -147,7 +148,9 @@ function setB(k,n){const b=$("b-"+k);b.textContent=n;b.hidden=!n;if(n)b.setAttri
 function render(){
  navSync();roll();invExp();bonusExp();subExp();
  setB("agenda",urgent());setB("more",0);
- $("main").innerHTML=TAB=="agenda"?agenda():TAB=="free"?free():more();
+ const m=$("main");m.innerHTML=TAB=="agenda"?agenda():TAB=="free"?free():more();
+ /* 1.40: datele care sosesc în timpul intrării (setări, sincronizare) redesenează pagina; conținutul nou continuă apariția de unde era */
+ if(m.classList.contains("go")){[...m.children].forEach((c,i)=>c.style.setProperty("--i",Math.min(i,8)));m.style.setProperty("--g0",-(performance.now()-enter.t0)+"ms")}
  $("main").querySelectorAll(".chips.sc").forEach(c=>{const b=c.querySelector(".on");if(b)c.scrollLeft=Math.max(0,b.offsetLeft-(c.clientWidth-b.offsetWidth)/2)})}
 function head(t,s,p,f){return `<div class="hd"><div><h1>${t}</h1><div class="mu">${s}</div></div>${p?`<button class="pill" onclick="${f}">${p}</button>`:""}</div>`}
 function openSheet(h,k){const s=$("sheet");$("sb").innerHTML=h;s.dataset.k=k||"";$("ov").classList.add("on");s.scrollTop=0}

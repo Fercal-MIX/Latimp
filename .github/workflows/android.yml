@@ -157,7 +157,7 @@ jobs:
           python3 -c "import zipfile,os,sys;z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED);[z.write(os.path.join(r,f),os.path.relpath(os.path.join(r,f),'www')) for r,d,fs in os.walk('www') for f in sorted(fs) if not f.startswith('.')];z.close()" "$O/latimp-web.zip"
           unzip -l "$O/latimp-web.zip" | tail -3
           cp android/app/build/outputs/apk/debug/app-debug.apk "$O/latimp.apk"
-          cp www/.build "$O/build.txt"; cp www/.native "$O/native.txt"; cp whatsnew.txt "$O/whatsnew.txt"
+          cp www/.build "$O/build.txt"; cp www/.native "$O/native.txt"; cp whatsnew.txt "$O/whatsnew.txt"; cp native-ok.txt "$O/native-ok.txt"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         with:
@@ -186,7 +186,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          B=$(cat build.txt); NK=$(cat native.txt); R=https://github.com/${{ github.repository }}/releases/download/ota-latest
+          B=$(cat build.txt); NK=$(cat native.txt)
+          # amprentele native vechi cu care merge și pachetul web nou (mobile/native-ok.txt): acolo se actualizează direct, fără magazin
+          OKN=$(grep -oE '^[0-9a-f]{12}' native-ok.txt | paste -sd, - || true); [ -n "$OKN" ] && NK="$NK|$OKN"
+          R=https://github.com/${{ github.repository }}/releases/download/ota-latest
           # pachetul web stă și pe ramura „ota” (un singur commit, rescris la fiecare versiune): de acolo se descarcă
           # fără redirecționare (raw.githubusercontent.com), pe care descărcătorul pluginului o urmează greu
           O=$(mktemp -d); cp latimp-web.zip $O/; (cd $O && git init -q && git checkout -q -b ota && git add latimp-web.zip \

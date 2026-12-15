@@ -84,7 +84,7 @@ const CUR=[["RON","lei"],["EUR","EUR"],["USD","USD"],["GBP","GBP"],["CHF","CHF"]
 let FX=lsGet("latimp.fx");
 async function fxLoad(){if(!SB)return;try{const{data}=await SB.from("app_config").select("value").eq("key","fx").maybeSingle();if(data&&data.value&&+data.value.EUR>0){FX=data.value;lsSet("latimp.fx",FX);fxApply()}}catch(e){}}
 const fxRate=c=>{if(!c||c=="RON")return 1;const v=FX&&+FX[c]>0?+FX[c]:+(RL().fx||{})[c];return v>0?v:0};
-function fxApply(){let ch=false;S.items.forEach(x=>{if(x.g=="sub"&&x.cu&&x.cu!="RON"&&+x.pa>0){const r=fxRate(x.cu);if(r){const p=Math.round(x.pa*r*100)/100;if(p!==+x.p){x.p=p;ch=true}}}});if(ch){save();try{swap()}catch(e){}}}
+function fxApply(){let ch=false;S.items.forEach(x=>{if(x.g=="sub"&&x.cu&&x.cu!="RON"&&+x.pa>0){const r=fxRate(x.cu);if(r){const p=Math.round(x.pa*r*100)/100;if(p!==+x.p){x.p=p;ch=true}}}});if(ch){save();try{soft()}catch(e){}}}
 const fxLine=x=>x&&x.cu&&x.cu!="RON"&&+x.pa>0?`${String(x.pa).replace(".",",")} ${x.cu} ≈ ${money(+x.p)} lei${FX&&FX.at?` (curs ${esc(FX.src||"BCE")} din ${nice(FX.at)})`:""}`:"";
 function subExtra(c){
  const cu=c.cu||"RON",tr=!!c.tr;

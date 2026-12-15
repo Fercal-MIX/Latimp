@@ -182,7 +182,7 @@ details p{margin:8px 0 0;color:var(--mu);font-size:15px}
 .acts{gap:0 2px;margin-left:-6px}.acts button,.acts a{padding:10px 6px}
 .hero{padding:20px}.hero.rg{gap:16px}
 }
-#main.go>*{animation:in .5s var(--sp) both;animation-delay:calc(var(--i,0)*45ms)}
+#main.go>*{animation:in .5s var(--sp) both;animation-delay:calc(var(--i,0)*45ms + var(--g0,0ms))}
 #main.out{animation:out .17s ease-in both}
 .pop{animation:in .5s var(--sp) both;animation-delay:calc(var(--i,0)*60ms)}
 .fl{animation:fl 1s var(--sp)}
@@ -455,7 +455,7 @@ input[type=checkbox]{box-shadow:none}
 /* intrarea conținutului: mai lină, pe placa grafică (translate3d) */
 @keyframes in{from{opacity:0;transform:translate3d(var(--dx,0),14px,0) scale(.985)}to{opacity:1;transform:none}}
 @keyframes pop{0%{transform:scale(.86)}55%{transform:scale(1.08)}100%{transform:scale(1)}}
-#main.go>*{animation:in .6s var(--sp) both;animation-delay:calc(var(--i,0)*40ms)}
+#main.go>*{animation:in .6s var(--sp) both;animation-delay:calc(var(--i,0)*40ms + var(--g0,0ms))}
 
 /* la pornire culorile se pun direct, fără tranziție: tranziția culorilor recalculează toată pagina la fiecare cadru; rămâne doar pentru schimbarea planului */
 html:not([data-rdy]){transition:none!important}

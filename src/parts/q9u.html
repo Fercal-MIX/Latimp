@@ -59,7 +59,8 @@ if(NAT){(function(){
    const j=await getJ();if(!j||!j.build){if(manual)toast("Nu am putut verifica actualizările.");return}
    if(!(await upVerify(j))){try{localStorage.setItem("latimp.upe","manifest nesemnat sau modificat")}catch(x){}if(manual)toast("Actualizarea nu a trecut verificarea de siguranță, așa că n-am instalat-o.");return}
    UPS.j=j;const cur=window.LT_BUILD||"",curN=bNum(cur),newN=bNum(j.build);
-   if(j.native&&window.LT_NATIVE&&j.native!=window.LT_NATIVE){
+   /* 1.40: „native” = amprenta nouă, apoi (după „|”) amprentele vechi cu care pachetul web merge (mobile/native-ok.txt) */
+   if(j.native&&window.LT_NATIVE&&!String(j.native).split(/[|,]/).includes(window.LT_NATIVE)){
     /* partea nativă e alta: din Google Play vine prin magazin, la test printr-un APK nou */
     if(await fromStore()){if(!(sessionStorage.getItem("latimp.apkask")==j.build&&!manual)){sessionStorage.setItem("latimp.apkask",j.build);
      upSheet({title:"Versiune nouă în Google Play",sub:"Are schimbări care se instalează din magazin. Datele tale rămân.",ver:j.build,notes:j.notes,

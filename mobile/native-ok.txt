@@ -1,0 +1,3 @@
+# Amprentele părții native (12 caractere, câte una pe rând) cu care pachetul web de pe main merge fără schimbări.
+# Aplicațiile cu una dintre ele primesc actualizarea web direct, fără Google Play. Lasă gol dacă interfața nouă
+# cere ceva nou din partea nativă. Amprenta unei versiuni: window.LT_NATIVE în aplicație (sau latimp-web.json, „native”).

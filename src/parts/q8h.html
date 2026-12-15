@@ -7,7 +7,8 @@
 .ov.on{transition:opacity .2s}
 .ind{transition:transform .28s var(--sp)}
 /* U7: ce se vede des intră repede, fără cascadă */
-#main.fast .pop,#main.fast.go>*{animation-duration:.16s;animation-delay:0s!important}
+#main.fast .pop{animation-duration:.16s;animation-delay:0s!important}
+#main.fast.go>*{animation-duration:.16s;animation-delay:var(--g0,0ms)!important}
 /* U1: puls la confirmare + o mică explozie de puncte */
 @keyframes cfp{0%{transform:scale(1)}35%{transform:scale(1.045)}100%{transform:scale(1)}}
 @keyframes cfr{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--ac) 45%,transparent)}to{box-shadow:0 0 0 12px transparent}}
