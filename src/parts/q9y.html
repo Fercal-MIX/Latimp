@@ -1,0 +1,77 @@
+<style>
+/* ---------- 1.39: Agenda mai aerisită (critica de design din 15 dec) ---------- */
+/* un singur card de alertă: titlul urgent sus, termenele dedesubt */
+.al .alh .lb{font-size:13px;font-weight:700;color:var(--bd)}
+.al .alh h2{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:2px 0 10px}
+.al .alq{margin-top:6px}
+/* acțiunile cardului: una la vedere, restul în „⋯” */
+.acts .mo{margin-left:auto;min-width:44px;display:grid;place-items:center;color:var(--mu)}
+.acts .mo svg{width:20px;height:20px;fill:currentColor}
+.cmenu{right:auto;bottom:auto;min-width:200px;max-width:calc(100vw - 32px)}
+/* butonul „+” alunecă afară la derulare în jos și revine la derulare în sus */
+.afab{transition:transform .45s var(--sp),opacity .2s}
+.afab.hid{transform:translateY(150px);opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.afab{transition:none}}
+/* zone de atingere de 44 px, cu același aspect; atingerea răspunde imediat */
+.acts button,.acts a,.chips button,.tb button{position:relative}
+.acts button::after,.acts a::after{content:"";position:absolute;left:0;right:0;top:-2px;bottom:-2px}
+.chips button::after,.tb button::after{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
+button,a,summary,label,select{touch-action:manipulation}
+.acts button:active,.acts a:active{background:color-mix(in srgb,var(--ac) 12%,transparent)}
+/* tema: cele trei butoane pe rândul lor, sub „Temă”, ca la „Mărimea textului” */
+:has(>#thx){flex-wrap:wrap;row-gap:10px}
+#thx{flex:1 0 100%}#thx .seg{display:flex;width:100%}#thx .seg button{flex:1}
+</style>
+<script>
+/* sfârșitul unui <div> din HTML, numărând <div> deschise și închise */
+function divEnd(h,s){const r=/<div\b|<\/div>/g;r.lastIndex=s;let d=0,m;while((m=r.exec(h))){d+=m[0]=="</div>"?-1:1;if(!d)return r.lastIndex}return h.length}
+
+/* Agenda: „Adaugă” lat doar când agenda e goală (altfel e „+”); alerta de sus și „De rezolvat curând” devin un singur card */
+{const ag=agenda;agenda=function(){let h=ag.apply(this,arguments);if(NAV0())return h;
+ if(S.items.some(x=>!x.ex))h=h.replace('<button class="btn" onclick="editItem()">Adaugă</button>','').replace('<div class="two" style="margin-top:12px"></div>','');
+ const m=h.match(/<div class="hero"><div class="lb">(Atenție|Azi)<\/div>/),a=h.indexOf('<div class="card al');
+ if(!m||a<m.index)return h;
+ const s=m.index,e=divEnd(h,s),hero=h.slice(s,e),ae=divEnd(h,a);
+ const q=(hero.match(/<div class="s q">[\s\S]*?<\/div>/)||[""])[0].replace('class="s q"','class="mu sm alq"'),t=(hero.match(/<h2>([\s\S]*?)<\/h2>/)||[])[1]||"";
+ const al=h.slice(a,ae).replace('<div class="card al','<div class="card al almx').replace("<strong>De rezolvat curând</strong>",`<div class="alh"><div class="lb">${m[1]}</div><h2>${t}</h2></div>`).replace(/<\/div>$/,q+"</div>");
+ return h.slice(0,s)+al+h.slice(e,a)+h.slice(ae)}}
+
+/* card: o singură acțiune la vedere (prima principală), restul în meniul „⋯” */
+const MOI='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+{const cd=card;card=function(x){const h=cd.apply(this,arguments);if(NAV0())return h;
+ const j=h.lastIndexOf('<div class="acts">');if(j<0)return h;const s=j+18,e=h.indexOf("</div>",s);if(e<0)return h;
+ const t=document.createElement("template");t.innerHTML=h.slice(s,e);const el=[...t.content.children];if(el.length<2)return h;
+ const p=el.find(b=>b.tagName=="BUTTON"&&!b.classList.contains("g"))||el[0],rest=el.filter(b=>b!==p);
+ return h.slice(0,s)+p.outerHTML+`<button class="g mo" aria-haspopup="menu" aria-expanded="false" aria-label="Mai multe acțiuni" onclick="cardMore(this)">${MOI}</button><div class="mol" hidden>${rest.map(b=>b.outerHTML).join("")}</div>`+h.slice(e)}}
+
+/* meniul „⋯”: aceeași mișcare cu arc ca meniul „+”, deschis lângă buton */
+const CM=(()=>{const sc=document.createElement("div");sc.className="ascrim";sc.hidden=true;
+ const m=document.createElement("div");m.className="amenu cmenu";m.id="cmenu";m.hidden=true;m.setAttribute("role","menu");
+ document.body.append(sc,m);let by=null;
+ const hide=()=>{if(m.hidden)return;sc.hidden=true;if(by){by.setAttribute("aria-expanded","false");by=null}
+  const a=anim(m,[{transform:"none",opacity:1},{transform:"scale(.3)",opacity:0}],{duration:200,easing:"cubic-bezier(.4,0,1,1)"});
+  const fin=()=>{m.hidden=true};if(a)a.onfinish=fin;else fin()};
+ const show=(b,html)=>{by=b;m.innerHTML=html;[...m.children].forEach(x=>{x.setAttribute("role","menuitem");x.className=""});
+  m.hidden=false;sc.hidden=false;b.setAttribute("aria-expanded","true");
+  const r=b.getBoundingClientRect(),mh=m.offsetHeight,mw=m.offsetWidth,up=r.bottom+mh+8>innerHeight-90;
+  m.style.left=Math.max(16,Math.min(r.right-mw,innerWidth-16-mw))+"px";m.style.top=(up?Math.max(8,r.top-mh-6):r.bottom+6)+"px";
+  m.style.transformOrigin=(up?"bottom":"top")+" right";
+  anim(m,[{transform:"scale(.3)",opacity:0},{transform:"none",opacity:1}],{duration:480,easing:SPR.pop});
+  [...m.children].forEach((x,i)=>anim(x,[{transform:"translateY("+(up?14:-14)+"px)",opacity:0},{transform:"none",opacity:1}],{duration:380,delay:30+i*30,fill:"backwards"}));
+  setTimeout(()=>{const f=m.querySelector("button,a");if(f)f.focus({preventScroll:true})},50)};
+ sc.onclick=hide;m.addEventListener("click",e=>{if(e.target.closest("button,a"))hide()});
+ m.addEventListener("keydown",e=>{const b=[...m.children],i=b.indexOf(document.activeElement);
+  if(e.key=="Escape"){const o=by;hide();if(o)o.focus()}else if(e.key=="ArrowDown"){e.preventDefault();b[(i+1)%b.length].focus()}else if(e.key=="ArrowUp"){e.preventDefault();b[(i-1+b.length)%b.length].focus()}});
+ addEventListener("scroll",hide,{passive:true});
+ return{show,hide,open:()=>!m.hidden}})();
+function cardMore(b){if(CM.open()){CM.hide();return}const l=b.nextElementSibling;if(l)CM.show(b,l.innerHTML)}
+
+/* „+”: alunecă afară la derulare în jos, revine la derulare în sus (fără tranziție la animații reduse) */
+{let y0=scrollY;addEventListener("scroll",()=>{const f=$("afab");if(!f)return;const y=scrollY,d=y-y0;if(Math.abs(d)<6&&y>0)return;y0=y;
+ f.classList.toggle("hid",d>0&&y>80&&!(window.addMenuOpen&&addMenuOpen()))},{passive:true})}
+
+/* tema: un singur control, Zi · Noapte · Ca telefonul */
+thHtml=function(){return seg("theme",[["light","Zi"],["dark","Noapte"],["auto","Ca telefonul"]])};
+thPaint=function(){};
+Object.assign(I18N.d,{"Situația":"Situation","Mai multe acțiuni":"More actions","Ca telefonul":"Like the phone","Zi":"Day","Noapte":"Night"});
+</script>
