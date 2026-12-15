@@ -47,7 +47,7 @@ function famOpen(){FM={};
 function drawFam(msg){
  let h=`<h2>Familie</h2>`;
  if(!S.fam)h+=`<div class="mu">Creezi un cod și îl dai celor apropiați. Fiecare vede termenele pe care alege să le distribuie, nu și prețurile abonamentelor.</div><label for="fw">Cum te numesc ceilalți?</label><input id="fw" maxlength="30" placeholder="De exemplu: Mama" value="${esc(FM.w||"")}"><div style="margin-top:14px"><button class="btn" onclick="famCreate()">Creează codul de familie</button></div><label for="fc">Ai deja un cod?</label><input id="fc" maxlength="14" placeholder="XXXXX-XXXXX" autocapitalize="characters" value="${esc(FM.c||"")}"><button class="btn alt" onclick="famJoin()">Intră în familie</button>`;
- else h+=`<div class="mu">Codul tău de familie. Dă-l doar celor în care ai încredere.</div><div class="code" id="fcode">${fmtCode(S.fam.code)}</div><button class="btn alt" onclick="famCopy()">Copiază invitația</button><label for="fw">Cum te numesc ceilalți?</label><input id="fw" maxlength="30" value="${esc(S.fam.who)}" onchange="famWho(this.value)"><div class="note">${FAMV.length?"Mai sunt "+FAMV.length+" "+(FAMV.length==1?"persoană":"persoane")+" în familie.":"Nimeni altcineva nu a intrat încă."} Ca să distribui un termen, bifează „Distribuie cu familia” în ecranul lui.</div><div class="sg"><b>Cum e protejat</b>Termenele sunt criptate pe dispozitiv cu acest cod înainte să plece. Fără cod, nu pot fi citite din baza de date. Dacă un cod ajunge la cine nu trebuie, ieși și creează altul.</div><button class="btn alt dg" onclick="famLeave()">${FM.leave?"Apasă din nou ca să ieși":"Ieși din familie"}</button>`;
+ else h+=`<div class="mu">Codul tău de familie. Dă-l doar celor în care ai încredere.</div><div class="code" id="fcode">${fmtCode(S.fam.code)}</div><button class="btn alt" onclick="famCopy()">Copiază invitația</button><label for="fw">Cum te numesc ceilalți?</label><input id="fw" maxlength="30" value="${esc(S.fam.who)}" onchange="famWho(this.value)"><div class="note">${FAMV.length?"Mai sunt "+FAMV.length+" "+(FAMV.length==1?"persoană":"persoane")+" în familie.":"Nimeni altcineva nu a intrat încă."} Ca să distribui un termen, bifează „Distribuie cu familia” în ecranul lui.</div><div class="sg"><b>Cum e protejat</b>Termenele sunt criptate pe dispozitiv cu acest cod înainte să plece. Codul rămâne doar pe acest telefon, nu ajunge pe server, așa că fără el nimeni nu le poate citi, nici noi. Pe alt dispozitiv al tău intri cu același cod. Dacă un cod ajunge la cine nu trebuie, apasă „Schimbă codul”.</div><button class="btn alt" onclick="famRotate()">${FM.rot?"Apasă din nou: ceilalți vor avea nevoie de codul nou":"Schimbă codul"}</button><button class="btn alt dg" onclick="famLeave()">${FM.leave?"Apasă din nou ca să ieși":"Ieși din familie"}</button>`;
  if(msg)h+=`<div class="note dg" role="alert">${esc(msg)}</div>`;
  openSheet(h+`<button class="btn alt" onclick="closeSheet()">Închide</button>`,"fam")}
 function famStart(code){const w=($("fw").value||"").trim().slice(0,30)||"Eu";S.fam={code,who:w};FM={};lastFam="";save();famSetup().then(()=>{drawFam();render()})}
@@ -58,8 +58,15 @@ function famCopy(){
  const t="Intră în familia mea din LaTimp cu codul "+fmtCode(S.fam.code)+".";
  const sel=()=>{const r=document.createRange();r.selectNodeContents($("fcode"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Selectează și copiază codul")};
  try{navigator.clipboard.writeText(t).then(()=>toast("Invitația a fost copiată"),sel)}catch(e){sel()}}
+/* codul nou = cheie nouă: cine avea doar codul vechi nu mai poate citi ce distribui de acum */
+async function famRotate(){
+ if(!FM.rot){FM.rot=1;FM.leave=0;drawFam();return}
+ const a=crypto.getRandomValues(new Uint8Array(10));let c="";a.forEach(v=>c+=FA[v%32]);
+ S.fam={code:c,who:S.fam.who};FM={};lastFam="";save();
+ if(DBU()){try{await DB.doc("fam/"+UID).delete()}catch(e){}}
+ await famSetup();drawFam();render();toast("Codul s-a schimbat. Trimite-l din nou celor din familie.")}
 async function famLeave(){
- if(!FM.leave){FM.leave=1;drawFam();return}
+ if(!FM.leave){FM.leave=1;FM.rot=0;drawFam();return}
  FM={};S.fam=null;S.items.forEach(x=>{delete x.sh});lastFam="";save();
  if(DBU()){try{await DB.doc("fam/"+UID).delete()}catch(e){}}
  await famSetup();closeSheet();render();toast("Ai ieșit din familie")}

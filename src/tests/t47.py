@@ -6,10 +6,15 @@ U="http://localhost:8794/"
 CAP="""window.__up={dl:0,set:0,next:0,ready:0};window.__j=null;
 window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{
  App:{addListener:(e,f)=>{(window.__ap=window.__ap||{})[e]=f},getInfo:async()=>({version:window.__ver||'1.31.0-test'})},
- CapacitorHttp:{get:async(o)=>({status:200,data:window.__j})},
+ CapacitorHttp:{get:async(o)=>({status:200,data:await window.__sign(window.__j)})},
  CapacitorUpdater:{notifyAppReady:async()=>{__up.ready++},addListener:async(e,f)=>{setTimeout(()=>f({percent:60}),5);return{remove(){}}},
   download:async(o)=>{__up.dl++;__up.url=o.url;__up.ck=o.checksum;return{id:'b1',version:o.version}},set:async(o)=>{__up.set++},next:async(o)=>{__up.next++}}}};
-window.LT_BUILD='1.28.110';window.LT_NATIVE='aaa';"""
+window.LT_BUILD='1.28.110';window.LT_NATIVE='aaa';
+/* 1.35: manifestul trebuie semnat; testul își face o cheie și o pune în locul celei reale (ca workflow-ul + ota-sign) */
+window.__kp=crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']).then(async k=>{window.__pub=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('spki',k.publicKey))));return k});
+window.__sign=async j=>{if(!j||window.__nosign)return j;const k=await __kp;try{OTAK=[__pub]}catch(e){}j=JSON.parse(JSON.stringify(j));const apk=j.apk&&j.apk.url||'';
+ const m=JSON.stringify(['latimp-ota-v1',String(j.build),String(j.native||''),j.web.url,j.web.sha256,apk,j.notes||[]]);
+ j.sig=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},k.privateKey,new TextEncoder().encode(m)))));return j};"""
 async def ctx(b,j):
     c=await b.new_context(viewport={"width":390,"height":800});await fake_route(c,fonts=True)
     await c.add_init_script(CAP+"window.__j="+json.dumps(j)+";")
@@ -20,10 +25,10 @@ async def main():
     try:
       async with async_playwright() as pw:
         b=await pw.chromium.launch()
-        J={"build":"1.28.115","native":"aaa","notes":["Ceva nou"],"web":{"url":"https://x/latimp-web.zip","sha256":"ab12"},"apk":{"url":"https://x/latimp.apk","code":215}}
+        J={"build":"1.28.115","native":"aaa","notes":["Ceva nou"],"web":{"url":"https://raw.githubusercontent.com/Fercal-MIX/Latimp/abc/latimp-web.zip","sha256":"abababababababababababababababababababababababababababababababab"},"apk":{"url":"https://github.com/Fercal-MIX/Latimp/releases/download/ota-latest/latimp.apk","code":215}}
         c,p,errs=await ctx(b,J);await p.wait_for_timeout(5500)
         chk("app tells the updater it started fine",await p.evaluate("__up.ready")>=1)
-        chk("newer web version: downloaded in the background, with its SHA-256",await p.evaluate("__up.dl==1&&__up.url=='https://x/latimp-web.zip'&&__up.ck=='ab12'"))
+        chk("newer web version: downloaded in the background, with its SHA-256",await p.evaluate("__up.dl==1&&__up.url=='https://raw.githubusercontent.com/Fercal-MIX/Latimp/abc/latimp-web.zip'&&__up.ck=='abababababababababababababababababababababababababababababababab'"))
         t=await p.inner_text("#sb")
         chk("then a pop-up: update ready, with version and notes",await p.evaluate("$('ov').classList.contains('on')") and "Actualizarea e gata" in t and "1.28.115" in t and "Ceva nou" in t,t[:200])
         await p.click("text=Repornește acum");await p.wait_for_timeout(300)
@@ -38,6 +43,14 @@ async def main():
         chk("same version: no download, no pop-up",await p.evaluate("__up.dl==0&&!$('ov').classList.contains('on')"))
         await p.evaluate("upCheck(true)");await p.wait_for_timeout(500)
         chk("manual check: says it's the latest",await p.evaluate("/ultima versiune/.test($('toast').textContent)"))
+        await c.close()
+        # 1.35: un manifest nesemnat (sau modificat după semnare) e refuzat: nimic descărcat, nimic propus
+        c,p,errs=await ctx(b,J);await p.evaluate("window.__nosign=true");await p.wait_for_timeout(5500)
+        chk("unsigned manifest: nothing downloaded, no pop-up",await p.evaluate("__up.dl==0&&!$('ov').classList.contains('on')&&localStorage.getItem('latimp.upe')=='manifest nesemnat sau modificat'"))
+        await p.evaluate("upCheck(true)");await p.wait_for_timeout(600)
+        chk("unsigned manifest: manual check explains it failed the security check",await p.evaluate("/verificarea de siguranță/.test($('toast').textContent)&&__up.dl==0"))
+        await p.evaluate("window.__nosign=false;window.__sign0=window.__sign;window.__sign=async j=>{const s=await __sign0(j);s.web.sha256='cd'.repeat(32);return s};upCheck(true)");await p.wait_for_timeout(800)
+        chk("manifest changed after signing (other package hash): refused",await p.evaluate("__up.dl==0"))
         await c.close()
         # partea nativă s-a schimbat: cere APK-ul, nu descarcă pachetul web
         c,p,errs=await ctx(b,dict(J,native="bbb"));await p.wait_for_timeout(5500)

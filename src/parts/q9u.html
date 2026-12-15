@@ -16,6 +16,23 @@
    - S-a schimbat partea nativă (pluginuri, permisiuni): cere instalarea noului APK (pe Google Play: actualizarea din magazin).
    Site-ul și aplicația instalată din browser: când noul service worker preia pagina, fereastra „Versiune nouă” cere o reîncărcare. */
 const UPJ="https://github.com/Fercal-MIX/Latimp/releases/download/ota-latest/latimp-web.json";
+/* 1.35: manifestul e semnat (ECDSA P-256) de funcția ota-sign, care ține cheia privată în Vault și semnează doar pentru
+   workflow-ul Android de pe main. Fără semnătură validă cu cheia de mai jos, aplicația nu descarcă și nu propune nimic.
+   Adresele pachetelor sunt fixate la depozitul aplicației. */
+let OTAK=["MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEZ0b+uSiVmcRLRo2Lkox36PkjHhhJtXNGSpmNRXx4wq5IdVZ2rgza3Dg6NJNBsEjXR5HLXoiWvyyJqyaiuTL3A=="];
+const OTAU=["https://raw.githubusercontent.com/Fercal-MIX/Latimp/","https://github.com/Fercal-MIX/Latimp/releases/download/ota-latest/"];
+const otaOk=u=>typeof u=="string"&&OTAU.some(p=>u.startsWith(p))&&!/[\s"'<>]|\.\./.test(u);
+async function upVerify(j){
+ try{
+  if(!j||typeof j.sig!="string"||!j.web||!otaOk(j.web.url)||!/^[0-9a-f]{64}$/.test(j.web.sha256||""))return false;
+  const apk=j.apk&&j.apk.url?String(j.apk.url):"";if(apk&&!otaOk(apk))return false;
+  const notes=Array.isArray(j.notes)?j.notes:[];if(notes.some(n=>typeof n!="string"))return false;
+  const msg=JSON.stringify(["latimp-ota-v1",String(j.build),String(j.native||""),j.web.url,j.web.sha256,apk,notes]);
+  const b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),sig=b(j.sig),data=new TextEncoder().encode(msg);
+  for(const k of OTAK){const key=await crypto.subtle.importKey("spki",b(k),{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+   if(await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,sig,data))return true}
+  return false}
+ catch(e){return false}}
 const UPIC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>';
 const bNum=s=>{const m=/(\d+)\s*$/.exec(String(s||""));return m?+m[1]:0};
 const UPS={busy:false,last:0,j:null,id:null};
@@ -40,6 +57,7 @@ if(NAT){(function(){
   if(UPS.busy)return;UPS.busy=true;UPS.last=Date.now();
   try{
    const j=await getJ();if(!j||!j.build){if(manual)toast("Nu am putut verifica actualizările.");return}
+   if(!(await upVerify(j))){try{localStorage.setItem("latimp.upe","manifest nesemnat sau modificat")}catch(x){}if(manual)toast("Actualizarea nu a trecut verificarea de siguranță, așa că n-am instalat-o.");return}
    UPS.j=j;const cur=window.LT_BUILD||"",curN=bNum(cur),newN=bNum(j.build);
    if(j.native&&window.LT_NATIVE&&j.native!=window.LT_NATIVE){
     /* partea nativă e alta: din Google Play vine prin magazin, la test printr-un APK nou */
@@ -85,6 +103,6 @@ if(!NAT&&"serviceWorker" in navigator){const had=!!navigator.serviceWorker.contr
   if($("ov").classList.contains("on"))setTimeout(show,4000);else show()});
  /* caută o versiune nouă și la revenirea în pagină */
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible")navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})})}
-Object.assign(I18N.d,{"Versiune nouă a aplicației":"New app version","Are schimbări care cer instalarea din nou. Datele tale rămân.":"It has changes that need a new install. Your data stays.","Descarcă și instalează":"Download and install","Mai târziu":"Later","Android îți cere să confirmi instalarea. Aplicația se actualizează peste cea veche.":"Android asks you to confirm the install. The app updates over the old one.","Ai ultima versiune.":"You have the latest version.","Actualizarea automată nu e disponibilă aici.":"Automatic updates aren't available here.","Se descarcă actualizarea":"Downloading the update","Durează câteva secunde.":"It takes a few seconds.","Actualizarea e gata":"The update is ready","Repornirea durează o secundă. Datele tale rămân.":"Restarting takes a second. Your data stays.","Repornește acum":"Restart now","La următoarea pornire":"Next time I open the app","Se instalează…":"Installing…","Se instalează singură la următoarea pornire":"It installs itself next time you open the app","Nu am putut verifica actualizările.":"Couldn't check for updates.","Nu am putut descărca actualizarea. Încearcă din nou.":"Couldn't download the update. Try again.","Nu am putut instala. Încearcă din nou.":"Couldn't install. Try again.","Actualizări":"Updates","Versiune nouă":"New version","LaTimp s-a actualizat. Reîncarcă pagina ca s-o folosești. Datele tale rămân.":"LaTimp was updated. Reload the page to use it. Your data stays.","Reîncarcă acum":"Reload now","Versiune nouă în Google Play":"New version on Google Play","Are schimbări care se instalează din magazin. Datele tale rămân.":"It has changes that install from the store. Your data stays.","Deschide Google Play":"Open Google Play","Dacă nu vezi încă actualizarea, revino peste câteva ore: Google Play o publică treptat.":"If you don't see the update yet, come back in a few hours: Google Play rolls it out gradually."});
+Object.assign(I18N.d,{"Versiune nouă a aplicației":"New app version","Are schimbări care cer instalarea din nou. Datele tale rămân.":"It has changes that need a new install. Your data stays.","Descarcă și instalează":"Download and install","Mai târziu":"Later","Android îți cere să confirmi instalarea. Aplicația se actualizează peste cea veche.":"Android asks you to confirm the install. The app updates over the old one.","Ai ultima versiune.":"You have the latest version.","Actualizarea automată nu e disponibilă aici.":"Automatic updates aren't available here.","Se descarcă actualizarea":"Downloading the update","Durează câteva secunde.":"It takes a few seconds.","Actualizarea e gata":"The update is ready","Repornirea durează o secundă. Datele tale rămân.":"Restarting takes a second. Your data stays.","Repornește acum":"Restart now","La următoarea pornire":"Next time I open the app","Se instalează…":"Installing…","Se instalează singură la următoarea pornire":"It installs itself next time you open the app","Nu am putut verifica actualizările.":"Couldn't check for updates.","Actualizarea nu a trecut verificarea de siguranță, așa că n-am instalat-o.":"The update failed the security check, so it wasn't installed.","Nu am putut descărca actualizarea. Încearcă din nou.":"Couldn't download the update. Try again.","Nu am putut instala. Încearcă din nou.":"Couldn't install. Try again.","Actualizări":"Updates","Versiune nouă":"New version","LaTimp s-a actualizat. Reîncarcă pagina ca s-o folosești. Datele tale rămân.":"LaTimp was updated. Reload the page to use it. Your data stays.","Reîncarcă acum":"Reload now","Versiune nouă în Google Play":"New version on Google Play","Are schimbări care se instalează din magazin. Datele tale rămân.":"It has changes that install from the store. Your data stays.","Deschide Google Play":"Open Google Play","Dacă nu vezi încă actualizarea, revino peste câteva ore: Google Play o publică treptat.":"If you don't see the update yet, come back in a few hours: Google Play rolls it out gradually."});
 I18N.r.unshift([/^Versiunea (.+)\. Atinge ca să cauți una nouă\.$/,"Version $1. Tap to look for a new one."],[/^Ai ultima versiune \((.+)\)$/,"You have the latest version ($1)"]);
 </script>

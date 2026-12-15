@@ -17,7 +17,7 @@ body=body.replace('<link rel="stylesheet" href="https://fonts.googleapis.com/css
 CSP=("default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; "
  "img-src 'self' data: blob: https://jzcwmucmxxedvwbtzrvp.supabase.co; font-src 'self' data:; "
  "connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co wss://jzcwmucmxxedvwbtzrvp.supabase.co https://photon.komoot.io; "
- "worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests")
+ "worker-src 'self' blob:; manifest-src 'self'; frame-src 'self' https://fercal-mix.github.io; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests")
 head=f'''<!doctype html><html lang="ro"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{CSP}">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -52,7 +52,7 @@ open(W+"/sw.js","w").write(sw)
 open(W+"/.nojekyll","w").write("")
 open(W+"/404.html","w").write('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./"><title>LaTimp</title>')
 PY
-cp $D/site/prezentare.html $D/site/vot.html $D/site/dezabonare.html $D/site/*.webp $D/site/logo-*.svg $W/
+cp $D/site/prezentare.html $D/site/vot.html $D/site/dezabonare.html $D/site/captcha.html $D/site/*.webp $D/site/logo-*.svg $W/
 mkdir -p $W/fonts && cp $D/fonts/plus-jakarta-sans.woff $D/fonts/OFL.txt $W/fonts/
 python3 - $W/prezentare.html <<'PY2'
 import sys
@@ -78,7 +78,7 @@ W=sys.argv[1]
 CSP=("default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
  "connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests")
 for p in glob.glob(W+"/*.html"):
-    if os.path.basename(p) in ("index.html","admin.html","404.html"):continue
+    if os.path.basename(p) in ("index.html","admin.html","404.html","captcha.html"):continue  # captcha.html are politica ei (Turnstile)
     s=open(p).read()
     if 'http-equiv="Content-Security-Policy"' in s:continue
     i=s.lower().find('<meta charset="utf-8">');assert i>=0,p

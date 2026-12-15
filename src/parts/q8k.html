@@ -23,7 +23,7 @@ body[data-tab=free] .prfl.on{opacity:.42}
 .plsum.out{opacity:0;transform:translateY(6px)}
 /* insula: pastila de sus cu următorul termen; se deschide la atingere */
 /* ascunsă complet: urcă și peste bara de stare (pe Android 15+ aplicația desenează sub ea), apoi devine invizibilă */
-.isl{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));z-index:30;transform:translate(-50%,calc(-100% - 12px - env(safe-area-inset-top,0px)));visibility:hidden;transition:transform .5s var(--sp),visibility 0s .5s;pointer-events:none}
+.isl{position:fixed;left:50%;top:calc(10px + max(env(safe-area-inset-top,0px),var(--sat,0px)));z-index:30;transform:translate(-50%,calc(-100% - 12px - max(env(safe-area-inset-top,0px),var(--sat,0px))));visibility:hidden;transition:transform .5s var(--sp),visibility 0s .5s;pointer-events:none}
 .isl.on{transform:translate(-50%,0);visibility:visible;transition:transform .5s var(--sp),visibility 0s;pointer-events:auto}
 .isl .ip{display:flex;align-items:center;gap:8px;max-width:min(86vw,340px);padding:9px 14px 9px 10px;border-radius:99px;background:#11160f;color:#f4f2ea;font-weight:700;font-size:14px;box-shadow:0 10px 26px -10px rgb(0 0 0/.5);white-space:nowrap;overflow:hidden}
 .isl .ip b{min-width:0;overflow:hidden;text-overflow:ellipsis}

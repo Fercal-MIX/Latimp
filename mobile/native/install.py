@@ -27,4 +27,16 @@ if "LtWidget" not in s:
            '<meta-data android:name="android.appwidget.provider" android:resource="@xml/lt_widget_info" /></receiver>')
     s = s.replace("</application>", rec + "</application>", 1)
 open(M, "w", encoding="utf-8").write(s)
+# pachetul pentru Google Play e micșorat și obscurizat cu R8 (Play cere peste 25 %); clasele folosite prin reflexie rămân întregi
+G = os.path.join(A, "app/build.gradle")
+g = open(G, encoding="utf-8").read()
+if "shrinkResources true" not in g:
+    g, n = re.subn(r"(release\s*\{[^}]*?)minifyEnabled false", r"\1minifyEnabled true\n            shrinkResources true", g, count=1)
+    assert n == 1, "release { minifyEnabled false } not found in app/build.gradle"
+    open(G, "w", encoding="utf-8").write(g)
+P = os.path.join(A, "app/proguard-rules.pro")
+rules = open(os.path.join(N, "proguard-latimp.pro"), encoding="utf-8").read()
+p = open(P, encoding="utf-8").read() if os.path.exists(P) else ""
+if "latimp-keep" not in p:
+    open(P, "a", encoding="utf-8").write("\n" + rules)
 print("native LaTimp: ok")

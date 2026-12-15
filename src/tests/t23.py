@@ -69,7 +69,7 @@ async def main():
             CNT={"challenge":{"month":"__M__","title":"Un muzeu nou","text":"Alege un muzeu în care n-ai fost.","steps":["Caută programul","Mergi cu un prieten"]},"fallback_ideas":["Plimbare în parc",{"title":"Seară de jocuri","text":"Scoate jocurile de societate."}],"try_lists":[{"name":"Filme de iarnă","items":["Home Alone","Klaus"]}]}
             c,p,e=await mk(b,cnt=CNT)
             m=await p.evaluate("mKey()");CNT["challenge"]["month"]=m
-            await p.evaluate("localStorage.setItem('fake.cnt',%s);cntLoad()"%json.dumps(json.dumps(CNT)));await p.wait_for_timeout(700)
+            await p.evaluate("localStorage.setItem('fake.cnt',%s);cfgLoad()"%json.dumps(json.dumps(CNT)));await p.wait_for_timeout(700)
             await p.evaluate("tab('free')");await p.wait_for_timeout(900)
             await p.evaluate("FSEG='ideas';render()");await p.wait_for_timeout(600)
             t=await p.inner_text("#main")

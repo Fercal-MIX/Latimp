@@ -1,13 +1,13 @@
 <style>
 /* ---------- 1.28: mișcare cu arc (meniul Adaugă, termene speciale, salvarea, notificările, tema, recomandarea, ecranul de pornire) ---------- */
 /* meniul Adaugă: un buton rotund deasupra barei, meniul urcă din el */
-.afab{position:fixed;right:max(16px,calc(50% - 210px));bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:12;width:56px;height:56px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px -8px rgb(var(--sd)/.45),0 0 0 1px color-mix(in srgb,var(--ac) 70%,#000);transition:transform .2s}
+.afab{position:fixed;right:max(16px,calc(50% - 210px));bottom:calc(86px + max(env(safe-area-inset-bottom,0px),var(--sab,0px)));z-index:12;width:56px;height:56px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px -8px rgb(var(--sd)/.45),0 0 0 1px color-mix(in srgb,var(--ac) 70%,#000);transition:transform .2s}
 .afab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;transition:transform .42s var(--sp)}
 .afab[aria-expanded=true] svg{transform:rotate(135deg)}
 .afab:active{transform:scale(.94)}
 body:not([data-tab=agenda]) .afab,html:not([data-rdy]) .afab{display:none}
 body[data-tab=agenda] #main{padding-bottom:72px}
-.amenu{position:fixed;right:max(16px,calc(50% - 210px));bottom:calc(152px + env(safe-area-inset-bottom,0px));z-index:12;min-width:220px;background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-radius:24px;padding:6px;box-shadow:0 0 0 1px var(--ln),0 24px 46px -14px rgb(var(--sd)/.4);transform-origin:calc(100% - 28px) calc(100% + 38px)}
+.amenu{position:fixed;right:max(16px,calc(50% - 210px));bottom:calc(152px + max(env(safe-area-inset-bottom,0px),var(--sab,0px)));z-index:12;min-width:220px;background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-radius:24px;padding:6px;box-shadow:0 0 0 1px var(--ln),0 24px 46px -14px rgb(var(--sd)/.4);transform-origin:calc(100% - 28px) calc(100% + 38px)}
 .amenu[hidden]{display:none}
 .amenu button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:18px;font-weight:700;font-size:15px;color:var(--tx);text-align:left}
 .amenu button:active,.amenu button:focus-visible{background:color-mix(in srgb,var(--ac) 12%,transparent)}
