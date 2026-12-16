@@ -7,6 +7,12 @@ plugins {
 android {
     namespace = "ro.latimp.app"
     compileSdk = 36
+    signingConfigs {
+        // Cheia de depanare publică a depozitului: aceeași cu aplicația Capacitor de test, ca actualizarea peste ea să meargă.
+        getByName("debug") {
+            storeFile = file("../../mobile/debug.keystore"); storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
+        }
+    }
     defaultConfig {
         applicationId = "ro.latimp.app"
         minSdk = 24
