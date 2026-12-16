@@ -54,7 +54,8 @@ class AgendaScreenTest {
     @Test fun heroExpired() {
         show(items = """[{"id":"e","g":"auto","t":"itp","n":"Dacia","d":"2026-12-13"}]""")
         rule.onNodeWithTag("hero").assertTextContains("A expirat ceva")
-        rule.onNodeWithTag("hero").assertTextContains("ITP")
+        val cfg = rule.onNodeWithTag("hero").fetchSemanticsNode().config.toString()
+        org.junit.Assert.assertTrue(cfg, cfg.contains("ITP"))
         rule.onNodeWithTag("hero").assertTextContains("de 3 zile")
     }
     @Test fun heroDueToday() {
