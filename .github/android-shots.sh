@@ -5,6 +5,8 @@ kotlin_apk=$(ls "$PWD"/app-debug.apk 2>/dev/null || ls "$PWD"/*.apk | grep -v la
 
 # 1. Aplicația Capacitor de test (debuggable, aceeași cheie), cu date semănate în localStorage
 gh release download ota-latest -p latimp.apk -R "$GITHUB_REPOSITORY" --clobber
+# Amprenta cheii de semnare a ambelor APK-uri (diagnostic: actualizarea cere aceeași cheie)
+for a in latimp.apk "$kotlin_apk"; do [ -f "$a" ] && "$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs "$a" | grep 'SHA-256'; done || true
 adb install latimp.apk
 adb shell am start -n ro.latimp.app/.MainActivity
 for i in $(seq 60); do pid=$(adb shell pidof ro.latimp.app | tr -d '\r') && [ -n "$pid" ] && break; sleep 1; done
