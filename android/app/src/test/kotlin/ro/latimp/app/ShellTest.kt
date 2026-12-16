@@ -18,7 +18,7 @@ import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "ro")
 class ShellTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
