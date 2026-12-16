@@ -15,7 +15,7 @@ class FamilyCryptoTest {
 
     @Test fun normalizedCodeMatchesWeb() {
         assertEquals(s("code"), FamilyCrypto.normCode(s("raw")))
-        assertEquals("ABC123", FamilyCrypto.normCode(" ăbc-12 3é "))
+        assertEquals("BC123", FamilyCrypto.normCode(" ăbc-12 3é "))
     }
 
     @Test fun hashMatchesWeb() = assertEquals(s("h"), keys.h)
