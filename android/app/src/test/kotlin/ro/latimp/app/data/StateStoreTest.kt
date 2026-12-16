@@ -95,7 +95,8 @@ class StateStoreTest {
     @Test fun resumeWritesOnlyWhenRollChangedSomething() {
         val st = StateStore(tmp); LegacyImport(tmp, st).apply(emptyMap())
         val lossy = Lossy(tmp); val app = AppState(lossy, LegacyImport(tmp, lossy)); app.load(D)
-        app.commit(LtState.parse("""{"items":[{"id":"n1","g":"sub","c":"m","d":"2026-12-20"}]}""")); assertEquals(1, lossy.saves)
+        val one = LtState.parse("""{"items":[{"id":"n1","g":"sub","c":"m","d":"2026-12-20"}]}""")
+        app.commit(kotlinx.serialization.json.JsonObject(LtState.fresh() + ("items" to one["items"]!!))); assertEquals(1, lossy.saves)
         app.onResume(D); assertEquals(1, lossy.saves)
         app.onResume(D.plusDays(9)); assertEquals(2, lossy.saves)
     }
