@@ -35,4 +35,26 @@ class StateStoreTest {
         assertEquals("2027-01-20", d(st.loadRolled(java.time.LocalDate.of(2026, 12, 25))))
         assertEquals("2027-01-20", d(StateStore(tmp).load())) // salvat
     }
+
+    // Fișier stricat: se păstrează sub alt nume (nu se șterge), iar agenda pornește goală.
+    @Test fun corruptStateIsQuarantinedNotErased() {
+        for (bad in listOf("{rupt", "[1,2]")) {
+            val dir = folder.newFolder(); File(dir, "buzunar.v2.json").writeText(bad)
+            val st = StateStore(dir)
+            assertEquals(LtState.fresh(), st.load())
+            st.save(LtState.parse("""{"items":[{"id":"nou"}]}"""))
+            val kept = dir.listFiles()!!.filter { it.name.startsWith("buzunar.v2.json.corrupt-") }
+            assertEquals(1, kept.size); assertEquals(bad, kept[0].readText())
+            assertEquals("nou", StateStore(dir).load()["items"]!!.jsonArray[0].jsonObject["id"]!!.jsonPrimitive.content)
+        }
+    }
+
+    // Disc plin: reînnoirea datelor rămâne doar în memorie, aplicația nu cade; la pornirea următoare se reîncearcă.
+    @Test fun loadRolledSurvivesFailedSave() {
+        StateStore(tmp).save(LtState.parse("""{"items":[{"id":"s","g":"sub","c":"m","d":"2026-12-20"}]}"""))
+        val failing = object : StateStore(tmp) { override fun save(s: kotlinx.serialization.json.JsonObject) { throw java.io.IOException("disc plin") } }
+        val s = failing.loadRolled(java.time.LocalDate.of(2026, 12, 25))
+        assertEquals("2027-01-20", s["items"]!!.jsonArray[0].jsonObject["d"]!!.jsonPrimitive.content)
+        assertEquals("2026-12-20", StateStore(tmp).load()["items"]!!.jsonArray[0].jsonObject["d"]!!.jsonPrimitive.content) // pe disc, neschimbat
+    }
 }

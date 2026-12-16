@@ -46,4 +46,14 @@ class LegacyImportTest {
         val li = LegacyImport(tmp, StateStore(tmp)); li.apply(null)
         assertTrue(li.needed()); assertFalse(File(tmp, "legacy-localstorage.json").exists())
     }
+
+    // Valoare veche ilizibilă: nu se creează stare goală (ar masca datele), dar se păstrează copia și marcajul.
+    @Test fun unparsableLegacyStateCreatesNoStateFile() {
+        for (bad in listOf("{rupt", "[1]")) {
+            val dir = folder.newFolder(); val st = StateStore(dir); val li = LegacyImport(dir, st)
+            li.apply(mapOf("buzunar.v2" to bad, "latimp.proba" to "1"))
+            assertFalse(st.exists()); assertFalse(li.needed())
+            assertEquals("1", Json.parseToJsonElement(File(dir, "legacy-localstorage.json").readText()).jsonObject["latimp.proba"]!!.jsonPrimitive.content)
+        }
+    }
 }
