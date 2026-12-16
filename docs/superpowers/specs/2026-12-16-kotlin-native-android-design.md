@@ -124,7 +124,7 @@ Lista exactă de ecrane și reguli se scoate la planificare din `src/parts/`. Fi
 ## Deciziile mele, de verificat de utilizator
 
 - Biblioteca Supabase e `supabase-kt`, cu versiune fixă.
-- `minSdk` rămâne cel de acum (23), ca să nu pierdem telefoane mai vechi.
+- `minSdk` rămâne cel de acum (24, Android 7), ca să nu pierdem telefoane mai vechi.
 - Aspectul rămâne identic, iar comportamentele sunt ale Android (Înapoi, temă, text, TalkBack).
 - Codul stă în același depozit, în `android/`.
 - Preluarea datelor se face prin versiunea-punte, cu rezerva fereastrei web invizibile.
