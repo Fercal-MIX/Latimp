@@ -74,15 +74,16 @@ fun AgendaScreen(state: JsonObject, today: LocalDate) {
     val next = if (upcoming.size > 1 && Agenda.left(upcoming[0].date!!, today) > 0) upcoming.drop(1) else upcoming
 
     // shortcut: coloană derulabilă simplă, nu LazyColumn; agenda are zeci de elemente, nu mii. Trece la LazyColumn la 2c.
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(stringResource(R.string.agenda_sub), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
+        Text(stringResource(R.string.agenda_sub), modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         Hero(hero, today, loc, names)
         if (next.isNotEmpty()) {
             Text(
                 stringResource(R.string.up_next), fontSize = 13.sp, fontWeight = FontWeight.W700, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 8.dp),
             )
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // marginea de 16 dp e umplutura rândului, deci cartonașele se derulează până la marginea ecranului
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 next.forEach { NextCard(it, today, loc, names) }
             }
         }
@@ -96,8 +97,8 @@ private fun Hero(nx: JsonObject?, today: LocalDate, loc: java.util.Locale, names
     val n = nx?.let { Agenda.left(it.date!!, today) }
     val title = nx?.let { Agenda.title(it, names) }.orEmpty()
     Box(
-        Modifier.padding(top = 14.dp, bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(colors)).padding(20.dp).testTag("hero").semantics(mergeDescendants = true) {},
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))
+            .background(Brush.linearGradient(colors)).padding(22.dp).testTag("hero").semantics(mergeDescendants = true) {},
     ) {
         if (nx == null) Banner(R.string.your_agenda, stringResource(R.string.nothing_scheduled), stringResource(R.string.add_first))
         else if (n!! < 0) Banner(R.string.attention, stringResource(R.string.expired_something), stringResource(R.string.hero_ago, title, -n, units(-n)))
@@ -163,7 +164,7 @@ private fun NextCard(x: JsonObject, today: LocalDate, loc: java.util.Locale, nam
 private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>) {
     val cs = MaterialTheme.colorScheme
     Column(
-        Modifier.padding(top = 24.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant)
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant)
             .border(BorderStroke(1.dp, cs.outline), RoundedCornerShape(20.dp)),
     ) {
         var last = ""
