@@ -9,7 +9,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import ro.latimp.app.R
 
 // Jetoanele CSS din src/parts/q1.html (rândurile 5-9): --bg --card --tx --mu --ln --a1 --a2 --on --bd --wn --ok.
 private class Tokens(
@@ -59,8 +62,11 @@ internal val LtDark: ColorScheme = DarkTokens.run {
 }
 
 // 800 titluri mari și cifre, 700 titluri de rând, butoane și etichete, 400 text; restul vine din Material
+val Jakarta = FontFamily(
+    Font(R.font.jakarta_400, FontWeight.W400), Font(R.font.jakarta_700, FontWeight.W700), Font(R.font.jakarta_800, FontWeight.W800),
+)
 private val Base = Typography()
-private val Type = Base.copy(
+internal val LtTypography = Base.copy(
     displayLarge = Base.displayLarge.copy(fontWeight = FontWeight.W800),
     displayMedium = Base.displayMedium.copy(fontWeight = FontWeight.W800),
     displaySmall = Base.displaySmall.copy(fontWeight = FontWeight.W800),
@@ -75,13 +81,21 @@ private val Type = Base.copy(
     labelSmall = Base.labelSmall.copy(fontWeight = FontWeight.W700),
     bodyLarge = Base.bodyLarge.copy(fontWeight = FontWeight.W400),
     bodyMedium = Base.bodyMedium.copy(fontWeight = FontWeight.W400),
-)
+).run {
+    copy(
+        displayLarge = displayLarge.copy(fontFamily = Jakarta), displayMedium = displayMedium.copy(fontFamily = Jakarta), displaySmall = displaySmall.copy(fontFamily = Jakarta),
+        headlineLarge = headlineLarge.copy(fontFamily = Jakarta), headlineMedium = headlineMedium.copy(fontFamily = Jakarta), headlineSmall = headlineSmall.copy(fontFamily = Jakarta),
+        titleLarge = titleLarge.copy(fontFamily = Jakarta), titleMedium = titleMedium.copy(fontFamily = Jakarta), titleSmall = titleSmall.copy(fontFamily = Jakarta),
+        bodyLarge = bodyLarge.copy(fontFamily = Jakarta), bodyMedium = bodyMedium.copy(fontFamily = Jakarta), bodySmall = bodySmall.copy(fontFamily = Jakarta),
+        labelLarge = labelLarge.copy(fontFamily = Jakarta), labelMedium = labelMedium.copy(fontFamily = Jakarta), labelSmall = labelSmall.copy(fontFamily = Jakarta),
+    )
+}
 
 @Composable
 fun LtTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) LtDark else LtLight,
-        typography = Type,
+        typography = LtTypography,
         content = content,
     )
 }
