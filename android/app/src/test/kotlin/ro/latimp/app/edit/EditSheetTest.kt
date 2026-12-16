@@ -79,7 +79,7 @@ class EditSheetTest {
 
     @Test fun invalidPriceShowsSiteMessage() {
         val o = show(ItemRules.draftNew("sub", null, TODAY))
-        type("f_n", "Netflix"); type("f_p", "abc")
+        type("f_n", "Netflix")  // prețul gol: același mesaj ca site-ul
         tap("Salvează")
         rule.onNodeWithText("Completează numele și prețul").assertExists()
         assertNull(o.saved); assertFalse(o.dismissed)
@@ -143,5 +143,22 @@ class EditSheetTest {
         rule.onNodeWithTag("f_d").performScrollTo().performClick()
         rule.onNodeWithText("OK").performClick()
         rule.onNodeWithTag("f_d").assertTextContains("2027-01-15")
+    }
+
+    @Test fun typePillsMatchFinalSiteLists() {
+        assertEquals(listOf("cur", "gaz", "apa", "net", "tel", "chi", "int", "idx", "xf"), Draft.types("fac"))
+        assertEquals(listOf("cen", "igz", "rgz", "pad", "asl", "cos", "acd", "fil", "xc"), Draft.types("casa"))
+        assertEquals(listOf("itp", "rca", "rov", "cas", "ulei", "rev", "alt"), Draft.types("auto"))
+        show(ItemRules.draftNew("fac", null, TODAY))
+        rule.onNodeWithText("Autocitire contor").assertExists()
+        tap("Casă")
+        rule.onNodeWithText("Revizie instalație gaz").assertExists()
+    }
+
+    @Test fun priceFieldKeepsOnlyOneDecimalNumber() {
+        assertEquals("12.5", decimalOnly("12,5"))
+        assertEquals("1.23", decimalOnly("1.2.3"))
+        assertEquals("12", decimalOnly("12abc"))
+        assertEquals("", decimalOnly("abc"))
     }
 }

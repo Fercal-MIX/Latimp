@@ -62,7 +62,7 @@ private fun s(v: String): JsonElement = JsonPrimitive(v)
 
 /** Obiectul `cur` al foii: `setG`/`setT`/`setCar`/`carInit` (q3b, q3c) și `grab()` (q3c, q8a, q8i) ca funcții pure peste JSON. */
 internal object Draft {
-    val AUTO_TYPES = listOf("itp", "rca", "rov", "cas", "ulei", "rev", "alt") // q8a inserează „cas” (CASCO) pe poziția 3
+    private val AUTO_TYPES = ItemRules.AT.map { it.first }
     private val PER_TYPES = ItemRules.PT.map { it.first }
     private val SPECIAL = listOf("zi", "onom", "anv", "ev")
 
@@ -75,7 +75,7 @@ internal object Draft {
     }
 
     private fun repFor(g: String, t: String): Int = ItemRules.XT[g]?.firstOrNull { it.first == t }?.second
-        ?: (if (g == "auto") (ItemRules.AT.toMap() + ("cas" to 12))[t] else ItemRules.PT.firstOrNull { it.first == t }?.second) ?: 0
+        ?: (if (g == "auto") ItemRules.AT.toMap()[t] else ItemRules.PT.firstOrNull { it.first == t }?.second) ?: 0
 
     private fun ids(cars: List<JsonObject>) = cars.map { text(it, "id") }
 
@@ -176,13 +176,19 @@ internal fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
 internal fun Pills(content: @Composable () -> Unit) =
     FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 
+/** Ca `<input type=number>`: doar cifre și un singur separator zecimal („,” devine „.”); altfel site-ul ar da „” și aplicația ar citi o parte din text. */
+internal fun decimalOnly(t: String): String {
+    var dot = false
+    return t.replace(',', '.').filter { c -> c.isDigit() || (c == '.' && !dot).also { if (c == '.') dot = true } }
+}
+
 @Composable
 internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false) {
     val c = MaterialTheme.colorScheme
     OutlinedTextField(
         value = value,
         // „12,5” de la tastatura românească devine „12.5”, ca în câmpul numeric al site-ului; altfel parseFloat l-ar citi 12
-        onValueChange = { onChange((if (decimal) it.replace(',', '.') else it).take(max)) },
+        onValueChange = { onChange((if (decimal) decimalOnly(it) else it).take(max)) },
         modifier = Modifier.fillMaxWidth().testTag(tag), singleLine = true, shape = RoundedCornerShape(12.dp),
         placeholder = if (placeholder.isEmpty()) null else ({ Text(placeholder) }),
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text),

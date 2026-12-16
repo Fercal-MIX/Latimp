@@ -22,12 +22,12 @@ sealed interface Saved {
 object ItemRules {
     val GORD = listOf("sub", "fac", "auto", "casa", "san", "doc", "fis", "per")
     val XT: Map<String, List<Pair<String, Int>>> = mapOf(
-        "fac" to listOf("cur" to 1, "gaz" to 1, "apa" to 1, "net" to 1, "tel" to 1, "chi" to 1, "int" to 1, "xf" to 1),
-        "casa" to listOf("cen" to 24, "igz" to 24, "pad" to 12, "asl" to 12, "cos" to 12, "acd" to 12, "fil" to 6, "xc" to 0),
+        "fac" to listOf("cur" to 1, "gaz" to 1, "apa" to 1, "net" to 1, "tel" to 1, "chi" to 1, "int" to 1, "idx" to 1, "xf" to 1),
+        "casa" to listOf("cen" to 24, "igz" to 24, "rgz" to 120, "pad" to 12, "asl" to 12, "cos" to 12, "acd" to 12, "fil" to 6, "xc" to 0),
         "san" to listOf("den" to 6, "anl" to 12, "ofl" to 12, "med" to 12, "vac" to 12, "dep" to 3, "vet" to 12, "xs" to 0),
         "doc" to listOf("ci" to 0, "pas" to 0, "pc" to 0, "cb" to 0, "xd" to 0),
         "fis" to listOf("imp" to 12, "imp2" to 12, "du" to 12, "xt" to 12))
-    val AT = listOf("itp" to 24, "rca" to 12, "rov" to 12, "ulei" to 12, "rev" to 12, "alt" to 0)
+    val AT = listOf("itp" to 24, "rca" to 12, "rov" to 12, "cas" to 12, "ulei" to 12, "rev" to 12, "alt" to 0)
     val PT = listOf("zi" to 12, "onom" to 12, "anv" to 12, "prog" to 0, "ev" to 0, "alt" to 0)
     private val SPT = listOf("zi", "onom", "anv", "ev")
 

@@ -123,6 +123,7 @@ const q3cEdit = slice(q3c, "function editItem(id,rn){", "function setG(k){", "ed
 const q3cSetT = slice(q3c, "function setT(k){", "function xtForm(c){", "setT+grab q3c");
 const q3cSave = slice(q3c, "function saveItem(ed){", "function fisPack(){", "saveItem q3c");
 const q3bDel = slice(q3b, "function delItem(){", "function gcal(x){", "delItem q3b");
+const q8aTypes = grab(q8a, /^if\(!XT\.fac\.some.*;$/m, "idx") + "\n" + grab(q8a, /^if\(!XT\.casa\.some.*;$/m, "rgz") + "\n" + grab(q8a, /^if\(!AT\.some.*;$/m, "cas");
 const q3cIsOther = grab(q3c, /^const isOther=.*;$/m, "isOther"), q3cGord = grab(q3c, /^const PAIDG=.*;$/m, "PAIDG/GORD");
 const w8a = slice(q8a, "{const gr1=grab;", "/* ---- legături oficiale", "q8a grab+saveItem") + "\n" + grab(q8a, /^\{const ei1=editItem;.*\}\}$/m, "q8a editItem");
 const w8b = slice(q8b, "{const si2=saveItem;", "\nfunction primeOpen", "q8b saveItem");
@@ -135,7 +136,7 @@ const FREE_ITEMS=Infinity,FREE_CARS=Infinity,${dayMs};${grab(src, /^const plus=.
 const td=()=>new Date(2026,11,16);
 const $=i=>i=="ov"?{classList:{contains:()=>false}}:i=="f_sp"&&cur&&cur.g!="sub"&&!cur.ex?{classList:{contains:()=>spOn(cur)}}:i=="f_cat"&&cur&&cur.g=="sub"?{value:cur.cat||""}:undefined;
 ${q2Agenda.join("\n")}\n${normCSrc}\n${findCarSrc}\n${carsMigrateSrc}\n${q3aAgenda.slice(0, 3).join("\n")}
-${q3cAgenda.slice(0, 5).join("\n")}\n${q3cGord}\n${q3cIsOther}
+${q3cAgenda.slice(0, 5).join("\n")}\n${q8aTypes}\n${q3cGord}\n${q3cIsOther}
 ${q3cEdit}\n${q3cSetT}\n${q3cSave}\n${q3bDel}
 ${w8a}\n${w8b}\n${w8h}\n${w8j}\n${w8i}
 const ok = t => t === "Salvat" || t === "Adăugat în agendă";
@@ -194,7 +195,7 @@ const saves = [
   [stBase({ items: [{ id: "q1", g: "per", t: "zi", n: "Ana", d: "2027-01-10", rep: 12, auto: true, ad: 10, ex: 1 }] }), { id: "q1", g: "per", t: "zi", n: "Ana", d: "2027-01-10", rep: 12, auto: true, ad: 10, ex: 1 }, 1],
 ];
 const sdOut = saves.map(([state, c]) => ({ in: { state, cur: c }, out: sv.run(state, c, !!c.id) }));
-const draftIn = [["sub", null], ["fac", null], ["auto", null], ["per", "zi"], ["all", null], ["casa", null], ["san", null], ["doc", null], ["fis", null], ["per", null], ["per", "prog"], ["per", "onom"], ["per", "anv"], ["per", "conc"], ["auto", "rov"], ["auto", "ulei"], ["auto", "alt"], ["fac", "gaz"], ["casa", "xc"], ["doc", "ci"], ["sub", "sub"], ["xyz", null], ["fis", "du"]];
+const draftIn = [["sub", null], ["fac", null], ["auto", null], ["per", "zi"], ["all", null], ["casa", null], ["san", null], ["doc", null], ["fis", null], ["per", null], ["per", "prog"], ["per", "onom"], ["per", "anv"], ["per", "conc"], ["auto", "rov"], ["auto", "ulei"], ["auto", "alt"], ["fac", "gaz"], ["casa", "xc"], ["doc", "ci"], ["sub", "sub"], ["xyz", null], ["fis", "du"], ["fac", "idx"], ["casa", "rgz"], ["auto", "cas"]];
 const dnOut = draftIn.map(([group, type]) => ({ in: { group, type }, out: sv.draft(group, type) }));
 const migStates = [
   { items: [] }, { cars: [{ id: "k1", n: "B 123 ABC" }], items: [{ id: "a", g: "auto", t: "itp", n: "b123abc", d: "2027-01-01" }, { id: "b", g: "auto", t: "rca", n: "Dacia", d: "2027-01-01" }, { id: "c", g: "auto", t: "rca", n: "dacia!", d: "2027-01-01" }] },
