@@ -25,6 +25,8 @@ adb shell run-as ro.latimp.app cat files/buzunar.v2.json > import.json
 adb exec-out screencap -p > import.png
 cat import.json
 grep -q Netflix import.json
+# cheile care nu țin de agendă ajung și ele în copia de siguranță
+adb shell run-as ro.latimp.app cat files/legacy-localstorage.json | grep -q latimp.proba
 
 # 3. Capturile de zi și noapte
 adb shell cmd uimode night no

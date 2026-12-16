@@ -16,14 +16,31 @@ import ro.latimp.core.Agenda
 @Composable
 internal fun appLocale(): Locale = LocalConfiguration.current.locales[0]
 
-/** `TYN` din q3a.html. */
+/** `TYN` final al site-ului: q3a.html, apoi q3c.html (facturi, casă, sănătate, documente, taxe, onomastică) și q8a.html. */
 @Composable
-internal fun typeNames(): Map<String, String> = mapOf(
-    "sub" to stringResource(R.string.tyn_sub), "itp" to stringResource(R.string.tyn_itp), "rca" to stringResource(R.string.tyn_rca),
-    "rov" to stringResource(R.string.tyn_rov), "ulei" to stringResource(R.string.tyn_ulei), "rev" to stringResource(R.string.tyn_rev),
-    "zi" to stringResource(R.string.tyn_zi), "prog" to stringResource(R.string.tyn_prog), "ev" to stringResource(R.string.tyn_ev),
-    "alt" to stringResource(R.string.tyn_alt),
+internal fun typeNames(): Map<String, String> = TYPE_NAMES.mapValues { stringResource(it.value) }
+
+private val TYPE_NAMES = mapOf(
+    "sub" to R.string.tyn_sub, "itp" to R.string.tyn_itp, "rca" to R.string.tyn_rca, "rov" to R.string.tyn_rov,
+    "ulei" to R.string.tyn_ulei, "rev" to R.string.tyn_rev, "zi" to R.string.tyn_zi, "prog" to R.string.tyn_prog,
+    "ev" to R.string.tyn_ev, "alt" to R.string.tyn_alt,
+    "cur" to R.string.tyn_cur, "gaz" to R.string.tyn_gaz, "apa" to R.string.tyn_apa,
+    "net" to R.string.tyn_net, "tel" to R.string.tyn_tel, "chi" to R.string.tyn_chi, "int" to R.string.tyn_int,
+    "xf" to R.string.tyn_xf, "cen" to R.string.tyn_cen, "igz" to R.string.tyn_igz, "pad" to R.string.tyn_pad,
+    "asl" to R.string.tyn_asl, "cos" to R.string.tyn_cos, "acd" to R.string.tyn_acd, "fil" to R.string.tyn_fil,
+    "xc" to R.string.tyn_xc, "den" to R.string.tyn_den, "anl" to R.string.tyn_anl, "ofl" to R.string.tyn_ofl,
+    "med" to R.string.tyn_med, "vac" to R.string.tyn_vac, "dep" to R.string.tyn_dep, "vet" to R.string.tyn_vet,
+    "xs" to R.string.tyn_xs, "ci" to R.string.tyn_ci, "pas" to R.string.tyn_pas, "pc" to R.string.tyn_pc,
+    "cb" to R.string.tyn_cb, "xd" to R.string.tyn_xd, "imp" to R.string.tyn_imp, "imp2" to R.string.tyn_imp2,
+    "du" to R.string.tyn_du, "xt" to R.string.tyn_xt, "onom" to R.string.tyn_onom, "anv" to R.string.tyn_anv,
+    "idx" to R.string.tyn_idx, "rgz" to R.string.tyn_rgz, "cas" to R.string.tyn_cas,
 )
+
+/** `GN` din q3c.html: eticheta grupului pe card. */
+@Composable
+internal fun groupName(g: String?): String? = when (g) {
+    "fac" -> R.string.gn_fac; "casa" -> R.string.gn_casa; "san" -> R.string.gn_san; "doc" -> R.string.gn_doc; "fis" -> R.string.gn_fis; else -> null
+}?.let { stringResource(it) }
 
 private fun pattern(l: Locale, skeleton: String) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(l, skeleton), l)
 
@@ -48,13 +65,17 @@ internal fun money(n: Double, l: Locale): String = NumberFormat.getIntegerInstan
 @Composable
 internal fun units(n: Int): String = stringResource(if (n == 1) R.string.unit_day else R.string.unit_days)
 
-/** `stat()`: rândul de status al cardului. */
+/** `stat()` din q3c.html: rândul de status al cardului. */
 @Composable
-internal fun statusText(s: Agenda.Status, g: String?): String = when (s.kind) {
+internal fun statusText(s: Agenda.Status): String = when (s.kind) {
     Agenda.Kind.PASSED -> stringResource(R.string.status_passed, s.n, units(s.n))
     Agenda.Kind.EXPIRED -> stringResource(R.string.status_expired, s.n, units(s.n))
+    Agenda.Kind.OVERDUE -> stringResource(R.string.status_overdue, s.n, units(s.n))
     Agenda.Kind.SOON -> {
-        val v = stringResource(when (g) { "sub" -> R.string.verb_sub; "auto" -> R.string.verb_auto; else -> R.string.verb_other })
+        val v = stringResource(when (s.verb!!) {
+            Agenda.Verb.RENEWS -> R.string.verb_sub; Agenda.Verb.EXPIRES -> R.string.verb_auto; Agenda.Verb.DUE -> R.string.verb_due
+            Agenda.Verb.TO_PAY -> R.string.verb_to_pay; Agenda.Verb.SCHEDULED -> R.string.verb_scheduled; Agenda.Verb.HAPPENS -> R.string.verb_other
+        })
         stringResource(R.string.status_soon, v, whenText(s.n))
     }
     Agenda.Kind.LATER -> stringResource(R.string.when_days, s.n)

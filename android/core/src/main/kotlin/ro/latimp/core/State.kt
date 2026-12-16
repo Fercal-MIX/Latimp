@@ -30,8 +30,11 @@ object LtState {
     }
 
     /** Text gol sau JSON stricat dă `fresh()`, ca `JSON.parse(... || "{}")` din site, dar fără excepție. */
-    fun parse(s: String): JsonObject =
-        try { json.parseToJsonElement(s) as? JsonObject ?: fresh() } catch (_: Exception) { fresh() }
+    fun parse(s: String): JsonObject = parseOrNull(s) ?: fresh()
+
+    /** Varianta strictă: `null` dacă textul nu e un obiect JSON valid (cine apelează decide ce face cu el). */
+    fun parseOrNull(s: String): JsonObject? =
+        try { json.parseToJsonElement(s) as? JsonObject } catch (_: Exception) { null }
 
     fun encode(o: JsonObject): String = json.encodeToString(JsonObject.serializer(), o)
 

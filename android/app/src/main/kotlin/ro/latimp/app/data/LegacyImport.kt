@@ -30,7 +30,9 @@ class LegacyImport(private val dir: File, private val store: StateStore) {
         if (dump == null) return
         if (dump.isNotEmpty()) this.dump.writeText(Json.encodeToString(JsonObject.serializer(), JsonObject(dump.mapValues { JsonPrimitive(it.value) })))
         val s = dump[LtState.KEY]
-        if (s != null && !store.exists()) store.save(LtState.parse(s))
+        // valoare ilizibilă: fără fișier de stare (ar masca datele); copia din legacy-localstorage.json rămâne
+        val o = s?.let { LtState.parseOrNull(it) }
+        if (o != null && !store.exists()) store.save(o)
         done.writeText("1")
     }
 

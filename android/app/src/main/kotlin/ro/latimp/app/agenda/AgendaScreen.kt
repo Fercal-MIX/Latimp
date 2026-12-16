@@ -47,14 +47,11 @@ import java.time.LocalDate
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.doubleOrNull
 import ro.latimp.app.R
 import ro.latimp.core.Agenda
 
 private fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
 private val JsonObject.date: String? get() = s("d")?.takeIf { Agenda.okDate(it) }
-private fun JsonObject.isEx() = (this["ex"] as? JsonPrimitive)?.booleanOrNull == true
 
 // --ha1 / --ha2 din q1.html (rândurile 6, 8)
 private val HeroLight = listOf(Color(0xFF11523A), Color(0xFF1C7752))
@@ -70,7 +67,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate) {
     val all = Agenda.sorted((state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>(), today).filter { it.date != null }
     val hero = all.firstOrNull()
     // În listă primul termen e deja în inel, deci „Ce urmează” pornește de la următorul (ca în q9v.html).
-    val upcoming = all.filter { !it.isEx() && Agenda.left(it.date!!, today) >= 0 }.take(10)
+    val upcoming = all.filter { !Agenda.isEx(it) && Agenda.left(it.date!!, today) >= 0 }.take(10)
     val next = if (upcoming.size > 1 && Agenda.left(upcoming[0].date!!, today) > 0) upcoming.drop(1) else upcoming
 
     // shortcut: coloană derulabilă simplă, nu LazyColumn; agenda are zeci de elemente, nu mii. Trece la LazyColumn la 2c.
@@ -198,17 +195,18 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                 Text(Agenda.title(x, names), fontSize = 16.sp, fontWeight = FontWeight.W700, lineHeight = 21.sp, modifier = Modifier.weight(1f))
-                if (g == "sub") {
-                    val p = money((x["p"] as? JsonPrimitive)?.doubleOrNull ?: (x["p"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0, loc)
-                    Text(stringResource(if (x.s("c") == "m") R.string.per_month else R.string.per_year, p), fontSize = 15.sp, fontWeight = FontWeight.W700, softWrap = false)
-                }
+                // prețul: abonamentele pe lună/an, grupurile q3c „X lei” când prețul e pozitiv
+                val price = if (g == "sub") stringResource(if (x.s("c") == "m") R.string.per_month else R.string.per_year, money(Agenda.amount(x), loc))
+                    else if (groupName(g) != null && Agenda.amount(x) > 0) stringResource(R.string.price_lei, money(Agenda.amount(x), loc)) else null
+                if (price != null) Text(price, fontSize = 15.sp, fontWeight = FontWeight.W700, softWrap = false)
             }
             FlowRow(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                if (x.isEx()) Tag(stringResource(R.string.tag_example), false)
+                if (Agenda.isEx(x)) Tag(stringResource(R.string.tag_example), false)
                 else if (g == "auto") Tag(stringResource(R.string.tag_auto), true)
                 else if (g == "per") Tag(names[x.s("t")] ?: stringResource(R.string.tag_personal), true)
+                else groupName(g)?.let { Tag(it, true) }
                 Text(
-                    statusText(st, g), fontSize = 13.sp, color = statusColor,
+                    statusText(st), fontSize = 13.sp, color = statusColor,
                     fontWeight = if (st.kind == Agenda.Kind.LATER) FontWeight.W400 else FontWeight.W700,
                 )
             }

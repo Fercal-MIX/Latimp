@@ -12,8 +12,10 @@ import kotlinx.serialization.json.doubleOrNull
 /** Regulile Agendei, portate din `src/parts/q2.html` și `q3a.html`; ziua de azi vine mereu ca parametru. */
 object Agenda {
     enum class Sev { D, WA, NONE }
-    enum class Kind { PASSED, EXPIRED, SOON, LATER }
-    data class Status(val kind: Kind, val n: Int)
+    enum class Kind { PASSED, EXPIRED, OVERDUE, SOON, LATER }
+    /** Verbul din `stat()` (q3c.html), după grup; se folosește doar la [Kind.SOON]. */
+    enum class Verb { RENEWS, EXPIRES, DUE, TO_PAY, SCHEDULED, HAPPENS }
+    data class Status(val kind: Kind, val n: Int, val verb: Verb? = null)
 
     private val DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 
@@ -44,6 +46,12 @@ object Agenda {
         val v = if (p.isString) p.content.trim().let { if (it.isEmpty()) 0.0 else it.toDoubleOrNull() } else p.doubleOrNull
         return if (v == null || v.isNaN()) 0.0 else v
     }
+
+    /** `x.ex` din site: orice valoare adevărată în JS (aplicația scrie `ex:1`). */
+    fun isEx(x: JsonObject): Boolean = truthy(x["ex"])
+
+    /** `+x.p` (0 dacă lipsește sau nu e număr). */
+    fun amount(x: JsonObject): Double = numOr0(x["p"])
 
     private fun truthy(e: JsonElement?): Boolean {
         val p = e as? JsonPrimitive ?: return e != null
@@ -95,11 +103,18 @@ object Agenda {
     fun sorted(items: List<JsonObject>, today: LocalDate): List<JsonObject> =
         items.sortedBy { x -> str(x, "d").takeIf { okDate(it) }?.let { left(it, today) } ?: Int.MAX_VALUE }
 
+    /**
+     * `stat()` din q3c.html. [maxT] ține locul lui `mT(x)`.
+     * shortcut: memento personalizat pe element (`x.rd`) ignorat, folosește maxT; acces plătit la etapa 6.
+     */
     fun status(x: JsonObject, today: LocalDate, maxT: Int): Status {
         val n = left(str(x, "d")!!, today)
+        val g = str(x, "g")
         return when {
-            n < 0 -> Status(if (str(x, "g") == "per") Kind.PASSED else Kind.EXPIRED, -n)
-            n <= maxT -> Status(Kind.SOON, n)
+            n < 0 -> Status(if (g == "per") Kind.PASSED else if (g == "fac" || g == "fis") Kind.OVERDUE else Kind.EXPIRED, -n)
+            n <= maxT -> Status(Kind.SOON, n, when (g) {
+                "sub" -> Verb.RENEWS; "auto", "doc" -> Verb.EXPIRES; "fac" -> Verb.DUE; "fis" -> Verb.TO_PAY
+                "casa", "san" -> Verb.SCHEDULED; else -> Verb.HAPPENS })
             else -> Status(Kind.LATER, n)
         }
     }
