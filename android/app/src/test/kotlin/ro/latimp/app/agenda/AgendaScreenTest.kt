@@ -3,6 +3,7 @@ package ro.latimp.app.agenda
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -53,14 +54,11 @@ class AgendaScreenTest {
     }
     @Test fun heroExpired() {
         show(items = """[{"id":"e","g":"auto","t":"itp","n":"Dacia","d":"2026-12-13"}]""")
-        rule.onNodeWithTag("hero").assertTextContains("A expirat ceva")
-        val cfg = rule.onNodeWithTag("hero").fetchSemanticsNode().config.toString()
-        org.junit.Assert.assertTrue(cfg, cfg.contains("ITP"))
-        rule.onNodeWithTag("hero").assertTextContains("de 3 zile")
+        rule.onNodeWithTag("hero").assertTextEquals("Atenție", "A expirat ceva", "ITP · Dacia, de 3 zile")
     }
     @Test fun heroDueToday() {
         show(items = """[{"id":"t","g":"per","t":"prog","n":"Dentist","d":"2026-12-16"}]""")
-        rule.onNodeWithTag("hero").assertTextContains("Azi").assertTextContains("Dentist").assertTextContains("Termenul e azi")
+        rule.onNodeWithTag("hero").assertTextEquals("Azi", "Dentist", "Termenul e azi")
     }
     @Test fun tags() {
         show(extra = """{"id":"x","g":"sub","n":"Demo","p":5,"c":"m","d":"2027-03-01","ex":true}""")
