@@ -1,0 +1,35 @@
+package ro.latimp.core
+
+import java.util.Base64
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class FamilyCryptoTest {
+    private val fx = Json.parseToJsonElement(javaClass.getResource("/web/family.json")!!.readText()).jsonObject
+    private fun s(k: String) = fx[k]!!.jsonPrimitive.content
+    private val keys by lazy { FamilyCrypto.derive(s("code")) }
+
+    @Test fun normalizedCodeMatchesWeb() {
+        assertEquals(s("code"), FamilyCrypto.normCode(s("raw")))
+        assertEquals("ABC123", FamilyCrypto.normCode(" ăbc-12 3é "))
+    }
+
+    @Test fun hashMatchesWeb() = assertEquals(s("h"), keys.h)
+
+    @Test fun decryptsWebCiphertext() = assertEquals(s("plain"), FamilyCrypto.decrypt(keys, s("ct")))
+
+    @Test fun encryptsByteIdenticalToWeb() =
+        assertEquals(s("ct"), FamilyCrypto.encrypt(keys, s("plain"), Base64.getDecoder().decode(s("iv"))))
+
+    @Test fun wrongCodeOrCorruptDataReturnsNull() {
+        val k = FamilyCrypto.derive("ZZZZZ99999")
+        assertNull(FamilyCrypto.decrypt(k, s("ct")))
+        assertNull(FamilyCrypto.decrypt(keys, "AAAA"))
+        assertNull(FamilyCrypto.decrypt(k, "%%%"))
+        assertNull(FamilyCrypto.decrypt(keys, ""))
+    }
+}
