@@ -53,13 +53,15 @@ object Agenda {
     /** `+x.p` (0 dacă lipsește sau nu e număr). */
     fun amount(x: JsonObject): Double = numOr0(x["p"])
 
-    private fun truthy(e: JsonElement?): Boolean {
+    internal fun truthy(e: JsonElement?): Boolean {
         val p = e as? JsonPrimitive ?: return e != null
         if (p is JsonNull) return false
         return if (p.isString) p.content.isNotEmpty() else p.content == "true" || numOr0(p) != 0.0
     }
 
-    fun roll(state: JsonObject, today: LocalDate): JsonObject {
+    /** `roll()` din site; începe cu `carsMigrate()`, ca el (id-urile mașinilor noi vin din [newId]). */
+    fun roll(state0: JsonObject, today: LocalDate, newId: () -> String = { ItemRules.uid() }): JsonObject {
+        val state = ItemRules.carsMigrate(state0, newId)
         val items = state["items"] as? JsonArray ?: return state
         val out = items.map { e ->
             val x = e as? JsonObject ?: return@map e
