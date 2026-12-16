@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    paths: ["android/**", ".github/workflows/android-native.yml"]
+    paths: ["android/**", "src/parts/q1.html", "src/parts/q2.html", "src/parts/q4b.html", ".github/workflows/android-native.yml"]
 permissions:
   contents: read
 concurrency:
@@ -20,6 +20,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Oracolele sunt la zi cu site-ul
+        run: node android/tools/web-fixtures.mjs && git diff --exit-code android/core/src/test/resources/web/
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
