@@ -115,6 +115,12 @@ Lista exactă de ecrane și reguli se scoate la planificare din `src/parts/`. Fi
 7. Mai mult, textele legale, engleza și accesibilitatea; In-App Updates.
 8. Testare închisă (Alpha) cu testerii, apoi înlocuirea în producție.
 
+## Decise de utilizator (16 decembrie)
+
+- **În timpul rescrierii, aplicația de acum primește doar reparații**, fără funcții noi.
+- **Lansarea publică se face cu varianta de acum**, imediat ce Google Play permite (12 testeri, 14 zile). Varianta Kotlin vine apoi ca actualizare.
+- **Verificarea Cloudflare se reia după lansarea variantei Kotlin.** Reparația de diagnostic stă pe ramura `captcha-diag`, nepublicată.
+
 ## Deciziile mele, de verificat de utilizator
 
 - Biblioteca Supabase e `supabase-kt`, cu versiune fixă.
