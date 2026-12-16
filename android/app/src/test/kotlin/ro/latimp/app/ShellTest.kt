@@ -1,7 +1,11 @@
 package ro.latimp.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -37,5 +41,10 @@ class ShellTest {
         rule.onNodeWithTag("tab_more").performClick()
         t.emulateSavedInstanceStateRestore()
         rule.onNodeWithTag("tab_more").assertIsSelected()
+    }
+
+    @Test fun tabRowIsSelectableGroup() {
+        rule.setContent { LtTheme { Shell() } }
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).assertExists()
     }
 }

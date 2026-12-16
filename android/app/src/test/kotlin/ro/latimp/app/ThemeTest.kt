@@ -8,7 +8,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import ro.latimp.app.ui.LtDark
+import ro.latimp.app.ui.Jakarta
 import ro.latimp.app.ui.LtLight
+import ro.latimp.app.ui.LtTypography
 
 class ThemeTest {
     private fun slots(s: ColorScheme) = listOf(
@@ -33,5 +35,10 @@ class ThemeTest {
         assertEquals(Color(0xFF0E110B), LtDark.background)
         assertEquals(Color(0xFF74D3A3), LtDark.primary)
         assertEquals(Color(0xFF181C13), LtDark.surfaceContainer)
+    }
+
+    @Test fun typographyUsesJakarta() = with(LtTypography) {
+        listOf(displayLarge, displayMedium, displaySmall, headlineLarge, headlineMedium, headlineSmall, titleLarge, titleMedium, titleSmall,
+            bodyLarge, bodyMedium, bodySmall, labelLarge, labelMedium, labelSmall).forEach { assertEquals(Jakarta, it.fontFamily) }
     }
 }
