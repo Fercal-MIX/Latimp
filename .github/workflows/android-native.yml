@@ -43,6 +43,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -62,3 +64,9 @@ jobs:
         with:
           name: capturi
           path: "*.png"
+      - name: Capturile pe ramura kotlin-shots
+        run: |
+          d=$(mktemp -d); cp zi.png noapte.png "$d"; cd "$d"
+          git init -q && git checkout -q --orphan kotlin-shots && git add zi.png noapte.png
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Capturi run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" kotlin-shots
