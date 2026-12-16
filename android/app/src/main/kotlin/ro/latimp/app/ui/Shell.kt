@@ -47,7 +47,7 @@ fun Shell(onExit: () -> Unit) {
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad), Alignment.Center) {
-            Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge)
+            Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
         }
     }
 }

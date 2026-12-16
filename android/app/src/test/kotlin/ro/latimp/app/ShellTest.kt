@@ -1,12 +1,11 @@
 package ro.latimp.app
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,8 +26,7 @@ class ShellTest {
         var exited = false
         rule.setContent { LtTheme { Shell { exited = true } } }
         rule.onNodeWithTag("tab_free").performClick()
-        // eticheta barei + titlul filei
-        rule.onAllNodesWithText("Timp liber", useUnmergedTree = true).assertCountEquals(2)
+        rule.onNodeWithTag("tab_title").assertTextEquals("Timp liber")
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.onNodeWithTag("tab_agenda").assertIsSelected()
         assertFalse(exited)
