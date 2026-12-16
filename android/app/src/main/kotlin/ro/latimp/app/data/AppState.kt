@@ -37,7 +37,7 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
         val cur = _state.value
         val rolled = Agenda.roll(cur, today)
         if (rolled == cur) return
-        if (_canWrite.value && Agenda.truthy(cur["at"])) try { persist(rolled) } catch (_: IOException) { } // disc plin: persist a pus deja starea în memorie
+        if (_canWrite.value && ((cur["at"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0) != 0.0) try { persist(rolled) } catch (_: IOException) { } // disc plin: persist a pus deja starea în memorie
         else _state.value = rolled
     }
 
