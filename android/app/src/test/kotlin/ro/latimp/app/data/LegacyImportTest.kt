@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -37,5 +38,10 @@ class LegacyImportTest {
         val st = StateStore(tmp); st.save(LtState.parse("""{"items":[{"id":"nou"}]}"""))
         LegacyImport(tmp, st).apply(mapOf("buzunar.v2" to """{"items":[{"id":"vechi"}]}"""))
         assertEquals("nou", st.load()["items"]!!.jsonArray[0].jsonObject["id"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun failedReadDoesNotMarkDone() {
+        val li = LegacyImport(tmp, StateStore(tmp)); li.apply(null)
+        assertTrue(li.needed()); assertFalse(File(tmp, "legacy-localstorage.json").exists())
     }
 }
