@@ -1,0 +1,147 @@
+package ro.latimp.app.edit
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import java.time.LocalDate
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import ro.latimp.app.ui.LtTheme
+import ro.latimp.core.ItemRules
+import ro.latimp.core.LtState
+import ro.latimp.core.Saved
+
+private val TODAY = LocalDate.of(2026, 12, 16)
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "ro")
+class EditSheetTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private class Out { var saved: JsonObject? = null; var dismissed = false }
+
+    private fun state(cars: String = "[]", items: String = "[]") = LtState.parse("""{"items":$items,"cars":$cars}""")
+    private fun withD(d: JsonObject, date: String) = JsonObject(d + ("d" to JsonPrimitive(date)))
+
+    private fun show(draft: JsonObject, st: JsonObject = state(), editing: Boolean = false, onDelete: (() -> Unit)? = null): Out {
+        val o = Out(); var n = 0
+        rule.setContent { LtTheme { EditSheet(st, draft, editing, TODAY, { o.saved = it }, onDelete, { o.dismissed = true }, newId = { "u${++n}" }) } }
+        return o
+    }
+
+    private fun type(tag: String, text: String) { rule.onNodeWithTag(tag).performScrollTo().performTextInput(text) }
+    private fun tap(text: String) { rule.onNodeWithText(text).performScrollTo().performClick() }
+    private fun items(o: Out) = o.saved!!["items"]!!.jsonArray
+
+    @Test fun subscriptionFieldsShown() {
+        show(ItemRules.draftNew("sub", null, TODAY))
+        listOf("Termen nou", "Abonamente", "Facturi", "Auto", "Casă", "Sănătate", "Documente", "Taxe", "Personal", "Nume", "Preț (lei)",
+            "Se plătește", "Următoarea plată", "Notă (opțional)", "Fără memento-uri pentru acest termen", "Salvează", "Renunță")
+            .forEach { rule.onNodeWithText(it).assertExists() }
+        rule.onNodeWithTag("f_c").assertTextContains("Lunar")
+        rule.onNodeWithTag("f_d").assertTextContains("2027-01-15")
+        rule.onNodeWithText("Special").assertDoesNotExist()
+        rule.onNodeWithText("Șterge").assertDoesNotExist()
+    }
+
+    @Test fun switchingGroupKeepsName() {
+        show(ItemRules.draftNew("sub", null, TODAY))
+        type("f_n", "Ana")
+        tap("Facturi")
+        rule.onNodeWithText("Ce factură?").assertExists()
+        rule.onNodeWithTag("f_n").assertTextContains("Ana")
+        tap("Auto")  // site: setG("auto") golește numele
+        rule.onNodeWithText("Ana").assertDoesNotExist()
+        rule.onNodeWithText("Ce expiră?").assertExists()
+    }
+
+    @Test fun invalidPriceShowsSiteMessage() {
+        val o = show(ItemRules.draftNew("sub", null, TODAY))
+        type("f_n", "Netflix"); type("f_p", "abc")
+        tap("Salvează")
+        rule.onNodeWithText("Completează numele și prețul").assertExists()
+        assertNull(o.saved); assertFalse(o.dismissed)
+    }
+
+    @Test fun newCarChipCreatesCar() {
+        val o = show(withD(ItemRules.draftNew("auto", null, TODAY), "2027-02-01"), state(cars = """[{"id":"c1","n":"Dacia"}]"""))
+        rule.onNodeWithText("Dacia").assertExists()
+        tap("+ Mașină nouă")
+        type("f_n", "B 123 ABC")
+        tap("Salvează")
+        val cars = o.saved!!["cars"]!!.jsonArray
+        assertEquals(2, cars.size)
+        val item = items(o).single().jsonObject
+        assertEquals(cars[1].jsonObject["id"], item["car"])
+        assertEquals(JsonPrimitive("B 123 ABC"), item["n"])
+        assertTrue(o.dismissed)
+    }
+
+    @Test fun specialToggleShownExceptForSubscriptions() {
+        show(ItemRules.draftNew("sub", null, TODAY))
+        rule.onNodeWithTag("f_sp").assertDoesNotExist()
+        tap("Personal"); rule.onNodeWithTag("f_sp").assertIsOn()  // zi de naștere: implicit special
+        tap("Auto"); rule.onNodeWithTag("f_sp").assertIsOff()
+        tap("Abonamente"); rule.onNodeWithTag("f_sp").assertDoesNotExist()
+    }
+
+    @Test fun savedItemHasSiteShape() {
+        val d0 = withD(ItemRules.draftNew("sub", null, TODAY), "2027-01-05"); val st = state()
+        val o = show(d0, st)
+        type("f_n", "Netflix"); type("f_p", "40")
+        tap("Salvează")
+        val want = (ItemRules.save(st, JsonObject(d0 + ("n" to JsonPrimitive("Netflix")) + ("p" to JsonPrimitive("40"))), TODAY) { "u1" } as Saved.Ok).state
+        assertEquals(want, o.saved)
+    }
+
+    @Test fun editKeepsUnknownKeysAndHidesGroups() {
+        val st = state(items = """[{"id":"a2","g":"sub","t":"sub","n":"Spotify","p":26,"c":"m","d":"2026-12-23","ad":23,"att":[{"id":"z","n":"x","t":"pdf"}],"snz":"2026-12-20","hist":[1]}]""")
+        val before = st["items"]!!.jsonArray[0].jsonObject
+        val o = show(ItemRules.draftEdit(st, "a2")!!, st, editing = true, onDelete = {})
+        rule.onNodeWithText("Editează").assertExists()
+        rule.onNodeWithText("Facturi").assertDoesNotExist()
+        rule.onNodeWithText("Șterge").assertExists()
+        rule.onNodeWithTag("f_n").performScrollTo().performTextReplacement("Spotify Duo")
+        tap("Salvează")
+        val after = items(o).single().jsonObject
+        listOf("att", "snz", "hist").forEach { assertEquals(before[it], after[it]) }
+        assertEquals(JsonPrimitive("Spotify Duo"), after["n"])
+        assertEquals(JsonPrimitive("a2"), after["id"])
+    }
+
+    @Test fun cardMonthBecomesLastDay() {
+        val o = show(ItemRules.draftNew("doc", "cb", TODAY))
+        type("f_m", "05/2027")
+        tap("Salvează")
+        assertEquals(JsonPrimitive("2027-05-31"), items(o).single().jsonObject["d"])
+    }
+
+    @Test fun datePickerKeepsDate() {
+        show(ItemRules.draftNew("sub", null, TODAY))
+        rule.onNodeWithTag("f_d").performScrollTo().performClick()
+        rule.onNodeWithText("OK").performClick()
+        rule.onNodeWithTag("f_d").assertTextContains("2027-01-15")
+    }
+}
