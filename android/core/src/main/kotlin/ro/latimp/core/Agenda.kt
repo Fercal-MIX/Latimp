@@ -23,8 +23,8 @@ object Agenda {
         return LocalDate.of(a.toInt(), 1, 1).plusMonths(b - 1).plusDays(c - 1)
     }
 
-    // Anii 0..99 se văd ca 1900+ în JS, deci `fmt(pd(s)) == s` pică pentru ei.
-    fun okDate(s: String?): Boolean = s != null && DATE.matches(s) && s.take(4).toInt() >= 100 && pd(s).toString() == s
+    // Anii 0..99 se văd ca 1900+ în JS, iar `fmt` nu completează anul sub 1000, deci `fmt(pd(s)) == s` pică sub 1000.
+    fun okDate(s: String?): Boolean = s != null && DATE.matches(s) && s.take(4).toInt() >= 1000 && pd(s).toString() == s
 
     fun left(d: String, today: LocalDate): Int = ChronoUnit.DAYS.between(today, pd(d)).toInt()
 

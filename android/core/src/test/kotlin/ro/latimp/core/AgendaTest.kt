@@ -18,7 +18,9 @@ class AgendaTest {
     @Test fun rowsMatchWebOracle() = fx["states"]!!.jsonArray.forEach { c -> val o = c.jsonObject
         val st = Agenda.roll(o["in"]!!.jsonObject, today); val mt = Agenda.maxT(st)
         o["rows"]!!.jsonArray.map { it.jsonObject }.forEach { r -> val x = st["items"]!!.jsonArray.first { it.jsonObject["id"] == r["id"] }.jsonObject
-            if (Agenda.okDate(x["d"]?.jsonPrimitive?.contentOrNull)) {
+            val ok = Agenda.okDate(x["d"]?.jsonPrimitive?.contentOrNull)
+            assertEquals(r["left"] is JsonNull, !ok)
+            if (ok) {
                 assertEquals(r["left"]!!.jsonPrimitive.int, Agenda.left(x["d"]!!.jsonPrimitive.content, today))
                 assertEquals(r["sev"]!!.jsonPrimitive.content, Agenda.sev(Agenda.left(x["d"]!!.jsonPrimitive.content, today), mt).name.lowercase().let { if (it == "none") "" else it }) }
             assertEquals(r["title"]!!.jsonPrimitive.content, Agenda.title(x, tyn))
@@ -43,6 +45,6 @@ class AgendaTest {
 
     @Test fun okDateRules() {
         assertTrue(Agenda.okDate("2028-02-29")); assertFalse(Agenda.okDate("2027-02-29"))
-        assertFalse(Agenda.okDate("2026-2-3")); assertFalse(Agenda.okDate("")); assertFalse(Agenda.okDate(null)); assertFalse(Agenda.okDate("0050-01-01"))
+        assertFalse(Agenda.okDate("2026-2-3")); assertFalse(Agenda.okDate("")); assertFalse(Agenda.okDate(null)); assertFalse(Agenda.okDate("0050-01-01")); assertFalse(Agenda.okDate("0500-01-01"))
     }
 }

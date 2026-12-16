@@ -36,6 +36,8 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    implementation(libs.core.ktx)
+    implementation(libs.webkit)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test)
     debugImplementation(platform(libs.compose.bom))
