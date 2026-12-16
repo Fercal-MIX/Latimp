@@ -14,11 +14,13 @@ class AgendaTest {
         "de plătit" to Agenda.Verb.TO_PAY, "programat" to Agenda.Verb.SCHEDULED, "are loc" to Agenda.Verb.HAPPENS)
     private val tyn = fx["tyn"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
 
+    private fun ids(): () -> String { var n = 0; return { "u${++n}" } }
+
     @Test fun rollMatchesWebOracle() = fx["states"]!!.jsonArray.forEach { c -> val o = c.jsonObject
-        assertEquals(o["rolled"], Agenda.roll(o["in"]!!.jsonObject, today)) }
+        assertEquals(o["rolled"], Agenda.roll(o["in"]!!.jsonObject, today, ids())) }
 
     @Test fun rowsMatchWebOracle() = fx["states"]!!.jsonArray.forEach { c -> val o = c.jsonObject
-        val st = Agenda.roll(o["in"]!!.jsonObject, today); val mt = Agenda.maxT(st)
+        val st = Agenda.roll(o["in"]!!.jsonObject, today, ids()); val mt = Agenda.maxT(st)
         o["rows"]!!.jsonArray.map { it.jsonObject }.forEach { r -> val x = st["items"]!!.jsonArray.first { it.jsonObject["id"] == r["id"] }.jsonObject
             val ok = Agenda.okDate(x["d"]?.jsonPrimitive?.contentOrNull)
             assertEquals(r["left"] is JsonNull, !ok)
