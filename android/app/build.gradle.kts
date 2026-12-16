@@ -1,0 +1,35 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "ro.latimp.app"
+    compileSdk = 36
+    defaultConfig {
+        applicationId = "ro.latimp.app"
+        minSdk = 24
+        targetSdk = 36
+        versionCode = (findProperty("vc") as String?)?.toInt() ?: 1
+        versionName = "2.0.0-dev"
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures { compose = true }
+    testOptions { unitTests.isIncludeAndroidResources = true }
+}
+
+kotlin { jvmToolchain(17) }
+
+dependencies {
+    implementation(project(":core"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+}
