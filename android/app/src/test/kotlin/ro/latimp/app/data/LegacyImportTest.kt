@@ -36,7 +36,9 @@ class LegacyImportTest {
 
     @Test fun importIsIdempotent() {
         val st = StateStore(tmp); st.save(LtState.parse("""{"items":[{"id":"nou"}]}"""))
-        LegacyImport(tmp, st).apply(mapOf("buzunar.v2" to """{"items":[{"id":"vechi"}]}"""))
+        val li = LegacyImport(tmp, st)
+        li.apply(mapOf("buzunar.v2" to """{"items":[{"id":"vechi"}]}"""))
+        assertFalse(li.needed())
         assertEquals("nou", st.load()["items"]!!.jsonArray[0].jsonObject["id"]!!.jsonPrimitive.content)
     }
 

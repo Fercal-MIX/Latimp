@@ -45,7 +45,8 @@ class LegacyImport(private val dir: File, private val store: StateStore) {
                 val loader = WebViewAssetLoader.Builder().setDomain("localhost").setHttpAllowed(false)
                     .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(ctx)).build()
                 val web = WebView(ctx)
-                fun finish(r: Map<String, String>?) { if (cont.isActive) cont.resume(r); web.destroy() }
+                var closed = false
+                fun finish(r: Map<String, String>?) { if (cont.isActive) cont.resume(r); if (!closed) { closed = true; web.destroy() } }
                 web.settings.javaScriptEnabled = true
                 web.settings.domStorageEnabled = true
                 web.webViewClient = object : WebViewClient() {
@@ -60,7 +61,7 @@ class LegacyImport(private val dir: File, private val store: StateStore) {
                     }
                     override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) finish(null) }
                 }
-                cont.invokeOnCancellation { web.destroy() }
+                cont.invokeOnCancellation { if (!closed) { closed = true; web.destroy() } }
                 web.loadUrl(PAGE)
             }
         }

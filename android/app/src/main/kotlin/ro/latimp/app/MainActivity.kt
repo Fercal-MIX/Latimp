@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
@@ -25,7 +26,8 @@ class MainActivity : ComponentActivity() {
         // Până se termină preluarea se vede doar fundalul ferestrei.
         val import = LegacyImport(filesDir, StateStore(filesDir))
         if (import.needed()) lifecycleScope.launch {
-            import.apply(LegacyImport.readWebStorage(this@MainActivity))
+            // O eroare la preluare nu blochează pornirea: se sare peste ea la această pornire.
+            try { import.apply(LegacyImport.readWebStorage(this@MainActivity)) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
             ready = true
         } else ready = true
         setContent { LtTheme { if (ready) Shell() } }
