@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_agenda">Agendă</string>
+    <string name="tab_free">Timp liber</string>
+    <string name="tab_more">Mai mult</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_agenda">Agenda</string>
+    <string name="tab_free">Free time</string>
+    <string name="tab_more">More</string>
+</resources>
