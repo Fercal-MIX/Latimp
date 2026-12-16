@@ -25,8 +25,9 @@ class LegacyImport(private val dir: File, private val store: StateStore) {
 
     fun needed(): Boolean = !done.exists()
 
-    /** Reluabilă: marcajul se scrie ultimul, iar starea Kotlin existentă nu e suprascrisă niciodată. */
-    fun apply(dump: Map<String, String>) {
+    /** Reluabilă: marcajul se scrie ultimul, iar starea Kotlin existentă nu e suprascrisă niciodată. `null` = citire eșuată: nu scrie nimic, se reîncearcă la pornirea următoare. */
+    fun apply(dump: Map<String, String>?) {
+        if (dump == null) return
         if (dump.isNotEmpty()) this.dump.writeText(Json.encodeToString(JsonObject.serializer(), JsonObject(dump.mapValues { JsonPrimitive(it.value) })))
         val s = dump[LtState.KEY]
         if (s != null && !store.exists()) store.save(LtState.parse(s))

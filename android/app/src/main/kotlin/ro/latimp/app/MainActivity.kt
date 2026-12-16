@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
         // Până se termină preluarea se vede doar fundalul ferestrei.
         val import = LegacyImport(filesDir, StateStore(filesDir))
         if (import.needed()) lifecycleScope.launch {
-            import.apply(LegacyImport.readWebStorage(this@MainActivity) ?: emptyMap())
+            import.apply(LegacyImport.readWebStorage(this@MainActivity))
             ready = true
         } else ready = true
         setContent { LtTheme { if (ready) Shell() } }
