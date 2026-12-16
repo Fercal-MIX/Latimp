@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
@@ -52,14 +53,14 @@ class AddMenuTest {
 
     @Test fun moreMenuEditOpensSheet() {
         show()
-        rule.onNodeWithTag("more_a1").performClick()
+        rule.onNodeWithTag("more_a1").performScrollTo().performClick() // cardul e sub marginea ecranului mic al testului
         rule.onNodeWithTag("more_edit").performClick()
         rule.onNodeWithTag("f_note").assertExists()
     }
 
     @Test fun moreMenuEditDisabledWhileImportPending() {
         show(canWrite = false)
-        rule.onNodeWithTag("more_a1").performClick()
+        rule.onNodeWithTag("more_a1").performScrollTo().performClick() // cardul e sub marginea ecranului mic al testului
         rule.onNodeWithTag("more_edit").performClick() // dezactivat: nu deschide foaia
         rule.onNodeWithTag("f_note").assertDoesNotExist()
     }
