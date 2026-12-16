@@ -52,5 +52,6 @@ object LtState {
         }
     }
 
-    private fun num(d: Double): JsonPrimitive = if (d == Math.rint(d) && Math.abs(d) < 1e15) JsonPrimitive(d.toLong()) else JsonPrimitive(d)
+    // JSON.stringify de JS scrie null pentru Infinity/NaN
+    private fun num(d: Double): JsonElement = if (!d.isFinite()) JsonNull else if (d == Math.rint(d) && Math.abs(d) < 1e15) JsonPrimitive(d.toLong()) else JsonPrimitive(d)
 }

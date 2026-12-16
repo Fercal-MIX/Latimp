@@ -15,7 +15,7 @@ const inputs = [
   {}, { warn: 14 }, { nt: "x", ui: null },
   { nt: { d: 3 }, ui: { fs: "l" }, items: [{ id: "a", g: "sub", t: "sub", n: "Netflix" }] },
   { xyz: { k: [1, 2] }, lang: "en" },
-  { warn: 0 }, { warn: "14" }, { nt: null, warn: 5 }, { warn: 5, nt: { h: "08:00" } },
+  { warn: 0 }, { warn: "14" }, { nt: null, warn: 5 }, { warn: 5, nt: { h: "08:00" } }, { warn: "Infinity" },
 ];
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "fresh.json"), JSON.stringify(fresh()));

@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -24,6 +25,16 @@ class FamilyCryptoTest {
 
     @Test fun encryptsByteIdenticalToWeb() =
         assertEquals(s("ct"), FamilyCrypto.encrypt(keys, s("plain"), Base64.getDecoder().decode(s("iv"))))
+
+    @Test fun randomIvRoundTripAndTamper() {
+        val p = s("plain")
+        val a = FamilyCrypto.encrypt(keys, p)
+        assertEquals(p, FamilyCrypto.decrypt(keys, a))
+        assertNotEquals(a, FamilyCrypto.encrypt(keys, p))
+        val raw = Base64.getDecoder().decode(a)
+        raw[raw.size - 1] = (raw[raw.size - 1].toInt() xor 1).toByte()
+        assertNull(FamilyCrypto.decrypt(keys, Base64.getEncoder().encodeToString(raw)))
+    }
 
     @Test fun wrongCodeOrCorruptDataReturnsNull() {
         val k = FamilyCrypto.derive("ZZZZZ99999")

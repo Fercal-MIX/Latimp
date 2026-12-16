@@ -40,7 +40,10 @@ object FamilyCrypto {
     private fun cipher(mode: Int, k: Keys, iv: ByteArray) =
         Cipher.getInstance("AES/GCM/NoPadding").apply { init(mode, SecretKeySpec(k.key, "AES"), GCMParameterSpec(128, iv)) }
 
-    fun encrypt(k: Keys, json: String, iv: ByteArray = ByteArray(12).also { SecureRandom().nextBytes(it) }): String =
+    fun encrypt(k: Keys, json: String): String = encrypt(k, json, ByteArray(12).also { SecureRandom().nextBytes(it) })
+
+    // IV fix doar pentru testele cu oracolul site-ului; un IV refolosit strică AES-GCM.
+    internal fun encrypt(k: Keys, json: String, iv: ByteArray): String =
         Base64.encode(iv + cipher(Cipher.ENCRYPT_MODE, k, iv).doFinal(json.toByteArray()))
 
     fun decrypt(k: Keys, b64: String): String? = try {
