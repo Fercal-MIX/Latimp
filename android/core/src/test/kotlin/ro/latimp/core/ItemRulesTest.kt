@@ -61,7 +61,7 @@ class ItemRulesTest {
         if (st["items"]!!.jsonArray.map { it.jsonObject["id"] }.let { it.size == it.toSet().size }) assertEquals(st, ItemRules.restore(s2, rm.first, rm.second)) }
 
     @Test fun removeThenRestoreIsIdentity() {
-        val st = cases("remove")[0]["in"]!!.jsonObject["state"]!!.jsonObject
+        val st = cases("remove")[1]["in"]!!.jsonObject["state"]!!.jsonObject
         val (s2, rm) = ItemRules.remove(st, "a2"); assertEquals(st, ItemRules.restore(s2, rm!!.first, rm.second))
         assertEquals(st to null, ItemRules.remove(st, "nope"))
     }
