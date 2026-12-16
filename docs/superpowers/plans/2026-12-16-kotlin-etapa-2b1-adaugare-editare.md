@@ -110,7 +110,7 @@ Ce arată, după `android/docs/ref/2b/10-add-*.png`, `11-add-*-bottom.png` (site
   - pentru Auto: mașinile ca pastile plus „+ Mașină nouă”;
   - data;
   - „Se repetă după” sau „Se repetă”, cu valorile site-ului;
-  - „Special” pentru Personal;
+  - „Special” pentru toate grupurile în afară de Abonamente (ca în q8i);
   - „Notă (opțional)”;
   - „Fără memento-uri pentru acest termen”.
 - **Butoanele** „Salvează” și „Renunță”. La editare apare și „Șterge” (Task 4).
@@ -131,7 +131,7 @@ La Salvează, un `Err` afișează mesajul (Snackbar) și foaia rămâne deschis�
   - `switchingGroupKeepsName`;
   - `invalidPriceShowsSiteMessage` („Completează numele și prețul”);
   - `newCarChipCreatesCar`;
-  - `specialToggleOnlyForPersonal`;
+  - `specialToggleShownExceptForSubscriptions`;
   - `savedItemHasSiteShape` (salvează un abonament și compară cu `ItemRules.save` pe același draft).
 - [ ] **Step 2: Run — pică**
 - [ ] **Step 3: Implementare.** Datele se aleg cu `DatePickerDialog` din Material 3, cu valoare `AAAA-LL-ZZ`.
