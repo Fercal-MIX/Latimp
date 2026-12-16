@@ -7,7 +7,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 
 private val Green = Color(0xFF11523A)
@@ -23,6 +22,7 @@ private val Light = lightColorScheme(
     background = PaperLight, onBackground = Color(0xFF1B1F16),
     surface = PaperLight, onSurface = Color(0xFF1B1F16),
     secondaryContainer = Color(0xFFCFE8DB), onSecondaryContainer = Green,
+    surfaceContainer = PaperLight, surfaceContainerLow = PaperLight, surfaceContainerHigh = PaperLight,
 )
 
 private val Dark = darkColorScheme(
@@ -31,17 +31,20 @@ private val Dark = darkColorScheme(
     background = PaperDark, onBackground = PaperLight,
     surface = PaperDark, onSurface = PaperLight,
     secondaryContainer = Green, onSecondaryContainer = PaperLight,
+    surfaceContainer = PaperDark, surfaceContainerLow = PaperDark, surfaceContainerHigh = PaperDark,
 )
 
-// 800 titluri mari și cifre, 700 titluri de rând și butoane, 400 text
-private val Type = Typography(
-    headlineLarge = TextStyle(fontWeight = FontWeight.W800),
-    headlineMedium = TextStyle(fontWeight = FontWeight.W800),
-    titleLarge = TextStyle(fontWeight = FontWeight.W700),
-    titleMedium = TextStyle(fontWeight = FontWeight.W700),
-    labelLarge = TextStyle(fontWeight = FontWeight.W700),
-    bodyLarge = TextStyle(fontWeight = FontWeight.W400),
-    bodyMedium = TextStyle(fontWeight = FontWeight.W400),
+// 800 titluri mari și cifre, 700 titluri de rând, butoane și etichete, 400 text; restul vine din Material
+private val Base = Typography()
+private val Type = Base.copy(
+    headlineLarge = Base.headlineLarge.copy(fontWeight = FontWeight.W800),
+    headlineMedium = Base.headlineMedium.copy(fontWeight = FontWeight.W800),
+    titleLarge = Base.titleLarge.copy(fontWeight = FontWeight.W700),
+    titleMedium = Base.titleMedium.copy(fontWeight = FontWeight.W700),
+    labelLarge = Base.labelLarge.copy(fontWeight = FontWeight.W700),
+    labelMedium = Base.labelMedium.copy(fontWeight = FontWeight.W700),
+    bodyLarge = Base.bodyLarge.copy(fontWeight = FontWeight.W400),
+    bodyMedium = Base.bodyMedium.copy(fontWeight = FontWeight.W400),
 )
 
 @Composable
