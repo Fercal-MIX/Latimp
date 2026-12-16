@@ -157,4 +157,12 @@
     <string name="date_placeholder">YYYY-MM-DD</string>
     <string name="month_placeholder">MM/YYYY</string>
     <string name="ok">OK</string>
+    <string name="add_a_date">Add a due date</string>
+    <string name="add_sub">Subscription</string>
+    <string name="add_fac">Bill</string>
+    <string name="add_auto">Car</string>
+    <string name="add_zi">Birthday</string>
+    <string name="add_alt">Something else</string>
+    <string name="more_actions">More actions</string>
+    <string name="loading">Uploading…</string>
 </resources>

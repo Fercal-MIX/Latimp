@@ -57,4 +57,46 @@ class StateStoreTest {
         assertEquals("2027-01-20", s["items"]!!.jsonArray[0].jsonObject["d"]!!.jsonPrimitive.content)
         assertEquals("2026-12-20", StateStore(tmp).load()["items"]!!.jsonArray[0].jsonObject["d"]!!.jsonPrimitive.content) // pe disc, neschimbat
     }
+
+    private val D = java.time.LocalDate.of(2026, 12, 16)
+    private fun items(s: kotlinx.serialization.json.JsonObject) = s["items"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
+    /** Un depozit care „pierde” scrierile (disc neterminat) și le numără. */
+    private class Lossy(dir: File) : StateStore(dir) { var saves = 0; override fun save(s: kotlinx.serialization.json.JsonObject) { saves++ } }
+
+    @Test fun saveBlockedWhileImportPending() {
+        val st = StateStore(tmp); val app = AppState(st, LegacyImport(tmp, st)); app.load(D)
+        org.junit.Assert.assertFalse(app.canWrite.value)
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) { app.commit(LtState.parse("""{"items":[{"id":"a"}]}""")) }
+        org.junit.Assert.assertFalse(st.exists())
+    }
+
+    @Test fun rollWhileImportPendingNeverWritesFile() {
+        val st = Lossy(tmp); val app = AppState(st, LegacyImport(tmp, st)); app.load(D); app.onResume(D.plusDays(1))
+        assertEquals(0, st.saves)
+    }
+
+    @Test fun commitSavesWithAtAfterImport() {
+        val st = StateStore(tmp); LegacyImport(tmp, st).apply(emptyMap())
+        val app = AppState(st, LegacyImport(tmp, st)); app.load(D)
+        app.commit(LtState.parse("""{"items":[{"id":"a"}]}"""))
+        org.junit.Assert.assertTrue(StateStore(tmp).load()["at"]!!.jsonPrimitive.content.toLong() > 0)
+        assertEquals(listOf("a"), items(app.state.value))
+    }
+
+    @Test fun resumeRollsInMemoryState() {
+        val st = StateStore(tmp); LegacyImport(tmp, st).apply(emptyMap())
+        val lossy = Lossy(tmp); val app = AppState(lossy, LegacyImport(tmp, lossy)); app.load(D)
+        app.commit(LtState.parse("""{"items":[{"id":"n1","g":"sub","c":"m","d":"2026-12-20"}]}""")) // pe disc nu ajunge nimic
+        app.onResume(D.plusDays(9))
+        assertEquals(listOf("n1"), items(app.state.value))
+        assertEquals("2027-01-20", app.state.value["items"]!!.jsonArray[0].jsonObject["d"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun resumeWritesOnlyWhenRollChangedSomething() {
+        val st = StateStore(tmp); LegacyImport(tmp, st).apply(emptyMap())
+        val lossy = Lossy(tmp); val app = AppState(lossy, LegacyImport(tmp, lossy)); app.load(D)
+        app.commit(LtState.parse("""{"items":[{"id":"n1","g":"sub","c":"m","d":"2026-12-20"}]}""")); assertEquals(1, lossy.saves)
+        app.onResume(D); assertEquals(1, lossy.saves)
+        app.onResume(D.plusDays(9)); assertEquals(2, lossy.saves)
+    }
 }

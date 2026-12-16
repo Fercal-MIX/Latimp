@@ -157,4 +157,12 @@
     <string name="date_placeholder">AAAA-LL-ZZ</string>
     <string name="month_placeholder">LL/AAAA</string>
     <string name="ok">OK</string>
+    <string name="add_a_date">Adaugă un termen</string>
+    <string name="add_sub">Abonament</string>
+    <string name="add_fac">Factură</string>
+    <string name="add_auto">Mașină</string>
+    <string name="add_zi">Zi de naștere</string>
+    <string name="add_alt">Altceva</string>
+    <string name="more_actions">Mai multe acțiuni</string>
+    <string name="loading">Se încarcă…</string>
 </resources>
