@@ -1,12 +1,25 @@
 package ro.latimp.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,21 +40,32 @@ enum class Tab(val label: Int, val tag: String) {
 }
 
 @Composable
-fun Shell(onExit: () -> Unit) {
+fun Shell() {
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
-    BackHandler { if (tab == Tab.AGENDA) onExit() else tab = Tab.AGENDA }
+    // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
+    BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach {
-                    NavigationBarItem(
-                        selected = tab == it,
-                        onClick = { tab = it },
-                        icon = {},
-                        label = { Text(stringResource(it.label)) },
-                        alwaysShowLabel = true,
-                        modifier = Modifier.testTag(it.tag),
-                    )
+            Column {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Tab.entries.forEach {
+                            val on = tab == it
+                            Box(
+                                Modifier.weight(1f).height(48.dp).clip(CircleShape)
+                                    .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                    .testTag(it.tag)
+                                    .selectable(selected = on, role = Role.Tab, onClick = { tab = it }),
+                                Alignment.Center,
+                            ) {
+                                Text(
+                                    stringResource(it.label), style = MaterialTheme.typography.labelLarge,
+                                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },

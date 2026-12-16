@@ -8,7 +8,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,20 +22,18 @@ class ShellTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun tabsSwitchAndBackReturnsToAgenda() {
-        var exited = false
-        rule.setContent { LtTheme { Shell { exited = true } } }
+        rule.setContent { LtTheme { Shell() } }
         rule.onNodeWithTag("tab_free").performClick()
         rule.onNodeWithTag("tab_title").assertTextEquals("Timp liber")
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.onNodeWithTag("tab_agenda").assertIsSelected()
-        assertFalse(exited)
-        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        assertTrue(exited)
+        // la rădăcină nu rămâne niciun callback: înapoi e al sistemului (închidere, predictive back)
+        rule.activityRule.scenario.onActivity { assertFalse(it.onBackPressedDispatcher.hasEnabledCallbacks()) }
     }
 
     @Test fun selectedTabSurvivesRecreation() {
         val t = StateRestorationTester(rule)
-        t.setContent { LtTheme { Shell {} } }
+        t.setContent { LtTheme { Shell() } }
         rule.onNodeWithTag("tab_more").performClick()
         t.emulateSavedInstanceStateRestore()
         rule.onNodeWithTag("tab_more").assertIsSelected()
