@@ -127,7 +127,7 @@ Lista exactă de ecrane și reguli se scoate la planificare din `src/parts/`. Fi
 - `minSdk` rămâne cel de acum (24, Android 7), ca să nu pierdem telefoane mai vechi.
 - Aspectul rămâne identic, iar comportamentele sunt ale Android (Înapoi, temă, text, TalkBack).
 - Codul stă în același depozit, în `android/`.
-- Preluarea datelor se face prin versiunea-punte, cu rezerva fereastrei web invizibile.
+- Preluarea datelor: **aprobat de utilizator pe 16 decembrie** să se facă direct, din memoria WebView a aplicației vechi (același pachet, același dosar de date), fără versiunea-punte; proba pe emulator din planul 2a o confirmă, altfel se revine la versiunea-punte.
 
 ## Rămâne pentru constructor
 
