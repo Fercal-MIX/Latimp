@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    paths: ["android/**", "src/parts/q1.html", "src/parts/q2.html", "src/parts/q4b.html", ".github/workflows/android-native.yml"]
+    paths: ["android/**", "src/parts/q1.html", "src/parts/q2.html", "src/parts/q3a.html", "src/parts/q4b.html", ".github/workflows/android-native.yml"]
 permissions:
   contents: read
 concurrency:
