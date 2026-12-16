@@ -53,7 +53,9 @@ class AgendaScreenTest {
     }
     @Test fun heroExpired() {
         show(items = """[{"id":"e","g":"auto","t":"itp","n":"Dacia","d":"2026-12-13"}]""")
-        rule.onNodeWithTag("hero").assertTextContains("A expirat ceva").assertTextContains("de 3 zile")
+        rule.onNodeWithTag("hero").assertTextContains("A expirat ceva")
+        rule.onNodeWithTag("hero").assertTextContains("ITP")
+        rule.onNodeWithTag("hero").assertTextContains("de 3 zile")
     }
     @Test fun heroDueToday() {
         show(items = """[{"id":"t","g":"per","t":"prog","n":"Dentist","d":"2026-12-16"}]""")
