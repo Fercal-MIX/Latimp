@@ -1,0 +1,243 @@
+package ro.latimp.app.agenda
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import ro.latimp.app.R
+import ro.latimp.core.Agenda
+
+private fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
+private val JsonObject.date: String? get() = s("d")?.takeIf { Agenda.okDate(it) }
+private fun JsonObject.isEx() = (this["ex"] as? JsonPrimitive)?.booleanOrNull == true
+
+// --ha1 / --ha2 din q1.html (rândurile 6, 8)
+private val HeroLight = listOf(Color(0xFF11523A), Color(0xFF1C7752))
+private val HeroDark = listOf(Color(0xFF0D4A33), Color(0xFF17694A))
+
+/** Agenda în citire: inelul, „Ce urmează” și lista pe luni. [state] a trecut deja prin `Agenda.roll`. */
+@Composable
+fun AgendaScreen(state: JsonObject, today: LocalDate) {
+    val loc = appLocale()
+    val names = typeNames()
+    val maxT = Agenda.maxT(state)
+    // Elementele cu dată invalidă nu intră nicăieri (nici în inel, nici în listă).
+    val all = Agenda.sorted((state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>(), today).filter { it.date != null }
+    val hero = all.firstOrNull()
+    // În listă primul termen e deja în inel, deci „Ce urmează” pornește de la următorul (ca în q9v.html).
+    val upcoming = all.filter { !it.isEx() && Agenda.left(it.date!!, today) >= 0 }.take(10)
+    val next = if (upcoming.size > 1 && Agenda.left(upcoming[0].date!!, today) > 0) upcoming.drop(1) else upcoming
+
+    // shortcut: coloană derulabilă simplă, nu LazyColumn; agenda are zeci de elemente, nu mii. Trece la LazyColumn la 2c.
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(stringResource(R.string.agenda_sub), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        Hero(hero, today, loc, names)
+        if (next.isNotEmpty()) {
+            Text(
+                stringResource(R.string.up_next), fontSize = 13.sp, fontWeight = FontWeight.W700, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 8.dp),
+            )
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                next.forEach { NextCard(it, today, loc, names) }
+            }
+        }
+        if (all.isNotEmpty()) Ledger(all, today, maxT, loc, names)
+    }
+}
+
+@Composable
+private fun Hero(nx: JsonObject?, today: LocalDate, loc: java.util.Locale, names: Map<String, String>) {
+    val colors = if (isSystemInDarkTheme()) HeroDark else HeroLight
+    val n = nx?.let { Agenda.left(it.date!!, today) }
+    val title = nx?.let { Agenda.title(it, names) }.orEmpty()
+    Box(
+        Modifier.padding(top = 14.dp, bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))
+            .background(Brush.linearGradient(colors)).padding(20.dp).testTag("hero").semantics(mergeDescendants = true) {},
+    ) {
+        if (nx == null) Banner(R.string.your_agenda, stringResource(R.string.nothing_scheduled), stringResource(R.string.add_first))
+        else if (n!! < 0) Banner(R.string.attention, stringResource(R.string.expired_something), stringResource(R.string.hero_ago, title, -n, units(-n)))
+        else if (n == 0) Banner(R.string.today_lbl, title, stringResource(R.string.due_today))
+        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Ring(n)
+            Column(Modifier.weight(1f)) {
+                HeroText(stringResource(R.string.next_due), 14, FontWeight.W600, 0.86f)
+                HeroText(title, 26, FontWeight.W800, 1f)
+                HeroText(shortDate(LocalDate.parse(nx.date!!), loc), 14, FontWeight.W400, 0.94f)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Banner(label: Int, headline: String, sub: String) = Column {
+    HeroText(stringResource(label), 14, FontWeight.W600, 0.86f)
+    HeroText(headline, 26, FontWeight.W800, 1f)
+    HeroText(sub, 14, FontWeight.W400, 0.94f)
+}
+
+@Composable
+private fun HeroText(t: String, size: Int, w: FontWeight, alpha: Float) =
+    Text(t, color = Color.White.copy(alpha = alpha), fontSize = size.sp, fontWeight = w, lineHeight = (size * 1.25f).sp, modifier = Modifier.padding(top = if (size == 14) 2.dp else 0.dp))
+
+@Composable
+private fun Ring(n: Int) {
+    val frac = maxOf(0.05f, 1f - minOf(n, 30) / 30f)
+    Box(Modifier.size(112.dp), Alignment.Center) {
+        Canvas(Modifier.size(112.dp)) {
+            val w = 9.dp.toPx(); val inset = w / 2 + 112.dp.toPx() * (10f / 120f)
+            val box = Size(size.width - 2 * inset, size.height - 2 * inset)
+            drawArc(Color(0x24000000), 0f, 360f, false, Offset(inset, inset), box, style = Stroke(w))
+            drawArc(Color.White, -90f, 360f * frac, false, Offset(inset, inset), box, style = Stroke(w, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(n.toString(), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.W800, lineHeight = 38.sp, letterSpacing = (-1.5).sp)
+            Text(units(n), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.W600)
+        }
+    }
+}
+
+@Composable
+private fun NextCard(x: JsonObject, today: LocalDate, loc: java.util.Locale, names: Map<String, String>) {
+    val d = Agenda.left(x.date!!, today)
+    val mu = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        Modifier.width(132.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), RoundedCornerShape(20.dp)).padding(12.dp)
+            .testTag("next").semantics(mergeDescendants = true) {},
+    ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(d.toString(), fontSize = 28.sp, fontWeight = FontWeight.W800, lineHeight = 28.sp)
+            Text(" " + units(d), fontSize = 12.sp, color = mu)
+        }
+        Text(Agenda.title(x, names), fontSize = 14.sp, fontWeight = FontWeight.W700, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(shortDate(LocalDate.parse(x.date!!), loc), fontSize = 12.sp, color = mu)
+    }
+}
+
+@Composable
+private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        Modifier.padding(top = 24.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant)
+            .border(BorderStroke(1.dp, cs.outline), RoundedCornerShape(20.dp)),
+    ) {
+        var last = ""
+        items.forEachIndexed { i, x ->
+            val m = monthLabel(LocalDate.parse(x.date!!), today, loc)
+            if (m != last) {
+                if (i > 0) HorizontalDivider(color = cs.outline)
+                Text(
+                    m, fontSize = 12.sp, fontWeight = FontWeight.W700, color = cs.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().background(lerp(cs.background, cs.surfaceVariant, 0.35f)).padding(start = 16.dp, end = 16.dp, top = 9.dp, bottom = 8.dp),
+                )
+                last = m
+            }
+            HorizontalDivider(color = cs.outline) // și între antet și primul card, ca `.lg>*+*`
+            ItemCard(x, today, maxT, loc, names)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ItemCard(x: JsonObject, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>) {
+    val cs = MaterialTheme.colorScheme
+    val g = x.s("g")
+    val st = Agenda.status(x, today, maxT)
+    val sev = Agenda.sev(Agenda.left(x.date!!, today), maxT)
+    val d = LocalDate.parse(x.date!!)
+    val statusColor = when (sev) { Agenda.Sev.D -> cs.error; Agenda.Sev.WA -> cs.tertiary; Agenda.Sev.NONE -> cs.onSurfaceVariant }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("card_" + x.s("id")).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Leaf(d, sev, loc, shortDate(d, loc))
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                Text(Agenda.title(x, names), fontSize = 16.sp, fontWeight = FontWeight.W700, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+                if (g == "sub") {
+                    val p = money((x["p"] as? JsonPrimitive)?.doubleOrNull ?: (x["p"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0, loc)
+                    Text(stringResource(if (x.s("c") == "m") R.string.per_month else R.string.per_year, p), fontSize = 15.sp, fontWeight = FontWeight.W700, softWrap = false)
+                }
+            }
+            FlowRow(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                if (x.isEx()) Tag(stringResource(R.string.tag_example), false)
+                else if (g == "auto") Tag(stringResource(R.string.tag_auto), true)
+                else if (g == "per") Tag(names[x.s("t")] ?: stringResource(R.string.tag_personal), true)
+                Text(
+                    statusText(st, g), fontSize = 13.sp, color = statusColor,
+                    fontWeight = if (st.kind == Agenda.Kind.LATER) FontWeight.W400 else FontWeight.W700,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tag(t: String, accent: Boolean) {
+    val cs = MaterialTheme.colorScheme
+    Text(
+        t, fontSize = 12.sp, fontWeight = FontWeight.W600, lineHeight = 18.sp, color = if (accent) cs.primary else cs.onSurfaceVariant, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(cs.background).padding(horizontal = 7.dp, vertical = 1.dp),
+    )
+}
+
+/** `leaf` din q3a.html: foaia de calendar, colorată după severitate. */
+@Composable
+private fun Leaf(d: LocalDate, sev: Agenda.Sev, loc: java.util.Locale, desc: String) {
+    val cs = MaterialTheme.colorScheme
+    val (bg, fg) = when (sev) {
+        Agenda.Sev.D -> cs.error to cs.onError
+        Agenda.Sev.WA -> lerp(cs.surfaceVariant, cs.tertiary, 0.13f) to lerp(cs.onSurface, cs.tertiary, 0.75f)
+        Agenda.Sev.NONE -> cs.background to cs.onSurfaceVariant
+    }
+    Column(
+        Modifier.size(width = 48.dp, height = 54.dp).clip(RoundedCornerShape(12.dp)).background(bg).semantics { contentDescription = desc },
+        Arrangement.Center, Alignment.CenterHorizontally,
+    ) {
+        Text(leafMonth(d, loc), color = fg, fontSize = 11.sp, fontWeight = FontWeight.W700, lineHeight = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 4.dp))
+        Text(d.dayOfMonth.toString(), color = fg, fontSize = 22.sp, fontWeight = FontWeight.W800, lineHeight = 22.sp)
+    }
+}

@@ -2,11 +2,19 @@
 // Cere `adb forward tcp:<port> localabstract:webview_devtools_remote_<pid>` făcut înainte.
 const port = process.argv[2];
 if (!port) { console.error("usage: seed-webview.mjs <port>"); process.exit(2); }
+// Aceleași date ca android/docs/ref/refshots.py (date relative la azi), ca Agenda să se compare cu referința.
+const d = (n) => { const t = new Date(); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
 const state = {
   items: [
-    { id: "t1", g: "sub", t: "sub", n: "Netflix", c: "m", p: 40, d: "2027-01-05" },
-    { id: "t2", g: "auto", t: "itp", n: "Dacia", auto: true, rep: 24, d: "2027-03-01" },
+    { id: "a1", g: "sub", t: "sub", n: "Netflix", p: 40, c: "m", d: d(5) },
+    { id: "a2", g: "sub", t: "sub", n: "Spotify", p: 26, c: "m", d: d(7) },
+    { id: "a3", g: "auto", t: "itp", n: "Dacia", d: d(29), rep: 24 },
+    { id: "a4", g: "per", t: "zi", n: "Ana", d: d(11), rep: 12, auto: true },
+    { id: "a5", g: "sub", t: "sub", n: "iCloud", p: 120, c: "y", d: d(-2) },
+    { id: "a6", g: "per", t: "prog", n: "Dentist", d: d(1) },
+    { id: "a7", g: "auto", t: "rca", n: "Dacia", d: d(60), rep: 12 },
   ],
+  nt: { d: 7, h: "09:00", ask: "x" },
 };
 const expr = `localStorage.setItem("buzunar.v2", ${JSON.stringify(JSON.stringify(state))}); localStorage.setItem("latimp.proba", "1"); localStorage.getItem("buzunar.v2")`;
 

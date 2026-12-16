@@ -32,7 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import java.time.LocalDate
+import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.R
+import ro.latimp.app.agenda.AgendaScreen
 
 enum class Tab(val label: Int, val tag: String) {
     AGENDA(R.string.tab_agenda, "tab_agenda"),
@@ -41,7 +44,7 @@ enum class Tab(val label: Int, val tag: String) {
 }
 
 @Composable
-fun Shell() {
+fun Shell(state: JsonObject, today: LocalDate) {
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
@@ -71,8 +74,9 @@ fun Shell() {
             }
         },
     ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad), Alignment.Center) {
-            Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
+        Box(Modifier.fillMaxSize().padding(pad), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
+            if (tab == Tab.AGENDA) AgendaScreen(state, today)
+            else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
         }
     }
 }
