@@ -67,6 +67,7 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
+          profile: pixel_6
           script: bash .github/android-shots.sh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,7 +77,7 @@ jobs:
           path: "*.png"
       - name: Capturile pe ramura kotlin-shots
         run: |
-          d=$(mktemp -d); cp zi.png noapte.png import.png import.json "$d"; cd "$d"
-          git init -q && git checkout -q --orphan kotlin-shots && git add zi.png noapte.png import.png import.json
+          d=$(mktemp -d); cp zi.png noapte.png import.png agenda-*.png import.json "$d"; cd "$d"
+          git init -q && git checkout -q --orphan kotlin-shots && git add zi.png noapte.png import.png agenda-*.png import.json
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Capturi run ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" kotlin-shots
