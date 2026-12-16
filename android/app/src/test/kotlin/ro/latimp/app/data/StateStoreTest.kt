@@ -26,4 +26,13 @@ class StateStoreTest {
         File(tmp, "buzunar.v2.json.new").writeText("{rupt") // fișierul de lucru al AtomicFile: o scriere neterminată
         assertEquals("ok", StateStore(tmp).load()["items"]!!.jsonArray[0].jsonObject["id"]!!.jsonPrimitive.content)
     }
+
+    // Revenirea în aplicație a doua zi: ziua nouă rulează din nou `roll` pe starea păstrată și salvează.
+    @Test fun loadRolledRollsAgainOnLaterDayAndSaves() {
+        val st = StateStore(tmp); st.save(LtState.parse("""{"items":[{"id":"s","g":"sub","c":"m","d":"2026-12-20"}]}"""))
+        fun d(x: kotlinx.serialization.json.JsonObject) = x["items"]!!.jsonArray[0].jsonObject["d"]!!.jsonPrimitive.content
+        assertEquals("2026-12-20", d(st.loadRolled(java.time.LocalDate.of(2026, 12, 16))))
+        assertEquals("2027-01-20", d(st.loadRolled(java.time.LocalDate.of(2026, 12, 25))))
+        assertEquals("2027-01-20", d(StateStore(tmp).load())) // salvat
+    }
 }

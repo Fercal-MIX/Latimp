@@ -106,7 +106,7 @@ private fun Hero(nx: JsonObject?, today: LocalDate, loc: java.util.Locale, names
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Ring(n)
             Column(Modifier.weight(1f)) {
-                HeroText(stringResource(R.string.next_due), 14, FontWeight.W600, 0.86f)
+                HeroText(stringResource(R.string.next_due), 14, FontWeight.W700, 0.86f)
                 HeroText(title, 26, FontWeight.W800, 1f)
                 HeroText(shortDate(LocalDate.parse(nx.date!!), loc), 14, FontWeight.W400, 0.94f)
             }
@@ -116,7 +116,7 @@ private fun Hero(nx: JsonObject?, today: LocalDate, loc: java.util.Locale, names
 
 @Composable
 private fun Banner(label: Int, headline: String, sub: String) = Column {
-    HeroText(stringResource(label), 14, FontWeight.W600, 0.86f)
+    HeroText(stringResource(label), 14, FontWeight.W700, 0.86f)
     HeroText(headline, 26, FontWeight.W800, 1f)
     HeroText(sub, 14, FontWeight.W400, 0.94f)
 }
@@ -137,7 +137,7 @@ private fun Ring(n: Int) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(n.toString(), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.W800, lineHeight = 38.sp, letterSpacing = (-1.5).sp)
-            Text(units(n), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.W600)
+            Text(units(n), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.W700)
         }
     }
 }
@@ -179,21 +179,21 @@ private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: ja
                 last = m
             }
             HorizontalDivider(color = cs.outline) // și între antet și primul card, ca `.lg>*+*`
-            ItemCard(x, today, maxT, loc, names)
+            ItemCard(x, i, today, maxT, loc, names)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ItemCard(x: JsonObject, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>) {
+private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>) {
     val cs = MaterialTheme.colorScheme
     val g = x.s("g")
     val st = Agenda.status(x, today, maxT)
     val sev = Agenda.sev(Agenda.left(x.date!!, today), maxT)
     val d = LocalDate.parse(x.date!!)
     val statusColor = when (sev) { Agenda.Sev.D -> cs.error; Agenda.Sev.WA -> cs.tertiary; Agenda.Sev.NONE -> cs.onSurfaceVariant }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("card_" + x.s("id")).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("card_" + (x.s("id") ?: index)).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Leaf(d, sev, loc, shortDate(d, loc))
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
@@ -220,7 +220,7 @@ private fun ItemCard(x: JsonObject, today: LocalDate, maxT: Int, loc: java.util.
 private fun Tag(t: String, accent: Boolean) {
     val cs = MaterialTheme.colorScheme
     Text(
-        t, fontSize = 12.sp, fontWeight = FontWeight.W600, lineHeight = 18.sp, color = if (accent) cs.primary else cs.onSurfaceVariant, maxLines = 1,
+        t, fontSize = 12.sp, fontWeight = FontWeight.W700, lineHeight = 18.sp, color = if (accent) cs.primary else cs.onSurfaceVariant, maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(cs.background).padding(horizontal = 7.dp, vertical = 1.dp),
     )
 }

@@ -17,17 +17,23 @@ import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
-import ro.latimp.core.Agenda
+import ro.latimp.app.data.loadRolled
 
 class MainActivity : ComponentActivity() {
     private var state by mutableStateOf<JsonObject?>(null)
+    private var today by mutableStateOf(LocalDate.now())
+    private lateinit var store: StateStore
 
-    // Reînnoirea automată a datelor (`roll`) se salvează dacă a schimbat ceva.
-    private fun load(store: StateStore) {
-        val loaded = store.load()
-        val s = Agenda.roll(loaded, LocalDate.now())
-        if (s != loaded) store.save(s)
-        state = s
+    // La fiecare revenire în prim-plan ziua de azi și reînnoirea datelor se recalculează (aplicația poate rămâne deschisă peste noapte).
+    // Până se termină preluarea (state == null) nu se citește nimic.
+    override fun onResume() {
+        super.onResume()
+        if (state != null) refresh()
+    }
+
+    private fun refresh() {
+        today = LocalDate.now()
+        state = store.loadRolled(today)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,13 +41,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         // Până se termină preluarea se vede doar fundalul ferestrei.
-        val store = StateStore(filesDir)
+        store = StateStore(filesDir)
         val import = LegacyImport(filesDir, store)
         if (import.needed()) lifecycleScope.launch {
             // O eroare la preluare nu blochează pornirea: se sare peste ea la această pornire.
             try { import.apply(LegacyImport.readWebStorage(this@MainActivity)) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-            load(store)
-        } else load(store)
-        setContent { LtTheme { state?.let { Shell(it, LocalDate.now()) } } }
+            refresh()
+        } else refresh()
+        setContent { LtTheme { state?.let { Shell(it, today) } } }
     }
 }

@@ -1,7 +1,10 @@
 package ro.latimp.app.agenda
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -38,10 +41,36 @@ class AgendaScreenTest {
         rule.setContent { LtTheme { AgendaScreen(state, TODAY) } }
     }
 
-    @Test fun heroShowsNextDeadline() { show(); rule.onNodeWithTag("hero").assertTextContains("Dentist").assertTextContains("1") }
+    @Test fun heroShowsNextDeadline() { show(); rule.onNodeWithTag("hero").assertTextContains("Dentist").assertTextContains("1").assertTextContains("zi") }
     @Test fun upNextFollowsHero() { show(); rule.onAllNodesWithTag("next").onFirst().assertTextContains("Netflix") }
     @Test fun monthHeadersAndYear() { show(); rule.onNodeWithText("Decembrie").assertExists(); rule.onNodeWithText("Ianuarie 2027").assertExists() }
     @Test fun subscriptionPriceAndStatus() { show(); rule.onNodeWithTag("card_a1").assertTextContains("40 lei/lună").assertTextContains("se reînnoiește în 5 zile") }
-    @Test fun agendaShowsWithInvalidItem() { show(extra = """{"id":"z","g":"sub","n":"Rupt","d":"2026-02-30"}"""); rule.onNodeWithTag("hero").assertTextContains("Dentist") }
+    @Test fun agendaShowsWithInvalidItem() {
+        show(extra = """{"id":"z","g":"sub","n":"Rupt","d":"2026-02-30"}""")
+        rule.onNodeWithTag("hero").assertTextContains("Dentist")
+        rule.onNodeWithText("Rupt").assertDoesNotExist()
+        rule.onNodeWithTag("card_a1").assertExists()
+    }
+    @Test fun heroExpired() {
+        show(items = """[{"id":"e","g":"auto","t":"itp","n":"Dacia","d":"2026-12-13"}]""")
+        rule.onNodeWithTag("hero").assertTextContains("A expirat ceva").assertTextContains("de 3 zile")
+    }
+    @Test fun heroDueToday() {
+        show(items = """[{"id":"t","g":"per","t":"prog","n":"Dentist","d":"2026-12-16"}]""")
+        rule.onNodeWithTag("hero").assertTextContains("Azi").assertTextContains("Dentist").assertTextContains("Termenul e azi")
+    }
+    @Test fun tags() {
+        show(extra = """{"id":"x","g":"sub","n":"Demo","p":5,"c":"m","d":"2027-03-01","ex":true}""")
+        rule.onNodeWithTag("card_x").assertTextContains("exemplu")
+        rule.onNodeWithTag("card_a3").assertTextContains("Auto")
+        rule.onNodeWithTag("card_a6").assertTextContains("Programare")
+    }
+    @Test fun upNextDropsHero() {
+        show()
+        // 7 elemente cu zile >= 0; primul (Dentist) e în inel, deci rămân 6
+        rule.onAllNodesWithTag("next").assertCountEquals(6)
+        rule.onAllNodesWithTag("next").onFirst().assertTextContains("Netflix")
+        rule.onAllNodes(hasTestTag("next") and hasText("Dentist", substring = true)).assertCountEquals(0)
+    }
     @Test fun emptyAgenda() { show(items = "[]"); rule.onNodeWithText("Nimic programat").assertExists() }
 }
