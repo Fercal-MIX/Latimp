@@ -18,7 +18,7 @@
   window.ltReady=function(){
     try{turnstile.render("#w",{sitekey:k,language:l,appearance:"interaction-only",
       callback:function(t){send({token:t})},
-      "error-callback":function(c){send({err:String(c||"error")});return true},
+      "retry-interval":3000,"error-callback":function(c){send({err:String(c||"error")})},
       "expired-callback":function(){send({err:"expired"})},
       "timeout-callback":function(){send({err:"timeout"})}})}
     catch(e){send({err:"render"})}};

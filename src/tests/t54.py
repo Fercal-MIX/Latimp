@@ -6,7 +6,9 @@ from web import *
 BASE="https://fercal-mix.github.io/Latimp/"
 W=SC+"web/"
 TS="""window.turnstile={render:function(el,o){window.__tsOpts=o;var m=(location.search.match(/[?&]k=([^&]+)/)||[])[1]||'';
- setTimeout(function(){if(m.indexOf('FAIL')>=0)o['error-callback']('300030');else o.callback('tok_'+m+'_ok_1234567890')},150);return 'w1'}};
+ setTimeout(function(){if(m.indexOf('FAIL')>=0||m.indexOf('RETRY')>=0)o['error-callback']('600010');else o.callback('tok_'+m+'_ok_1234567890')},150);
+ if(m.indexOf('FAIL')>=0)setTimeout(function(){o['error-callback']('600010')},400);  // Turnstile reîncearcă singur și pică din nou
+ if(m.indexOf('RETRY')>=0)setTimeout(function(){o.callback('tok_'+m+'_ok_1234567890')},400);return 'w1'}};
 setTimeout(function(){window.ltReady&&window.ltReady()},20);"""
 async def site(r):
     u=r.request.url.split("?")[0]; f=W+(u[len(BASE):] or "index.html")
@@ -54,7 +56,13 @@ async def main():
         t=await p.inner_text("#sheet")
         chk("CAPTCHA failed in the app: code still requested, without a token",await p.evaluate("__sb.sent.includes('ana@test.ro')&&!__sb.cap&&!document.getElementById('capbox')"),t[-200:])
         chk("the code screen opens",await p.evaluate("!!document.getElementById('ac_c')"))
+        chk("the Cloudflare error code reaches the Errors tab",await p.evaluate("(JSON.parse(localStorage.getItem('fake.err')||'[]')).some(r=>r.message=='captcha 600010'&&/Mozilla/.test(r.stack))"),await p.evaluate("localStorage.getItem('fake.err')"))
         await c.close()
+        # C2. prima încercare pică, reîncercarea lui Cloudflare reușește: dovada se trimite
+        c,p,e=await ctx(b,{"mon":{"free":True},"captcha":{"site":"0x4AAAARETRYKEY"}})
+        await send(p,"ana@test.ro");await p.wait_for_timeout(1500)
+        chk("one Cloudflare error, then a successful retry: the token is used",await p.evaluate("__sb.sent.includes('ana@test.ro')&&__sb.cap=='tok_0x4AAAARETRYKEY_ok_1234567890'"),await p.evaluate("[__sb.sent,__sb.cap]"))
+        chk("no page errors (C2)",not e,e);await c.close()
         # D. serverul refuză dovada (captcha_failed): același mesaj clar
         c,p,e=await ctx(b,{"mon":{"free":True},"captcha":{"site":"0x4AAAATESTKEY"}})
         await send(p,"captcha@test.ro");await p.wait_for_timeout(1500)

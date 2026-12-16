@@ -110,9 +110,13 @@ function capGet(){const k=capSite();if(!k)return Promise.resolve(null);
   box.innerHTML=`<div class="mu">Verificăm că nu ești robot…</div><iframe title="Verificare anti-robot" src="${CAPO}/Latimp/captcha.html?k=${encodeURIComponent(k)}&o=${encodeURIComponent(location.origin)}&l=${S.lang=="en"?"en":"ro"}" referrerpolicy="no-referrer"></iframe>`;
   document.body.appendChild(box);if(typeof uiApply=="function")try{uiApply()}catch(x){}
   const fin=v=>{if(done)return;done=true;removeEventListener("message",on);clearTimeout(tm);box.remove();res(v)};
+  let ne=0;
   const on=e=>{const d=e.data;if(e.origin!==CAPO||!d||d.lt!=="captcha")return;
-   if(typeof d.token=="string"&&d.token.length>10)fin(d.token);else if(d.err)fin(false)};
-  addEventListener("message",on);const tm=setTimeout(()=>fin(false),90000)})}
+   if(typeof d.token=="string"&&d.token.length>10)return fin(d.token);if(!d.err)return;
+   const c=String(d.err).slice(0,20);if(typeof errSend=="function")errSend("captcha "+c,navigator.userAgent);
+   /* 1.42: un cod numeric de la Cloudflare primește o reîncercare (o face Turnstile singur); altfel, sau la a doua eroare, cerem codul fără dovadă */
+   if(++ne>=2||!/^\d{5,7}$/.test(c))return fin(false);clearTimeout(tm);tm=setTimeout(()=>fin(false),15000)};
+  addEventListener("message",on);let tm=setTimeout(()=>fin(false),90000)})}
 const capErr=e=>!!e&&(e.code=="captcha_failed"||/captcha/i.test(String(e.message||"")));
 async function sbVerify(){
  const t=(($("ac_c")||{}).value||"").replace(/\D/g,"");
