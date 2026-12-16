@@ -101,7 +101,7 @@ object ItemRules {
 
     /**
      * `saveItem(ed)` final. `ed` = [draft] are `id`. [today] ține locul lui `td()`. Cine apelează scrie starea (`save()`, inclusiv `at`).
-     * shortcut: limitele gratuite (FREE_ITEMS, FREE_CARS) nu se aplică; accesul îl decide serverul (etapa 6); cu `S.pro` toate funcțiile `can()` sunt pornite.
+     * shortcut: limitele (FREE_ITEMS, FREE_CARS) și gate() nu se aplică; accesul îl decide serverul (etapa 6). Scrie ce scrie site-ul unui utilizator gratuit: `can()` fals, deci fără `rd`, `p` pe auto, `kmi`/`kml`.
      * Nu reproduce mutarea lui `x.sp`/`x.cat`/câmpurile q8a pe un element existent când validarea pică (site-ul o face fără să salveze mesajul de succes).
      */
     fun save(state: JsonObject, draft: JsonObject, today: LocalDate, newId: () -> String): Saved {
@@ -138,14 +138,7 @@ object ItemRules {
             val rep = plus(c["rep"]).let { if (it.isNaN()) 0.0 else it }
             o["rep"] = num(rep); val auto = g == "per" && rep > 0; o["auto"] = JsonPrimitive(auto)
             if (auto) o["ad"] = JsonPrimitive(day)
-            if (g == "auto") { o["car"] = carRef; o["p"] = price() }
-        }
-        val rd = c["rd"]; val rdN = plus(rd)
-        o["rd"] = if (rd == null || rd is JsonNull || text(rd) == "" || !rdN.isFinite()) JsonNull else num(Math.max(0.0, Math.min(365.0, rdN)))
-        if (g == "auto" && (t == "ulei" || t == "rev")) {
-            val i = round(plus(c["kmi"])); val l = round(plus(c["kml"]))
-            o["kmi"] = if (i > 0 && i <= 1e5) num(i) else JsonNull
-            o["kml"] = if (text(c["kml"]) != "" && l >= 0 && l <= 2e6) num(l) else JsonNull
+            if (g == "auto") o["car"] = carRef  // `p` pe auto, `rd`, `kmi`/`kml` cer can(): nu se scriu pentru utilizatorul gratuit
         }
         // q3c: scriere
         val items = (state["items"] as? JsonArray ?: JsonArray(emptyList())).toMutableList()
