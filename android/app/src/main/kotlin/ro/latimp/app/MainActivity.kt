@@ -5,35 +5,37 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import java.io.IOException
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import kotlinx.serialization.json.JsonObject
+import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
-import ro.latimp.app.data.loadRolled
 
 class MainActivity : ComponentActivity() {
-    private var state by mutableStateOf<JsonObject?>(null)
+    private var loaded by mutableStateOf(false)
     private var today by mutableStateOf(LocalDate.now())
-    private lateinit var store: StateStore
+    private lateinit var app: AppState
 
-    // La fiecare revenire în prim-plan ziua de azi și reînnoirea datelor se recalculează (aplicația poate rămâne deschisă peste noapte).
-    // Până se termină preluarea (state == null) nu se citește nimic.
+    // La fiecare revenire în prim-plan ziua de azi și reînnoirea datelor se recalculează (aplicația poate rămâne deschisă peste noapte),
+    // pe starea din memorie, nu pe cea de pe disc. Până se termină preluarea (loaded == false) nu se citește nimic.
     override fun onResume() {
         super.onResume()
-        if (state != null) refresh()
+        if (loaded) { today = LocalDate.now(); app.onResume(today) }
     }
 
-    private fun refresh() {
+    private fun load() {
         today = LocalDate.now()
-        state = store.loadRolled(today)
+        app.load(today)
+        loaded = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,13 +43,23 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         // Până se termină preluarea se vede doar fundalul ferestrei.
-        store = StateStore(filesDir)
+        val store = StateStore(filesDir)
         val import = LegacyImport(filesDir, store)
+        app = AppState(store, import)
         if (import.needed()) lifecycleScope.launch {
-            // O eroare la preluare nu blochează pornirea: se sare peste ea la această pornire.
+            // O eroare la preluare nu blochează pornirea: se sare peste ea la această pornire (fără scrieri: „+” rămâne dezactivat).
             try { import.apply(LegacyImport.readWebStorage(this@MainActivity)) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-            refresh()
-        } else refresh()
-        setContent { LtTheme { state?.let { Shell(it, today) } } }
+            load()
+        } else load()
+        setContent {
+            LtTheme {
+                if (loaded) {
+                    val state by app.state.collectAsState()
+                    val canWrite by app.canWrite.collectAsState()
+                    // Disc plin: starea rămâne în memorie și se reîncearcă la următoarea salvare.
+                    Shell(state, today, canWrite) { try { app.commit(it) } catch (_: IOException) { } }
+                }
+            }
+        }
     }
 }

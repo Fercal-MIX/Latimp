@@ -5,6 +5,17 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import ro.latimp.app.edit.IC_MORE
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,7 +70,7 @@ private val HeroDark = listOf(Color(0xFF0D4A33), Color(0xFF17694A))
 
 /** Agenda în citire: inelul, „Ce urmează” și lista pe luni. [state] a trecut deja prin `Agenda.roll`. */
 @Composable
-fun AgendaScreen(state: JsonObject, today: LocalDate) {
+fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, onEdit: (JsonObject) -> Unit = {}) {
     val loc = appLocale()
     val names = typeNames()
     val maxT = Agenda.maxT(state)
@@ -84,7 +95,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate) {
                 next.forEach { NextCard(it, today, loc, names) }
             }
         }
-        if (all.isNotEmpty()) Ledger(all, today, maxT, loc, names)
+        if (all.isNotEmpty()) Ledger(all, today, maxT, loc, names, canWrite, onEdit)
     }
 }
 
@@ -158,7 +169,7 @@ private fun NextCard(x: JsonObject, today: LocalDate, loc: java.util.Locale, nam
 }
 
 @Composable
-private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>) {
+private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, onEdit: (JsonObject) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(
         Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant)
@@ -176,14 +187,14 @@ private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: ja
                 last = m
             }
             HorizontalDivider(color = cs.outline) // și între antet și primul card, ca `.lg>*+*`
-            ItemCard(x, i, today, maxT, loc, names)
+            ItemCard(x, i, today, maxT, loc, names, canWrite, onEdit)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>) {
+private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, onEdit: (JsonObject) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val g = x.s("g")
     val st = Agenda.status(x, today, maxT)
@@ -210,6 +221,7 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
                     fontWeight = if (st.kind == Agenda.Kind.LATER) FontWeight.W400 else FontWeight.W700,
                 )
             }
+            MoreMenu(x.s("id") ?: index.toString(), canWrite) { onEdit(x) }
         }
     }
 }
@@ -238,5 +250,21 @@ private fun Leaf(d: LocalDate, sev: Agenda.Sev, loc: java.util.Locale, desc: Str
     ) {
         Text(leafMonth(d, loc), color = fg, fontSize = 11.sp, fontWeight = FontWeight.W700, lineHeight = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 4.dp))
         Text(d.dayOfMonth.toString(), color = fg, fontSize = 22.sp, fontWeight = FontWeight.W800, lineHeight = 22.sp)
+    }
+}
+
+/** „⋯” de pe card (`cardMore` din q9y.html). În 2b1 doar „Editează”; „Amână” vine în 2b2. */
+@Composable
+private fun MoreMenu(id: String, canWrite: Boolean, onEdit: () -> Unit) {
+    val moreDesc = stringResource(R.string.more_actions)
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) {
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).semantics { contentDescription = moreDesc }.clickable(role = Role.Button) { open = true }.testTag("more_$id"),
+            Alignment.Center,
+        ) { Icon(IC_MORE, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        DropdownMenu(open, { open = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.edit_title_edit)) }, enabled = canWrite, onClick = { open = false; onEdit() }, modifier = Modifier.testTag("more_edit"))
+        }
     }
 }

@@ -1,6 +1,18 @@
 package ro.latimp.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import ro.latimp.app.edit.AddFab
+import ro.latimp.app.edit.EditSheet
+import ro.latimp.app.edit.addDraftArgs
+import ro.latimp.core.ItemRules
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,8 +56,15 @@ enum class Tab(val label: Int, val tag: String) {
 }
 
 @Composable
-fun Shell(state: JsonObject, today: LocalDate) {
+fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, onCommit: (JsonObject) -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
+    // Foaia deschisă: ciorna (termenul nou sau copia celui editat) și dacă e editare. Doar cât se poate scrie.
+    var sheet by remember { mutableStateOf<Pair<JsonObject, Boolean>?>(null) }
+    var fabShown by remember { mutableStateOf(true) }
+    // „+” alunecă afară la derulare în jos și revine la derulare în sus, ca pe site.
+    val scroll = remember { object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset { if (available.y < -1f) fabShown = false else if (available.y > 1f) fabShown = true; return Offset.Zero }
+    } }
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     Scaffold(
@@ -74,9 +93,18 @@ fun Shell(state: JsonObject, today: LocalDate) {
             }
         },
     ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
-            if (tab == Tab.AGENDA) AgendaScreen(state, today)
+        Box(Modifier.fillMaxSize().padding(pad).nestedScroll(scroll), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
+            if (tab == Tab.AGENDA) AgendaScreen(state, today, canWrite) { if (canWrite) sheet = it to true }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
+            if (tab == Tab.AGENDA) AnimatedVisibility(fabShown, Modifier.align(Alignment.BottomEnd).padding(16.dp), exit = slideOutVertically { it * 2 } + fadeOut()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!canWrite) Text(stringResource(R.string.loading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AddFab(canWrite) { k -> val (g, t) = addDraftArgs(k); sheet = ItemRules.draftNew(g, t, today) to false }
+                }
+            }
         }
+    }
+    sheet?.takeIf { canWrite }?.let { (draft, editing) ->
+        EditSheet(state, draft, editing, today, onSaved = onCommit, onDelete = null, onDismiss = { sheet = null })
     }
 }
