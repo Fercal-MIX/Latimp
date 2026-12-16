@@ -1,0 +1,114 @@
+package ro.latimp.app.edit
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import ro.latimp.app.R
+import ro.latimp.core.ItemRules
+import ro.latimp.core.Saved
+
+/**
+ * Foaia „Termen nou” / „Editează” (`drawItem` din q3b, suprascris în q3c, q8a, q8b, q8i, q8j), fără ce intră la etapele următoare.
+ * [draft] e obiectul `cur`; [editing] ascunde grupurile ca pe site. „Salvează” trece prin `ItemRules.save`: la `Err` apare mesajul site-ului și foaia rămâne,
+ * la `Ok` se cheamă [onSaved] cu starea nouă, apoi [onDismiss]. „Șterge” apare doar la editare și doar dacă [onDelete] există (Task 4).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditSheet(
+    state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
+    onSaved: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit,
+    newId: () -> String = { ItemRules.uid() },
+) {
+    val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
+    var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
+    val snack = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val msgs = mapOf(
+        "Alege o dată validă" to stringResource(R.string.err_date), "Alege luna și anul" to stringResource(R.string.err_month),
+        "Completează numele și prețul" to stringResource(R.string.err_name_price), "Completează un nume" to stringResource(R.string.err_name),
+        "Completează numărul sau numele mașinii" to stringResource(R.string.err_car),
+    )
+    val set: (JsonObject) -> Unit = { d = Draft.carInit(it, cars) }
+    val g = Draft.text(d, "g")
+    val c = MaterialTheme.colorScheme
+
+    fun save() {
+        when (val r = ItemRules.save(state, Draft.grab(d), today, newId)) {
+            is Saved.Ok -> { onSaved(r.state); onDismiss() }
+            is Saved.Err -> if (r.message.isNotEmpty()) scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msgs[r.message] ?: r.message) }
+        }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.surfaceContainer) {
+        Box {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                Text(stringResource(if (editing) R.string.edit_title_edit else R.string.edit_title_new), style = MaterialTheme.typography.headlineSmall)
+                if (!editing) Pills {
+                    ItemRules.GORD.forEach { k -> Pill(stringResource(groupLabel(k)), g == k) { set(Draft.setG(d, k, cars)) } }
+                }
+                GroupFields(d, cars, set)
+                if (Draft.showsSpecial(d)) SpecialRow(Draft.specialOn(d)) { set(Draft.with(d, "sp" to JsonPrimitive(it))) }
+                FieldLabel(stringResource(R.string.f_note))
+                TextBox("f_note", Draft.text(d, "note"), { set(Draft.with(d, "note" to JsonPrimitive(it))) },
+                    stringResource(if (g == "auto") R.string.ph_note_auto else R.string.ph_note), max = 80)
+                if (Draft.showsMute(d)) CheckRow("f_mu", stringResource(R.string.f_mute), Draft.flag(d, "mu")) { set(Draft.with(d, "mu" to JsonPrimitive(it))) }
+                Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SheetButton(stringResource(R.string.btn_save), primary = true, onClick = ::save)
+                    SheetButton(stringResource(R.string.btn_cancel), onClick = onDismiss)
+                    if (editing && onDelete != null) SheetButton(stringResource(R.string.btn_delete), danger = true, onClick = onDelete)
+                }
+            }
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
+private fun groupLabel(g: String): Int = when (g) {
+    "sub" -> R.string.gn_sub; "fac" -> R.string.gn_fac; "auto" -> R.string.gn_auto; "casa" -> R.string.gn_casa
+    "san" -> R.string.gn_san; "doc" -> R.string.gn_doc; "fis" -> R.string.gn_fis; else -> R.string.gn_per
+}
+
+/** `.btn` din q1.html: plin cu accentul (principal), pe fundal (secundar) sau cu text roșu (ștergere). */
+@Composable
+private fun SheetButton(label: String, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(if (primary) c.primary else c.surface)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = if (primary) c.onPrimary else if (danger) c.error else c.onSurface, fontWeight = FontWeight.W700) }
+}

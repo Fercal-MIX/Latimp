@@ -60,7 +60,7 @@ object ItemRules {
     private fun s(v: String) = JsonPrimitive(v)
 
     private fun normC(s: String): String = s.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it in "ăâîșțşţ" }
-    private fun findCar(cars: List<JsonElement>, n: String): JsonObject? { val k = normC(n); return if (k.isEmpty()) null else cars.firstOrNull { normC(text((it as? JsonObject)?.get("n")) ?: "") == k } as? JsonObject }
+    fun findCar(cars: List<JsonElement>, n: String): JsonObject? { val k = normC(n); return if (k.isEmpty()) null else cars.firstOrNull { normC(text((it as? JsonObject)?.get("n")) ?: "") == k } as? JsonObject }
     private fun carOf(cars: List<JsonElement>, id: JsonElement?): JsonObject? = cars.firstOrNull { same((it as? JsonObject)?.get("id"), id) } as? JsonObject
 
     /** `carsMigrate()` din q3a.html (fără `save()`: cine apelează decide dacă scrie). */
