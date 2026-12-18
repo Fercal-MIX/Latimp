@@ -65,13 +65,16 @@ object Config {
 
     /** `SVC`, în ordinea site-ului: indexul din listă e cel pe care îl scrie `svcPick` în `cur.svc`. */
     val svc: List<Svc> by lazy {
-        (defaults["svc"] as JsonArray).map { e -> val a = e as JsonArray; fun s(i: Int) = (a[i] as JsonPrimitive).content; Svc(s(0), s(1), s(2), s(3), ItemRules.plus(a[4]).toInt()) }
+        (defaults["svc"] as JsonArray).map { e ->
+            val a = e as JsonArray
+            Svc((a[0] as JsonPrimitive).content, (a[1] as JsonPrimitive).content, (a[2] as JsonPrimitive).content, (a[3] as JsonPrimitive).content, ItemRules.plus(a[4]).toInt())
+        }
     }
 
     private class Cat(val key: String, val label: String, val re: Regex?)
     private val abc: List<Cat> by lazy {
         (defaults["abc"] as JsonArray).map { e -> val a = e as JsonArray
-            Cat((a[0] as JsonPrimitive).content, (a[1] as JsonPrimitive).content, (a[2] as? JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.let { Regex(it.content, setOf(RegexOption.IGNORE_CASE, RegexOption.UNICODE_CASE)) }) }
+            Cat((a[0] as JsonPrimitive).content, (a[1] as JsonPrimitive).content, (a[2] as? JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.let { java.util.regex.Pattern.compile(it.content, java.util.regex.Pattern.CASE_INSENSITIVE or java.util.regex.Pattern.UNICODE_CASE).toRegex() }) }
     }
 
     /** Cheile categoriilor de abonament dintre care alege formularul (`ABC` fără „fac”, ca în `f_cat` din q8j), în ordinea site-ului. */
