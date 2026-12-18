@@ -105,7 +105,7 @@ adb exec-out screencap -p > card-actions.png
 # 6a. Amână pe Dentist (singurul termen ne-abonament în 7 zile; abonamentele n-au „Amână” pe site): prima opțiune
 ui more "Dentist"
 ui tap "Amână"
-ui find "Anulează" >/dev/null; sleep 1
+ui find "Renunță" >/dev/null; sleep 1
 adb exec-out screencap -p > snooze.png
 ui tap '^(Peste 3 ore|Cu o zi înainte de termen|[^,]+, \d\d:\d\d)$' --re
 chk 'f("Dentist").snc===1 && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(f("Dentist").snz) && Date.parse(f("Dentist").snz)>Date.now()+20*60000 && Date.parse(f("Dentist").snz)<Date.now()+48*3600000'
