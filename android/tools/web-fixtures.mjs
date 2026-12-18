@@ -215,6 +215,9 @@ const q5c = readFileSync(join(root, "src/parts/q5c.html"), "utf8"), q5e = readFi
 const q8d = readFileSync(join(root, "src/parts/q8d.html"), "utf8"), q9w = readFileSync(join(root, "src/parts/q9w.html"), "utf8");
 const a8Rules = slice(q8a, "const RULES0={", "const MONL=", "RULES0/RL in q8a");
 const a8Itp = slice(q8a, "function itpCalc(fr){", "function itpGo(){", "itpCalc in q8a");
+const a8Eun = slice(q8a, "const EUN=", "function itpCalc(fr){", "EUN/carOf q8a") + "\n" + slice(q8a, "function itpGo(){", "/* ---- abonamente: perioadă", "itpGo..autoExtra q8a");
+const t3Tip = slice(q3c, "const TIP={", "const mT=", "TIP q3c").replace("const TIP=", "let TIP=") + "\n" + grab(q3c, /^const opts=.*$/m, "opts") + "\n" + slice(q3c, "const ONOM=[", "const onomSel=", "ONOM q3c") + "\n" + grab(q3c, /^const nextOcc=.*$/m, "nextOcc") + "\n" + grab(q3c, /^function onomPick\(i\).*$/m, "onomPick");
+const a8Tips = grab(q8a, /^\{const T=RL\(\)\.tips;.*\}$/m, "tips merge q8a");
 const a8Fx = grab(q8a, /^const fxRate=.*;$/m, "fxRate") + "\n" + grab(q8a, /^function fxApply\(\).*$/m, "fxApply");
 const a8Cards = slice(q8a, "{const cd1=card;card=function(x,allow){", "\n\n/* ---- memento-uri", "card q8a") + "\n" + grab(q8a, /^\{const cd2=card;.*\}$/m, "card cuAnulez q8a");
 const c3Card = slice(q3c, "function card(x,allow){", "function renew(id){", "card q3c"), c3Renew = slice(q3c, "function renew(id){", "function emptyX(){", "renew q3c");
@@ -230,12 +233,12 @@ const a8Svc = slice(q8a, "const SVC=[", "const CXG=[0,", "SVC q8a") + "\n" + sli
 const j8Cat = slice(q8j, "const ABC=[", "const ABCOL=", "ABC q8j") + "\n" + grab(q8j, /^const abCatOf=.*;$/m, "abCatOf");
 const w9Card = slice(q9w, "{const cd=card;card=function(x){let h=cd.apply(this,arguments);if(!x||x.ex)return h;", "/* ---------- Weekly Briefing", "card q9w");
 const act = new Function(`const RealDate=globalThis.Date;let NOW=0;class FD extends RealDate{constructor(...a){if(a.length)super(...a);else super(NOW)}static now(){return NOW}}const Date=FD;
-let S,CNT=null,FX=null,TOAST=null,EDIT=null,CFG={flags:{gifts:true}};const WEB=false,mOK=()=>false,moOK=()=>false,save=()=>{},render=()=>{},closeSheet=()=>{},flashCard=()=>{},fxCard=()=>{},soft=()=>{},toast=m=>{TOAST=m},editItem=id=>{EDIT=id},nice=s=>s,can=()=>false,
- STAR="",esc=s=>String(s==null?"":s),leaf=()=>"",phTag=()=>"",stepTag=()=>"",kmLine=()=>"",sugg=()=>"",ico=()=>"",money=n=>String(n),offLinks=()=>"",$=()=>undefined,setTimeout=()=>0,document={createElement:()=>({setAttribute(){},remove(){}}),body:{appendChild(){}}};
+let S,CNT=null,FX=null,TOAST=null,EDIT=null,FIELDS={},cur=null,grab=()=>{},drawItem=()=>{},CFG={flags:{gifts:true}};const WEB=false,mOK=()=>false,moOK=()=>false,save=()=>{},render=()=>{},closeSheet=()=>{},flashCard=()=>{},fxCard=()=>{},soft=()=>{},toast=m=>{TOAST=m},editItem=id=>{EDIT=id},nice=s=>s,can=()=>false,
+ STAR="",esc=s=>String(s==null?"":s),leaf=()=>"",phTag=()=>"",stepTag=()=>"",kmLine=()=>"",sugg=()=>"",ico=()=>"",money=n=>String(n),offLinks=()=>"",$=i=>FIELDS[i],setTimeout=()=>0,document={createElement:()=>({setAttribute(){},remove(){}}),body:{appendChild(){}}};
 const ${dayMs};const td=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
 ${q2Agenda.join("\n")}\n${lfc}\n${normCSrc}\n${findCarSrc}\n${carsMigrateSrc}\n${q3aAgenda.join("\n")}\n${q3cAgenda.join("\n")}\n${q8aTyn}\n${q8aTypes}
 ${grab(q5c, /^const HM=.*;$/m, "HM")}\n${grab(q5c, /^const ntH=.*;$/m, "ntH")}\n${grab(q5e, /^const PDT=.*;$/m, "PDT")}\n${grab(q5e, /^const pk=.*;$/m, "pk")}\n${grab(q5e, /^function personBtn\(x\).*$/m, "personBtn")}
-${c3Done}\n${c3Card}\n${c3Renew}\n${a8Rules}\n${a8Itp}\n${a8Fx}\n${a8Cards}
+${c3Done}\n${c3Card}\n${c3Renew}\n${a8Rules}\n${t3Tip}\nconst TIP0={...TIP};\n${a8Itp}\n${a8Eun}\n${a8Fx}\n${a8Cards}
 ${h8Peak}\n${h8Renew}\n${i8Spot}\n${i8Renew}\n${i8Card}\n${d8Card}\n${w9Habit}\n${w9Guide}\n${w9Card}\n${a8Svc}\n${j8Cat}
 const j = v => JSON.parse(JSON.stringify(v));
 const setNow = ms => { NOW = ms };
@@ -245,6 +248,14 @@ const renewRun = (state, id, nowMs) => { S = structuredClone(state); setNow(nowM
 const snzRun = (state, id, nowMs) => { S = structuredClone(state); setNow(nowMs); const x = S.items.find(i => i.id == id);
   return snzOpts(x).map(([d, t]) => { S = structuredClone(state); snzSet(id, +d, t); return { label: t, until: new RealDate(+d).toISOString(), after: j(S) } }) };
 const itpRun = (fr, rules, nowMs) => { CNT = rules === null ? null : { rules }; setNow(nowMs); return itpCalc(fr) };
+const itpGoRun = (state, c, fr, rules, nowMs) => { S = structuredClone(state); cur = structuredClone(c); CNT = rules === null ? null : { rules }; setNow(nowMs); TOAST = null; FIELDS = { f_fr: { value: fr } }; itpGo(); FIELDS = {}; return { cur: j(cur), cars: j(S.cars), toast: TOAST } };
+const rovDurRun = (state, c, v, nowMs) => { S = structuredClone(state); cur = structuredClone(c); setNow(nowMs); rovDur(v); return { cur: j(cur) } };
+const euSetRun = (state, c, v) => { S = structuredClone(state); cur = structuredClone(c); euSet(v); return { cur: j(cur), cars: j(S.cars) } };
+const onomRun = (c, i, nowMs) => { cur = structuredClone(c); setNow(nowMs); onomPick(i); return { cur: j(cur) } };
+const tipRun = rules => { CNT = rules === null ? null : { rules }; TIP = { ...TIP0 }; ${a8Tips}; return j(TIP) };
+const autoRun = (state, c, rules) => { S = structuredClone(state); CNT = rules === null ? null : { rules }; const h = autoExtra(c), nt = h.match(/<div class="note">(.*?)<\\/div>/), fr = h.match(/id="f_fr" type="date" value="([^"]*)"/);
+  const sel = id => { const m = h.match(new RegExp('id="' + id + '"[^>]*>(.*?)</select>')), o = m && m[1].match(/<option value="([^"]*)" selected>/); return o ? o[1] : null };
+  return { dur: sel("f_dur"), eu: sel("f_eu"), note: c.t === "rov" && nt ? nt[1] : null, fr: fr ? fr[1] : null } };
 const fxRun = (state, fx, rules, nowMs) => { S = structuredClone(state); FX = fx; CNT = rules === null ? null : { rules }; setNow(nowMs); const before = JSON.stringify(S.items); fxApply(); return { changed: JSON.stringify(S.items) !== before, state: j(S) } };
 const rlRun = rules => { CNT = rules === null ? null : { rules }; return j(RL()) };
 const rateRun = (cu, fx, rules) => { FX = fx; CNT = rules === null ? null : { rules }; return fxRate(cu) };
@@ -254,7 +265,7 @@ const primRun = (state, x, nowMs) => { S = structuredClone(state); setNow(nowMs)
   const bt = [...h.slice(j0, e).matchAll(/<button( class="([^"]*)")? onclick="(\\w+)\\([^"]*\\)">([^<]*)<\\/button>/g)].map(m => ({ g: m[2] === "g", fn: m[3], label: m[4] }));
   const p = bt.find(b => !b.g) || bt[0]; return p.fn === "renew" ? DONEK[p.label] : p.fn === "editItem" ? (p.label === "Detalii" ? "DETAILS" : "EDIT") : KIND[p.fn] };
 const guideTypes = Object.keys(GUIDE0).filter(k => GUIDE0[k].r || GUIDE0[k].s);
-return { renewRun, snzRun, itpRun, fxRun, rlRun, rateRun, primRun, RULES0, guideTypes, GUIDE0, SVC, CXG, ABC, abCatOf };`)();
+return { itpGoRun, rovDurRun, euSetRun, onomRun, tipRun, autoRun, TIP0, ONOM, EUN, renewRun, snzRun, itpRun, fxRun, rlRun, rateRun, primRun, RULES0, guideTypes, GUIDE0, SVC, CXG, ABC, abCatOf };`)();
 const ms = (s) => new Date(s).getTime(); // „2026-12-16T10:00:00”, fără Z = ora locală din Europe/Bucharest
 const NOW0 = "2026-12-16T10:00:00";
 const car2 = { id: "k1", n: "B 123 ABC", km: 152000 };
@@ -324,8 +335,29 @@ const catIn = [["Netflix"], ["HBO Max"], ["Maxim"], ["Spotify Premium"], ["iClou
   ["Netflix", "joc"], ["Netflix", "fac"], ["Netflix", "xyz"], ["Ceva", "tel"], ["Ceva", "alt"], ["MICROSOFT 365"], ["Amazon Prime"], ["Stay Fit"], [" youtube premium "]];
 const abCatOut = catIn.map(([n, cat]) => ({ in: { n, cat: cat ?? null }, out: act.abCatOf({ n, g: "sub", cat }) }));
 abCatOut.push({ in: { n: "Digi", cat: null, g: "fac" }, out: act.abCatOf({ n: "Digi", g: "fac" }) });
-writeFileSync(join(out, "actions-cases.json"), JSON.stringify({ today: TODAY, now: NOW0, zone: "Europe/Bucharest", abCat: abCatOut, renew: renewOut, snooze: { states: snzStates, cases: snzOut }, rl: rlOut, itp: itpOut, fx: fxOut, rate: rateOut, primary: { extras: primExtras, offs: primOffs, cases: primOut, odd: primOdd } }));
+// Foaia de editare Auto (q8a, 2b2 Task 6): „Calculează data ITP”, durata rovinietei, norma Euro, sfinții din „Onomastică” și notele TIP.
+const carsAt = (k0) => [{ id: "k1", n: "B 123 ABC", ...k0 }, { id: "k2", n: "Alta", fr: "2010-05-05" }];
+const goDrafts = [{ id: "a1", g: "auto", t: "itp", car: "k1", n: "B 123 ABC", d: "2026-12-30", rep: 24 }, { g: "auto", t: "itp", car: "k2", n: "Alta", d: "2027-01-05", rep: 0 }, { g: "auto", t: "itp", car: "new", n: "Logan", d: "2027-01-05", rep: 24 }, { g: "auto", t: "itp", car: "zz", d: "2027-01-05", fr: "2020-01-01" }];
+const goFrs = ["2023-12-20", "2014-06-15", "2011-05-05", "2012-12-16", "2012-12-17", "2014-12-16", "2026-02-30", "", "abc", "2030-01-01"];
+const goRules = [ruleSets[0], ruleSets[1], ruleSets[2], ruleSets[10]];
+const goOut = goDrafts.flatMap((c, ci) => goFrs.flatMap((fr, fi) => goRules.map((r, ri) => ({ in: { car: ci, draft: c, fr, rules: r, k0: (ci + fi) % 2 ? { fr: "2000-01-01" } : {} }, out: act.itpGoRun({ cars: carsAt((ci + fi) % 2 ? { fr: "2000-01-01" } : {}), items: [] }, c, fr, r, ms(NOW0)) }))));
+const rovDrafts = [{ g: "auto", t: "rov", car: "k1", d: "2027-02-01", rep: 12 }, { id: "r1", g: "auto", t: "rov", car: "k1", d: "2027-02-01", rep: 12, dur: 365 }, { g: "auto", t: "rov", car: "k1", d: "", rep: 0 }, { id: "r2", g: "auto", t: "rov", car: "k1", d: "x", rep: 0 }, { id: "r3", g: "auto", t: "rov", car: "k1", d: "2027-02-01", rep: 0, dur: 30 }];
+const rovVals = ["0", "1", "10", "30", "60", "365", 365, "7"];
+const rovOut = rovDrafts.flatMap((c) => rovVals.map((v) => ({ in: { draft: c, v }, out: act.rovDurRun({ cars: carsAt({}), items: [] }, c, v, ms(NOW0)) })));
+const euOut = [["e6", "k1"], ["", "k1"], ["ev", "zz"], ["e03", "k2"]].map(([v, car]) => ({ in: { v, draft: { g: "auto", t: "rov", car, d: "2027-02-01" } }, out: act.euSetRun({ cars: carsAt({}), items: [] }, { g: "auto", t: "rov", car, d: "2027-02-01" }, v) }));
+const onomDrafts = [{ g: "per", t: "onom", n: "", d: "", rep: 0 }, { g: "per", t: "onom", n: "  ", d: "" }, { g: "per", t: "onom", n: "Ana Maria", d: "2027-05-05", rep: 0, auto: false }, { g: "per", t: "onom", d: "2027-05-05" }];
+const onomNow = ["2026-12-16T10:00:00", "2026-12-27T10:00:00", "2026-12-28T00:00:00", "2027-01-01T09:00:00", "2027-03-23T09:00:00", "2027-07-25T23:00:00"];
+const onomOut = onomDrafts.flatMap((c) => onomNow.flatMap((now) => [..."0123456789", "10", "11", "12", "13", "14", "15", "16", "", "x"].filter((v, i, a) => a.indexOf(v) === i && v.length <= 2).map((v) => ({ in: { draft: c, i: v, now }, out: act.onomRun(c, v, ms(now)) }))));
+const tipRules = [null, { tips: { igz: "X igz", rca: "Y rca", zzz: "Z", cen: "C cen", ci: "CI nou", cb: "CB nou", pas: "PAS nou" } }, { tips: { pad: 5, du: "" } }, { v: 1 }];
+const tipOut = tipRules.map((r) => ({ in: r, out: act.tipRun(r) }));
+const autoItems = [{ g: "auto", t: "rov", car: "k1", d: "2027-02-01" }, { g: "auto", t: "rov", car: "k1", d: "2027-02-01", dur: 30, eu: "e6" }, { g: "auto", t: "rov", car: "k1", dur: "60", eu: "ev" }, { g: "auto", t: "rov", car: "k1", dur: 365, eu: "e45" }, { g: "auto", t: "rov", car: "k1", dur: 10, eu: "x" }, { g: "auto", t: "rov", car: "k1", dur: 5, eu: "e03" },
+  { g: "auto", t: "rov", car: "k3", dur: 365 }, { g: "auto", t: "rov", car: "k3", dur: 1, eu: "" }, { g: "auto", t: "rov", car: "k2", dur: 0 }, { g: "auto", t: "itp", car: "k1" }, { g: "auto", t: "itp", car: "k2" }, { g: "auto", t: "itp", car: "k1", fr: "2015-01-01" }, { g: "auto", t: "itp", car: "k2", fr: "" }];
+const autoStates = [{ cars: [{ id: "k1", n: "A" }, { id: "k2", n: "B", fr: "2010-05-05", eu: "e03" }, { id: "k3", n: "C", eu: "e6", fr: "2020-02-02" }], items: [] }];
+const rovRules = [ruleSets[0], { rov: { dur: [[1, "1 zi"], [30, "30"]], p12: { e6: 99 }, p: { 30: { e6: 7.5 } }, pv: "", note: "N" } }, { rov: { p12: null, p: { 1: null }, dur: null } }, ruleSets[7]];
+const autoOut = autoItems.flatMap((c) => rovRules.map((r) => ({ in: { draft: c, rules: r }, out: act.autoRun(autoStates[0], c, r) })));
+const oc = { itpGo: goOut, rovDur: rovOut, euSet: euOut, onom: onomOut, tip: tipOut, auto: { state: autoStates[0], cases: autoOut }, eun: act.EUN, cars: carsAt({}) };
+writeFileSync(join(out, "actions-cases.json"), JSON.stringify({ today: TODAY, now: NOW0, zone: "Europe/Bucharest", abCat: abCatOut, edit6: oc, renew: renewOut, snooze: { states: snzStates, cases: snzOut }, rl: rlOut, itp: itpOut, fx: fxOut, rate: rateOut, primary: { extras: primExtras, offs: primOffs, cases: primOut, odd: primOdd } }));
 // Valorile implicite ale site-ului (RULES0 și ghidurile), citite de :core la rulare; generate, nu copiate de mână.
 const mainRes = join(root, "android/core/src/main/resources/web");
 mkdirSync(mainRes, { recursive: true });
-writeFileSync(join(mainRes, "actions-defaults.json"), JSON.stringify({ rules: act.RULES0, guideTypes: act.guideTypes, guides: act.GUIDE0, svc: act.SVC, cxg: act.CXG, abc: act.ABC.map((a) => [a[0], a[1], a[2] ? a[2].source : null]) }));
+writeFileSync(join(mainRes, "actions-defaults.json"), JSON.stringify({ rules: act.RULES0, guideTypes: act.guideTypes, guides: act.GUIDE0, svc: act.SVC, cxg: act.CXG, abc: act.ABC.map((a) => [a[0], a[1], a[2] ? a[2].source : null]), tip: act.TIP0, onom: act.ONOM, eun: act.EUN }));
