@@ -469,8 +469,9 @@ private fun RovFields(d: JsonObject, car: JsonObject?, rl: JsonObject, today: Lo
     FieldLabel(stringResource(R.string.f_euro))
     Select("f_eu", Config.euroNorms.map { it.first to euroName(it.first) }, v.eu) { k -> set(Draft.with(d, "eu" to s(k))); onCar("eu", k) }
     val loc = appLocale()
-    val price = v.price?.let { p -> stringResource(R.string.rov_for, ruleText(v.durLabel), money(p, loc)) + (v.priceFrom?.let { stringResource(R.string.rov_from, ruleText(it)) } ?: "") + "." } ?: ""
-    NoteText(ruleText(v.note) + price + stringResource(R.string.rov_unofficial))
+    // spațiile dintre propoziții sunt aici: aapt taie spațiile de la capetele textelor din resurse
+    val price = v.price?.let { p -> " " + stringResource(R.string.rov_for, ruleText(v.durLabel), money(p, loc)) + (v.priceFrom?.let { " " + stringResource(R.string.rov_from, ruleText(it)) } ?: "") + "." } ?: ""
+    NoteText(ruleText(v.note) + price + " " + stringResource(R.string.rov_unofficial))
 }
 
 /** `autoExtra` (q8a) la ITP: prima înmatriculare și „Calculează data ITP” (`itpGo`: ciorna se completează, `fr` se scrie pe mașină, apare mesajul). */

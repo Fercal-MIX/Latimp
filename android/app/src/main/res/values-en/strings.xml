@@ -283,9 +283,9 @@
     <string name="eu_e45">Euro 4 or 5</string>
     <string name="eu_e03">Euro 3 or older</string>
     <string name="eu_none">I don\'t know</string>
-    <string name="rov_for"> For %1$s: %2$s lei</string>
-    <string name="rov_from"> (tariff from %1$s)</string>
-    <string name="rov_unofficial"> Unofficial sites charge more.</string>
+    <string name="rov_for">For %1$s: %2$s lei</string>
+    <string name="rov_from">(tariff from %1$s)</string>
+    <string name="rov_unofficial">Unofficial sites charge more.</string>
     <string name="f_rov_dur">Vignette duration</string>
     <string name="f_euro">Car\'s Euro standard</string>
     <string name="opt_pick_date">I\'ll pick the date</string>

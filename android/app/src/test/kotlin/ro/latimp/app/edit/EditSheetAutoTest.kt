@@ -1,9 +1,6 @@
 package ro.latimp.app.edit
 
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
@@ -16,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import android.content.Intent
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -29,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.core.Actions
@@ -44,7 +43,7 @@ private val TODAY = LocalDate.of(2026, 12, 16)
 class EditSheetAutoTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private class Out { var saved: JsonObject? = null; val car = mutableListOf<Triple<String, String, String>>(); val opened = mutableListOf<String>() }
+    private class Out { var saved: JsonObject? = null; val car = mutableListOf<Triple<String, String, String>>() }
 
     private fun s(v: String) = JsonPrimitive(v)
     private fun state(items: String = "[]", cars: String = """[{"id":"k1","n":"B 123 ABC"}]""") = LtState.parse("""{"items":$items,"cars":$cars}""")
@@ -53,18 +52,16 @@ class EditSheetAutoTest {
 
     private fun show(draft: JsonObject, st: JsonObject = state(), editing: Boolean = false): Out {
         val o = Out(); var n = 0
-        val uri = object : UriHandler { override fun openUri(uri: String) { o.opened += uri } }
         rule.setContent {
-            LtTheme { CompositionLocalProvider(LocalUriHandler provides uri) {
-                EditSheet(st, draft, editing, TODAY, { o.saved = it }, null, {}, newId = { "u${++n}" }, onCarField = { ref, k, v -> o.car += Triple((ref as? JsonPrimitive)?.content ?: "", k, v) })
-            } }
+            LtTheme { EditSheet(st, draft, editing, TODAY, { o.saved = it }, null, {}, newId = { "u${++n}" }, onCarField = { ref, k, v -> o.car += Triple((ref as? JsonPrimitive)?.content ?: "", k, v) }) }
         }
         return o
     }
 
     private fun tap(text: String) { rule.onNodeWithText(text).performScrollTo().performClick() }
     private fun tapTag(tag: String) { rule.onNodeWithTag(tag).performScrollTo().performClick() }
-    private fun pick(text: String) { rule.onNodeWithText(text).performClick() }
+    private fun pick(text: String) { rule.onNodeWithText(text).performScrollTo().performClick() }  // meniul de 16 sfinți nu încape pe ecran: se derulează în el
+    private fun openedUrl() = shadowOf(rule.activity).nextStartedActivity.let { assertEquals(Intent.ACTION_VIEW, it.action); it.data.toString() }  // `LocalUriHandler` din fereastra foii e cel al platformei
     private fun afterToast() { rule.mainClock.advanceTimeBy(5_000) }
     private fun items(o: Out) = o.saved!!["items"]!!.jsonArray
     private fun item(o: Out) = items(o).single().jsonObject
@@ -311,15 +308,15 @@ class EditSheetAutoTest {
     // ---- linkuri oficiale ----
 
     @Test fun officialLinkInSheetOpensInBrowser() {
-        val o = show(autoDraft("rca"))
+        show(autoDraft("rca"))
         rule.onNodeWithText("Verifică RCA pe AIDA").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
-        assertEquals(listOf("https://www.aida.info.ro"), o.opened)
+        assertEquals("https://www.aida.info.ro", openedUrl())
     }
 
     @Test fun officialLinkForTaxes() {
-        val o = show(with(ItemRules.draftNew("fis", "imp", TODAY), "d" to s("2027-03-31")))
+        show(with(ItemRules.draftNew("fis", "imp", TODAY), "d" to s("2027-03-31")))
         rule.onNodeWithText("Plătește pe ghiseul.ro").performScrollTo().performClick()
-        assertEquals(listOf("https://www.ghiseul.ro"), o.opened)
+        assertEquals("https://www.ghiseul.ro", openedUrl())
     }
 
     @Test fun noOfficialLinkOnExamples() {

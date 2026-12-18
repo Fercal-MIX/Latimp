@@ -283,9 +283,9 @@
     <string name="eu_e45">Euro 4 sau 5</string>
     <string name="eu_e03">Euro 3 sau mai veche</string>
     <string name="eu_none">Nu știu</string>
-    <string name="rov_for"> Pentru %1$s: %2$s lei</string>
-    <string name="rov_from"> (tariful din %1$s)</string>
-    <string name="rov_unofficial"> Site-urile neoficiale cer mai mult.</string>
+    <string name="rov_for">Pentru %1$s: %2$s lei</string>
+    <string name="rov_from">(tariful din %1$s)</string>
+    <string name="rov_unofficial">Site-urile neoficiale cer mai mult.</string>
     <string name="f_rov_dur">Durata rovinietei</string>
     <string name="f_euro">Norma Euro a mașinii</string>
     <string name="opt_pick_date">Aleg eu data</string>
