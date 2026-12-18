@@ -60,4 +60,14 @@ class MoreOverlapTest {
             assertTrue("font $scale, lățime $width dp: „⋯” acoperă: $hit", hit.isEmpty())
         }
     }
+
+    @Test fun zzDiag() {
+        val short = LtState.parse("""{"items":[{"id":"p1","g":"per","t":"prog","n":"Dentist","d":"2026-12-21"}],"cars":[]}""")
+        val out = StringBuilder()
+        rule.setContent { LtTheme { Box(Modifier.width(320.dp)) { Shell(short, LocalDate.of(2026, 12, 16)) } } }
+        val more = rule.onNodeWithTag("more_p1").performScrollTo().fetchSemanticsNode().boundsInRoot
+        out.append("MORE $more\n")
+        rule.onAllNodes(SemanticsMatcher("text") { it.config.contains(SemanticsProperties.Text) }, useUnmergedTree = true).fetchSemanticsNodes().forEach { out.append(it.config[SemanticsProperties.Text].joinToString() + " " + it.boundsInRoot + "\n") }
+        throw AssertionError("DIAG\n$out")
+    }
 }
