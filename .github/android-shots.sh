@@ -53,6 +53,7 @@ done
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+trap 'adb exec-out screencap -p > fail.png; adb logcat -d -t 80 | tail -80' ERR # diagnostic la eșec
 ui() { node android/tools/ui.mjs "$@"; }
 has_proba() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json | grep -q Proba; }
 adb shell cmd uimode night no
@@ -82,7 +83,7 @@ ui tap "Editează"
 ui find "Salvează" >/dev/null; sleep 1
 adb exec-out screencap -p > edit-sheet.png
 # Șterge de două ori, apoi „Anulează” în cele 5 s
-ui tap "Șterge" --scroll
+ui tap "Șterge" --scroll; sleep 1
 ui tap "Apasă din nou ca să ștergi" --scroll
 read -r ux uy < <(ui find "Anulează")
 adb exec-out screencap -p > undo.png
