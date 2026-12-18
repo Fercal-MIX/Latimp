@@ -21,10 +21,10 @@ object Actions {
     sealed interface Renewed {
         data class Moved(val state: JsonObject, val d: String) : Renewed
         data class Removed(val state: JsonObject) : Renewed
-        /** „Am reînnoit” pe un termen fără repetare: site-ul deschide editarea. shortcut: obiceiul (`hab`) și clipa liniștită nu se scriu pe drumul acesta. */
-        object OpenEdit : Renewed
-        /** Nimic de făcut: termen negăsit, abonament sau termen personal care se repetă. */
-        object NoOp : Renewed
+        /** „Am reînnoit” pe un termen fără repetare: site-ul deschide editarea; [state] are obiceiul (`hab`) și clipa liniștită, scrise înainte, ca pe site. */
+        data class OpenEdit(val state: JsonObject) : Renewed
+        /** Nimic de făcut (termen negăsit, abonament, termen personal care se repetă); [state] are totuși `hab` și `peakM`, ca pe site. */
+        data class NoOp(val state: JsonObject) : Renewed
     }
     data class SnoozeOpt(val label: String, val until: String)
     enum class Primary { DONE, PAID, RENEWED, MADE, DETAILS, SOLVE, CELEBRATE, GIFT, PERSON, SNOOZE, EDIT }
@@ -51,16 +51,16 @@ object Actions {
     // ---- renew ----
 
     fun renew(state: JsonObject, id: String, today: LocalDate, now: LocalDateTime): Renewed {
-        val i = items(state).indexOfFirst { idOf(it) == id }
-        if (i < 0) return Renewed.NoOp
-        val st = habRec(state, now)
+        val st = habRec(state, now) // q9w: înainte de orice decizie
+        val i = items(st).indexOfFirst { idOf(it) == id }
+        if (i < 0) return Renewed.NoOp(peak(st, today))
         val x = items(st)[i] as JsonObject
         val g = text(x["g"])
         val after: JsonObject; var moved: String? = null
         if (g == "auto" || g in XT_GROUPS) {
             val step = if (g == "fac") 1.0 else plus(x["rep"]).let { if (it.isNaN()) 0.0 else it }
-            if (step <= 0) return Renewed.OpenEdit
-            val d = nextDate(x, g == "fac", step.toInt(), today) ?: return Renewed.NoOp
+            if (step <= 0) return Renewed.OpenEdit(peak(st, today))
+            val d = nextDate(x, g == "fac", step.toInt(), today) ?: return Renewed.NoOp(peak(st, today))
             val cars = st["cars"] as? JsonArray ?: JsonArray(emptyList())
             val car = cars.firstOrNull { it is JsonObject && text(it["id"]) == text(x["car"]) } as? JsonObject
             val carKm = plus(car?.get("km")).takeIf { it != 0.0 && !it.isNaN() }
@@ -76,7 +76,7 @@ object Actions {
             after = withItem(st, i, nx); moved = d.toString()
         } else if (g == "per" && !Agenda.truthy(x["auto"])) {
             after = JsonObject(st + ("items" to JsonArray(items(st).filterIndexed { k, _ -> k != i })))
-        } else return Renewed.NoOp
+        } else return Renewed.NoOp(peak(st, today))
         val done = peak(after, today)
         return moved?.let { Renewed.Moved(done, it) } ?: Renewed.Removed(done)
     }
