@@ -51,9 +51,17 @@ class AddMenuTest {
         rule.onNodeWithText("Se încarcă…").assertExists()
     }
 
-    @Test fun moreMenuEditOpensSheet() {
+    @Test fun moreMenuEditOpensSheet() { // abonamentul n-are „Editează” pe card: Detalii → „Editează” din foaia Detalii
         show()
         rule.onNodeWithTag("act_a1").performScrollTo().performClick() // cardul e sub marginea ecranului mic al testului
+        rule.onNodeWithTag("det_edit").performClick()
+        rule.onNodeWithTag("f_note").assertExists()
+    }
+
+    @Test fun moreMenuEditOpensSheetForNonSubscription() { // „⋯” → „Editează” la un termen obișnuit
+        rule.setContent { LtTheme { Shell(LtState.parse("""{"items":[{"id":"p1","g":"per","t":"prog","n":"Dentist","d":"2026-12-17"}],"cars":[]}"""), TODAY, true) } }
+        rule.onNodeWithTag("more_p1").performScrollTo().performClick()
+        rule.onNodeWithTag("more_edit").performClick()
         rule.onNodeWithTag("f_note").assertExists()
     }
 

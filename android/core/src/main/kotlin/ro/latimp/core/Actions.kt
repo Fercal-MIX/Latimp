@@ -117,12 +117,14 @@ object Actions {
 
     // ---- Smart Snooze ----
 
-    private val DZ = listOf("duminică", "luni", "marți", "miercuri", "joi", "vineri", "sâmbătă")
+    /** `DZ` din q9w: numele zilelor, de la duminică (ca `Date.getDay()`). */
+    val DZ = listOf("duminică", "luni", "marți", "miercuri", "joi", "vineri", "sâmbătă")
     private val HM = Regex("""([01]\d|2[0-3]):[0-5]\d""")
     private val ISO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
 
     // shortcut: intrările `hab` cu ziua în afara 0..6 se ignoră (site-ul ar lăsa NaN în numărătoare); datele vin doar din `habRec`
-    private fun habit(state: JsonObject): Triple<Int, Int, Int> {
+    /** `habit()` din q9w: (ziua săptămânii, ora, numărul de intrări `hab`); ziua 0 = duminică. */
+    fun habit(state: JsonObject): Triple<Int, Int, Int> {
         val h = (state["hab"] as? JsonArray).orEmpty().mapNotNull { a ->
             val p = (a as? JsonArray)?.takeIf { it.size == 2 } ?: return@mapNotNull null
             plus(p[0]).toInt().takeIf { it in 0..6 }?.let { d -> plus(p[1]).takeIf { it in 0.0..23.0 }?.let { d to it } }

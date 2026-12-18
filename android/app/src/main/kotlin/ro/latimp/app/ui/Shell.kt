@@ -86,7 +86,8 @@ enum class Tab(val label: Int, val tag: String) {
 fun Shell(
     state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFailed: Int = 0,
     onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject? = { null }, // `AppState.update`: acțiunile cu o atingere primesc starea curentă din memorie
-    clock: () -> Long = System::currentTimeMillis, // ceasul gărzii de atingere dublă (injectabil în teste)
+    clock: () -> Long = System::currentTimeMillis, // ceasul gărzii de atingere dublă, al foilor și al etichetei „Amânat” (injectabil în teste)
+    fx: JsonObject? = null, // cursul valutar din copia salvată (`latimp.fx`), pentru linia valutară din Detalii
     onCommit: (JsonObject) -> Unit = {},
 ) {
     val snack = remember { SnackbarHostState() }

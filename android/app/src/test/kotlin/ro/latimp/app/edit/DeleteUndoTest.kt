@@ -62,7 +62,8 @@ class DeleteUndoTest {
     private fun ids(s: JsonObject) = s["items"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
 
     private fun openEditor() {
-        rule.onNodeWithTag("act_a2").performScrollTo().performClick()
+        rule.onNodeWithTag("act_a2").performScrollTo().performClick() // Detalii
+        rule.onNodeWithTag("det_edit").performClick()
     }
 
     private fun deleteTwice() { openEditor(); rule.onNodeWithText("Șterge").performScrollTo().performClick(); rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(300) }

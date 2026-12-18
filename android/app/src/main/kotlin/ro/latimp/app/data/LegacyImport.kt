@@ -25,6 +25,11 @@ class LegacyImport(private val dir: File, private val store: StateStore) {
 
     fun needed(): Boolean = !done.exists()
 
+    /** Copia salvată a unei chei `localStorage` (din `legacy-localstorage.json`) ca obiect JSON; `null` dacă lipsește sau nu se poate citi. */
+    fun cachedObject(key: String): JsonObject? = runCatching {
+        ((Json.parseToJsonElement(dump.readText()) as JsonObject)[key] as? JsonPrimitive)?.contentOrNull?.let { Json.parseToJsonElement(it) as? JsonObject }
+    }.getOrNull()
+
     /**
      * Pornirea: o instalare nouă (nu există [webDir], directorul WebView al aplicației) nu are ce prelua, deci se marchează gata fără WebView;
      * altfel [read] (citirea din WebView). Fără asta un WebView lipsă sau lent ar lăsa aplicația doar-citire la fiecare pornire.
