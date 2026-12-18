@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
-import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -56,8 +55,8 @@ class MainActivity : ComponentActivity() {
                 if (loaded) {
                     val state by app.state.collectAsState()
                     val canWrite by app.canWrite.collectAsState()
-                    // Disc plin: starea rămâne în memorie și se reîncearcă la următoarea salvare.
-                    Shell(state, today, canWrite) { try { app.commit(it) } catch (_: IOException) { } }
+                    val failed by app.saveFailed.collectAsState()
+                    Shell(state, today, canWrite, failed) { app.commit(it) }
                 }
             }
         }

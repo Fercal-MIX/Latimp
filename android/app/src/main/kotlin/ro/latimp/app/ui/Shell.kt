@@ -26,6 +26,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -56,7 +59,10 @@ enum class Tab(val label: Int, val tag: String) {
 }
 
 @Composable
-fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, onCommit: (JsonObject) -> Unit = {}) {
+fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFailed: Int = 0, onCommit: (JsonObject) -> Unit = {}) {
+    val snack = remember { SnackbarHostState() }
+    val failMsg = stringResource(R.string.save_failed)
+    LaunchedEffect(saveFailed) { if (saveFailed > 0) { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(failMsg) } }
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
     // Foaia deschisă: ciorna (termenul nou sau copia celui editat) și dacă e editare. Doar cât se poate scrie.
     var sheet by remember { mutableStateOf<Pair<JsonObject, Boolean>?>(null) }
@@ -68,6 +74,7 @@ fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, onCommi
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     Scaffold(
+        snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -96,9 +103,10 @@ fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, onCommi
         Box(Modifier.fillMaxSize().padding(pad).nestedScroll(scroll), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
             if (tab == Tab.AGENDA) AgendaScreen(state, today, canWrite) { if (canWrite) sheet = it to true }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
-            if (tab == Tab.AGENDA) AnimatedVisibility(fabShown, Modifier.align(Alignment.BottomEnd).padding(16.dp), exit = slideOutVertically { it * 2 } + fadeOut()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (!canWrite) Text(stringResource(R.string.loading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (tab == Tab.AGENDA) Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // textul de așteptare rămâne la vedere; doar „+” alunecă afară la derulare
+                if (!canWrite) Text(stringResource(R.string.loading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AnimatedVisibility(fabShown, exit = slideOutVertically { it * 2 } + fadeOut()) {
                     AddFab(canWrite) { k -> val (g, t) = addDraftArgs(k); sheet = ItemRules.draftNew(g, t, today) to false }
                 }
             }

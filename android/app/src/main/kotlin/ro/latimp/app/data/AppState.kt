@@ -1,6 +1,5 @@
 package ro.latimp.app.data
 
-import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,24 +25,29 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
         onResume(today)
     }
 
+    /** Se incrementează la fiecare scriere eșuată (UI-ul arată mesajul). Starea rămâne în memorie și scrierea se reîncearcă la următoarea salvare sau revenire în aplicație. */
+    val saveFailed: StateFlow<Int> get() = _saveFailed
+    private val _saveFailed = MutableStateFlow(0)
+    private var dirty = false
+
     /** Ca `save()` din q2.html: `at` = momentul scrierii. Starea din memorie se schimbă întâi, deci o eroare de disc nu o pierde. */
     fun commit(newState: JsonObject) {
         check(_canWrite.value) { "preluarea datelor vechi nu s-a terminat" }
         persist(newState)
     }
 
-    /** `if(ch&&S.at)save()` din q3a.html: se scrie doar dacă `roll` a schimbat ceva și starea a mai fost salvată (nu o stare nouă, goală). */
+    /** `if(ch&&S.at)save()` din q3a.html: se scrie doar dacă `roll` a schimbat ceva și starea a mai fost salvată (nu o stare nouă, goală); sau dacă o scriere anterioară a eșuat. */
     fun onResume(today: LocalDate) {
         val cur = _state.value
         val rolled = Agenda.roll(cur, today)
-        if (rolled == cur) return
-        if (_canWrite.value && ((cur["at"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0) != 0.0) try { persist(rolled) } catch (_: IOException) { } // disc plin: persist a pus deja starea în memorie
-        else _state.value = rolled
+        val hadAt = ((cur["at"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0) != 0.0
+        if (_canWrite.value && (dirty || (rolled != cur && hadAt))) persist(rolled)
+        else if (rolled != cur) _state.value = rolled
     }
 
     private fun persist(s: JsonObject) {
         val n = JsonObject(s + ("at" to JsonPrimitive(System.currentTimeMillis())))
         _state.value = n
-        store.save(n)
+        try { store.save(n); dirty = false } catch (_: Exception) { dirty = true; _saveFailed.value++ } // orice eroare de scriere (disc plin, SecurityException): fără blocare, cu mesaj și reîncercare
     }
 }

@@ -27,14 +27,6 @@ class StateStoreTest {
         assertEquals("ok", StateStore(tmp).load()["items"]!!.jsonArray[0].jsonObject["id"]!!.jsonPrimitive.content)
     }
 
-    // Revenirea în aplicație a doua zi: ziua nouă rulează din nou `roll` pe starea păstrată și salvează.
-    @Test fun loadRolledRollsAgainOnLaterDayAndSaves() {
-        val st = StateStore(tmp); st.save(LtState.parse("""{"items":[{"id":"s","g":"sub","c":"m","d":"2026-12-20"}]}"""))
-        fun d(x: kotlinx.serialization.json.JsonObject) = x["items"]!!.jsonArray[0].jsonObject["d"]!!.jsonPrimitive.content
-        assertEquals("2026-12-20", d(st.loadRolled(java.time.LocalDate.of(2026, 12, 16))))
-        assertEquals("2027-01-20", d(st.loadRolled(java.time.LocalDate.of(2026, 12, 25))))
-        assertEquals("2027-01-20", d(StateStore(tmp).load())) // salvat
-    }
 
     // Fișier stricat: se păstrează sub alt nume (nu se șterge), iar agenda pornește goală.
     @Test fun corruptStateIsQuarantinedNotErased() {
@@ -49,15 +41,6 @@ class StateStoreTest {
         }
     }
 
-    // Disc plin: reînnoirea datelor rămâne doar în memorie, aplicația nu cade; la pornirea următoare se reîncearcă.
-    @Test fun loadRolledSurvivesFailedSave() {
-        StateStore(tmp).save(LtState.parse("""{"items":[{"id":"s","g":"sub","c":"m","d":"2026-12-20"}]}"""))
-        val failing = object : StateStore(tmp) { override fun save(s: kotlinx.serialization.json.JsonObject) { throw java.io.IOException("disc plin") } }
-        val s = failing.loadRolled(java.time.LocalDate.of(2026, 12, 25))
-        assertEquals("2027-01-20", s["items"]!!.jsonArray[0].jsonObject["d"]!!.jsonPrimitive.content)
-        assertEquals("2026-12-20", StateStore(tmp).load()["items"]!!.jsonArray[0].jsonObject["d"]!!.jsonPrimitive.content) // pe disc, neschimbat
-    }
-
     private val D = java.time.LocalDate.of(2026, 12, 16)
     private fun items(s: kotlinx.serialization.json.JsonObject) = s["items"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
     /** Un depozit care „pierde” scrierile (disc neterminat) și le numără. */
@@ -70,9 +53,40 @@ class StateStoreTest {
         org.junit.Assert.assertFalse(st.exists())
     }
 
+    // Expunerea reală: o oprire între store.save și marcajul „done” lasă un fișier cu at != 0 cât `needed()` e încă adevărat.
+    // Fără verificarea canWrite din onResume, rularea ar scrie (saves == 1) și ar masca datele vechi.
     @Test fun rollWhileImportPendingNeverWritesFile() {
-        val st = Lossy(tmp); val app = AppState(st, LegacyImport(tmp, st)); app.load(D); app.onResume(D.plusDays(1))
+        StateStore(tmp).save(kotlinx.serialization.json.JsonObject(LtState.fresh() + mapOf(
+            "items" to LtState.parse("""{"items":[{"id":"s","g":"sub","c":"m","d":"2026-12-20"}]}""")["items"]!!,
+            "at" to kotlinx.serialization.json.JsonPrimitive(1))))
+        val st = Lossy(tmp); val app = AppState(st, LegacyImport(tmp, st)); app.load(D)
+        org.junit.Assert.assertFalse(app.canWrite.value)
+        app.onResume(D.plusDays(9))
+        assertEquals("2027-01-20", app.state.value["items"]!!.jsonArray[0].jsonObject["d"]!!.jsonPrimitive.content) // rulat în memorie
         assertEquals(0, st.saves)
+    }
+
+    /** Depozit care aruncă [error] cât `fail` e adevărat. */
+    private class Flaky(dir: File, val error: Exception) : StateStore(dir) { var fail = true; var saves = 0; override fun save(s: kotlinx.serialization.json.JsonObject) { if (fail) throw error; saves++ } }
+
+    @Test fun failedCommitKeepsStateReportsAndRetriesOnResume() {
+        listOf<Exception>(java.io.IOException("disc plin"), SecurityException("refuzat")).forEach { err ->
+            val st = Flaky(tmp, err); LegacyImport(tmp, st).apply(emptyMap())
+            val app = AppState(st, LegacyImport(tmp, st)); app.load(D)
+            app.commit(LtState.parse("""{"items":[{"id":"a"}]}"""))
+            assertEquals(1, app.saveFailed.value); assertEquals(listOf("a"), items(app.state.value)) // în memorie, cu mesaj
+            st.fail = false; app.onResume(D)
+            assertEquals(1, st.saves); assertEquals(1, app.saveFailed.value) // reîncercat, a reușit
+            app.onResume(D); assertEquals(1, st.saves) // nimic de scris a doua oară
+        }
+    }
+
+    @Test fun failedCommitRetriedByNextCommit() {
+        val st = Flaky(tmp, java.io.IOException("disc plin")); LegacyImport(tmp, st).apply(emptyMap())
+        val app = AppState(st, LegacyImport(tmp, st)); app.load(D)
+        app.commit(LtState.parse("""{"items":[{"id":"a"}]}""")); st.fail = false
+        app.commit(LtState.parse("""{"items":[{"id":"a"},{"id":"b"}]}"""))
+        assertEquals(1, st.saves); assertEquals(1, app.saveFailed.value)
     }
 
     @Test fun commitSavesWithAtAfterImport() {
