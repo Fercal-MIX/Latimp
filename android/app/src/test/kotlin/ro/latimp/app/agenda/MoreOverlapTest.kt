@@ -43,7 +43,7 @@ class MoreOverlapTest {
     }
 
     // Robolectric nu măsoară textul real (nodurile text sunt aproape fără lățime), deci verificarea de mai sus nu prinde lipsa rezervei. Aici se verifică containerele,
-    // care iau toată lățimea coloanei: titlul fără preț și rândul cu eticheta și starea se opresc înaintea „⋯” (cum ar fi textul lor, oricât s-ar rupe); fără MORE_RESERVE ajung până la marginea coloanei.
+    // titlul fără preț ia toată lățimea coloanei și se oprește înaintea „⋯” (oricât s-ar rupe textul); fără MORE_RESERVE ajunge până la marginea coloanei (dovedit: cu MORE_RESERVE = 0 testul pică).
     @Test fun titleAndTagRowStopBeforeMore() {
         val fs = mutableStateOf(1f)
         rule.setContent { LtTheme { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fs.value)) { Shell(STATE, LocalDate.of(2026, 12, 16)) } } }
