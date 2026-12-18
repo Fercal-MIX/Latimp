@@ -42,5 +42,5 @@ for (let i = 0; i < 25; i++) {
   await sleep(800);
 }
 console.error(`nu am găsit: ${cmd} ${arg}`);
-adb("exec-out", "uiautomator", "dump", "/dev/tty");
+for (const n of dump()) if (n.text || n.desc) console.error(`${n.cls} [${n.box}] text="${n.text}" desc="${n.desc}"`);
 process.exit(1);
