@@ -19,6 +19,7 @@ adb forward --remove tcp:9222
 
 # 2. Aplicația Kotlin peste ea (actualizare), preia datele la prima pornire
 adb install -r "$kotlin_apk"
+adb logcat -c # poarta de la final (ANR/crash LaTimp) numără doar de aici, nu faza de semănare Capacitor
 adb shell cmd locale set-app-locales ro.latimp.app --locales ro-RO # Agenda în română, ca referința
 adb shell am start -n ro.latimp.app/.MainActivity
 sleep 8
@@ -107,11 +108,16 @@ ui more "Dentist"
 ui tap "Amână"
 ui find "Renunță" >/dev/null; sleep 1
 adb exec-out screencap -p > snooze.png
-ui tap '^(Peste 3 ore|Cu o zi înainte de termen|[^,]+, \d\d:\d\d)$' --re
-chk 'f("Dentist").snc===1 && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(f("Dentist").snz) && Date.parse(f("Dentist").snz)>Date.now()+20*60000 && Date.parse(f("Dentist").snz)<Date.now()+48*3600000'
+snz_label=$(ui tap '^(Peste 3 ore|Cu o zi înainte de termen|[^,\n]+, \d\d:\d\d)$' --re --text)
+echo "Opțiunea aleasă: $snz_label"
+tz=$(adb shell getprop persist.sys.timezone | tr -d '\r'); dev_today=$(adb shell date +%Y-%m-%d | tr -d '\r')
+# prima opțiune „Mâine, HH:MM” => exact mâine la HH:MM în fusul emulatorului; „Peste 3 ore” => oră fixă la 2-4 h de acum; altfel doar fereastra
+snz_ok=$(TZ=$tz node -e 'const [lab,today]=process.argv.slice(1);const m=lab.match(/^Mâine, (\d\d):(\d\d)$/);globalThis.L=lab;if(m){const [y,mo,d]=today.split("-").map(Number);console.log("eq:"+new Date(y,mo-1,d+1,+m[1],+m[2]).toISOString())}else if(lab==="Peste 3 ore")console.log("hour");else console.log("window")' "$snz_label" "$dev_today")
+echo "Așteptat: $snz_ok (fus $tz, azi pe emulator $dev_today)"
+chk 'f("Dentist").snc===1 && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(f("Dentist").snz) && Date.parse(f("Dentist").snz)>Date.now()+20*60000 && Date.parse(f("Dentist").snz)<Date.now()+48*3600000 && ("'"$snz_ok"'".startsWith("eq:") ? f("Dentist").snz==="'"${snz_ok#eq:}"'" : "'"$snz_ok"'"==="hour" ? Date.parse(f("Dentist").snz)%3600000===0 && Date.parse(f("Dentist").snz)<Date.now()+4*3600000 : true)'
 disk | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="Dentist");console.log("Dentist după Amână:",JSON.stringify(d))'
 # 6b. Gata pe Dentist: termenul dispare, restul rămâne
-ui tap "Gata" --scroll
+ui tapin "Dentist" "Gata" --last
 chk '!f("Dentist") && f("Netflix") && f("Proba")'
 # 6c. ITP Dacia: „Am reînnoit” (pe card e „Rezolvă”, „Am reînnoit” e în „⋯”): data avansează cu rep luni
 itp0=$(disk | node -e 'const i=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.t==="itp");console.log(i.d,i.rep)')
@@ -142,3 +148,12 @@ adb exec-out screencap -p > currency.png
 ui tap "Salvează" --scroll
 chk 'f("Netflix").cu==="EUR" && f("Netflix").pa===12 && f("Netflix").p===60 && f("Netflix").ph.length===1 && f("Netflix").ph[0].p===40'
 disk | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="Netflix");console.log("Netflix după EUR:",JSON.stringify(d))'
+
+# 7. Poarta: ANR sau crash al LaTimp de la instalarea APK-ului Kotlin încoace pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)
+trap - ERR
+log=$(adb logcat -d -b main,crash,system)
+anr=$(echo "$log" | grep -E "ANR in ro\.latimp\.app" || true)
+fatal=$(echo "$log" | grep -A4 "FATAL EXCEPTION" | grep -E "Process: ro\.latimp\.app" || true)
+echo "Poarta logcat: ANR=[$anr] FATAL=[$fatal]"
+if [ -n "$anr$fatal" ]; then echo "$log" | grep -E "ANR in ro\.latimp\.app|FATAL EXCEPTION|Process: ro\.latimp\.app" | head -20; exit 1; fi
+echo "Poarta logcat: curat"

@@ -5,6 +5,7 @@
 //   node ui.mjs more <text>          atinge „⋯” de pe cardul care conține textul
 //   node ui.mjs tapin <text> <buton> atinge butonul (text exact) de sub titlul cardului care conține textul
 //   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus)
+//   --text: la tap/find scrie textul nodului găsit, nu coordonatele
 //   --re: textul e o expresie regulată, ancorată de tine (^…$), peste text sau descriere
 import { execFileSync } from "node:child_process";
 const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 24 });
@@ -52,10 +53,11 @@ const pick = (nodes) => {
 let anr = 0;
 for (let i = 0; i < 25; i++) {
   const all = dump();
-  const w = all.some((x) => /isn't responding/.test(x.text)) && all.find((x) => x.text === "Wait"); // ANR al lansatorului pe emulator
+  // ANR al lansatorului pe emulator; un ANR al aplicației LaTimp nu se închide aici (poarta din android-shots.sh îl prinde în logcat)
+  const w = all.some((x) => /isn't responding/.test(x.text) && !/latimp/i.test(x.text)) && all.find((x) => x.text === "Wait");
   if (w && anr++ < 10) { tap(mid(w)); await sleep(1000); i--; continue; } // ANR-ul nu consumă încercările (cel mult 10 ori)
   const n = pick(all);
-  if (n) { const c = mid(n); if (cmd !== "find") tap(c); console.log(c.join(" ")); process.exit(0); }
+  if (n) { const c = mid(n); if (cmd !== "find") tap(c); console.log(flags.includes("--text") ? n.text : c.join(" ")); process.exit(0); }
   if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300");
   await sleep(800);
 }
