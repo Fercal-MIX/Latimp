@@ -116,19 +116,19 @@ chk '!f("Dentist") && f("Netflix") && f("Proba")'
 itp0=$(disk | node -e 'const i=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.t==="itp");console.log(i.d,i.rep)')
 echo "ITP înainte: $itp0"
 itp_exp=$(node -e 'const [d0,rep]=process.argv[1].split(" ");const [y,m,d]=d0.split("-").map(Number);const t=new Date(Date.UTC(y,m-1+Number(rep),1));t.setUTCDate(Math.min(d,new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate()));console.log(t.toISOString().slice(0,10))' "$itp0")
-ui more "ITP · Dacia"
+ui more "ITP · Dacia" --last
 ui tap "Am reînnoit"
 chk "s.items.find(x=>x.t==='itp').d==='$itp_exp' && s.items.find(x=>x.t==='itp').hist.length===1 && s.items.find(x=>x.t==='itp').hist[0].d==='${itp0% *}'"
 echo "ITP după: $itp_exp"
 # 6d. Foaia de editare a ITP-ului (captura itp.png), fără salvare
-ui more "ITP · Dacia"
+ui more "ITP · Dacia" --last
 ui tap "Editează"
 ui find "Calculează data ITP" --scroll >/dev/null; sleep 1
 adb exec-out screencap -p > itp.png
 adb shell am force-stop ro.latimp.app
 adb shell am start -n ro.latimp.app/.MainActivity
 # 6e. Netflix: Detalii (details.png), apoi Editează, moneda EUR, preț 12: cu, pa și p (curs implicit EUR = 5, fără curs salvat în probă)
-ui tapin "Netflix" "Detalii"
+ui tapin "Netflix" "Detalii" --last
 ui find "Cum anulez" >/dev/null; sleep 1
 adb exec-out screencap -p > details.png
 ui tap "Editează"

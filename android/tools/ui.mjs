@@ -4,6 +4,7 @@
 //   node ui.mjs edit <n>             atinge al n-lea câmp de text (1 = nume, 2 = preț la abonament)
 //   node ui.mjs more <text>          atinge „⋯” de pe cardul care conține textul
 //   node ui.mjs tapin <text> <buton> atinge butonul (text exact) de sub titlul cardului care conține textul
+//   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus)
 //   --re: textul e o expresie regulată, ancorată de tine (^…$), peste text sau descriere
 import { execFileSync } from "node:child_process";
 const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 24 });
@@ -26,11 +27,12 @@ const tap = ([x, y]) => adb("shell", "input", "tap", String(x), String(y));
 const has = flags.includes("--has"); // --has: textul conține (cardul unit are titlul, data și prețul într-un singur nod)
 const re = flags.includes("--re") ? new RegExp(arg) : null;
 const exact = (n) => re ? re.test(n.text) || re.test(n.desc) : has ? (n.text + "\n" + n.desc).includes(arg) : n.text === arg || n.desc === arg;
+const cards = (nodes) => { const c = nodes.filter((n) => (n.text + n.desc).includes(arg) && !n.cls.includes("EditText")); return flags.includes("--last") ? c.reverse() : c; };
 const pick = (nodes) => {
   if (cmd === "edit") return nodes.filter((n) => n.cls === "android.widget.EditText")[Number(arg) - 1];
   if (cmd === "more") {
     const more = nodes.filter((n) => n.desc === "Mai multe acțiuni" || n.desc.startsWith("Mai multe"));
-    for (const card of nodes.filter((n) => (n.text + n.desc).includes(arg) && !n.cls.includes("EditText"))) {
+    for (const card of cards(nodes)) {
       const m = more.filter((o) => mid(o)[1] > card.box[1]).sort((a, b) => a.box[1] - b.box[1])[0]; // primul „⋯” sub titlu e al cardului
       if (m) return m;
     }
@@ -38,7 +40,7 @@ const pick = (nodes) => {
   }
   if (cmd === "tapin") {
     const lab = flags.find((f) => !f.startsWith("--"));
-    for (const card of nodes.filter((n) => (n.text + n.desc).includes(arg) && !n.cls.includes("EditText"))) {
+    for (const card of cards(nodes)) {
       const b = nodes.filter((o) => (o.text === lab || o.desc === lab) && mid(o)[1] > card.box[1]).sort((a, c) => a.box[1] - c.box[1])[0]; // primul buton sub titlu e al cardului
       if (b) return b;
     }
