@@ -37,6 +37,17 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
         persist(newState)
     }
 
+    /**
+     * Acțiunile cu o atingere: `f` primește starea curentă din memorie (nu o copie din compoziție), deci o schimbare făcută între două atingeri nu se pierde.
+     * `null` = fără schimbare și fără scriere. Aceeași cale de scriere ca `commit` (memoria întâi, `at`, dirty/saveFailed). Se apelează de pe firul principal.
+     */
+    fun update(f: (JsonObject) -> JsonObject?): JsonObject? {
+        check(_canWrite.value) { "preluarea datelor vechi nu s-a terminat" }
+        val next = f(_state.value) ?: return null
+        persist(next)
+        return _state.value
+    }
+
     /** `if(ch&&S.at)save()` din q3a.html: se scrie doar dacă `roll` a schimbat ceva și starea a mai fost salvată (nu o stare nouă, goală); sau dacă o scriere anterioară a eșuat. */
     fun onResume(today: LocalDate) {
         val cur = _state.value
