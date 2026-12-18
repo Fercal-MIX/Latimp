@@ -43,9 +43,9 @@ object Config {
     }
 
     /** shortcut: ghidurile din `content.rules.guides` (server/copie salvată) vin la etapa 3; acum doar `GUIDE0`. */
-    fun guide(t: String?): Guide? {
+    fun guide(t: String?, rl: JsonObject = rl(null)): Guide? {
         val g = (defaults["guides"] as JsonObject)[t ?: return null] as? JsonObject ?: return null
-        val links = (pairs(g["l"] as? JsonArray) + pairs(((rl(null)["links"] as? JsonObject)?.get(t)) as? JsonArray))
+        val links = (pairs(g["l"] as? JsonArray) + pairs(((rl["links"] as? JsonObject)?.get(t)) as? JsonArray))
             .filter { Regex("""^https://\S+$""").matches(it.second) }.distinctBy { it.second }
         return Guide(ItemRules.plus(g["lead"]).let { if (it.isNaN() || it == 0.0) 30 else it.toInt() }, pairs(g["r"] as? JsonArray), strs(g["p"] as? JsonArray), strs(g["s"] as? JsonArray), links)
     }

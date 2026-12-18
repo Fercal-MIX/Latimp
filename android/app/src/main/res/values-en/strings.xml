@@ -28,6 +28,15 @@
     <string name="tag_example">example</string>
     <string name="tag_auto">Auto</string>
     <string name="tag_personal">Personal</string>
+    <string name="tag_to_cancel">to cancel</string>
+    <string name="trial_today">trial: today</string>
+    <string name="trial_tomorrow">trial: tomorrow</string>
+    <string name="trial_days">trial: %1$d days left</string>
+    <string name="trial_ended">trial ended</string>
+    <string name="tag_old_id">old ID card</string>
+    <string name="tag_no_reminder">no reminder</string>
+    <string name="tag_get_ready">Get ready</string>
+    <string name="star_done">celebrated</string>
     <string name="per_month">%1$s lei/month</string>
     <string name="per_year">%1$s lei/year</string>
     <string name="tyn_sub">Subscription</string>

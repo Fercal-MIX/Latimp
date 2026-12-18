@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,7 +67,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
+import ro.latimp.core.Actions
 import ro.latimp.core.Agenda
+import ro.latimp.core.Config
 
 private fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
 private val JsonObject.date: String? get() = s("d")?.takeIf { Agenda.okDate(it) }
@@ -219,17 +223,23 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                 // fără preț, titlul ar ajunge sub „⋯” (plutește jos-dreapta): lasă loc; cu preț, titlul se oprește înaintea lui
                 val hasPrice = g == "sub" || (groupName(g) != null && Agenda.amount(x) > 0)
-                Text(Agenda.title(x, names), fontSize = 16.sp, fontWeight = FontWeight.W700, lineHeight = 21.sp, modifier = Modifier.weight(1f).padding(end = if (hasPrice) 0.dp else MORE_RESERVE).testTag("title_" + (x.s("id") ?: index)))
+                // `sstar` (q8i): steaua după titlu când momentul special a fost sărbătorit pentru data curentă
+                val starred = !Agenda.isEx(x) && Actions.spOn(x) && x.s("spd")?.isNotEmpty() == true && x.s("spd") == x.s("d")
+                val celebrated = stringResource(R.string.star_done)
+                Text(Agenda.title(x, names) + if (starred) " ★" else "", fontSize = 16.sp, fontWeight = FontWeight.W700, lineHeight = 21.sp,
+                    modifier = Modifier.weight(1f).padding(end = if (hasPrice) 0.dp else MORE_RESERVE).testTag("title_" + (x.s("id") ?: index)).then(if (starred) Modifier.semantics { stateDescription = celebrated } else Modifier))
                 // prețul: abonamentele pe lună/an, grupurile q3c „X lei” când prețul e pozitiv
                 val price = if (g == "sub") stringResource(if (x.s("c") == "m") R.string.per_month else R.string.per_year, money(Agenda.amount(x), loc))
                     else if (groupName(g) != null && Agenda.amount(x) > 0) stringResource(R.string.price_lei, money(Agenda.amount(x), loc)) else null
                 if (price != null) Text(price, fontSize = 15.sp, fontWeight = FontWeight.W700, softWrap = false)
             }
             FlowRow(Modifier.padding(top = 3.dp, end = MORE_RESERVE).testTag("meta_" + (x.s("id") ?: index)), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                CardTags(x, d, today, g)
                 if (Agenda.isEx(x)) Tag(stringResource(R.string.tag_example), false)
                 else if (g == "auto") Tag(stringResource(R.string.tag_auto), true)
                 else if (g == "per") Tag(names[x.s("t")] ?: stringResource(R.string.tag_personal), true)
                 else groupName(g)?.let { Tag(it, true) }
+                if (truthy(x["k"])) Tag(stringResource(R.string.tag_to_cancel), false, cs.primary) // `x.k` → „de anulat” (q3c)
                 Text(
                     statusText(st), fontSize = 13.sp, color = statusColor,
                     fontWeight = if (st.kind == Agenda.Kind.LATER) FontWeight.W400 else FontWeight.W700,
@@ -248,11 +258,31 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
 /** Loc pentru „⋯” (48 dp, la 8 dp de margine) în dreapta ultimelor rânduri ale cardului. */
 private val MORE_RESERVE = 40.dp
 
+/** Etichetele q9w „Pregătește” și q8a (proba, valuta, buletin vechi, fără memento), în ordinea site-ului: cele adăugate mai târziu stau în față. */
 @Composable
-private fun Tag(t: String, accent: Boolean) {
+private fun CardTags(x: JsonObject, d: LocalDate, today: LocalDate, g: String?) {
+    val cs = MaterialTheme.colorScheme
+    val rl = LocalRl.current
+    val ex = Agenda.isEx(x)
+    if (!ex) Config.guide(x.s("t"), rl)?.let { gd -> val n = Agenda.left(x.date!!, today); if (n in 0..gd.lead) Tag(stringResource(R.string.tag_get_ready), false, cs.tertiary) }
+    if (g == "sub") {
+        x.s("tr")?.takeIf { Agenda.okDate(it) }?.let { tr ->
+            val n = Agenda.left(tr, today)
+            if (n >= 0) Tag(when (n) { 0 -> stringResource(R.string.trial_today); 1 -> stringResource(R.string.trial_tomorrow); else -> stringResource(R.string.trial_days, n) }, false, cs.tertiary)
+            else Tag(stringResource(R.string.trial_ended), false)
+        }
+        val cu = x.s("cu"); val pa = (x["pa"] as? JsonPrimitive)
+        if (!cu.isNullOrEmpty() && cu != "RON" && (pa?.content?.toDoubleOrNull() ?: 0.0) > 0) Tag(pa!!.content.replace(".", ",") + " " + cu, false)
+    }
+    if (g == "doc" && x.s("t") == "ci" && truthy(x["old"])) Tag(stringResource(R.string.tag_old_id), false)
+    if (truthy(x["mu"])) Tag(stringResource(R.string.tag_no_reminder), false)
+}
+
+@Composable
+private fun Tag(t: String, accent: Boolean, tint: Color? = null) {
     val cs = MaterialTheme.colorScheme
     Text(
-        t, fontSize = 12.sp, fontWeight = FontWeight.W700, lineHeight = 18.sp, color = if (accent) cs.primary else cs.onSurfaceVariant, maxLines = 1,
+        t, fontSize = 12.sp, fontWeight = FontWeight.W700, lineHeight = 18.sp, color = tint ?: if (accent) cs.primary else cs.onSurfaceVariant, maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(cs.background).padding(horizontal = 7.dp, vertical = 1.dp),
     )
 }
@@ -303,15 +333,16 @@ private fun snoozed(x: JsonObject, nowMs: Long) = x.s("snz")?.let { runCatching 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun OfficialLinks(x: JsonObject, endPad: androidx.compose.ui.unit.Dp? = null, minHeight: androidx.compose.ui.unit.Dp = 36.dp) {
-    val links = remember(x) { officialLinks(x) }
+    val rl = LocalRl.current
+    val links = remember(x, rl) { officialLinks(x, rl) }
     if (links.isEmpty()) return
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     FlowRow(Modifier.padding(top = 8.dp, end = endPad ?: MORE_RESERVE), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         links.forEach { (label, url) ->
             Text(
                 LINK_LABELS[label]?.let { stringResource(it) } ?: label, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.W700,
-                modifier = Modifier.heightIn(min = minHeight).clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
-                    .clickable(role = Role.Button) { uri.openUri(url) }.padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
+                modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = minHeight).clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                    .clickable(role = Role.Button) { openLink(uri, url) }.padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
             )
         }
     }

@@ -77,10 +77,16 @@ internal fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.t
 
 internal fun JsonObject.with(k: String, v: JsonElement) = JsonObject(this + (k to v))
 
-/** `RL().links[t]` filtrate ca `offLinks` (q8a): cel mult 3, doar https. shortcut: regulile din server/copia salvată vin la etapa 3; acum doar implicitele. */
-internal fun officialLinks(x: JsonObject): List<Pair<String, String>> {
+/** `RL()` al site-ului: implicitele cu copia salvată (`latimp.cnt` → `rules`) deasupra; pusă de `Shell`. shortcut: regulile nu se descarcă de pe server (etapa 3). */
+internal val LocalRl = androidx.compose.runtime.staticCompositionLocalOf { ro.latimp.core.Config.rl(null) }
+
+/** Deschide un link; fără aplicație care să-l poată deschide (profil de serviciu, fără browser) nu face nimic, ca un link mort pe site. */
+internal fun openLink(uri: androidx.compose.ui.platform.UriHandler, url: String) { runCatching { uri.openUri(url) } }
+
+/** `RL().links[t]` filtrate ca `offLinks` (q8a): cel mult 3, doar https. */
+internal fun officialLinks(x: JsonObject, rl: JsonObject = ro.latimp.core.Config.rl(null)): List<Pair<String, String>> {
     if (Agenda.isEx(x)) return emptyList()
-    val l = ((ro.latimp.core.Config.rl(null)["links"] as? JsonObject)?.get((x["t"] as? JsonPrimitive)?.content ?: "") as? JsonArray) ?: return emptyList()
+    val l = ((rl["links"] as? JsonObject)?.get((x["t"] as? JsonPrimitive)?.content ?: "") as? JsonArray) ?: return emptyList()
     return l.mapNotNull { e -> (e as? JsonArray)?.takeIf { it.size >= 2 }?.let { (it[0] as? JsonPrimitive)?.content to (it[1] as? JsonPrimitive)?.content } }
         .filter { (a, u) -> a != null && u != null && Regex("""^https://\S+$""").matches(u) }.map { it.first!! to it.second!! }.take(3)
 }

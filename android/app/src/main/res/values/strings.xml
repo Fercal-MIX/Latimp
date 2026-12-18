@@ -28,6 +28,15 @@
     <string name="tag_example">exemplu</string>
     <string name="tag_auto">Auto</string>
     <string name="tag_personal">Personal</string>
+    <string name="tag_to_cancel">de anulat</string>
+    <string name="trial_today">probă: azi</string>
+    <string name="trial_tomorrow">probă: mâine</string>
+    <string name="trial_days">probă: încă %1$d zile</string>
+    <string name="trial_ended">proba s-a terminat</string>
+    <string name="tag_old_id">buletin vechi</string>
+    <string name="tag_no_reminder">fără memento</string>
+    <string name="tag_get_ready">Pregătește</string>
+    <string name="star_done">sărbătorit</string>
     <string name="per_month">%1$s lei/lună</string>
     <string name="per_year">%1$s lei/an</string>
     <string name="tyn_sub">Abonament</string>

@@ -95,7 +95,7 @@ internal fun CancelSheet(x: JsonObject, onMark: () -> Unit, onDismiss: () -> Uni
         g.site?.let { site -> Text(
             site, color = col.primary, fontWeight = FontWeight.W700,
             modifier = Modifier.padding(top = 10.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(99.dp)).background(col.primary.copy(alpha = 0.1f))
-                .clickable(role = Role.Button) { uri.openUri("https://www." + site) }.padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
+                .clickable(role = Role.Button) { openLink(uri, "https://www." + site) }.padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
         ) }
         Text(stringResource(R.string.cx_note), color = col.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
         val ps = Modifier.padding(top = 8.dp)

@@ -76,6 +76,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import ro.latimp.app.agenda.CancelSheet
 import ro.latimp.app.agenda.DetailsSheet
 import ro.latimp.app.agenda.LocalNowMs
+import ro.latimp.app.agenda.LocalRl
+import ro.latimp.core.Config
 import ro.latimp.app.agenda.SnoozeSheet
 import ro.latimp.app.agenda.SolveSheet
 import ro.latimp.app.agenda.toggleCheck
@@ -98,6 +100,7 @@ fun Shell(
     state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFailed: Int = 0,
     onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject? = { null }, // `AppState.update`: acțiunile cu o atingere primesc starea curentă din memorie
     clock: () -> Long = System::currentTimeMillis, // ceasul gărzii de atingere dublă, al foilor și al etichetei „Amânat” (injectabil în teste)
+    rules: JsonObject? = null, // `rules` din copia salvată `latimp.cnt`, peste implicitele site-ului
     fx: JsonObject? = null, // cursul valutar din copia salvată (`latimp.fx`), pentru linia valutară din Detalii
     onCommit: (JsonObject) -> Unit = {},
 ) {
@@ -167,7 +170,7 @@ fun Shell(
                 onUpdate { cur -> cur.mapItem(id) { it.with("spd", it["d"] ?: JsonNull) } }
                 note(ctx.getString(if ((x["t"] as? JsonPrimitive)?.content == "zi") R.string.msg_birthday else R.string.msg_checked))
             }
-            Btn.MARK -> onUpdate { cur -> cur.mapItem(id) { it.with("k", JsonPrimitive(!truthy(it["k"]))) } }
+            Btn.MARK -> { onUpdate { cur -> cur.mapItem(id) { it.with("k", JsonPrimitive(!truthy(it["k"]))) } }?.item(id)?.let { if (truthy(it["k"])) flash(id) } } // `fxCard` doar la marcare (q8h)
             Btn.EDIT -> sheet = x to true
             Btn.SNOOZE -> panel = Panel.SNOOZE to id
             Btn.SOLVE -> panel = Panel.SOLVE to id
@@ -175,6 +178,7 @@ fun Shell(
             Btn.CANCEL_HOW -> panel = Panel.CANCEL to id
         }
     }
+    CompositionLocalProvider(LocalRl provides remember(rules) { Config.rl(rules) }) {
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     Scaffold(
@@ -225,12 +229,13 @@ fun Shell(
         when (p) {
             Panel.SNOOZE -> SnoozeSheet(state, id, clock(), onPick = { opt, label ->
                 panel = null
-                if (guard.allow(id + "snooze_pick")) { onUpdate { cur -> Actions.snooze(cur, id, opt) }; note(ctx.getString(R.string.snz_done, label.lowercase(loc))) }
+                if (guard.allow(id + "snooze_pick")) { onUpdate { cur -> Actions.snooze(cur, id, opt) }; note(ctx.getString(R.string.snz_done, if (loc.language == "ro") label.lowercase(loc) else label)) }
             }, onDismiss = { panel = null })
             Panel.SOLVE -> SolveSheet(state, id, today, onToggle = { i -> onUpdate { cur -> cur.mapItem(id) { toggleCheck(it, i) } } },
                 onDone = { b -> panel = null; item?.let { act(b, it) } }, onSnooze = { panel = Panel.SNOOZE to id }, onDismiss = { panel = null })
             Panel.DETAILS -> item?.let { DetailsSheet(it, today, fx, onEdit = { panel = null; sheet = it to true }, onCancelHow = { panel = Panel.CANCEL to id }, onDismiss = { panel = null }) }
             Panel.CANCEL -> item?.let { CancelSheet(it, onMark = { panel = null; act(Btn.MARK, it) }, onDismiss = { panel = null }) }
         }
+    }
     }
 }

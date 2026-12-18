@@ -72,7 +72,7 @@ internal fun SnoozeSheet(state: JsonObject, id: String, nowMs: Long, onPick: (Ac
 }
 
 /** Numele zilei ([d]: 0 = duminică, ca `Date.getDay()`) în limba aplicației, cu litere mici. */
-internal fun dayName(d: Int, loc: Locale): String = DayOfWeek.of(if (d == 0) 7 else d).getDisplayName(TextStyle.FULL, loc).lowercase(loc)
+internal fun dayName(d: Int, loc: Locale): String = DayOfWeek.of(if (d == 0) 7 else d).getDisplayName(TextStyle.FULL, loc).let { if (loc.language == "ro") it.lowercase(loc) else it }
 
 /** Etichetele din `snzOpts` sunt în română („Peste 3 ore”, „Joi, 10:00”); aici ajung în limba aplicației. */
 @Composable

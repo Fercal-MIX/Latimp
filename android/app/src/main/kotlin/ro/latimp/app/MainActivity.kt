@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
                     val today by vm.today.collectAsState()
                     val canWrite by vm.app.canWrite.collectAsState()
                     val failed by vm.app.saveFailed.collectAsState()
-                    Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, fx = vm.fx) { vm.app.commit(it) }
+                    Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = vm.rules, fx = vm.fx) { vm.app.commit(it) }
                 }
             }
         }

@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -23,13 +25,15 @@ class MainViewModel(private val ctx: Application, store: StateStore) : ViewModel
     val loaded: StateFlow<Boolean> get() = _loaded
     /** Cursul valutar din copia salvată a site-ului (`latimp.fx`); `null` fără copie. shortcut: nu se descarcă de pe server, vine la etapa 3. */
     var fx: JsonObject? = null; private set
+    /** `rules` din copia salvată `latimp.cnt`; `null` fără copie (atunci implicitele). */
+    var rules: JsonObject? = null; private set
     val today: StateFlow<LocalDate> get() = _today
 
     init {
         // O eroare la preluare nu blochează pornirea: se sare peste ea la această pornire (fără scrieri: „+” rămâne dezactivat).
         viewModelScope.launch {
             try { import.run(File(ctx.applicationInfo.dataDir, "app_webview")) { LegacyImport.readWebStorage(ctx) } } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-            fx = import.cachedObject("latimp.fx")
+            withContext(Dispatchers.IO) { fx = import.cachedObject("latimp.fx"); rules = import.cachedObject("latimp.cnt")?.get("rules") as? JsonObject }
             _today.value = LocalDate.now()
             app.load(_today.value)
             _loaded.value = true

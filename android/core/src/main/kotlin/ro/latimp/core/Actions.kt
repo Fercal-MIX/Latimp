@@ -265,12 +265,14 @@ object Actions {
      * dacă toate sunt „g”, prima: Amână (q9w) sau Editează. [maxT] e `mT(x)` al unui utilizator gratuit (`Agenda.maxT`).
      * shortcut: ghidurile din serverul de conținut (`content.rules.guides`) lipsesc până la etapa 3.
      */
+    /** `spOn` (q8i): elementul are momentul special (steaua, „Am sărbătorit”). */
+    fun spOn(x: JsonObject): Boolean = x["sp"].let { it == JsonPrimitive(true) || (it == null && text(x["g"]) == "per" && text(x["t"]) in SPT) }
+
     fun primaryAction(x: JsonObject, today: LocalDate, maxT: Int): Primary {
         val g = text(x["g"]); val t = text(x["t"]); val ex = Agenda.isEx(x); val auto = Agenda.truthy(x["auto"])
         val n = left(x["d"], today)
         if (!ex && t in Config.guideTypes) return Primary.SOLVE
-        val sp = x["sp"].let { it == JsonPrimitive(true) || (it == null && g == "per" && t in SPT) }
-        if (!ex && sp && g == "per" && auto && !(Agenda.truthy(x["spd"]) && text(x["spd"]) == text(x["d"])) && n <= 1) return Primary.CELEBRATE
+        if (!ex && spOn(x) && g == "per" && auto && !(Agenda.truthy(x["spd"]) && text(x["spd"]) == text(x["d"])) && n <= 1) return Primary.CELEBRATE
         when {
             g == "sub" -> return Primary.DETAILS
             g == "auto" || g in XT_GROUPS -> return when (g) { "fac", "fis" -> Primary.PAID; "casa", "san" -> Primary.MADE; else -> Primary.RENEWED }

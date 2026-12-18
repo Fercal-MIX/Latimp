@@ -131,6 +131,16 @@ class EditSheetExtrasTest {
         assertEquals(p(7.46), g["pa"]); assertEquals(p(7.456), g["p"])
     }
 
+    @Test fun untouchedForeignSaveKeepsStoredPriceWhateverTheRate() {
+        // `p` a fost calculat cu alt curs (14,91 = 3 × 4,97); Kotlin vede 5, dar o ediție neatinsă nu are voie să-l mute sau să scrie în `ph`
+        val st = state("""[{"id":"e1","g":"sub","t":"sub","n":"Figma","p":14.91,"c":"m","d":"2026-12-23","cu":"EUR","pa":3,"ph":[{"d":"2026-11-01","p":14}]}]""")
+        val before = st["items"]!!.jsonArray[0].jsonObject
+        val o = show(ItemRules.draftEdit(st, "e1")!!, st, editing = true, fx = LtState.parse("""{"at":"2026-12-15","EUR":5}"""))
+        tap("Salvează")
+        val after = items(o).single().jsonObject
+        listOf("cu", "pa", "p", "ph").forEach { assertEquals(it, before[it], after[it]) }
+    }
+
     private val CAD_ITEM = """[{"id":"k1","g":"sub","t":"sub","n":"Vechi","p":99,"c":"m","d":"2026-12-23","cu":"CAD","pa":3,"ph":[{"d":"2026-11-01","p":90}]}]"""
 
     @Test fun unknownCurrencyUntouchedSaveKeepsData() {

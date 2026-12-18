@@ -40,6 +40,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
+import ro.latimp.app.agenda.LocalRl
 import ro.latimp.app.agenda.OfficialLinks
 import ro.latimp.core.Config
 import ro.latimp.core.ItemRules
@@ -75,8 +76,8 @@ private fun EditSheetBody(
         "Completează numărul sau numele mașinii" to stringResource(R.string.err_car), "Alege data la care se termină proba" to stringResource(R.string.err_trial),
     )
     val set: (JsonObject) -> Unit = { d = Draft.carInit(it, cars) }
-    val rate = remember(fx) { Draft.rate(fx) }
-    val rl = remember { Config.rl(null) }  // shortcut: regulile de pe server / copia salvată vin la etapa 3; acum doar implicitele site-ului
+    val rl = LocalRl.current
+    val rate = remember(fx, rl) { Draft.rate(fx, rl) }
     fun toast(msg: String) { scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msg) } }
     val g = Draft.text(d, "g")
     val c = MaterialTheme.colorScheme

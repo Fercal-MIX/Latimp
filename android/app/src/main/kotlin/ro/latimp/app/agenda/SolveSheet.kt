@@ -64,7 +64,7 @@ internal fun toggleCheck(x: JsonObject, i: Int): JsonObject {
 @Composable
 internal fun SolveSheet(state: JsonObject, id: String, today: LocalDate, onToggle: (Int) -> Unit, onDone: (Btn) -> Unit, onSnooze: () -> Unit, onDismiss: () -> Unit) {
     val x = state.item(id) ?: return
-    val g = Config.guide(x.str("t")) ?: return
+    val g = Config.guide(x.str("t"), LocalRl.current) ?: return
     var tab by remember(id) { mutableIntStateOf(0) }
     val loc = appLocale(); val col = MaterialTheme.colorScheme
     val chk = (x["chk"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content?.toDoubleOrNull()?.toInt() }
@@ -128,7 +128,7 @@ internal fun SolveSheet(state: JsonObject, id: String, today: LocalDate, onToggl
                         Text(
                             LINK_LABELS[label]?.let { stringResource(it) } ?: label, color = col.primary, fontWeight = FontWeight.W700,
                             modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(99.dp)).background(col.primary.copy(alpha = 0.1f))
-                                .clickable(role = Role.Button) { uri.openUri(url) }.padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
+                                .clickable(role = Role.Button) { openLink(uri, url) }.padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
                         )
                     }
                 }

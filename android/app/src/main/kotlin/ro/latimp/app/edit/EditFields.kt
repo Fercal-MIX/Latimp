@@ -166,8 +166,8 @@ internal object Draft {
         return if (cu == "RON") JsonObject(d - "pa" + ("cu" to s(cu)) + ("p" to s(vis))) else with(d, "cu" to s(cu), "pa" to s(vis))
     }
 
-    /** Cursul pentru `grab`/nota valutară: `fxRate` din [Config] pe copia salvată [fx]. shortcut: fără descărcare de pe server (etapa 3). */
-    fun rate(fx: JsonObject?): (String) -> Double { val rl = Config.rl(null); return { cu -> Config.fxRate(cu, fx, rl) } }
+    /** Cursul pentru `grab`/nota valutară: `fxRate` din [Config] pe copia salvată [fx]. [rl] = regulile cu copia salvată peste implicite. */
+    fun rate(fx: JsonObject?, rl: JsonObject): (String) -> Double { return { cu -> Config.fxRate(cu, fx, rl) } }
 
     /** `p` și `pa` cum le-ar scrie `grab()` pentru suma tastată [vis] în moneda [cu]; `null` când suma nu e un număr ≥ 0 (atunci rămân cele din ciornă). */
     fun converted(cu: String, vis: String, rate: (String) -> Double): Pair<JsonElement, JsonElement>? {
@@ -200,8 +200,8 @@ internal object Draft {
             val vis = text(d, priceKey(d)); val cu = cuValue(d)
             m["cu"] = s(cu); m["p"] = s(vis)
             if (cu == "RON") m.remove("pa")
-            else if (rate(cu) <= 0 && orig != null && text(orig, "cu") == cu && parseNum(text(orig, "pa")) == parseNum(vis) && orig["pa"] != null) {
-                // deviation from site: fără curs, o sumă neschimbată păstrează `pa` și `p` exact ca în element (site: p = suma)
+            else if (orig != null && text(orig, "cu") == cu && parseNum(text(orig, "pa")) == parseNum(vis) && orig["pa"] != null) {
+                // deviation from site: o sumă și o monedă neschimbate păstrează `pa` și `p` exact ca în element, cu orice curs (altfel `p` s-ar muta și `ph` ar primi o intrare falsă)
                 m["pa"] = orig["pa"]!!; orig["p"]?.let { m["p"] = it }
             } else converted(cu, vis, rate)?.let { (pa, p) -> m["pa"] = pa; m["p"] = p }
             if (text(d, "cat") in Config.subCategories) m["cat"] = d["cat"]!! else m.remove("cat")  // q8j: `f_cat` gol = automat
@@ -394,7 +394,7 @@ internal fun GroupFields(
             // q8a `subExtra`: moneda, nota de curs, proba
             FieldLabel(stringResource(R.string.f_currency))
             Select("f_cu", Draft.curOptions(cu), cu) { set(Draft.setCu(d, it)) }
-            Draft.converted(cu, text(pk), Draft.rate(fx))?.let { (pa, p) ->
+            Draft.converted(cu, text(pk), Draft.rate(fx, rl))?.let { (pa, p) ->
                 fxLine(JsonObject(mapOf("cu" to s(cu), "pa" to pa, "p" to p)), fx)?.let { NoteText(it) }
             }
             CheckRow("f_trk", stringResource(R.string.f_trial), Draft.trOn(d)) { set(Draft.trialToggle(d, it, today)) }
