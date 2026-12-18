@@ -183,13 +183,13 @@ internal fun decimalOnly(t: String): String {
 }
 
 @Composable
-internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false) {
+internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false, readOnly: Boolean = false) {
     val c = MaterialTheme.colorScheme
     OutlinedTextField(
         value = value,
         // „12,5” de la tastatura românească devine „12.5”, ca în câmpul numeric al site-ului; altfel parseFloat l-ar citi 12
         onValueChange = { onChange((if (decimal) decimalOnly(it) else it).take(max)) },
-        modifier = Modifier.fillMaxWidth().testTag(tag), singleLine = true, shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().testTag(tag), singleLine = true, readOnly = readOnly, shape = RoundedCornerShape(12.dp),
         placeholder = if (placeholder.isEmpty()) null else ({ Text(placeholder) }),
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text),
         colors = OutlinedTextFieldDefaults.colors(
@@ -294,9 +294,11 @@ internal fun GroupFields(d: JsonObject, cars: List<JsonObject>, set: (JsonObject
     fun put(k: String, v: String) = set(Draft.with(d, k to s(v)))
     when {
         g == "sub" -> {
+            // shortcut: abonamentele în altă monedă (`cu` != RON) au `p` calculat din `pa`; până la câmpurile de monedă (2b2) prețul rămâne doar de citit, ca `save` să nu atingă p/pa/ph
+            val foreign = Draft.text(d, "cu").let { it.isNotEmpty() && it != "RON" }
             FieldLabel(stringResource(R.string.f_name)); TextBox("f_n", text("n"), { put("n", it) })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) { FieldLabel(stringResource(R.string.f_price)); TextBox("f_p", text("p"), { put("p", it) }, decimal = true) }
+                Column(Modifier.weight(1f)) { FieldLabel(stringResource(R.string.f_price)); TextBox("f_p", text("p"), { put("p", it) }, decimal = true, readOnly = foreign) }
                 Column(Modifier.weight(1f)) {
                     FieldLabel(stringResource(R.string.f_billing))
                     Select("f_c", listOf("m" to stringResource(R.string.billing_m), "y" to stringResource(R.string.billing_y)), text("c")) { put("c", it) }

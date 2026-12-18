@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,12 +47,18 @@ import ro.latimp.core.Saved
  * [draft] e obiectul `cur`; [editing] ascunde grupurile ca pe site. „Salvează” trece prin `ItemRules.save`: la `Err` apare mesajul site-ului și foaia rămâne,
  * la `Ok` se cheamă [onSaved] cu starea nouă, apoi [onDismiss]. „Șterge” apare doar la editare și doar dacă [onDelete] există (Task 4).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditSheet(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
     onSaved: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit,
     newId: () -> String = { ItemRules.uid() },
+) = key(draft) { EditSheetBody(state, draft, editing, today, onSaved, onDelete, onDismiss, newId) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditSheetBody(
+    state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
+    onSaved: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String,
 ) {
     val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
     var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
@@ -61,7 +68,7 @@ fun EditSheet(
     val msgs = mapOf(
         "Alege o dată validă" to stringResource(R.string.err_date), "Alege luna și anul" to stringResource(R.string.err_month),
         "Completează numele și prețul" to stringResource(R.string.err_name_price), "Completează un nume" to stringResource(R.string.err_name),
-        "Completează numărul sau numele mașinii" to stringResource(R.string.err_car),
+        "Completează numărul sau numele mașinii" to stringResource(R.string.err_car), "Alege data la care se termină proba" to stringResource(R.string.err_trial),
     )
     val set: (JsonObject) -> Unit = { d = Draft.carInit(it, cars) }
     val g = Draft.text(d, "g")
@@ -70,14 +77,15 @@ fun EditSheet(
     fun save() {
         when (val r = ItemRules.save(state, Draft.grab(d), today, newId)) {
             is Saved.Ok -> { onSaved(r.state); onDismiss() }
-            is Saved.Err -> if (r.message.isNotEmpty()) scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msgs[r.message] ?: r.message) }
+            is Saved.Err -> if (r.message.isEmpty()) onDismiss() /* elementul editat nu mai există */ else scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msgs[r.message] ?: r.message) }
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.surfaceContainer) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.surfaceContainer, contentColor = c.onSurface) {
         Box {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                 Text(stringResource(if (editing) R.string.edit_title_edit else R.string.edit_title_new), style = MaterialTheme.typography.headlineSmall)
+                // shortcut: toate cele 8 grupuri sunt deschise; etapa 6 pune gate("cat_extra") pe cele care nu sunt gratuite
                 if (!editing) Pills {
                     ItemRules.GORD.forEach { k -> Pill(stringResource(groupLabel(k)), g == k) { set(Draft.setG(d, k, cars)) } }
                 }

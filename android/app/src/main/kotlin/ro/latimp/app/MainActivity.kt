@@ -5,60 +5,42 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.lifecycle.lifecycleScope
-import java.time.LocalDate
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import ro.latimp.app.data.AppState
-import ro.latimp.app.data.LegacyImport
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import java.io.File
 import ro.latimp.app.data.StateStore
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
 
 class MainActivity : ComponentActivity() {
-    private var loaded by mutableStateOf(false)
-    private var today by mutableStateOf(LocalDate.now())
-    private lateinit var app: AppState
+    private val vm: MainViewModel by viewModels { viewModelFactory { initializer { MainViewModel(application, storeFor(application.filesDir)) } } }
 
-    // La fiecare revenire în prim-plan ziua de azi și reînnoirea datelor se recalculează (aplicația poate rămâne deschisă peste noapte),
-    // pe starea din memorie, nu pe cea de pe disc. Până se termină preluarea (loaded == false) nu se citește nimic.
-    override fun onResume() {
-        super.onResume()
-        if (loaded) { today = LocalDate.now(); app.onResume(today) }
-    }
-
-    private fun load() {
-        today = LocalDate.now()
-        app.load(today)
-        loaded = true
-    }
+    override fun onResume() { super.onResume(); vm.onResume() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         // Până se termină preluarea se vede doar fundalul ferestrei.
-        val store = StateStore(filesDir)
-        val import = LegacyImport(filesDir, store)
-        app = AppState(store, import)
-        if (import.needed()) lifecycleScope.launch {
-            // O eroare la preluare nu blochează pornirea: se sare peste ea la această pornire (fără scrieri: „+” rămâne dezactivat).
-            try { import.apply(LegacyImport.readWebStorage(this@MainActivity)) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-            load()
-        } else load()
         setContent {
             LtTheme {
+                val loaded by vm.loaded.collectAsState()
                 if (loaded) {
-                    val state by app.state.collectAsState()
-                    val canWrite by app.canWrite.collectAsState()
-                    val failed by app.saveFailed.collectAsState()
-                    Shell(state, today, canWrite, failed) { app.commit(it) }
+                    val state by vm.app.state.collectAsState()
+                    val today by vm.today.collectAsState()
+                    val canWrite by vm.app.canWrite.collectAsState()
+                    val failed by vm.app.saveFailed.collectAsState()
+                    Shell(state, today, canWrite, failed) { vm.app.commit(it) }
                 }
             }
         }
+    }
+
+    companion object {
+        /** Cusătură pentru teste: un depozit care eșuează la scriere. */
+        internal var storeFor: (File) -> StateStore = { StateStore(it) }
     }
 }

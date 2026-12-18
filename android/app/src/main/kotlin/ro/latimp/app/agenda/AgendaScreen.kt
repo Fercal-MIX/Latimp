@@ -231,12 +231,13 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
             }
         }
     }
-    Box(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp)) { MoreMenu(x.s("id") ?: index.toString(), canWrite) { onEdit(x) } }
+    // fără `id`, „Editează” ar adăuga un duplicat și „Șterge” n-ar face nimic
+    x.s("id")?.takeIf { it.isNotEmpty() }?.let { id -> Box(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp)) { MoreMenu(id, canWrite) { onEdit(x) } } }
     }
 }
 
 /** Loc pentru „⋯” (48 dp, la 8 dp de margine) în dreapta ultimelor rânduri ale cardului. */
-private val MORE_RESERVE = 0.dp // MUTATIE TEMPORARA (RED)
+private val MORE_RESERVE = 40.dp
 
 @Composable
 private fun Tag(t: String, accent: Boolean) {

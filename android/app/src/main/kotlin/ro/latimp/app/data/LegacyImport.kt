@@ -25,6 +25,14 @@ class LegacyImport(private val dir: File, private val store: StateStore) {
 
     fun needed(): Boolean = !done.exists()
 
+    /**
+     * Pornirea: o instalare nouă (nu există [webDir], directorul WebView al aplicației) nu are ce prelua, deci se marchează gata fără WebView;
+     * altfel [read] (citirea din WebView). Fără asta un WebView lipsă sau lent ar lăsa aplicația doar-citire la fiecare pornire.
+     */
+    suspend fun run(webDir: File, read: suspend () -> Map<String, String>?) {
+        if (needed()) apply(if (webDir.exists()) read() else emptyMap())
+    }
+
     /** Reluabilă: marcajul se scrie ultimul, iar starea Kotlin existentă nu e suprascrisă niciodată. `null` = citire eșuată: nu scrie nimic, se reîncearcă la pornirea următoare. */
     fun apply(dump: Map<String, String>?) {
         if (dump == null) return

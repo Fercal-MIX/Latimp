@@ -1,5 +1,6 @@
 package ro.latimp.app.data
 
+import android.util.Log
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +49,8 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
     private fun persist(s: JsonObject) {
         val n = JsonObject(s + ("at" to JsonPrimitive(System.currentTimeMillis())))
         _state.value = n
-        try { store.save(n); dirty = false } catch (_: Exception) { dirty = true; _saveFailed.value++ } // orice eroare de scriere (disc plin, SecurityException): fără blocare, cu mesaj și reîncercare
+        try { store.save(n); dirty = false } catch (e: Exception) { Log.w(TAG, "save failed", e); dirty = true; _saveFailed.value++ } // orice eroare de scriere (disc plin, SecurityException): fără blocare, cu mesaj și reîncercare
     }
+
+    private companion object { const val TAG = "AppState" }
 }

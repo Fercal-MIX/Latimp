@@ -156,6 +156,7 @@
     <string name="err_date">Pick a valid date</string>
     <string name="err_month">Pick the month and year</string>
     <string name="err_name_price">Fill in the name and price</string>
+    <string name="err_trial">Pick the date the trial ends</string>
     <string name="err_name">Fill in a name</string>
     <string name="err_car">Fill in the car\'s plate or name</string>
     <string name="date_placeholder">YYYY-MM-DD</string>

@@ -156,6 +156,7 @@
     <string name="err_date">Alege o dată validă</string>
     <string name="err_month">Alege luna și anul</string>
     <string name="err_name_price">Completează numele și prețul</string>
+    <string name="err_trial">Alege data la care se termină proba</string>
     <string name="err_name">Completează un nume</string>
     <string name="err_car">Completează numărul sau numele mașinii</string>
     <string name="date_placeholder">AAAA-LL-ZZ</string>
