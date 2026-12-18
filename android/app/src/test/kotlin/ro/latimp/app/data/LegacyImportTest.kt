@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,5 +56,28 @@ class LegacyImportTest {
             assertFalse(st.exists()); assertFalse(li.needed())
             assertEquals("1", Json.parseToJsonElement(File(dir, "legacy-localstorage.json").readText()).jsonObject["latimp.proba"]!!.jsonPrimitive.content)
         }
+    }
+
+    // Instalare nouă: nu există director WebView, deci nu e nimic de preluat și nu se pornește niciun WebView (altfel un WebView lipsă sau lent ar lăsa aplicația doar-citire la nesfârșit).
+    @Test fun freshInstallSkipsWebViewAndMarksDone() {
+        var read = false
+        val li = LegacyImport(tmp, StateStore(tmp))
+        runBlocking { li.run(File(tmp, "app_webview")) { read = true; null } }
+        assertFalse(read); assertFalse(li.needed())
+    }
+
+    @Test fun existingWebViewDirIsRead() {
+        val web = folder.newFolder("app_webview"); var read = false
+        val li = LegacyImport(tmp, StateStore(tmp))
+        runBlocking { li.run(web) { read = true; mapOf("buzunar.v2" to """{"items":[{"id":"n","n":"Netflix"}]}""") } }
+        assertTrue(read); assertFalse(li.needed())
+        assertEquals("Netflix", StateStore(tmp).load()["items"]!!.jsonArray[0].jsonObject["n"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun failedReadWithWebViewDirStaysPending() {
+        val web = folder.newFolder("app_webview")
+        val li = LegacyImport(tmp, StateStore(tmp))
+        runBlocking { li.run(web) { null } }
+        assertTrue(li.needed())
     }
 }
