@@ -28,7 +28,7 @@ const pick = (nodes) => {
   if (cmd === "more") {
     const more = nodes.filter((n) => n.desc === "Mai multe acțiuni" || n.desc.startsWith("Mai multe"));
     for (const card of nodes.filter((n) => (n.text + n.desc).includes(arg) && !n.cls.includes("EditText"))) {
-      const m = more.find((o) => mid(o)[1] >= card.box[1] && mid(o)[1] <= card.box[3]);
+      const m = more.filter((o) => mid(o)[1] > card.box[1]).sort((a, b) => a.box[1] - b.box[1])[0]; // primul „⋯” sub titlu e al cardului
       if (m) return m;
     }
     return undefined;
