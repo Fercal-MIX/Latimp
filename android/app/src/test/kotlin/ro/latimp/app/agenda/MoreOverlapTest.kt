@@ -24,7 +24,9 @@ import ro.latimp.core.LtState
 private val LONG = "Abonament foarte lung la serviciul de televiziune prin cablu și internet"
 private val STATE = LtState.parse("""{"items":[
  {"id":"p1","g":"per","t":"prog","n":"$LONG","d":"2026-12-21"},
- {"id":"s1","g":"sub","t":"sub","n":"$LONG","p":40,"c":"m","d":"2026-12-22"}],"cars":[]}""")
+ {"id":"s1","g":"sub","t":"sub","n":"$LONG","p":40,"c":"m","d":"2026-12-22"},
+ {"id":"a1","g":"auto","t":"ulei","n":"$LONG","d":"2027-05-01","rep":12},
+ {"id":"f1","g":"fac","t":"cur","n":"$LONG","p":230,"d":"2027-05-02"}],"cars":[]}""")
 
 /** „⋯” plutește peste card: la font mărit nu are voie să acopere text (titlu fără preț, titlu cu preț, etichete). */
 @RunWith(RobolectricTestRunner::class)
@@ -59,17 +61,25 @@ class MoreOverlapTest {
         }
     }
 
-    // Butonul principal („Gata”, „Detalii”) stă în același rând cu „⋯”: nu se ating, nici la font mărit.
-    @Test fun noOverlapWithPrimaryButton() {
+    // Butonul principal („Gata”, „Am reînnoit”, „Am plătit”) stă în același rând cu „⋯”: nu se ating, nu iese din card, nici la font mărit; ținta e de cel puțin 48 dp.
+    private fun primaryNeverTouchesMore() {
         val fs = mutableStateOf(1f)
-        rule.setContent { LtTheme { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fs.value)) { Shell(STATE, LocalDate.of(2026, 12, 16)) } } }
+        var dp = 1f
+        rule.setContent { LtTheme { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fs.value)) { dp = LocalDensity.current.density; Shell(STATE, LocalDate.of(2026, 12, 16)) } } }
         for (scale in listOf(1f, 2f)) {
             rule.runOnIdle { fs.value = scale }
-            for (id in listOf("p1", "s1")) {
+            for (id in listOf("p1", "s1", "a1", "f1")) {
                 val more = rule.onNodeWithTag("more_$id").performScrollTo().fetchSemanticsNode().boundsInRoot
                 val act = rule.onNodeWithTag("act_$id").fetchSemanticsNode().boundsInRoot
+                val card = rule.onNodeWithTag("card_$id", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
                 assertTrue("font $scale: butonul principal al cardului $id atinge „⋯”: $act vs $more", !act.overlaps(more) && act.right <= more.left)
+                assertTrue("font $scale: butonul principal al cardului $id iese din card: $act vs $card", act.left >= card.left && act.right <= card.right && act.bottom <= card.bottom)
+                assertTrue("font $scale: ținta butonului $id sub 48 dp: $act", act.width >= 48 * dp - 1 && act.height >= 48 * dp - 1)
             }
         }
     }
+
+    @Test fun noOverlapWithPrimaryButton() = primaryNeverTouchesMore()
+
+    @Test @Config(sdk = [35], qualifiers = "en") fun noOverlapWithPrimaryButtonEnglish() = primaryNeverTouchesMore()
 }
