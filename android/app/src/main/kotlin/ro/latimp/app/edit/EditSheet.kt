@@ -78,7 +78,7 @@ private fun EditSheetBody(
     val c = MaterialTheme.colorScheme
 
     fun save() {
-        when (val r = ItemRules.save(state, Draft.grab(d, rate), today, newId)) {
+        when (val r = ItemRules.save(state, Draft.grab(d, rate, draft), today, newId)) {
             is Saved.Ok -> { onSaved(r.state); onDismiss() }
             is Saved.Err -> if (r.message.isEmpty()) onDismiss() /* elementul editat nu mai există */ else scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msgs[r.message] ?: r.message) }
         }

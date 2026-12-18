@@ -144,8 +144,11 @@ internal object Draft {
     private fun round2(x: Double) = Math.floor(x * 100 + 0.5) / 100  // Math.round(x*100)/100
     private fun numJ(d: Double): JsonElement = if (d.isFinite() && d == Math.rint(d) && Math.abs(d) < 1e15) JsonPrimitive(d.toLong()) else JsonPrimitive(d)
 
-    /** Valoarea lui `<select id="f_cu">`: `cu`, iar dacă nu e în `CUR` (de pe alt dispozitiv), prima opțiune, lei. */
-    fun cuValue(d: JsonObject): String = text(d, "cu").takeIf { c -> CUR.any { it.first == c } } ?: "RON"
+    /** Moneda aleasă: `cu`, lei dacă lipsește. deviation from site: un cod din afara `CUR` (de pe alt dispozitiv) rămâne ales, nu se transformă în lei (site: q8a:90-91, 114). */
+    fun cuValue(d: JsonObject): String = text(d, "cu").ifEmpty { "RON" }
+
+    /** Opțiunile din lista de monede: `CUR`, plus codul necunoscut al elementului editat. */
+    fun curOptions(cu: String): List<Pair<String, String>> = if (CUR.any { it.first == cu }) CUR else CUR + (cu to cu)
 
     /** Cheia câmpului de preț: `pa` când site-ul îl umple cu suma în monedă (`cu` nu e lei și `pa` există), altfel `p`. */
     fun priceKey(d: JsonObject): String = if (text(d, "cu").let { it.isNotEmpty() && it != "RON" } && d["pa"].let { it != null && it !is JsonNull }) "pa" else "p"
@@ -182,14 +185,18 @@ internal object Draft {
     }
 
     /** `grab()` la „Salvează”: ce ar fi citit site-ul din câmpurile afișate. Prețul, data și textele sunt deja în [d] așa cum au fost scrise; [rate] = `fxRate`. */
-    fun grab(d: JsonObject, rate: (String) -> Double = { 1.0 }): JsonObject {
+    fun grab(d: JsonObject, rate: (String) -> Double = { 1.0 }, orig: JsonObject? = null): JsonObject {
         val m = d.toMutableMap()
         if (text(d, "g") == "sub") {
             m["c"] = s(if (text(d, "c") == "y") "y" else "m")
             // q8a: `f_p` e prețul în monedă (`pa`) pentru o monedă străină; `p` se calculează din el
             val vis = text(d, priceKey(d)); val cu = cuValue(d)
             m["cu"] = s(cu); m["p"] = s(vis)
-            if (cu == "RON") m.remove("pa") else converted(cu, vis, rate)?.let { (pa, p) -> m["pa"] = pa; m["p"] = p }
+            if (cu == "RON") m.remove("pa")
+            else if (rate(cu) <= 0 && orig != null && text(orig, "cu") == cu && parseNum(text(orig, "pa")) == parseNum(vis) && orig["pa"] != null) {
+                // deviation from site: fără curs, o sumă neschimbată păstrează `pa` și `p` exact ca în element (site: p = suma)
+                m["pa"] = orig["pa"]!!; orig["p"]?.let { m["p"] = it }
+            } else converted(cu, vis, rate)?.let { (pa, p) -> m["pa"] = pa; m["p"] = p }
             if (text(d, "cat") in Config.subCategories) m["cat"] = d["cat"]!! else m.remove("cat")  // q8j: `f_cat` gol = automat
         }
         if (repOptions(d) != null) m["rep"] = JsonPrimitive(repValue(d))
@@ -372,7 +379,7 @@ internal fun GroupFields(d: JsonObject, cars: List<JsonObject>, set: (JsonObject
             FieldLabel(stringResource(R.string.f_next_pay)); DateBox("f_d", text("d")) { put("d", it) }
             // q8a `subExtra`: moneda, nota de curs, proba
             FieldLabel(stringResource(R.string.f_currency))
-            Select("f_cu", Draft.CUR, cu) { set(Draft.setCu(d, it)) }
+            Select("f_cu", Draft.curOptions(cu), cu) { set(Draft.setCu(d, it)) }
             Draft.converted(cu, text(pk), Draft.rate(fx))?.let { (pa, p) ->
                 fxLine(JsonObject(mapOf("cu" to s(cu), "pa" to pa, "p" to p)), fx)?.let { NoteText(it) }
             }

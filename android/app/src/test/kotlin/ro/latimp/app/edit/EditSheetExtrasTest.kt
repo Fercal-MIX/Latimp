@@ -127,15 +127,32 @@ class EditSheetExtrasTest {
     @Test fun noRateKeepsLeiPrice() {
         // grab: fără curs (fxRate = 0) p = suma tastată, nu o conversie; pa e suma rotunjită
         val d = JsonObject(withD(ItemRules.draftNew("sub", null, TODAY), "2027-01-05") + mapOf("cu" to s("EUR"), "pa" to s("7.456"), "n" to s("X")))
-        val g = Draft.grab(d) { 0.0 }
+        val g = Draft.grab(d, { 0.0 })
         assertEquals(p(7.46), g["pa"]); assertEquals(p(7.456), g["p"])
-        // monedă necunoscută (nu e în CUR): select-ul arată „lei”, deci se salvează ca lei, cu suma afișată
-        val st = state("""[{"id":"k1","g":"sub","t":"sub","n":"Vechi","p":99,"c":"m","d":"2026-12-23","cu":"CAD","pa":3}]""")
+    }
+
+    private val CAD_ITEM = """[{"id":"k1","g":"sub","t":"sub","n":"Vechi","p":99,"c":"m","d":"2026-12-23","cu":"CAD","pa":3,"ph":[{"d":"2026-11-01","p":90}]}]"""
+
+    @Test fun unknownCurrencyUntouchedSaveKeepsData() {
+        val st = state(CAD_ITEM)
+        val before = st["items"]!!.jsonArray[0].jsonObject
         val o = show(ItemRules.draftEdit(st, "k1")!!, st, editing = true)
-        rule.onNodeWithTag("f_p").performScrollTo().assertTextContains("3")
+        rule.onNodeWithText("Preț (CAD)").assertExists()
+        tap("Salvează")
+        val after = items(o).single().jsonObject
+        listOf("cu", "pa", "p", "ph").forEach { assertEquals(it, before[it], after[it]) }
+    }
+
+    @Test fun unknownCurrencyPriceEditKeepsCurrency() {
+        val st = state(CAD_ITEM)
+        val o = show(ItemRules.draftEdit(st, "k1")!!, st, editing = true)
+        type("f_p", "4")
         tap("Salvează")
         val x = items(o).single().jsonObject
-        assertEquals(p(3), x["p"]); assertNull(x["pa"]); assertNull(x["cu"])
+        assertEquals(s("CAD"), x["cu"]); assertEquals(p(4), x["pa"]); assertEquals(p(4), x["p"])  // fără curs: p = suma, ca pe site
+        val ph = x["ph"]!!.jsonArray
+        assertEquals(2, ph.size)
+        assertEquals(JsonObject(mapOf("d" to s("2026-12-16"), "p" to p(99))), ph.last())
     }
 
     @Test @Config(qualifiers = "en") fun currencyStringsInEnglish() {
