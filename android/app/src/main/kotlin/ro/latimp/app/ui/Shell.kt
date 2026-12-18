@@ -142,7 +142,7 @@ fun Shell(
         when (b) {
             Btn.DONE, Btn.PAID, Btn.RENEWED, Btn.MADE -> {
                 var r: Actions.Renewed? = null
-                val s = onUpdate { cur -> Actions.renew(cur, id, today, LocalDateTime.now()).also { r = it }.state } // `.state` se scrie și la OpenEdit/NoOp (hab, peakM)
+                val s = onUpdate { cur -> Actions.renew(cur, id, today, LocalDateTime.now()).also { r = it }.let { k -> when (k) { is Actions.Renewed.Moved -> k.state; is Actions.Renewed.Removed -> k.state; is Actions.Renewed.OpenEdit -> k.state; is Actions.Renewed.NoOp -> k.state } } } // `.state` se scrie și la OpenEdit/NoOp (hab, peakM)
                 when (val k = r) {
                     is Actions.Renewed.Moved -> { flash(id); note(ctx.getString(R.string.msg_next_due, shortDate(LocalDate.parse(k.d), loc))) }
                     is Actions.Renewed.Removed -> note(ctx.getString(R.string.msg_removed))
