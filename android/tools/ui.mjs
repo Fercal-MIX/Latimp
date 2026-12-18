@@ -49,10 +49,11 @@ const pick = (nodes) => {
   }
   return nodes.find(exact);
 };
+let anr = 0;
 for (let i = 0; i < 25; i++) {
   const all = dump();
   const w = all.some((x) => /isn't responding/.test(x.text)) && all.find((x) => x.text === "Wait"); // ANR al lansatorului pe emulator
-  if (w) { tap(mid(w)); await sleep(1000); continue; }
+  if (w && anr++ < 10) { tap(mid(w)); await sleep(1000); i--; continue; } // ANR-ul nu consumă încercările (cel mult 10 ori)
   const n = pick(all);
   if (n) { const c = mid(n); if (cmd !== "find") tap(c); console.log(c.join(" ")); process.exit(0); }
   if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300");
