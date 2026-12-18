@@ -56,6 +56,7 @@ class EditSheetExtrasTest {
 
     private fun type(tag: String, text: String) { rule.onNodeWithTag(tag).performScrollTo().performTextReplacement(text) }
     private fun tap(text: String) { rule.onNodeWithText(text).performScrollTo().performClick() }
+    private fun afterToast() { rule.mainClock.advanceTimeBy(5_000) }  // mesajul (Snackbar) acoperă butonul „Salvează” cât e afișat
     private fun pick(text: String) { rule.onNodeWithText(text).performClick() }  // elementele meniului sunt într-o fereastră separată: fără derulare
     private fun tapTag(tag: String) { rule.onNodeWithTag(tag).performScrollTo().performClick() }
     private fun items(o: Out) = o.saved!!["items"]!!.jsonArray
@@ -212,6 +213,7 @@ class EditSheetExtrasTest {
         tapTag("svc_0")  // Netflix
         rule.onNodeWithTag("f_n").performScrollTo().assertTextContains("Netflix")
         rule.onNodeWithText("Completează prețul și data plății").assertExists()
+        afterToast()
         type("f_p", "40")
         tap("Salvează")
         // svcPick: g, t, n, e (📦 dacă lipsea), svc = indexul
@@ -224,6 +226,7 @@ class EditSheetExtrasTest {
         val o = show(d0)
         tapTag("svc_12")  // Digi
         rule.onNodeWithText("Completează scadența").assertExists()
+        afterToast()
         rule.onNodeWithTag("f_n").performScrollTo().assertTextContains("Digi")
         tap("Salvează")
         val picked = JsonObject(d0 + mapOf("g" to s("fac"), "t" to s("tel"), "n" to s("Digi"), "rep" to p(1)))

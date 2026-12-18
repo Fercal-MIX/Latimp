@@ -306,7 +306,7 @@ internal fun DateBox(tag: String, value: String, onPick: (String) -> Unit) {
 
 @Composable
 internal fun CheckRow(tag: String, label: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 18.dp).toggleable(on, role = Role.Checkbox, onValueChange = onChange).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 18.dp).heightIn(min = 48.dp).toggleable(on, role = Role.Checkbox, onValueChange = onChange).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(on, null)
         Text(label, Modifier.padding(start = 10.dp), fontSize = 16.sp)
     }
