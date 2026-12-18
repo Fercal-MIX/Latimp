@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -40,7 +42,7 @@ private const val SEED = """{"items":[
  {"id":"d1","g":"per","t":"prog","n":"Dentist","d":"2026-12-17"},
  {"id":"n1","g":"sub","t":"sub","n":"Netflix","p":40,"c":"m","d":"2026-12-21"},
  {"id":"f1","g":"fac","t":"cur","n":"Enel","p":230,"d":"2026-12-20"},
- {"id":"c1","g":"casa","t":"cen","n":"Apartament","d":"2027-03-01"},
+ {"id":"c1","g":"casa","t":"cos","n":"Apartament","d":"2027-03-01"},
  {"id":"a1","g":"auto","t":"ulei","n":"Dacia","d":"2027-05-01","rep":12},
  {"id":"a2","g":"auto","t":"rev","n":"Dacia","d":"2026-12-30","rep":0},
  {"id":"z1","g":"per","t":"zi","n":"Ana","d":"2026-12-27","rep":12,"auto":true},
@@ -90,7 +92,7 @@ class CardActionsTest {
     @Test fun moreMenuItemsInUi() {
         start()
         rule.onNodeWithTag("more_r1").performScrollTo().performClick()
-        listOf("Amână", "Am reînnoit", "Editează").forEach { rule.onNodeWithText(it).assertExists() }
+        listOf("snooze" to "Amână", "renewed" to "Am reînnoit", "edit" to "Editează").forEach { (tag, label) -> rule.onNodeWithTag("more_$tag").assertTextEquals(label) }
         rule.onAllNodesWithTag("more_z1").assertCountEquals(0)
     }
 
@@ -121,10 +123,11 @@ class CardActionsTest {
     // Garanția „o singură dată” stă în butonul cardului, nu în `update`: a doua atingere în 600 ms e ignorată.
     @Test fun doubleTapIgnored() {
         start()
-        now = 1_000; rule.onNodeWithTag("act_f1").performScrollTo().performClick()
-        now = 1_300; rule.onNodeWithTag("act_f1").performClick()
+        fun tap() = rule.onNodeWithTag("act_f1").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) // Snackbar-ul acoperă cardul: fără atingere reală
+        now = 1_000; tap()
+        now = 1_300; tap()
         assertEquals("2027-01-20", due("f1")); assertEquals(1, saves)
-        now = 1_700; rule.onNodeWithTag("act_f1").performClick() // 700 ms după prima: o atingere nouă
+        now = 1_700; tap() // 700 ms după prima: o atingere nouă
         assertEquals("2027-02-20", due("f1")); assertEquals(2, saves)
     }
 
