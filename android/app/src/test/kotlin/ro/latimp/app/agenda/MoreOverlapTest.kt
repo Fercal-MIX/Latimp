@@ -58,4 +58,18 @@ class MoreOverlapTest {
             assertTrue("font $scale: titlul fără preț intră sub „⋯”", title.right <= rule.onNodeWithTag("more_p1").fetchSemanticsNode().boundsInRoot.left)
         }
     }
+
+    // Butonul principal („Gata”, „Detalii”) stă în același rând cu „⋯”: nu se ating, nici la font mărit.
+    @Test fun noOverlapWithPrimaryButton() {
+        val fs = mutableStateOf(1f)
+        rule.setContent { LtTheme { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fs.value)) { Shell(STATE, LocalDate.of(2026, 12, 16)) } } }
+        for (scale in listOf(1f, 2f)) {
+            rule.runOnIdle { fs.value = scale }
+            for (id in listOf("p1", "s1")) {
+                val more = rule.onNodeWithTag("more_$id").performScrollTo().fetchSemanticsNode().boundsInRoot
+                val act = rule.onNodeWithTag("act_$id").fetchSemanticsNode().boundsInRoot
+                assertTrue("font $scale: butonul principal al cardului $id atinge „⋯”: $act vs $more", !act.overlaps(more) && act.right <= more.left)
+            }
+        }
+    }
 }

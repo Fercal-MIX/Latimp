@@ -53,15 +53,13 @@ class AddMenuTest {
 
     @Test fun moreMenuEditOpensSheet() {
         show()
-        rule.onNodeWithTag("more_a1").performScrollTo().performClick() // cardul e sub marginea ecranului mic al testului
-        rule.onNodeWithTag("more_edit").performClick()
+        rule.onNodeWithTag("act_a1").performScrollTo().performClick() // cardul e sub marginea ecranului mic al testului
         rule.onNodeWithTag("f_note").assertExists()
     }
 
     @Test fun moreMenuEditDisabledWhileImportPending() {
         show(canWrite = false)
-        rule.onNodeWithTag("more_a1").performScrollTo().performClick() // cardul e sub marginea ecranului mic al testului
-        rule.onNodeWithTag("more_edit").performClick() // dezactivat: nu deschide foaia
+        rule.onNodeWithTag("act_a1").performScrollTo().performClick() // cardul e sub marginea ecranului mic al testului
         rule.onNodeWithTag("f_note").assertDoesNotExist()
     }
 }

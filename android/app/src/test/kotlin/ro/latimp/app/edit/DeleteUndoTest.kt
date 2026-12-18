@@ -62,8 +62,7 @@ class DeleteUndoTest {
     private fun ids(s: JsonObject) = s["items"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
 
     private fun openEditor() {
-        rule.onNodeWithTag("more_a2").performScrollTo().performClick()
-        rule.onNodeWithTag("more_edit").performClick()
+        rule.onNodeWithTag("act_a2").performScrollTo().performClick()
     }
 
     private fun deleteTwice() { openEditor(); rule.onNodeWithText("Șterge").performScrollTo().performClick(); rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(300) }
@@ -106,8 +105,7 @@ class DeleteUndoTest {
     @Test fun undoAppliesToLatestState() {
         start()
         deleteTwice()
-        rule.onNodeWithTag("more_a3").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) // sub Snackbar: fără atingere reală
-        rule.onNodeWithTag("more_edit").performClick()
+        rule.onNodeWithTag("act_a3").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) // sub Snackbar: fără atingere reală
         rule.onNodeWithTag("f_n").performScrollTo().performTextReplacement("Cloud Pro")
         rule.onNodeWithText("Salvează").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(500)
@@ -133,8 +131,7 @@ class DeleteUndoTest {
         start()
         store.fail = true
         deleteTwice() // a2
-        rule.onNodeWithTag("more_a3").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-        rule.onNodeWithTag("more_edit").performClick()
+        rule.onNodeWithTag("act_a3").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithText("Șterge").performScrollTo().performClick()
         rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(500)
