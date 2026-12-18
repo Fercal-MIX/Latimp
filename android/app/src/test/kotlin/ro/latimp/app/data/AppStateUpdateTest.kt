@@ -29,7 +29,7 @@ class AppStateUpdateTest {
 
     private fun start(): Pair<AppState, Counting> {
         val st = Counting(folder.root)
-        st.save(LtState.parse("""{"items":[{"id":"a","n":"A","g":"sub","c":"m","rep":1,"d":"2026-12-16"},{"id":"b","n":"B","g":"sub","c":"m","rep":1,"d":"2026-12-20"}]}"""))
+        st.save(LtState.parse("""{"items":[{"id":"a","n":"A","g":"fac","d":"2026-12-16"},{"id":"b","n":"B","g":"fac","d":"2026-12-20"}]}"""))
         val li = LegacyImport(folder.root, st); li.apply(emptyMap()) // preluarea terminată
         val app = AppState(st, li); app.load(today); st.saves = 0
         return app to st
@@ -90,7 +90,7 @@ class AppStateUpdateTest {
 
     @Test fun failedUpdateKeepsStateAndRetries() {
         val st = object : StateStore(folder.root) { var fail = false; override fun save(s: JsonObject) { if (fail) throw java.io.IOException("disc plin"); super.save(s) } }
-        st.save(LtState.parse("""{"items":[{"id":"a","g":"sub","c":"m","rep":1,"d":"2026-12-16"}]}"""))
+        st.save(LtState.parse("""{"items":[{"id":"a","g":"fac","d":"2026-12-16"}]}"""))
         val li = LegacyImport(folder.root, st); li.apply(emptyMap())
         val app = AppState(st, li); app.load(today)
         st.fail = true
