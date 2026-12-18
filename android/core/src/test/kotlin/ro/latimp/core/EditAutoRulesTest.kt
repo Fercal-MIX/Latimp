@@ -14,6 +14,7 @@ class EditAutoRulesTest {
     private val e6 = fx["edit6"]!!.jsonObject
     private fun cases(k: String) = e6[k]!!.jsonArray.map { it.jsonObject }
     private fun str(o: JsonObject, k: String) = o[k]!!.jsonPrimitive.content
+    private fun nn(e: JsonElement?) = (e as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content  // JsonNull este și JsonPrimitive
     private fun rulesOf(e: JsonElement?) = Config.rl(e as? JsonObject)
     private fun state(k0: JsonObject? = null) = JsonObject(mapOf("cars" to JsonArray(e6["cars"]!!.jsonArray.mapIndexed { i, c -> if (i == 0 && k0 != null) JsonObject(c.jsonObject + k0) else c }), "items" to JsonArray(emptyList())))
 
@@ -62,7 +63,7 @@ class EditAutoRulesTest {
         val keys = (e6["tip"]!!.jsonArray.flatMap { it.jsonObject["out"]!!.jsonObject.keys } + Config.rl(null)["tips"]!!.jsonObject.keys + "zzz").toSet()
         cases("tip").forEachIndexed { i, c ->
             val rl = rulesOf(c["in"]); val out = c["out"]!!.jsonObject
-            keys.forEach { k -> assertEquals("caz $i, $k", (out[k] as? JsonPrimitive)?.content?.takeIf { it.isNotEmpty() }, Config.tip(k, rl)) }
+            keys.forEach { k -> assertEquals("caz $i, $k", nn(out[k])?.takeIf { it.isNotEmpty() }, Config.tip(k, rl)) }
         }
         assertNull(Config.tip(null, Config.rl(null)))
     }
@@ -73,11 +74,11 @@ class EditAutoRulesTest {
         e6["auto"]!!.jsonObject["cases"]!!.jsonArray.map { it.jsonObject }.forEachIndexed { i, c ->
             val inp = c["in"]!!.jsonObject; val out = c["out"]!!.jsonObject; val d = inp["draft"]!!.jsonObject; val rl = rulesOf(inp["rules"])
             val car = cars.firstOrNull { it["id"] == d["car"] }
-            if (str(d, "t") == "itp") { assertEquals("caz $i", (out["fr"] as? JsonPrimitive)?.content, Actions.frShown(d, car)); return@forEachIndexed }
+            if (str(d, "t") == "itp") { assertEquals("caz $i", nn(out["fr"]), Actions.frShown(d, car)); return@forEachIndexed }
             val v = Actions.rovView(d, car, rl)
             val durOpts = listOf("0") + ((rl["rov"] as JsonObject)["dur"] as? JsonArray).orEmpty().map { it.jsonArray[0].jsonPrimitive.content }
-            assertEquals("caz $i dur", (out["dur"] as? JsonPrimitive)?.content, durOpts.firstOrNull { it == v.dur })
-            assertEquals("caz $i eu", (out["eu"] as? JsonPrimitive)?.content, Config.euroNorms.map { it.first }.firstOrNull { it == v.eu })
+            assertEquals("caz $i dur", nn(out["dur"]), durOpts.firstOrNull { it == v.dur })
+            assertEquals("caz $i eu", nn(out["eu"]), Config.euroNorms.map { it.first }.firstOrNull { it == v.eu })
             val money = v.price?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }
             val note = v.note + (money?.let { " Pentru ${v.durLabel}: $it lei${v.priceFrom?.let { f -> " (tariful din $f)" } ?: ""}." } ?: "") + " Site-urile neoficiale cer mai mult."
             assertEquals("caz $i note", str(out, "note"), note)

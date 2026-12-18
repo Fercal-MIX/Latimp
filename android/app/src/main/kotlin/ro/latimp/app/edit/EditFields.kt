@@ -366,8 +366,8 @@ internal fun GroupFields(
 ) {
     val g = Draft.text(d, "g"); val t = Draft.text(d, "t")
     val ctx = LocalContext.current
-    val car = Draft.text(d, "car").takeIf { it.isNotEmpty() }?.let { id -> cars.firstOrNull { Draft.text(it, "id") == id } }  // `carOf(cur)` (q8a)
-    val onCarField: (String, String) -> Unit = { k, v -> if (car != null) onCar(k, v) }  // pe o mașină nouă nu se scrie nimic: se creează la salvare
+    val carObj = Draft.text(d, "car").takeIf { it.isNotEmpty() }?.let { id -> cars.firstOrNull { Draft.text(it, "id") == id } }  // `carOf(cur)` (q8a)
+    val onCarField: (String, String) -> Unit = { k, v -> if (carObj != null) onCar(k, v) }  // pe o mașină nouă nu se scrie nimic: se creează la salvare
     val fill: (Int) -> Unit = { id -> notify(ctx.getString(id)) }
     fun text(k: String) = Draft.text(d, k)
     fun put(k: String, v: String) = set(Draft.with(d, k to s(v)))
@@ -416,8 +416,8 @@ internal fun GroupFields(
             RepeatField(d, R.string.f_repeats_after, set)
             NoteText(stringResource(R.string.note_auto_rep))
             // q8a `autoExtra`: după nota de sub „Se repetă după”
-            if (t == "rov") RovFields(d, car, rl, today, set, onCarField)
-            if (t == "itp") ItpFields(d, car, rl, today, set, onCarField, notify)
+            if (t == "rov") RovFields(d, carObj, rl, today, set, onCarField)
+            if (t == "itp") ItpFields(d, carObj, rl, today, set, onCarField, notify)
         }
         ItemRules.XT.containsKey(g) -> {
             FieldLabel(stringResource(if (g == "fac") R.string.q_bill else R.string.q_what)); TypePills(d, set)
