@@ -106,7 +106,8 @@ class DeleteUndoTest {
     @Test fun undoAppliesToLatestState() {
         start()
         deleteTwice()
-        rule.onNodeWithTag("act_a3").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) // sub Snackbar: fără atingere reală
+        rule.onNodeWithTag("act_a3").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) // sub Snackbar: fără atingere reală; Detalii → Editează
+        rule.onNodeWithTag("det_edit").performClick()
         rule.onNodeWithTag("f_n").performScrollTo().performTextReplacement("Cloud Pro")
         rule.onNodeWithText("Salvează").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(500)
@@ -133,6 +134,7 @@ class DeleteUndoTest {
         store.fail = true
         deleteTwice() // a2
         rule.onNodeWithTag("act_a3").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithTag("det_edit").performClick()
         rule.onNodeWithText("Șterge").performScrollTo().performClick()
         rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(500)

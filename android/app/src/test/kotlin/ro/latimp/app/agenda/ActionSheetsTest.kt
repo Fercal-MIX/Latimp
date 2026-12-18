@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -77,7 +78,7 @@ class ActionSheetsTest {
         text("Amână Dentist").assertExists()
         assertEquals(listOf("Peste 3 ore", "Mâine, 09:00"), opts().map { it.label }) // 17 dec.: „Cu o zi înainte” e deja trecut, obiceiul (sâmbătă) e după termen
         text("Peste 3 ore").assertExists(); text("Mâine, 09:00").assertExists()
-        text("16 dec", true).assertExists(); text("17 dec", true).assertExists()
+        rule.onNodeWithTag("snz_opt_0").assertTextContains("16 dec", substring = true); rule.onNodeWithTag("snz_opt_1").assertTextContains("17 dec", substring = true)
         text("Renunță").assertExists()
     }
 
@@ -125,7 +126,7 @@ class ActionSheetsTest {
         rule.onNodeWithTag("act_r1").performScrollTo().performClick()
         text("Fără ITP valabil riști amendă", true).assertExists()
         text("Cum rezolvi").performClick()
-        text("Alege o stație ITP autorizată RAR și programează-te.").assertExists()
+        text("Alege o stație ITP autorizată RAR și programează-te.", true).assertExists() // pașii sunt numerotați
         text("RAR: stații ITP").assertExists()
     }
 
@@ -142,7 +143,7 @@ class ActionSheetsTest {
         start()
         rule.onNodeWithTag("act_r1").performScrollTo().performClick()
         rule.onNodeWithTag("rz_snooze").performClick()
-        text("Amână Dacia", true).assertExists()
+        text("Amână ITP · Dacia").assertExists()
     }
 
     @Test fun detailsShowsPriceHistory() {
@@ -172,7 +173,7 @@ class ActionSheetsTest {
         rule.onNodeWithTag("more_n1").performScrollTo().performClick()
         rule.onNodeWithTag("more_cancel").performClick()
         text("Cum anulezi Netflix").assertExists()
-        text("Intră pe site-ul oficial, în contul tău.").assertExists()
+        text("Intră pe site-ul oficial, în contul tău.", true).assertExists()
         text("netflix.com").assertExists()
         text("Marchează de anulat").performClick()
         assertEquals("true", item("n1")["k"]!!.jsonPrimitive.content)
@@ -184,7 +185,7 @@ class ActionSheetsTest {
         rule.onNodeWithTag("act_o1").performScrollTo().performClick() // Detalii
         rule.onNodeWithTag("det_cancel").performClick()
         text("Cum anulezi Altceva").assertExists()
-        text("Deschide secțiunea despre abonament sau plată.").assertExists()
+        text("Deschide secțiunea despre abonament sau plată.", true).assertExists()
         text("netflix.com").assertDoesNotExist()
     }
 
