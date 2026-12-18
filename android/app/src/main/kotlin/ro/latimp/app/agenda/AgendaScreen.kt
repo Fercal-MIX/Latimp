@@ -302,15 +302,15 @@ private fun snoozed(x: JsonObject, nowMs: Long) = x.s("snz")?.let { runCatching 
 /** `offLinks` (q8a): linkurile oficiale ale tipului, deasupra butoanelor; se deschid în browser. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OfficialLinks(x: JsonObject) {
+internal fun OfficialLinks(x: JsonObject, endPad: androidx.compose.ui.unit.Dp? = null, minHeight: androidx.compose.ui.unit.Dp = 36.dp) {
     val links = remember(x) { officialLinks(x) }
     if (links.isEmpty()) return
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    FlowRow(Modifier.padding(top = 8.dp, end = MORE_RESERVE), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(Modifier.padding(top = 8.dp, end = endPad ?: MORE_RESERVE), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         links.forEach { (label, url) ->
             Text(
                 LINK_LABELS[label]?.let { stringResource(it) } ?: label, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.W700,
-                modifier = Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                modifier = Modifier.heightIn(min = minHeight).clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
                     .clickable(role = Role.Button) { uri.openUri(url) }.padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
             )
         }

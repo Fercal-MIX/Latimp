@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -53,14 +54,20 @@ import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import ro.latimp.app.R
+import ro.latimp.app.agenda.OfficialLinks
+import ro.latimp.app.agenda.appLocale
 import ro.latimp.app.agenda.fxLine
+import ro.latimp.app.agenda.money
+import ro.latimp.app.agenda.shortDate
 import ro.latimp.app.agenda.typeNames
+import ro.latimp.core.Actions
 import ro.latimp.core.Agenda
 import ro.latimp.core.Config
 import ro.latimp.core.ItemRules
@@ -353,13 +360,20 @@ private fun RepeatField(d: JsonObject, label: Int, set: (JsonObject) -> Unit) {
 
 /** Câmpurile care depind de grup (și de tip), în ordinea site-ului. Cele comune (Special, notă, memento) le pune foaia. */
 @Composable
-internal fun GroupFields(d: JsonObject, cars: List<JsonObject>, set: (JsonObject) -> Unit, editing: Boolean, fx: JsonObject?, today: LocalDate, notify: (Int) -> Unit) {
+internal fun GroupFields(
+    d: JsonObject, cars: List<JsonObject>, set: (JsonObject) -> Unit, editing: Boolean, fx: JsonObject?, today: LocalDate, rl: JsonObject,
+    onCar: (String, String) -> Unit, notify: (String) -> Unit,
+) {
     val g = Draft.text(d, "g"); val t = Draft.text(d, "t")
+    val ctx = LocalContext.current
+    val car = Draft.text(d, "car").takeIf { it.isNotEmpty() }?.let { id -> cars.firstOrNull { Draft.text(it, "id") == id } }  // `carOf(cur)` (q8a)
+    val onCarField: (String, String) -> Unit = { k, v -> if (car != null) onCar(k, v) }  // pe o mașină nouă nu se scrie nimic: se creează la salvare
+    val fill: (Int) -> Unit = { id -> notify(ctx.getString(id)) }
     fun text(k: String) = Draft.text(d, k)
     fun put(k: String, v: String) = set(Draft.with(d, k to s(v)))
     when {
         g == "sub" -> {
-            if (!editing) ProviderBox(d, set, notify)
+            if (!editing) ProviderBox(d, set, fill)
             val cu = Draft.cuValue(d); val pk = Draft.priceKey(d)
             FieldLabel(stringResource(R.string.f_name)); TextBox("f_n", text("n"), { put("n", it) })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -401,10 +415,13 @@ internal fun GroupFields(d: JsonObject, cars: List<JsonObject>, set: (JsonObject
             FieldLabel(stringResource(R.string.f_expires_on)); DateBox("f_d", text("d")) { put("d", it) }
             RepeatField(d, R.string.f_repeats_after, set)
             NoteText(stringResource(R.string.note_auto_rep))
+            // q8a `autoExtra`: după nota de sub „Se repetă după”
+            if (t == "rov") RovFields(d, car, rl, today, set, onCarField)
+            if (t == "itp") ItpFields(d, car, rl, today, set, onCarField, notify)
         }
         ItemRules.XT.containsKey(g) -> {
             FieldLabel(stringResource(if (g == "fac") R.string.q_bill else R.string.q_what)); TypePills(d, set)
-            if (g == "fac" && !editing) ProviderBox(d, set, notify)
+            if (g == "fac" && !editing) ProviderBox(d, set, fill)
             val (nameLabel, ph) = when (g) {
                 "fac" -> R.string.nl_fac to R.string.ph_fac; "casa" -> R.string.nl_details to R.string.ph_casa; "san" -> R.string.nl_san to R.string.ph_san
                 "doc" -> R.string.nl_doc to R.string.ph_doc; else -> R.string.nl_details to R.string.ph_fis
@@ -421,15 +438,67 @@ internal fun GroupFields(d: JsonObject, cars: List<JsonObject>, set: (JsonObject
                 FieldLabel(stringResource(when (g) { "fac" -> R.string.f_due; "doc" -> R.string.f_expires_on; "fis" -> R.string.f_pay_term; else -> R.string.f_date }))
                 DateBox("f_d", text("d")) { put("d", it) }
             }
+            // q8a `docExtra`: buletinul vechi, sub data
+            if (g == "doc" && t == "ci") {
+                CheckRow("f_old", stringResource(R.string.f_old_id), Draft.flag(d, "old")) { set(Draft.with(d, "old" to JsonPrimitive(it))) }
+                if (Draft.flag(d, "old")) NoteText(stringResource(R.string.note_old_id))
+            }
             if (g == "fac") NoteText(stringResource(R.string.note_fac)) else RepeatField(d, R.string.f_repeats, set)
+            Config.tip(t, rl)?.let { NoteText(ruleText(it)) }  // `TIP[c.t]`
         }
         else -> {
             FieldLabel(stringResource(R.string.q_date_kind)); TypePills(d, set)
             FieldLabel(stringResource(R.string.f_title)); TextBox("f_n", text("n"), { put("n", it) }, stringResource(R.string.ph_per), max = 60)
+            if (t == "onom") SaintFields(d, today, set)
             FieldLabel(stringResource(R.string.f_date)); DateBox("f_d", text("d")) { put("d", it) }
             RepeatField(d, R.string.f_repeats, set)
         }
     }
+}
+
+/** `autoExtra` (q8a) la rovinietă: durata, norma Euro (scrisă pe mașină, ca `euSet`) și nota de preț. */
+@Composable
+private fun RovFields(d: JsonObject, car: JsonObject?, rl: JsonObject, today: LocalDate, set: (JsonObject) -> Unit, onCar: (String, String) -> Unit) {
+    val v = Actions.rovView(d, car, rl)
+    val durs = listOf("0" to stringResource(R.string.opt_pick_date)) +
+        ((rl["rov"] as? JsonObject)?.get("dur") as? JsonArray).orEmpty().mapNotNull { e ->
+            (e as? JsonArray)?.takeIf { it.size >= 2 }?.let { a -> (a[0] as? JsonPrimitive)?.content?.let { k -> k to ruleText((a[1] as? JsonPrimitive)?.content.orEmpty()) } }
+        }
+    FieldLabel(stringResource(R.string.f_rov_dur))
+    Select("f_dur", durs, v.dur) { k -> k.toDoubleOrNull()?.let { set(Actions.rovDur(d, it.toInt(), today)) } }
+    FieldLabel(stringResource(R.string.f_euro))
+    Select("f_eu", Config.euroNorms.map { it.first to euroName(it.first) }, v.eu) { k -> set(Draft.with(d, "eu" to s(k))); onCar("eu", k) }
+    val loc = appLocale()
+    val price = v.price?.let { p -> stringResource(R.string.rov_for, ruleText(v.durLabel), money(p, loc)) + (v.priceFrom?.let { stringResource(R.string.rov_from, ruleText(it)) } ?: "") + "." } ?: ""
+    NoteText(ruleText(v.note) + price + stringResource(R.string.rov_unofficial))
+}
+
+/** `autoExtra` (q8a) la ITP: prima înmatriculare și „Calculează data ITP” (`itpGo`: ciorna se completează, `fr` se scrie pe mașină, apare mesajul). */
+@Composable
+private fun ItpFields(d: JsonObject, car: JsonObject?, rl: JsonObject, today: LocalDate, set: (JsonObject) -> Unit, onCar: (String, String) -> Unit, notify: (String) -> Unit) {
+    val fr = Actions.frShown(d, car); val ctx = LocalContext.current; val loc = appLocale()
+    FieldLabel(stringResource(R.string.f_first_reg))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { DateBox("f_fr", fr) { set(Draft.with(d, "fr" to s(it))) } }
+        Column(Modifier.weight(1f)) {
+            SheetButton(stringResource(R.string.btn_itp)) {
+                val r = Actions.itpGo(d, fr, today, rl)
+                if (r == null) notify(ctx.getString(R.string.msg_itp_nodate))
+                else { set(r); onCar("fr", fr); notify(ctx.getString(R.string.msg_itp_done, shortDate(LocalDate.parse(Draft.text(r, "d")), loc))) }
+            }
+        }
+    }
+    NoteText(stringResource(R.string.note_itp))
+}
+
+/** `onomSel` (q3c): sfântul din listă completează data (următoarea apariție), repetarea anuală și, dacă lipsește, numele. */
+@Composable
+private fun SaintFields(d: JsonObject, today: LocalDate, set: (JsonObject) -> Unit) {
+    val loc = appLocale()
+    FieldLabel(stringResource(R.string.f_saint))
+    val opts = listOf("" to stringResource(R.string.opt_pick_date)) + Config.onom.mapIndexed { i, o -> i.toString() to "${o.name}, ${shortDate(LocalDate.of(today.year, o.month + 1, o.day), loc)}" }
+    Select("f_on", opts, "") { k -> k.toIntOrNull()?.let { Actions.onomPick(d, it, today) }?.let(set) }
+    NoteText(stringResource(R.string.note_onom))
 }
 
 private fun catName(k: String): Int = when (k) {

@@ -260,4 +260,42 @@
     <string name="svc_all">All (%1$d)</string>
     <string name="svc_fill_sub">Fill in the price and payment date</string>
     <string name="svc_fill_fac">Fill in the due date</string>
+    <string name="tip_cen">The boiler is usually checked every 2 years by an authorised company. The exact interval is in the service contract.</string>
+    <string name="tip_igz">The gas installation check is due at least every 2 years, and the full overhaul every 10 years. If they\'re missing, the operator can cut the gas the very day it finds out.</string>
+    <string name="tip_pad">A new PAD home policy only starts on the 5th day after payment; renewed before it expires, it continues from the next day. It costs 130 lei (type A) or 50 lei (type B) a year. Not having one is fined 100–500 lei.</string>
+    <string name="tip_imp" formatted="false">Local tax is paid in two instalments: 31 March and 30 September. Paid in full by 31 March, the town hall can give a discount of up to 10%.</string>
+    <string name="tip_imp2">The second instalment of local property tax is usually due on 30 September.</string>
+    <string name="tip_du" formatted="false">The single tax return (Declarația unică) is filed and paid by 25 May. In 2026, those who filed and paid in full by 15 April got a 3% bonus; check ANAF to see whether it applies this year.</string>
+    <string name="tip_pas">For a passport, set a reminder 1–2 months ahead: booking an appointment can take a while.</string>
+    <string name="tip_ci">The electronic ID card costs 70 lei, and the simple one without a chip 40 lei. Old ID cards (without a chip) stay valid until the date on them, but no later than 3 August 2031. Appointments are made on HUB MAI and can take a few weeks.</string>
+    <string name="tip_cb">The bank usually sends the new card by itself. The reminder helps you check it arrived.</string>
+    <string name="tip_rgz">The gas installation overhaul is due every 10 years, by an ANRE-authorised company. The check is separate, every 2 years.</string>
+    <string name="tip_idx">Meter readings go in during a monthly window: Hidroelectrica usually the 24th–28th; E.ON gas the 22nd–26th. The exact window is on your bill. Not needed with a smart meter.</string>
+    <string name="rov_note">Since 1 October 2026 the vignette price depends on the Euro standard. Buy it on etoll.ro, in the TollRo app, by SMS or from authorised sellers. Tariffs are updated every year from 1 January.</string>
+    <string name="rov_d1">1 day</string>
+    <string name="rov_d10">10 days</string>
+    <string name="rov_d30">30 days</string>
+    <string name="rov_d60">60 days</string>
+    <string name="rov_d365">12 months</string>
+    <string name="rov_pv">1 October 2026</string>
+    <string name="eu_ev">Electric</string>
+    <string name="eu_e6">Euro 6</string>
+    <string name="eu_e45">Euro 4 or 5</string>
+    <string name="eu_e03">Euro 3 or older</string>
+    <string name="eu_none">I don\'t know</string>
+    <string name="rov_for"> For %1$s: %2$s lei</string>
+    <string name="rov_from"> (tariff from %1$s)</string>
+    <string name="rov_unofficial"> Unofficial sites charge more.</string>
+    <string name="f_rov_dur">Vignette duration</string>
+    <string name="f_euro">Car\'s Euro standard</string>
+    <string name="opt_pick_date">I\'ll pick the date</string>
+    <string name="f_first_reg">First registration (optional)</string>
+    <string name="btn_itp">Work out the inspection date</string>
+    <string name="note_itp">This follows the general rule. The date on your inspection sheet comes first: you can correct it any time.</string>
+    <string name="msg_itp_nodate">Pick the first registration date</string>
+    <string name="f_saint">Saint (optional)</string>
+    <string name="note_onom">Only fixed-date feasts. For others, pick the date below.</string>
+    <string name="f_old_id">I have an old ID card without a chip</string>
+    <string name="note_old_id">It stays valid until the date on it, but no later than 3 August 2031. We\'ll remind you in time.</string>
+    <string name="msg_itp_done">Worked-out date: %1$s. Check it against your last inspection sheet.</string>
 </resources>

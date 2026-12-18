@@ -39,6 +39,17 @@ object ItemRules {
     private fun jsTrim(s: String) = s.trim { it in WS }
     internal fun text(e: JsonElement?): String? = (e as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
     private fun orEmpty(e: JsonElement?): String = if (Agenda.truthy(e)) text(e) ?: "" else ""
+    /** `!(x||"").trim()` din JavaScript. */
+    internal fun isBlank(e: JsonElement?): Boolean = jsTrim(orEmpty(e)).isEmpty()
+
+    /** `k.fr=v` / `k.eu=v` (q8a `itpGo`, `euSet`): scrie [k] pe mașina cu id-ul [ref]; aceeași stare dacă mașina nu există. */
+    fun setCarField(state: JsonObject, ref: JsonElement?, k: String, v: String): JsonObject {
+        val cars = (state["cars"] as? JsonArray) ?: return state
+        val i = cars.indexOfFirst { same((it as? JsonObject)?.get("id"), ref) }
+        if (i < 0) return state
+        return JsonObject(state + ("cars" to JsonArray(cars.toMutableList().also { it[i] = JsonObject((it[i] as JsonObject) + (k to s(v))) })))
+    }
+
     private fun same(a: JsonElement?, b: JsonElement?): Boolean = a != null && b != null && a !is JsonNull && b !is JsonNull && text(a) == text(b)
     private val FLOAT = Regex("^[$WS]*([+-]?(?:Infinity|(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?))")
     private val NUMBER = Regex("[+-]?(?:Infinity|(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?)")

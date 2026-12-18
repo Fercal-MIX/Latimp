@@ -71,6 +71,25 @@ object Config {
         }
     }
 
+    /** Sfinții din „Onomastică” (`ONOM`, q3c): [month] de la 0, [day]. */
+    class Onom(val name: String, val month: Int, val day: Int)
+    val onom: List<Onom> by lazy {
+        (defaults["onom"] as JsonArray).map { e -> val a = e as JsonArray; Onom((a[0] as JsonPrimitive).content, ItemRules.plus(a[1]).toInt(), ItemRules.plus(a[2]).toInt()) }
+    }
+
+    /** Norma Euro a mașinii (`EUN`, q8a): (valoare, text în română). */
+    val euroNorms: List<Pair<String, String>> by lazy { (defaults["eun"] as JsonArray).map { e -> val a = e as JsonArray; (a[0] as JsonPrimitive).content to (a[1] as JsonPrimitive).content } }
+
+    private val TIP_FORCED = setOf("igz", "pad", "du", "imp", "ci")
+
+    /** `TIP[t]` (q3c, cu îmbinarea din q8a): nota de sub câmpuri pentru tipul [t]; textele din `RL().tips` ([rl]) înlocuiesc pe cele de bază doar la igz, pad, du, imp, ci sau când tipul nu are text de bază. `null` = fără notă. */
+    fun tip(t: String?, rl: JsonObject): String? {
+        if (t == null) return null
+        val base = ((defaults["tip"] as JsonObject)[t] as? JsonPrimitive)?.content?.takeIf { it.isNotEmpty() }
+        val over = (rl["tips"] as? JsonObject)?.get(t)?.let { it as? JsonPrimitive }?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content
+        return (if (over != null && (t in TIP_FORCED || base == null)) over else base)?.takeIf { it.isNotEmpty() }
+    }
+
     private class Cat(val key: String, val label: String, val re: Regex?)
     private val abc: List<Cat> by lazy {
         (defaults["abc"] as JsonArray).map { e -> val a = e as JsonArray

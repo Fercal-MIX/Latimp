@@ -260,4 +260,42 @@
     <string name="svc_all">Toate (%1$d)</string>
     <string name="svc_fill_sub">Completează prețul și data plății</string>
     <string name="svc_fill_fac">Completează scadența</string>
+    <string name="tip_cen">De obicei, verificarea centralei se face la 2 ani, de o firmă autorizată. Intervalul exact e în contractul de service.</string>
+    <string name="tip_igz">Verificarea instalației de gaz se face cel puțin o dată la 2 ani, iar revizia la 10 ani. Dacă lipsesc, operatorul poate opri gazul chiar în ziua în care constată.</string>
+    <string name="tip_pad">O poliță PAD nouă intră în vigoare abia în a 5-a zi după plată; reînnoită înainte să expire, continuă din ziua următoare. Costă 130 de lei (tip A) sau 50 de lei (tip B) pe an. Lipsa ei se amendează cu 100–500 de lei.</string>
+    <string name="tip_imp" formatted="false">Impozitul local se plătește în două rate: 31 martie și 30 septembrie. Plătit integral până la 31 martie, primăria poate da o reducere de până la 10%.</string>
+    <string name="tip_imp2">A doua rată a impozitului local are termen, de regulă, 30 septembrie.</string>
+    <string name="tip_du" formatted="false">Declarația unică se depune și se plătește până la 25 mai. În 2026, cine a depus-o și a plătit tot până la 15 aprilie a primit o bonificație de 3%; verifică pe ANAF dacă se acordă și anul acesta.</string>
+    <string name="tip_pas">Pentru pașaport, alege un memento cu 1–2 luni înainte: programarea poate dura.</string>
+    <string name="tip_ci">Cartea electronică de identitate costă 70 de lei, iar cea simplă, fără cip, 40 de lei. Buletinele vechi (fără cip) rămân valabile până la data de pe ele, dar cel mult până la 3 august 2031. Programarea se face pe HUB MAI și poate dura câteva săptămâni.</string>
+    <string name="tip_cb">Banca trimite de obicei cardul nou singură. Memento-ul te ajută să verifici că a ajuns.</string>
+    <string name="tip_rgz">Revizia instalației de gaz se face la 10 ani, de o firmă autorizată ANRE. Verificarea, separat, la 2 ani.</string>
+    <string name="tip_idx">Indexul se transmite într-o fereastră lunară: Hidroelectrica, de regulă între 24 și 28; E.ON gaz, între 22 și 26. Fereastra exactă e pe factură. Cu contor inteligent nu e nevoie.</string>
+    <string name="rov_note">Din 1 octombrie 2026 prețul rovinietei depinde de norma Euro. O cumperi de pe etoll.ro, din aplicația TollRo, prin SMS sau de la distribuitorii autorizați. Tarifele se actualizează în fiecare an, de la 1 ianuarie.</string>
+    <string name="rov_d1">1 zi</string>
+    <string name="rov_d10">10 zile</string>
+    <string name="rov_d30">30 de zile</string>
+    <string name="rov_d60">60 de zile</string>
+    <string name="rov_d365">12 luni</string>
+    <string name="rov_pv">1 octombrie 2026</string>
+    <string name="eu_ev">Electrică</string>
+    <string name="eu_e6">Euro 6</string>
+    <string name="eu_e45">Euro 4 sau 5</string>
+    <string name="eu_e03">Euro 3 sau mai veche</string>
+    <string name="eu_none">Nu știu</string>
+    <string name="rov_for"> Pentru %1$s: %2$s lei</string>
+    <string name="rov_from"> (tariful din %1$s)</string>
+    <string name="rov_unofficial"> Site-urile neoficiale cer mai mult.</string>
+    <string name="f_rov_dur">Durata rovinietei</string>
+    <string name="f_euro">Norma Euro a mașinii</string>
+    <string name="opt_pick_date">Aleg eu data</string>
+    <string name="f_first_reg">Prima înmatriculare (opțional)</string>
+    <string name="btn_itp">Calculează data ITP</string>
+    <string name="note_itp">Calculul urmează regula generală. Data de pe fișa ITP are întâietate: o poți corecta oricând.</string>
+    <string name="msg_itp_nodate">Alege data primei înmatriculări</string>
+    <string name="f_saint">Sfântul (opțional)</string>
+    <string name="note_onom">Doar sărbătorile cu dată fixă. Pentru celelalte, alege data de mai jos.</string>
+    <string name="f_old_id">Am buletin vechi, fără cip</string>
+    <string name="note_old_id">Rămâne valabil până la data de pe el, dar cel mult până la 3 august 2031. Îți amintim din timp.</string>
+    <string name="msg_itp_done">Data calculată: %1$s. Verific-o pe ultima fișă ITP.</string>
 </resources>

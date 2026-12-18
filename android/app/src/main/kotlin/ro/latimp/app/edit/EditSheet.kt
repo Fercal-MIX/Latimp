@@ -29,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -37,9 +36,12 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
+import ro.latimp.app.agenda.OfficialLinks
+import ro.latimp.core.Config
 import ro.latimp.core.ItemRules
 import ro.latimp.core.Saved
 
@@ -53,13 +55,14 @@ fun EditSheet(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
     onSaved: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit,
     newId: () -> String = { ItemRules.uid() }, fx: JsonObject? = null,
-) = key(draft) { EditSheetBody(state, draft, editing, today, onSaved, onDelete, onDismiss, newId, fx) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
+    onCarField: (ref: JsonElement?, k: String, v: String) -> Unit = { _, _, _ -> }, // `k.fr=v;save()` / `k.eu=v;save()` (q8a): se scrie pe mașină imediat, nu la „Salvează”
+) = key(draft) { EditSheetBody(state, draft, editing, today, onSaved, onDelete, onDismiss, newId, fx, onCarField) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSheetBody(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
-    onSaved: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?,
+    onSaved: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onCarField: (JsonElement?, String, String) -> Unit,
 ) {
     val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
     var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
@@ -73,7 +76,8 @@ private fun EditSheetBody(
     )
     val set: (JsonObject) -> Unit = { d = Draft.carInit(it, cars) }
     val rate = remember(fx) { Draft.rate(fx) }
-    val ctx = LocalContext.current
+    val rl = remember { Config.rl(null) }  // shortcut: regulile de pe server / copia salvată vin la etapa 3; acum doar implicitele site-ului
+    fun toast(msg: String) { scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msg) } }
     val g = Draft.text(d, "g")
     val c = MaterialTheme.colorScheme
 
@@ -92,11 +96,12 @@ private fun EditSheetBody(
                 if (!editing) Pills {
                     ItemRules.GORD.forEach { k -> Pill(stringResource(groupLabel(k)), g == k) { set(Draft.setG(d, k, cars)) } }
                 }
-                GroupFields(d, cars, set, editing, fx, today) { id -> scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(ctx.getString(id)) } }
+                GroupFields(d, cars, set, editing, fx, today, rl, onCar = { k, v -> onCarField(d["car"], k, v) }, notify = ::toast)
                 if (Draft.showsSpecial(d)) SpecialRow(Draft.specialOn(d)) { set(Draft.with(d, "sp" to JsonPrimitive(it))) }
                 FieldLabel(stringResource(R.string.f_note))
                 TextBox("f_note", Draft.text(d, "note"), { set(Draft.with(d, "note" to JsonPrimitive(it))) },
                     stringResource(if (g == "auto") R.string.ph_note_auto else R.string.ph_note), max = 80)
+                OfficialLinks(d, endPad = 0.dp, minHeight = 48.dp)  // `offLinks(cur)` după nota: linkurile oficiale ale tipului, în browser
                 if (Draft.showsMute(d)) CheckRow("f_mu", stringResource(R.string.f_mute), Draft.flag(d, "mu")) { set(Draft.with(d, "mu" to JsonPrimitive(it))) }
                 Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SheetButton(stringResource(R.string.btn_save), primary = true, onClick = ::save)

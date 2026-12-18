@@ -183,7 +183,7 @@ object Actions {
     fun itpCalc(firstReg: String, today: LocalDate, rl: JsonObject): String {
         if (!Agenda.okDate(firstReg)) return ""
         val r = rl["itp"] as? JsonObject
-        fun v(k: String, dflt: Double) = plus(r?.get(k)).let { if (it.isNaN() || it == 0.0) dflt else it }
+        fun v(k: String, dflt: Double) = itpNum(r, k, dflt)
         val f = Agenda.pd(firstReg)
         var d = Agenda.addMonths(f, v("first", 36.0).toInt(), f.dayOfMonth)
         var i = 0
@@ -192,6 +192,54 @@ object Actions {
             d = Agenda.addMonths(d, (if (age >= v("oldAge", 12.0)) v("old", 12.0) else v("next", 24.0)).toInt(), f.dayOfMonth); i++
         }
         return d.toString()
+    }
+
+    /** `+R.k||dflt` din q8a. */
+    private fun itpNum(r: JsonObject?, k: String, dflt: Double) = plus(r?.get(k)).let { if (it.isNaN() || it == 0.0) dflt else it }
+
+    // ---- foaia de editare: ITP, rovinietă, onomastici (q8a, q3c) ----
+
+    /**
+     * `itpGo` (q8a), partea de ciornă: [fr] = prima înmatriculare. `null` = data nu e validă (site-ul spune „Alege data primei înmatriculări” și nu schimbă nimic).
+     * Altfel ciorna primește `fr`, `d` = [itpCalc] și `rep` (12 de la vârsta `oldAge`, altfel 24). Scrierea pe mașină: [ItemRules.setCarField].
+     * shortcut: vârsta în zile/365,25, ca în [itpCalc].
+     */
+    fun itpGo(draft: JsonObject, fr: String, today: LocalDate, rl: JsonObject): JsonObject? {
+        if (!Agenda.okDate(fr)) return null
+        val age = ChronoUnit.DAYS.between(Agenda.pd(fr), today) / 365.25
+        return draft.put("fr" to s(fr), "d" to s(itpCalc(fr, today, rl)), "rep" to n(if (age >= itpNum(rl["itp"] as? JsonObject, "oldAge", 12.0)) 12.0 else 24.0))
+    }
+
+    /** `rovDur` (q8a): [v] = durata aleasă (zile; 0 = „Aleg eu data”). De la 365 se repetă anual; mai scurt nu se repetă, iar la un termen nou sau fără dată valabilă data devine azi + [v] zile. */
+    fun rovDur(draft: JsonObject, v: Int, today: LocalDate): JsonObject {
+        val m = draft.put("dur" to n(v.toDouble()), "rep" to n(if (v >= 365) 12.0 else 0.0))
+        return if (v >= 365 || (Agenda.truthy(draft["id"]) && Agenda.okDate(text(draft["d"]) ?: ""))) m else m.put("d" to s(today.plusDays(v.toLong()).toString()))
+    }
+
+    /** `autoExtra` (q8a) pentru rovinietă: ce arată câmpurile „Durata rovinietei”, „Norma Euro” și nota de preț. [car] = mașina ciornei (sau `null`). */
+    class RovView(val dur: String, val eu: String, val note: String, val price: Double?, val durLabel: String, val priceFrom: String?)
+
+    fun rovView(c: JsonObject, car: JsonObject?, rl: JsonObject): RovView {
+        val r = rl["rov"] as? JsonObject
+        val eu = if (c.containsKey("eu")) text(c["eu"]) ?: "" else text(car?.get("eu"))?.takeIf { it.isNotEmpty() } ?: ""
+        val dd = plus(c["dur"]).let { if (it.isNaN() || it == 0.0) 365.0 else it }
+        val key = if (dd == Math.rint(dd)) dd.toLong().toString() else dd.toString()
+        val pt = if (dd == 365.0) r?.get("p12") else (r?.get("p") as? JsonObject)?.get(key)
+        val p = plus((pt as? JsonObject)?.get(eu)).takeIf { !it.isNaN() && it != 0.0 }
+        val dl = (r?.get("dur") as? JsonArray)?.firstOrNull { plus((it as? JsonArray)?.getOrNull(0)) == dd }?.let { text((it as JsonArray).getOrNull(1)) } ?: "12 luni"
+        val dur = c["dur"].let { if (Agenda.truthy(it)) text(it) ?: "0" else "0" }
+        return RovView(dur, eu, text(r?.get("note")) ?: "", p, dl, text(r?.get("pv"))?.takeIf { it.isNotEmpty() })
+    }
+
+    /** `c.fr||k.fr||""`: prima înmatriculare arătată în câmp. */
+    fun frShown(c: JsonObject, car: JsonObject?): String = text(c["fr"])?.takeIf { it.isNotEmpty() } ?: text(car?.get("fr")) ?: ""
+
+    /** `onomPick(i)` (q3c): sfântul [i] din [Config.onom]. `null` = indice necunoscut (nimic nu se schimbă). */
+    fun onomPick(draft: JsonObject, i: Int, today: LocalDate): JsonObject? {
+        val o = Config.onom.getOrNull(i) ?: return null
+        val x = LocalDate.of(today.year, o.month + 1, o.day).let { if (it < today) it.plusYears(1) else it }
+        val m = draft.put("d" to s(x.toString()), "rep" to n(12.0), "auto" to JsonPrimitive(true))
+        return if (ItemRules.isBlank(draft["n"])) m.put("n" to s(o.name.substringBefore(","))) else m
     }
 
     /** `fxApply`: recalculează prețul în lei al abonamentelor în valută; aceeași stare dacă nu se schimbă nimic. */
