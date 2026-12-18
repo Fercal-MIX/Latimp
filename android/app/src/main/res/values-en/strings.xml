@@ -241,4 +241,23 @@
     <string name="cx_4_1">Contracts usually end from your customer account or at one of the provider\'s shops.</string>
     <string name="cx_4_2">Check the minimum term in your contract: ending it early may cost a fee.</string>
     <string name="cx_4_3">Ask for written confirmation and keep it.</string>
+    <string name="f_currency">Currency</string>
+    <string name="f_price_cu">Price (%1$s)</string>
+    <string name="f_trial">It\'s on a free trial</string>
+    <string name="f_trial_end">Trial ends on</string>
+    <string name="note_trial">I\'ll remind you 2 days and 1 day before, so you can decide whether to keep it or cancel.</string>
+    <string name="f_category">Category</string>
+    <string name="cat_auto">Automatic (%1$s)</string>
+    <string name="cat_str">Streaming</string>
+    <string name="cat_muz">Music and books</string>
+    <string name="cat_clo">Cloud and apps</string>
+    <string name="cat_tel">Phone and internet</string>
+    <string name="cat_spo">Sports and health</string>
+    <string name="cat_joc">Games</string>
+    <string name="cat_pre">News</string>
+    <string name="cat_alt">Other</string>
+    <string name="svc_pick">Or pick from the list</string>
+    <string name="svc_all">All (%1$d)</string>
+    <string name="svc_fill_sub">Fill in the price and payment date</string>
+    <string name="svc_fill_fac">Fill in the due date</string>
 </resources>

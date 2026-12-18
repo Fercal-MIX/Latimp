@@ -59,4 +59,29 @@ object Config {
         val i = s?.let { ItemRules.plus(it[4]).toInt() } ?: 1
         return CancelGuide(i, strs((defaults["cxg"] as JsonArray)[i] as JsonArray), s?.let { (it[3] as JsonPrimitive).content })
     }
+
+    /** Un furnizor din `SVC` (q8a): [group] = „sub” sau „fac”, [color] = fundalul inițialei, [site] = domeniul, [guide] = indexul din `CXG`. */
+    class Svc(val name: String, val group: String, val color: String, val site: String, val guide: Int)
+
+    /** `SVC`, în ordinea site-ului: indexul din listă e cel pe care îl scrie `svcPick` în `cur.svc`. */
+    val svc: List<Svc> by lazy {
+        (defaults["svc"] as JsonArray).map { e -> val a = e as JsonArray; fun s(i: Int) = (a[i] as JsonPrimitive).content; Svc(s(0), s(1), s(2), s(3), ItemRules.plus(a[4]).toInt()) }
+    }
+
+    private class Cat(val key: String, val label: String, val re: Regex?)
+    private val abc: List<Cat> by lazy {
+        (defaults["abc"] as JsonArray).map { e -> val a = e as JsonArray
+            Cat((a[0] as JsonPrimitive).content, (a[1] as JsonPrimitive).content, (a[2] as? JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.let { Regex(it.content, setOf(RegexOption.IGNORE_CASE, RegexOption.UNICODE_CASE)) }) }
+    }
+
+    /** Cheile categoriilor de abonament dintre care alege formularul (`ABC` fără „fac”, ca în `f_cat` din q8j), în ordinea site-ului. */
+    val subCategories: List<String> by lazy { abc.map { it.key }.filter { it != "fac" } }
+
+    /** `abCatOf` din q8j: [g] = grupul, [cat] = categoria aleasă (contează dacă e una cunoscută, alta decât „fac”), altfel prima regulă care se potrivește cu [n], altfel „alt”. */
+    fun abCat(n: String?, g: String?, cat: String?): String {
+        if (g == "fac") return "fac"
+        if (!cat.isNullOrEmpty() && cat != "fac" && abc.any { it.key == cat }) return cat
+        val name = n ?: ""
+        return abc.firstOrNull { it.re?.containsMatchIn(name) == true }?.key ?: "alt"
+    }
 }

@@ -241,4 +241,23 @@
     <string name="cx_4_1">Contractul se încheie de obicei din contul de client sau la un magazin al furnizorului.</string>
     <string name="cx_4_2">Verifică perioada minimă din contract: rezilierea înainte poate avea penalități.</string>
     <string name="cx_4_3">Cere confirmarea în scris și păstreaz-o.</string>
+    <string name="f_currency">Moneda</string>
+    <string name="f_price_cu">Preț (%1$s)</string>
+    <string name="f_trial">E în perioada de probă gratuită</string>
+    <string name="f_trial_end">Proba se termină la</string>
+    <string name="note_trial">Te anunț cu 2 zile și cu o zi înainte, ca să decizi dacă rămâi sau anulezi.</string>
+    <string name="f_category">Categorie</string>
+    <string name="cat_auto">Automat (%1$s)</string>
+    <string name="cat_str">Streaming</string>
+    <string name="cat_muz">Muzică și cărți</string>
+    <string name="cat_clo">Cloud și aplicații</string>
+    <string name="cat_tel">Telefon și internet</string>
+    <string name="cat_spo">Sport și sănătate</string>
+    <string name="cat_joc">Jocuri</string>
+    <string name="cat_pre">Presă</string>
+    <string name="cat_alt">Altele</string>
+    <string name="svc_pick">Sau alege din listă</string>
+    <string name="svc_all">Toate (%1$d)</string>
+    <string name="svc_fill_sub">Completează prețul și data plății</string>
+    <string name="svc_fill_fac">Completează scadența</string>
 </resources>

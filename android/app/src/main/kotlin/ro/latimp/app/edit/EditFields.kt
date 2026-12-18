@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -36,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,6 +47,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
@@ -54,8 +59,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import ro.latimp.app.R
+import ro.latimp.app.agenda.fxLine
 import ro.latimp.app.agenda.typeNames
 import ro.latimp.core.Agenda
+import ro.latimp.core.Config
 import ro.latimp.core.ItemRules
 
 private fun s(v: String): JsonElement = JsonPrimitive(v)
@@ -130,10 +137,61 @@ internal object Draft {
         return repOptions(d)?.firstOrNull { it.first.toDouble() == v }?.first ?: 0
     }
 
-    /** `grab()` la „Salvează”: ce ar fi citit site-ul din câmpurile afișate. Prețul, data și textele sunt deja în [d] așa cum au fost scrise. */
+    /** `CUR` din q8a: (cod, text în listă). */
+    val CUR = listOf("RON" to "lei", "EUR" to "EUR", "USD" to "USD", "GBP" to "GBP", "CHF" to "CHF")
+
+    private fun parseNum(t: String): Double = t.toDoubleOrNull() ?: Double.NaN
+    private fun round2(x: Double) = Math.floor(x * 100 + 0.5) / 100  // Math.round(x*100)/100
+    private fun numJ(d: Double): JsonElement = if (d.isFinite() && d == Math.rint(d) && Math.abs(d) < 1e15) JsonPrimitive(d.toLong()) else JsonPrimitive(d)
+
+    /** Valoarea lui `<select id="f_cu">`: `cu`, iar dacă nu e în `CUR` (de pe alt dispozitiv), prima opțiune, lei. */
+    fun cuValue(d: JsonObject): String = text(d, "cu").takeIf { c -> CUR.any { it.first == c } } ?: "RON"
+
+    /** Cheia câmpului de preț: `pa` când site-ul îl umple cu suma în monedă (`cu` nu e lei și `pa` există), altfel `p`. */
+    fun priceKey(d: JsonObject): String = if (text(d, "cu").let { it.isNotEmpty() && it != "RON" } && d["pa"].let { it != null && it !is JsonNull }) "pa" else "p"
+
+    /** Alegerea monedei: suma din câmp trece în `pa` (monedă străină) sau în `p` (lei), ca citirea lui `f_p` din `grab`. */
+    fun setCu(d: JsonObject, cu: String): JsonObject {
+        val vis = text(d, priceKey(d))
+        return if (cu == "RON") JsonObject(d - "pa" + ("cu" to s(cu)) + ("p" to s(vis))) else with(d, "cu" to s(cu), "pa" to s(vis))
+    }
+
+    /** Cursul pentru `grab`/nota valutară: `fxRate` din [Config] pe copia salvată [fx]. shortcut: fără descărcare de pe server (etapa 3). */
+    fun rate(fx: JsonObject?): (String) -> Double { val rl = Config.rl(null); return { cu -> Config.fxRate(cu, fx, rl) } }
+
+    /** `p` și `pa` cum le-ar scrie `grab()` pentru suma tastată [vis] în moneda [cu]; `null` când suma nu e un număr ≥ 0 (atunci rămân cele din ciornă). */
+    fun converted(cu: String, vis: String, rate: (String) -> Double): Pair<JsonElement, JsonElement>? {
+        val a = parseNum(vis)
+        if (cu == "RON" || !(a >= 0)) return null
+        val r = rate(cu)
+        return numJ(round2(a)) to numJ(if (r > 0) round2(a * r) else a)
+    }
+
+    fun trOn(d: JsonObject): Boolean = text(d, "tr").isNotEmpty()
+
+    /** `trTg(on)`: la bifare, data sondei rămâne dacă e validă, altfel azi + 7 zile; la debifare se golește. */
+    fun trialToggle(d: JsonObject, on: Boolean, today: LocalDate): JsonObject =
+        with(d, "tr" to s(if (!on) "" else text(d, "tr").takeIf { Agenda.okDate(it) } ?: today.plusDays(7).toString()))
+
+    /** `svcPick(i)` din q8a: completează grupul, tipul, numele și restul; alt furnizor decât cele din catalog nu schimbă nimic. */
+    fun svcPick(d: JsonObject, i: Int): JsonObject {
+        val sv = Config.svc.getOrNull(i) ?: return d
+        if (sv.group == "sub") return with(d, "g" to s("sub"), "t" to s("sub"), "n" to s(sv.name), "e" to (if (text(d, "e").isNotEmpty()) d["e"]!! else s("📦")), "svc" to JsonPrimitive(i))
+        val t = if (Regex("Digi|Orange|Vodafone").containsMatchIn(sv.name)) "tel" else if (Regex("E\\.ON|Engie").containsMatchIn(sv.name)) "gaz" else if (sv.name.contains("Apa")) "apa" else "cur"
+        return with(d, "g" to s("fac"), "t" to s(t), "n" to s(sv.name), "rep" to JsonPrimitive(1))
+    }
+
+    /** `grab()` la „Salvează”: ce ar fi citit site-ul din câmpurile afișate. Prețul, data și textele sunt deja în [d] așa cum au fost scrise; [rate] = `fxRate`. */
     fun grab(d: JsonObject, rate: (String) -> Double = { 1.0 }): JsonObject {
         val m = d.toMutableMap()
-        if (text(d, "g") == "sub") m["c"] = s(if (text(d, "c") == "y") "y" else "m")
+        if (text(d, "g") == "sub") {
+            m["c"] = s(if (text(d, "c") == "y") "y" else "m")
+            // q8a: `f_p` e prețul în monedă (`pa`) pentru o monedă străină; `p` se calculează din el
+            val vis = text(d, priceKey(d)); val cu = cuValue(d)
+            m["cu"] = s(cu); m["p"] = s(vis)
+            if (cu == "RON") m.remove("pa") else converted(cu, vis, rate)?.let { (pa, p) -> m["pa"] = pa; m["p"] = p }
+            if (text(d, "cat") in Config.subCategories) m["cat"] = d["cat"]!! else m.remove("cat")  // q8j: `f_cat` gol = automat
+        }
         if (repOptions(d) != null) m["rep"] = JsonPrimitive(repValue(d))
         if (showsSpecial(d)) m["sp"] = JsonPrimitive(specialOn(d))
         if (showsMute(d)) m["mu"] = JsonPrimitive(flag(d, "mu"))
@@ -183,13 +241,13 @@ internal fun decimalOnly(t: String): String {
 }
 
 @Composable
-internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false, readOnly: Boolean = false) {
+internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false) {
     val c = MaterialTheme.colorScheme
     OutlinedTextField(
         value = value,
         // „12,5” de la tastatura românească devine „12.5”, ca în câmpul numeric al site-ului; altfel parseFloat l-ar citi 12
         onValueChange = { onChange((if (decimal) decimalOnly(it) else it).take(max)) },
-        modifier = Modifier.fillMaxWidth().testTag(tag), singleLine = true, readOnly = readOnly, shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().testTag(tag), singleLine = true, shape = RoundedCornerShape(12.dp),
         placeholder = if (placeholder.isEmpty()) null else ({ Text(placeholder) }),
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text),
         colors = OutlinedTextFieldDefaults.colors(
@@ -288,23 +346,41 @@ private fun RepeatField(d: JsonObject, label: Int, set: (JsonObject) -> Unit) {
 
 /** Câmpurile care depind de grup (și de tip), în ordinea site-ului. Cele comune (Special, notă, memento) le pune foaia. */
 @Composable
-internal fun GroupFields(d: JsonObject, cars: List<JsonObject>, set: (JsonObject) -> Unit) {
+internal fun GroupFields(d: JsonObject, cars: List<JsonObject>, set: (JsonObject) -> Unit, editing: Boolean, fx: JsonObject?, today: LocalDate, notify: (Int) -> Unit) {
     val g = Draft.text(d, "g"); val t = Draft.text(d, "t")
     fun text(k: String) = Draft.text(d, k)
     fun put(k: String, v: String) = set(Draft.with(d, k to s(v)))
     when {
         g == "sub" -> {
-            // shortcut: abonamentele în altă monedă (`cu` != RON) au `p` calculat din `pa`; până la câmpurile de monedă (2b2) prețul rămâne doar de citit, ca `save` să nu atingă p/pa/ph
-            val foreign = Draft.text(d, "cu").let { it.isNotEmpty() && it != "RON" }
+            if (!editing) ProviderBox(d, set, notify)
+            val cu = Draft.cuValue(d); val pk = Draft.priceKey(d)
             FieldLabel(stringResource(R.string.f_name)); TextBox("f_n", text("n"), { put("n", it) })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) { FieldLabel(stringResource(R.string.f_price)); TextBox("f_p", text("p"), { put("p", it) }, decimal = true, readOnly = foreign) }
+                Column(Modifier.weight(1f)) {
+                    FieldLabel(if (cu == "RON") stringResource(R.string.f_price) else stringResource(R.string.f_price_cu, cu))
+                    TextBox("f_p", text(pk), { put(pk, it) }, decimal = true)
+                }
                 Column(Modifier.weight(1f)) {
                     FieldLabel(stringResource(R.string.f_billing))
                     Select("f_c", listOf("m" to stringResource(R.string.billing_m), "y" to stringResource(R.string.billing_y)), text("c")) { put("c", it) }
                 }
             }
+            // q8j: categoria, sub rândul cu prețul; „Automat” = după nume
+            FieldLabel(stringResource(R.string.f_category))
+            val auto = stringResource(R.string.cat_auto, stringResource(catName(Config.abCat(text("n"), "sub", null))))
+            Select("f_cat", listOf("" to auto) + Config.subCategories.map { it to stringResource(catName(it)) }, text("cat")) { put("cat", it) }
             FieldLabel(stringResource(R.string.f_next_pay)); DateBox("f_d", text("d")) { put("d", it) }
+            // q8a `subExtra`: moneda, nota de curs, proba
+            FieldLabel(stringResource(R.string.f_currency))
+            Select("f_cu", Draft.CUR, cu) { set(Draft.setCu(d, it)) }
+            Draft.converted(cu, text(pk), Draft.rate(fx))?.let { (pa, p) ->
+                fxLine(JsonObject(mapOf("cu" to s(cu), "pa" to pa, "p" to p)), fx)?.let { NoteText(it) }
+            }
+            CheckRow("f_trk", stringResource(R.string.f_trial), Draft.trOn(d)) { set(Draft.trialToggle(d, it, today)) }
+            if (Draft.trOn(d)) {
+                FieldLabel(stringResource(R.string.f_trial_end)); DateBox("f_tr", text("tr")) { put("tr", it) }
+                NoteText(stringResource(R.string.note_trial))
+            }
         }
         g == "auto" -> {
             FieldLabel(stringResource(R.string.f_car))
@@ -321,6 +397,7 @@ internal fun GroupFields(d: JsonObject, cars: List<JsonObject>, set: (JsonObject
         }
         ItemRules.XT.containsKey(g) -> {
             FieldLabel(stringResource(if (g == "fac") R.string.q_bill else R.string.q_what)); TypePills(d, set)
+            if (g == "fac" && !editing) ProviderBox(d, set, notify)
             val (nameLabel, ph) = when (g) {
                 "fac" -> R.string.nl_fac to R.string.ph_fac; "casa" -> R.string.nl_details to R.string.ph_casa; "san" -> R.string.nl_san to R.string.ph_san
                 "doc" -> R.string.nl_doc to R.string.ph_doc; else -> R.string.nl_details to R.string.ph_fis
@@ -345,5 +422,45 @@ internal fun GroupFields(d: JsonObject, cars: List<JsonObject>, set: (JsonObject
             FieldLabel(stringResource(R.string.f_date)); DateBox("f_d", text("d")) { put("d", it) }
             RepeatField(d, R.string.f_repeats, set)
         }
+    }
+}
+
+private fun catName(k: String): Int = when (k) {
+    "str" -> R.string.cat_str; "muz" -> R.string.cat_muz; "clo" -> R.string.cat_clo; "tel" -> R.string.cat_tel
+    "spo" -> R.string.cat_spo; "joc" -> R.string.cat_joc; "pre" -> R.string.cat_pre; else -> R.string.cat_alt
+}
+
+/** `svcBox` din q8a: primii 6 furnizori ai grupului (abonamente sau facturi), apoi „Toate (N)”. Doar la termen nou, ca pe site. */
+@Composable
+private fun ProviderBox(d: JsonObject, set: (JsonObject) -> Unit, notify: (Int) -> Unit) {
+    val g = if (Draft.text(d, "g") == "fac") "fac" else "sub"
+    val list = Config.svc.withIndex().filter { it.value.group == g }
+    var all by remember { mutableStateOf(false) }
+    FieldLabel(stringResource(R.string.svc_pick))
+    Column(Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (if (all) list else list.take(6)).chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (i, sv) -> ProviderTile(i, sv, Modifier.weight(1f)) { set(Draft.svcPick(d, i)); notify(if (sv.group == "sub") R.string.svc_fill_sub else R.string.svc_fill_fac) } }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+    if (list.size > 6 && !all) SheetButton(stringResource(R.string.svc_all, list.size), modifier = Modifier.padding(top = 8.dp)) { all = true }
+}
+
+/** `.svc button` din q8a: inițiala pe fundalul furnizorului și numele; cel puțin 48 dp înălțime. */
+@Composable
+private fun ProviderTile(i: Int, sv: Config.Svc, modifier: Modifier, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(c.surface).border(1.dp, c.outline, RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp).testTag("svc_$i"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF000000 or sv.color.removePrefix("#").toLong(16))), contentAlignment = Alignment.Center) {
+            Text(sv.name.take(1), color = Color.White, fontWeight = FontWeight.W800, fontSize = 13.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(sv.name, fontWeight = FontWeight.W700, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

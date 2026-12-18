@@ -217,7 +217,7 @@ fun Shell(
         }
     }
     sheet?.takeIf { canWrite }?.let { (draft, editing) ->
-        EditSheet(state, draft, editing, today, onSaved = onCommit, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null })
+        EditSheet(state, draft, editing, today, onSaved = onCommit, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx)
     }
     panel?.takeIf { canWrite }?.let { (p, id) ->
         val item = state.item(id)

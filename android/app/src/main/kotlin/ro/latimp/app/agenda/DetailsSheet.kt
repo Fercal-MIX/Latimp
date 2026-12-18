@@ -34,6 +34,17 @@ private fun num(e: kotlinx.serialization.json.JsonElement?): Double = (e as? Jso
 /** `String(n)` din JS: 8 → „8”, 8.5 → „8.5”. */
 private fun plain(d: Double) = if (d == Math.floor(d) && Math.abs(d) < 1e15) d.toLong().toString() else d.toString()
 
+/** `fxLine` din q8a: „3 EUR ≈ 15 lei (curs BCE din 16 dec). Prețul în lei se actualizează după curs.”; `null` pentru lei sau fără `pa`. [fx] = `latimp.fx` din copia salvată. */
+@Composable
+internal fun fxLine(x: JsonObject, fx: JsonObject?): String? {
+    val loc = appLocale(); val cu = x.str("cu"); val pa = num(x["pa"])
+    if (cu.isNullOrEmpty() || cu == "RON" || pa <= 0) return null
+    val at = (fx?.get("at") as? JsonPrimitive)?.content?.takeIf { it.isNotEmpty() }
+    val p = money(num(x["p"]), loc); val amt = plain(pa).replace(".", ",")
+    return if (at != null) stringResource(R.string.det_fx_rate, amt, cu, p, (fx?.get("src") as? JsonPrimitive)?.content?.takeIf { it.isNotEmpty() } ?: "BCE", if (Agenda.okDate(at)) shortDate(LocalDate.parse(at), loc) else at)
+    else stringResource(R.string.det_fx_plain, amt, cu, p)
+}
+
 /**
  * Foaia „Detalii” a abonamentului: prețul, linia valutară (`fxLine`, q8a), scumpirea (`phTag`, q3c) și „Cum anulezi” / „Editează”.
  * Pe site „Detalii” deschide direct formularul de editare (`editItem`); foaia aceasta strânge din el ce se citește (decizia lui 2b2). [fx] = `latimp.fx` din copia salvată.
@@ -43,19 +54,13 @@ private fun plain(d: Double) = if (d == Math.floor(d) && Math.abs(d) < 1e15) d.t
 internal fun DetailsSheet(x: JsonObject, today: LocalDate, fx: JsonObject?, onEdit: () -> Unit, onCancelHow: () -> Unit, onDismiss: () -> Unit) {
     val loc = appLocale(); val col = MaterialTheme.colorScheme
     val price = stringResource(if (x.str("c") == "m") R.string.per_month else R.string.per_year, money(Agenda.amount(x), loc))
-    val cu = x.str("cu"); val pa = num(x["pa"])
-    val fxLine = if (!cu.isNullOrEmpty() && cu != "RON" && pa > 0) {
-        val at = (fx?.get("at") as? JsonPrimitive)?.content?.takeIf { it.isNotEmpty() }
-        val p = money(num(x["p"]), loc); val amt = plain(pa).replace(".", ",")
-        if (at != null) stringResource(R.string.det_fx_rate, amt, cu, p, (fx?.get("src") as? JsonPrimitive)?.content?.takeIf { it.isNotEmpty() } ?: "BCE", if (Agenda.okDate(at)) shortDate(LocalDate.parse(at), loc) else at)
-        else stringResource(R.string.det_fx_plain, amt, cu, p)
-    } else null
+    val fxText = fxLine(x, fx)
     val df = priceChange(x, today)
     val change = df?.let { if (it > 0) stringResource(R.string.det_up, money(it, loc)) else stringResource(R.string.det_down, money(-it, loc)) }
     SheetScaffold(onDismiss) {
         Text(itemTitle(x), style = MaterialTheme.typography.headlineSmall)
         Text(price, fontWeight = FontWeight.W700, modifier = Modifier.padding(top = 6.dp).testTag("det_price"))
-        if (fxLine != null) Text(fxLine, color = col.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        if (fxText != null) Text(fxText, color = col.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         if (change != null) Text(change, color = if (df!! > 0) col.tertiary else col.primary, fontWeight = FontWeight.W700, modifier = Modifier.padding(top = 4.dp))
         val ps = Modifier.padding(top = 8.dp)
         SheetButton(stringResource(R.string.act_edit), primary = true, modifier = ps.padding(top = 10.dp).testTag("det_edit"), onClick = onEdit)

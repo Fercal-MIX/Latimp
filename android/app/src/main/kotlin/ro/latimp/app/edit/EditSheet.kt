@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -71,11 +72,13 @@ private fun EditSheetBody(
         "Completează numărul sau numele mașinii" to stringResource(R.string.err_car), "Alege data la care se termină proba" to stringResource(R.string.err_trial),
     )
     val set: (JsonObject) -> Unit = { d = Draft.carInit(it, cars) }
+    val rate = remember(fx) { Draft.rate(fx) }
+    val ctx = LocalContext.current
     val g = Draft.text(d, "g")
     val c = MaterialTheme.colorScheme
 
     fun save() {
-        when (val r = ItemRules.save(state, Draft.grab(d), today, newId)) {
+        when (val r = ItemRules.save(state, Draft.grab(d, rate), today, newId)) {
             is Saved.Ok -> { onSaved(r.state); onDismiss() }
             is Saved.Err -> if (r.message.isEmpty()) onDismiss() /* elementul editat nu mai există */ else scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msgs[r.message] ?: r.message) }
         }
@@ -89,7 +92,7 @@ private fun EditSheetBody(
                 if (!editing) Pills {
                     ItemRules.GORD.forEach { k -> Pill(stringResource(groupLabel(k)), g == k) { set(Draft.setG(d, k, cars)) } }
                 }
-                GroupFields(d, cars, set)
+                GroupFields(d, cars, set, editing, fx, today) { id -> scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(ctx.getString(id)) } }
                 if (Draft.showsSpecial(d)) SpecialRow(Draft.specialOn(d)) { set(Draft.with(d, "sp" to JsonPrimitive(it))) }
                 FieldLabel(stringResource(R.string.f_note))
                 TextBox("f_note", Draft.text(d, "note"), { set(Draft.with(d, "note" to JsonPrimitive(it))) },
