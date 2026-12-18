@@ -101,6 +101,7 @@ private fun EditSheetBody(
                 FieldLabel(stringResource(R.string.f_note))
                 TextBox("f_note", Draft.text(d, "note"), { set(Draft.with(d, "note" to JsonPrimitive(it))) },
                     stringResource(if (g == "auto") R.string.ph_note_auto else R.string.ph_note), max = 80)
+                // shortcut: memento propriu (f_rd), km, cost, pași, istoric și atașamente sunt în spatele can()/fHid() (q3c:75-77, q5f:33, q5e:64, q3c:230); etapa 6
                 OfficialLinks(d, endPad = 0.dp, minHeight = 48.dp)  // `offLinks(cur)` după nota: linkurile oficiale ale tipului, în browser
                 if (Draft.showsMute(d)) CheckRow("f_mu", stringResource(R.string.f_mute), Draft.flag(d, "mu")) { set(Draft.with(d, "mu" to JsonPrimitive(it))) }
                 Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
