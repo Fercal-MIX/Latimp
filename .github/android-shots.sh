@@ -69,11 +69,12 @@ ui edit 2; adb shell input text 9
 # tastatura moale (dacă apare) acoperă „Salvează”
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4
 ui tap "Salvează"
-ui find "Proba" --has >/dev/null; sleep 1
+for i in $(seq 10); do has_proba && break; sleep 1; done; has_proba # scris pe disc imediat
+ui find "Proba" --has --scroll >/dev/null; sleep 1
 adb exec-out screencap -p > after-save.png
 adb shell am force-stop ro.latimp.app
 adb shell am start -n ro.latimp.app/.MainActivity
-ui find "Proba" --has >/dev/null # cardul vine de pe disc, după repornire
+ui find "Proba" --has --scroll >/dev/null # cardul vine de pe disc, după repornire
 has_proba
 # Editează din „⋯” de pe card
 ui more "Proba"
@@ -86,6 +87,6 @@ ui tap "Apasă din nou ca să ștergi" --scroll
 read -r ux uy < <(ui find "Anulează")
 adb exec-out screencap -p > undo.png
 adb shell input tap "$ux" "$uy"
-ui find "Proba" --has >/dev/null
+ui find "Proba" --has --scroll >/dev/null
 for i in $(seq 10); do has_proba && break; sleep 1; done
 has_proba
