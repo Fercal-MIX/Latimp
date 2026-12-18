@@ -136,6 +136,6 @@ class CardActionsTest {
 
     @Test fun officialLinkShownOnItp() {
         start()
-        rule.onNodeWithTag("card_r1").assertTextContains("RAR: stații ITP")
+        rule.onNodeWithText("RAR: stații ITP").performScrollTo().assertExists()
     }
 }

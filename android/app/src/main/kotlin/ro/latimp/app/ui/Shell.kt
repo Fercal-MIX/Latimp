@@ -61,6 +61,17 @@ import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.R
 import ro.latimp.app.agenda.AgendaScreen
+import ro.latimp.app.agenda.Btn
+import ro.latimp.app.agenda.TapGuard
+import ro.latimp.app.agenda.appLocale
+import ro.latimp.app.agenda.item
+import ro.latimp.app.agenda.mapItem
+import ro.latimp.app.agenda.shortDate
+import ro.latimp.app.agenda.truthy
+import ro.latimp.app.agenda.with
+import java.time.LocalDateTime
+import kotlinx.serialization.json.JsonNull
+import ro.latimp.core.Actions
 
 private const val FADE_MS = 240
 private const val UNDO_MS = 5000L
@@ -72,7 +83,12 @@ enum class Tab(val label: Int, val tag: String) {
 }
 
 @Composable
-fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFailed: Int = 0, onCommit: (JsonObject) -> Unit = {}) {
+fun Shell(
+    state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFailed: Int = 0,
+    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject? = { null }, // `AppState.update`: acțiunile cu o atingere primesc starea curentă din memorie
+    clock: () -> Long = System::currentTimeMillis, // ceasul gărzii de atingere dublă (injectabil în teste)
+    onCommit: (JsonObject) -> Unit = {},
+) {
     val snack = remember { SnackbarHostState() }
     val failMsg = stringResource(R.string.save_failed)
     // O scriere eșuată nu ascunde „Anulează”: mesajul apare după ce fereastra de anulare s-a închis.
@@ -114,6 +130,36 @@ fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFai
             }
         }
     }
+    // Acțiunile cardului (q3c `renew`, q8i `spDone`, q3a `mark`): scriu prin `update`; o a doua atingere în 600 ms pe același buton se ignoră.
+    val guard = remember(clock) { TapGuard(clock) }
+    var flashId by remember { mutableStateOf<String?>(null) }
+    val loc = appLocale()
+    fun note(msg: String) { scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msg) } }
+    fun flash(id: String) { if (!reduceMotion(latest, ctx)) scope.launch { flashId = id; delay(900); if (flashId == id) flashId = null } }
+    fun act(b: Btn, x: JsonObject) {
+        val id = (x["id"] as? JsonPrimitive)?.content ?: return
+        if (!canWrite || (b != Btn.EDIT && b != Btn.DETAILS && !guard.allow(id + b.tag))) return
+        when (b) {
+            Btn.DONE, Btn.PAID, Btn.RENEWED, Btn.MADE -> {
+                var r: Actions.Renewed? = null
+                val s = onUpdate { cur -> Actions.renew(cur, id, today, LocalDateTime.now()).also { r = it }.state } // `.state` se scrie și la OpenEdit/NoOp (hab, peakM)
+                when (val k = r) {
+                    is Actions.Renewed.Moved -> { flash(id); note(ctx.getString(R.string.msg_next_due, shortDate(LocalDate.parse(k.d), loc))) }
+                    is Actions.Renewed.Removed -> note(ctx.getString(R.string.msg_removed))
+                    is Actions.Renewed.OpenEdit -> s?.item(id)?.let { sheet = it to true }
+                    else -> {}
+                }
+            }
+            Btn.CELEBRATE -> {
+                onUpdate { cur -> cur.mapItem(id) { it.with("spd", it["d"] ?: JsonNull) } }
+                note(ctx.getString(if ((x["t"] as? JsonPrimitive)?.content == "zi") R.string.msg_birthday else R.string.msg_checked))
+            }
+            Btn.MARK -> onUpdate { cur -> cur.mapItem(id) { it.with("k", JsonPrimitive(!truthy(it["k"]))) } }
+            // „Detalii” = foaia de editare până vine foaia Detalii (Task 4); „Amână”, „Rezolvă”, „Cum anulez” se leagă tot în Task 4.
+            Btn.EDIT, Btn.DETAILS -> sheet = x to true
+            Btn.SNOOZE, Btn.SOLVE, Btn.CANCEL_HOW -> {}
+        }
+    }
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     Scaffold(
@@ -144,7 +190,7 @@ fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFai
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).nestedScroll(scroll), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
-            if (tab == Tab.AGENDA) AgendaScreen(state, today, canWrite, fadingId, fadeMs) { if (canWrite) sheet = it to true }
+            if (tab == Tab.AGENDA) AgendaScreen(state, today, canWrite, fadingId, fadeMs, flashId, ::act)
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
             if (tab == Tab.AGENDA) Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // textul de așteptare rămâne la vedere; doar „+” alunecă afară la derulare

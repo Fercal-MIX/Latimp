@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,7 +75,7 @@ private val HeroDark = listOf(Color(0xFF0D4A33), Color(0xFF17694A))
 
 /** Agenda în citire: inelul, „Ce urmează” și lista pe luni. [state] a trecut deja prin `Agenda.roll`. */
 @Composable
-fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, fadingId: String? = null, fadeMs: Int = 240, onEdit: (JsonObject) -> Unit = {}) {
+fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, fadingId: String? = null, fadeMs: Int = 240, flashId: String? = null, onAction: (Btn, JsonObject) -> Unit = { _, _ -> }) {
     val loc = appLocale()
     val names = typeNames()
     val maxT = Agenda.maxT(state)
@@ -98,7 +100,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
                 next.forEach { NextCard(it, today, loc, names) }
             }
         }
-        if (all.isNotEmpty()) Ledger(all, today, maxT, loc, names, canWrite, fadingId, fadeMs, onEdit)
+        if (all.isNotEmpty()) Ledger(all, today, maxT, loc, names, canWrite, fadingId, fadeMs, flashId, onAction)
     }
 }
 
@@ -172,7 +174,7 @@ private fun NextCard(x: JsonObject, today: LocalDate, loc: java.util.Locale, nam
 }
 
 @Composable
-private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fadingId: String?, fadeMs: Int, onEdit: (JsonObject) -> Unit) {
+private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fadingId: String?, fadeMs: Int, flashId: String?, onAction: (Btn, JsonObject) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(
         Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant)
@@ -190,14 +192,14 @@ private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: ja
                 last = m
             }
             HorizontalDivider(color = cs.outline) // și între antet și primul card, ca `.lg>*+*`
-            ItemCard(x, i, today, maxT, loc, names, canWrite, x.s("id") == fadingId, fadeMs, onEdit)
+            ItemCard(x, i, today, maxT, loc, names, canWrite, x.s("id") == fadingId, fadeMs, x.s("id") == flashId, onAction)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fading: Boolean, fadeMs: Int, onEdit: (JsonObject) -> Unit) {
+private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fading: Boolean, fadeMs: Int, flashing: Boolean, onAction: (Btn, JsonObject) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val alpha by animateFloatAsState(if (fading) 0f else 1f, tween(fadeMs), label = "fade") // `fadeOut` la ștergere; instant când animațiile sunt oprite
     val g = x.s("g")
@@ -206,7 +208,10 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
     val d = LocalDate.parse(x.date!!)
     val statusColor = when (sev) { Agenda.Sev.D -> cs.error; Agenda.Sev.WA -> cs.tertiary; Agenda.Sev.NONE -> cs.onSurfaceVariant }
     // „⋯” plutește jos-dreapta peste card (ca pe site), fără să adauge un rând; ținta rămâne de 48 dp
-    Box(Modifier.alpha(alpha).fillMaxWidth()) {
+    val flash by animateFloatAsState(if (flashing) 0.14f else 0f, tween(if (fadeMs == 0) 0 else 300), label = "flash") // `flashCard`; fără animații, doar evidențiere instantă
+    val id = x.s("id")?.takeIf { it.isNotEmpty() } // fără `id`, „Editează” ar adăuga un duplicat și „Șterge” n-ar face nimic
+    val btns = remember(x, today, maxT) { if (id == null) null else cardButtons(x, today, maxT) }
+    Box(Modifier.alpha(alpha).fillMaxWidth().background(cs.primary.copy(alpha = flash))) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("card_" + (x.s("id") ?: index)).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Leaf(d, sev, loc, shortDate(d, loc))
         Column(Modifier.weight(1f)) {
@@ -229,10 +234,13 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
                     fontWeight = if (st.kind == Agenda.Kind.LATER) FontWeight.W400 else FontWeight.W700,
                 )
             }
+            if (btns != null) {
+                OfficialLinks(x) // shortcut: pe site, linkul unei mașini copiază și numărul (`offCopy`); vine cu etapa 5
+                PrimaryButton(btns.primary, x, id!!, canWrite, onAction)
+            }
         }
     }
-    // fără `id`, „Editează” ar adăuga un duplicat și „Șterge” n-ar face nimic
-    x.s("id")?.takeIf { it.isNotEmpty() }?.let { id -> Box(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp)) { MoreMenu(id, canWrite) { onEdit(x) } } }
+    if (btns != null && btns.menu.isNotEmpty()) Box(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 12.dp)) { MoreMenu(id!!, x, btns.menu, canWrite, onAction) }
     }
 }
 
@@ -266,9 +274,48 @@ private fun Leaf(d: LocalDate, sev: Agenda.Sev, loc: java.util.Locale, desc: Str
     }
 }
 
-/** „⋯” de pe card (`cardMore` din q9y.html). În 2b1 doar „Editează”; „Amână” vine în 2b2. */
+/** Butonul principal al cardului: text verde sub rândul de status, ca pe site; rezerva din dreapta lasă loc „⋯”. */
 @Composable
-private fun MoreMenu(id: String, canWrite: Boolean, onEdit: () -> Unit) {
+private fun PrimaryButton(b: Btn, x: JsonObject, id: String, canWrite: Boolean, onAction: (Btn, JsonObject) -> Unit) {
+    Text(
+        btnLabel(b, x), fontSize = 16.sp, fontWeight = FontWeight.W700, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        color = if (canWrite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(end = MORE_RESERVE).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).testTag("act_$id")
+            .clickable(enabled = canWrite, role = Role.Button) { onAction(b, x) },
+    )
+}
+
+@Composable
+private fun btnLabel(b: Btn, x: JsonObject): String = stringResource(when {
+    b == Btn.SNOOZE && snoozed(x) -> R.string.act_snoozed
+    b == Btn.MARK && truthy(x["k"]) -> R.string.act_keep
+    else -> b.label
+})
+
+/** `snzOn`: amânat până la o clipă din viitor. */
+private fun snoozed(x: JsonObject) = x.s("snz")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() > System.currentTimeMillis() }.getOrNull() } == true
+
+/** `offLinks` (q8a): linkurile oficiale ale tipului, deasupra butoanelor; se deschid în browser. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OfficialLinks(x: JsonObject) {
+    val links = remember(x) { officialLinks(x) }
+    if (links.isEmpty()) return
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    FlowRow(Modifier.padding(top = 8.dp, end = MORE_RESERVE), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        links.forEach { (label, url) ->
+            Text(
+                LINK_LABELS[label]?.let { stringResource(it) } ?: label, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.W700,
+                modifier = Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                    .clickable(role = Role.Button) { uri.openUri(url) }.padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
+            )
+        }
+    }
+}
+
+/** „⋯” de pe card (`cardMore` din q9y.html): restul butoanelor, în ordinea site-ului. */
+@Composable
+private fun MoreMenu(id: String, x: JsonObject, menu: List<Btn>, canWrite: Boolean, onAction: (Btn, JsonObject) -> Unit) {
     val moreDesc = stringResource(R.string.more_actions)
     var open by remember { mutableStateOf(false) }
     Box {
@@ -277,7 +324,7 @@ private fun MoreMenu(id: String, canWrite: Boolean, onEdit: () -> Unit) {
             Alignment.Center,
         ) { Icon(IC_MORE, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.edit_title_edit)) }, enabled = canWrite, onClick = { open = false; onEdit() }, modifier = Modifier.testTag("more_edit"))
+            menu.forEach { b -> DropdownMenuItem(text = { Text(btnLabel(b, x)) }, enabled = canWrite, onClick = { open = false; onAction(b, x) }, modifier = Modifier.testTag("more_" + b.tag)) }
         }
     }
 }
