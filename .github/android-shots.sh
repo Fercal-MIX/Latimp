@@ -55,7 +55,8 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 trap 'adb exec-out screencap -p > fail.png; adb logcat -d -t 80 | tail -80' ERR # diagnostic la eșec
 ui() { node android/tools/ui.mjs "$@"; }
-has_proba() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json | grep -q Proba; }
+# exact un abonament „Proba” de 9 lei în fișierul de pe disc
+has_proba() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json | node -e 'const i=JSON.parse(require("fs").readFileSync(0,"utf8")).items.filter(x=>x.n==="Proba");process.exit(i.length===1&&i[0].g==="sub"&&i[0].p===9?0:1)'; }
 adb shell cmd uimode night no
 adb shell am force-stop ro.latimp.app
 adb shell am start -n ro.latimp.app/.MainActivity
@@ -85,9 +86,9 @@ adb exec-out screencap -p > edit-sheet.png
 # Șterge de două ori, apoi „Anulează” în cele 5 s
 ui tap "Șterge" --scroll; sleep 1
 ui tap "Apasă din nou ca să ștergi" --scroll
-read -r ux uy < <(ui find "Anulează")
-adb exec-out screencap -p > undo.png
-adb shell input tap "$ux" "$uy"
+(sleep 0.7; adb exec-out screencap -p > undo.png) & # în paralel cu căutarea lui „Anulează”, ca să nu întârzie atingerea
+ui tap "Anulează"
+wait
 ui find "Proba" --has --scroll >/dev/null
-for i in $(seq 10); do has_proba && break; sleep 1; done
+sleep 7 # după fereastra de 5 s: o ștergere rămasă în urmă ar fi pe disc până acum
 has_proba

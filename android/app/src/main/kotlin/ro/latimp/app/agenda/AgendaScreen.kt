@@ -205,7 +205,9 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
     val sev = Agenda.sev(Agenda.left(x.date!!, today), maxT)
     val d = LocalDate.parse(x.date!!)
     val statusColor = when (sev) { Agenda.Sev.D -> cs.error; Agenda.Sev.WA -> cs.tertiary; Agenda.Sev.NONE -> cs.onSurfaceVariant }
-    Row(Modifier.alpha(alpha).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("card_" + (x.s("id") ?: index)).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    // „⋯” plutește jos-dreapta peste card (ca pe site), fără să adauge un rând; ținta rămâne de 48 dp
+    Box(Modifier.alpha(alpha).fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("card_" + (x.s("id") ?: index)).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Leaf(d, sev, loc, shortDate(d, loc))
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
@@ -225,8 +227,9 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
                     fontWeight = if (st.kind == Agenda.Kind.LATER) FontWeight.W400 else FontWeight.W700,
                 )
             }
-            MoreMenu(x.s("id") ?: index.toString(), canWrite) { onEdit(x) }
         }
+    }
+    Box(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp)) { MoreMenu(x.s("id") ?: index.toString(), canWrite) { onEdit(x) } }
     }
 }
 
@@ -262,7 +265,7 @@ private fun Leaf(d: LocalDate, sev: Agenda.Sev, loc: java.util.Locale, desc: Str
 private fun MoreMenu(id: String, canWrite: Boolean, onEdit: () -> Unit) {
     val moreDesc = stringResource(R.string.more_actions)
     var open by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) {
+    Box {
         Box(
             Modifier.size(48.dp).clip(CircleShape).semantics { contentDescription = moreDesc }.clickable(role = Role.Button) { open = true }.testTag("more_$id"),
             Alignment.Center,
