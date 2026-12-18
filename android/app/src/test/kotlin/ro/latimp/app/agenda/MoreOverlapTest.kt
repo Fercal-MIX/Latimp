@@ -36,7 +36,7 @@ class MoreOverlapTest {
         for (id in listOf("p1", "s1")) {
             val more = rule.onNodeWithTag("more_$id").performScrollTo().fetchSemanticsNode().boundsInRoot
             val texts = rule.onAllNodes(SemanticsMatcher("text") { it.config.contains(SemanticsProperties.Text) }).fetchSemanticsNodes()
-            val hit = texts.filter { it.boundsInRoot.overlaps(more) }.map { it.config[SemanticsProperties.Text].joinToString() }
+            val hit = texts.filter { it.boundsInRoot.overlaps(more) }.map { it.config[SemanticsProperties.Text].joinToString() + it.boundsInRoot }
             assertTrue("„⋯” al cardului $id acoperă: $hit", hit.isEmpty())
         }
     }
