@@ -26,7 +26,8 @@ private val STATE = LtState.parse("""{"items":[
  {"id":"p1","g":"per","t":"prog","n":"$LONG","d":"2026-12-21"},
  {"id":"s1","g":"sub","t":"sub","n":"$LONG","p":40,"c":"m","d":"2026-12-22"},
  {"id":"a1","g":"auto","t":"ulei","n":"$LONG","d":"2027-05-01","rep":12},
- {"id":"f1","g":"fac","t":"cur","n":"$LONG","p":230,"d":"2027-05-02"}],"cars":[]}""")
+ {"id":"f1","g":"fac","t":"cur","n":"$LONG","p":230,"d":"2027-05-02"},
+ {"id":"c2","g":"per","t":"zi","n":"$LONG","d":"2026-12-17","rep":12,"auto":true}],"cars":[]}""")
 
 /** „⋯” plutește peste card: la font mărit nu are voie să acopere text (titlu fără preț, titlu cu preț, etichete). */
 @RunWith(RobolectricTestRunner::class)
@@ -62,13 +63,14 @@ class MoreOverlapTest {
     }
 
     // Butonul principal („Gata”, „Am reînnoit”, „Am plătit”) stă în același rând cu „⋯”: nu se ating, nu iese din card, nici la font mărit; ținta e de cel puțin 48 dp.
+    // c2: „Am sărbătorit” / „Celebrated”, cel mai lung buton principal
     private fun primaryNeverTouchesMore() {
         val fs = mutableStateOf(1f)
         var dp = 1f
         rule.setContent { LtTheme { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fs.value)) { dp = LocalDensity.current.density; Shell(STATE, LocalDate.of(2026, 12, 16)) } } }
         for (scale in listOf(1f, 2f)) {
             rule.runOnIdle { fs.value = scale }
-            for (id in listOf("p1", "s1", "a1", "f1")) {
+            for (id in listOf("p1", "s1", "a1", "f1", "c2")) {
                 val more = rule.onNodeWithTag("more_$id").performScrollTo().fetchSemanticsNode().boundsInRoot
                 val act = rule.onNodeWithTag("act_$id").fetchSemanticsNode().boundsInRoot
                 val card = rule.onNodeWithTag("card_$id", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
