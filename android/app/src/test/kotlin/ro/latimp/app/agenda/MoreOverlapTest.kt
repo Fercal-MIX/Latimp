@@ -51,10 +51,10 @@ class MoreOverlapTest {
             rule.runOnIdle { fs.value = scale }
             for (id in listOf("p1", "s1")) {
                 val more = rule.onNodeWithTag("more_$id").performScrollTo().fetchSemanticsNode().boundsInRoot
-                val tagRow = rule.onNodeWithTag("meta_$id").fetchSemanticsNode().boundsInRoot
+                val tagRow = rule.onNodeWithTag("meta_$id", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
                 assertTrue("font $scale: rândul etichetelor cardului $id intră sub „⋯”: $tagRow vs $more", tagRow.right <= more.left)
             }
-            val title = rule.onNodeWithTag("title_p1").fetchSemanticsNode().boundsInRoot
+            val title = rule.onNodeWithTag("title_p1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertTrue("font $scale: titlul fără preț intră sub „⋯”", title.right <= rule.onNodeWithTag("more_p1").fetchSemanticsNode().boundsInRoot.left)
         }
     }

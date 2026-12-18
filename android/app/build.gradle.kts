@@ -28,6 +28,7 @@ android {
     buildFeatures { compose = true }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.isReturnDefaultValues = true // android.util.Log.w en AppState.persist în teste JUnit simple
         // android-all pentru Robolectric, tot din oglinda Google (Maven Central dă 429)
         unitTests.all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/") }
     }
