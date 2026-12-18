@@ -27,13 +27,14 @@ const tap = ([x, y]) => adb("shell", "input", "tap", String(x), String(y));
 const has = flags.includes("--has"); // --has: textul conține (cardul unit are titlul, data și prețul într-un singur nod)
 const re = flags.includes("--re") ? new RegExp(arg) : null;
 const exact = (n) => re ? re.test(n.text) || re.test(n.desc) : has ? (n.text + "\n" + n.desc).includes(arg) : n.text === arg || n.desc === arg;
+const NEAR = 450; // butonul e al cardului doar dacă e aproape de titlu (titlul apare și în cardul „Următorul”, mult deasupra primului card)
 const cards = (nodes) => { const c = nodes.filter((n) => (n.text + n.desc).includes(arg) && !n.cls.includes("EditText")); return flags.includes("--last") ? c.reverse() : c; };
 const pick = (nodes) => {
   if (cmd === "edit") return nodes.filter((n) => n.cls === "android.widget.EditText")[Number(arg) - 1];
   if (cmd === "more") {
     const more = nodes.filter((n) => n.desc === "Mai multe acțiuni" || n.desc.startsWith("Mai multe"));
     for (const card of cards(nodes)) {
-      const m = more.filter((o) => mid(o)[1] > card.box[1]).sort((a, b) => a.box[1] - b.box[1])[0]; // primul „⋯” sub titlu e al cardului
+      const m = more.filter((o) => mid(o)[1] > card.box[1] && mid(o)[1] - card.box[1] < NEAR).sort((a, b) => a.box[1] - b.box[1])[0]; // primul „⋯” sub titlu e al cardului
       if (m) return m;
     }
     return undefined;
@@ -41,7 +42,7 @@ const pick = (nodes) => {
   if (cmd === "tapin") {
     const lab = flags.find((f) => !f.startsWith("--"));
     for (const card of cards(nodes)) {
-      const b = nodes.filter((o) => (o.text === lab || o.desc === lab) && mid(o)[1] > card.box[1]).sort((a, c) => a.box[1] - c.box[1])[0]; // primul buton sub titlu e al cardului
+      const b = nodes.filter((o) => (o.text === lab || o.desc === lab) && mid(o)[1] > card.box[1] && mid(o)[1] - card.box[1] < NEAR).sort((a, c) => a.box[1] - c.box[1])[0]; // primul buton sub titlu e al cardului
       if (b) return b;
     }
     return undefined;
