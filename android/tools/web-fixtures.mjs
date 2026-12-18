@@ -227,6 +227,7 @@ const d8Card = slice(q8d, "{const cd4=card;", "function howWas(", "card q8d");
 const w9Habit = slice(q9w, "function habit(){", "function snooze(id){", "habit+snzOpts q9w") + "\n" + slice(q9w, "function snzSet(", "/* termenul amânat", "snzSet q9w") + "\n" + grab(q9w, /^const snzOn=.*;$/m, "snzOn");
 const w9Guide = slice(q9w, "const GUIDE0={", "const guideOf=", "GUIDE0 q9w") + "\n" + grab(q9w, /^const guideOf=.*;$/m, "guideOf");
 const a8Svc = slice(q8a, "const SVC=[", "const CXG=[0,", "SVC q8a") + "\n" + slice(q8a, "const CXG=[0,", "function svcPick(", "CXG q8a");
+const j8Cat = slice(q8j, "const ABC=[", "const ABCOL=", "ABC q8j") + "\n" + grab(q8j, /^const abCatOf=.*;$/m, "abCatOf");
 const w9Card = slice(q9w, "{const cd=card;card=function(x){let h=cd.apply(this,arguments);if(!x||x.ex)return h;", "/* ---------- Weekly Briefing", "card q9w");
 const act = new Function(`const RealDate=globalThis.Date;let NOW=0;class FD extends RealDate{constructor(...a){if(a.length)super(...a);else super(NOW)}static now(){return NOW}}const Date=FD;
 let S,CNT=null,FX=null,TOAST=null,EDIT=null,CFG={flags:{gifts:true}};const WEB=false,mOK=()=>false,moOK=()=>false,save=()=>{},render=()=>{},closeSheet=()=>{},flashCard=()=>{},fxCard=()=>{},soft=()=>{},toast=m=>{TOAST=m},editItem=id=>{EDIT=id},nice=s=>s,can=()=>false,
@@ -235,7 +236,7 @@ const ${dayMs};const td=()=>{const n=new Date();return new Date(n.getFullYear(),
 ${q2Agenda.join("\n")}\n${lfc}\n${normCSrc}\n${findCarSrc}\n${carsMigrateSrc}\n${q3aAgenda.join("\n")}\n${q3cAgenda.join("\n")}\n${q8aTyn}\n${q8aTypes}
 ${grab(q5c, /^const HM=.*;$/m, "HM")}\n${grab(q5c, /^const ntH=.*;$/m, "ntH")}\n${grab(q5e, /^const PDT=.*;$/m, "PDT")}\n${grab(q5e, /^const pk=.*;$/m, "pk")}\n${grab(q5e, /^function personBtn\(x\).*$/m, "personBtn")}
 ${c3Done}\n${c3Card}\n${c3Renew}\n${a8Rules}\n${a8Itp}\n${a8Fx}\n${a8Cards}
-${h8Peak}\n${h8Renew}\n${i8Spot}\n${i8Renew}\n${i8Card}\n${d8Card}\n${w9Habit}\n${w9Guide}\n${w9Card}\n${a8Svc}
+${h8Peak}\n${h8Renew}\n${i8Spot}\n${i8Renew}\n${i8Card}\n${d8Card}\n${w9Habit}\n${w9Guide}\n${w9Card}\n${a8Svc}\n${j8Cat}
 const j = v => JSON.parse(JSON.stringify(v));
 const setNow = ms => { NOW = ms };
 const renewRun = (state, id, nowMs) => { S = structuredClone(state); setNow(nowMs); TOAST = null; EDIT = null; renew(id);
@@ -253,7 +254,7 @@ const primRun = (state, x, nowMs) => { S = structuredClone(state); setNow(nowMs)
   const bt = [...h.slice(j0, e).matchAll(/<button( class="([^"]*)")? onclick="(\\w+)\\([^"]*\\)">([^<]*)<\\/button>/g)].map(m => ({ g: m[2] === "g", fn: m[3], label: m[4] }));
   const p = bt.find(b => !b.g) || bt[0]; return p.fn === "renew" ? DONEK[p.label] : p.fn === "editItem" ? (p.label === "Detalii" ? "DETAILS" : "EDIT") : KIND[p.fn] };
 const guideTypes = Object.keys(GUIDE0).filter(k => GUIDE0[k].r || GUIDE0[k].s);
-return { renewRun, snzRun, itpRun, fxRun, rlRun, rateRun, primRun, RULES0, guideTypes, GUIDE0, SVC, CXG };`)();
+return { renewRun, snzRun, itpRun, fxRun, rlRun, rateRun, primRun, RULES0, guideTypes, GUIDE0, SVC, CXG, ABC, abCatOf };`)();
 const ms = (s) => new Date(s).getTime(); // „2026-12-16T10:00:00”, fără Z = ora locală din Europe/Bucharest
 const NOW0 = "2026-12-16T10:00:00";
 const car2 = { id: "k1", n: "B 123 ABC", km: 152000 };
@@ -318,8 +319,13 @@ const primOut = [];
 for (const [g, t] of pg) for (const off of primOffs) for (let ei = 0; ei < primExtras.length; ei++) for (const ntd of g === "per" ? primNt : [7])
   primOut.push([g, t, off, ei, ntd, act.primRun({ items: [primX(g, t, off, ei)], nt: { d: ntd } }, primX(g, t, off, ei), ms(NOW0))]);
 const primOdd = [{ id: "x", g: "per", t: "zi", n: "Ana", d: "", auto: true }, { id: "x", g: "per", t: "zi", n: "Ana", d: "2026-02-30", auto: true }, { id: "x", g: "xyz", t: "q", d: pToday(3) }].map((x) => ({ x, out: act.primRun({ items: [x], nt: { d: 7 } }, x, ms(NOW0)) }));
-writeFileSync(join(out, "actions-cases.json"), JSON.stringify({ today: TODAY, now: NOW0, zone: "Europe/Bucharest", renew: renewOut, snooze: { states: snzStates, cases: snzOut }, rl: rlOut, itp: itpOut, fx: fxOut, rate: rateOut, primary: { extras: primExtras, offs: primOffs, cases: primOut, odd: primOdd } }));
+// Categoria unui abonament (q8j): numele și categoria aleasă, inclusiv diacritice, „fac”, categorii necunoscute și nume goale.
+const catIn = [["Netflix"], ["HBO Max"], ["Maxim"], ["Spotify Premium"], ["iCloud+"], ["Google One"], ["Orange"], ["Digi"], ["Digitalizare"], ["Sala de fitness"], ["Salată"], ["World Class"], ["PlayStation Plus"], ["Gazeta Sporturilor"], ["Libertatea"], ["Chirie"], [""], [null],
+  ["Netflix", "joc"], ["Netflix", "fac"], ["Netflix", "xyz"], ["Ceva", "tel"], ["Ceva", "alt"], ["MICROSOFT 365"], ["Amazon Prime"], ["Stay Fit"], [" youtube premium "]];
+const abCatOut = catIn.map(([n, cat]) => ({ in: { n, cat: cat ?? null }, out: act.abCatOf({ n, g: "sub", cat }) }));
+abCatOut.push({ in: { n: "Digi", cat: null, g: "fac" }, out: act.abCatOf({ n: "Digi", g: "fac" }) });
+writeFileSync(join(out, "actions-cases.json"), JSON.stringify({ today: TODAY, now: NOW0, zone: "Europe/Bucharest", abCat: abCatOut, renew: renewOut, snooze: { states: snzStates, cases: snzOut }, rl: rlOut, itp: itpOut, fx: fxOut, rate: rateOut, primary: { extras: primExtras, offs: primOffs, cases: primOut, odd: primOdd } }));
 // Valorile implicite ale site-ului (RULES0 și ghidurile), citite de :core la rulare; generate, nu copiate de mână.
 const mainRes = join(root, "android/core/src/main/resources/web");
 mkdirSync(mainRes, { recursive: true });
-writeFileSync(join(mainRes, "actions-defaults.json"), JSON.stringify({ rules: act.RULES0, guideTypes: act.guideTypes, guides: act.GUIDE0, svc: act.SVC, cxg: act.CXG }));
+writeFileSync(join(mainRes, "actions-defaults.json"), JSON.stringify({ rules: act.RULES0, guideTypes: act.guideTypes, guides: act.GUIDE0, svc: act.SVC, cxg: act.CXG, abc: act.ABC.map((a) => [a[0], a[1], a[2] ? a[2].source : null]) }));

@@ -86,6 +86,24 @@ class ActionsTest {
         pr["odd"]!!.jsonArray.forEach { o -> assertEquals(str(o.jsonObject, "out"), Actions.primaryAction(o.jsonObject["x"]!!.jsonObject, today, 7).name) }
     }
 
+    @Test fun subscriptionCategoryMatchesWebOracle() {
+        val cs = cases("abCat")
+        cs.forEachIndexed { i, c ->
+            val inp = c["in"]!!.jsonObject
+            fun s(k: String) = (inp[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
+            assertEquals("caz $i", str(c, "out"), Config.abCat(s("n"), s("g") ?: "sub", s("cat")))
+        }
+        assertEquals(setOf("str", "muz", "clo", "tel", "spo", "joc", "pre", "alt", "fac"), cs.map { str(it, "out") }.toSet())
+        assertEquals(listOf("str", "muz", "clo", "tel", "spo", "joc", "pre", "alt"), Config.subCategories)
+    }
+
+    @Test fun providerCatalogIsTheSitesSvc() {
+        assertEquals(20, Config.svc.size)
+        assertEquals(listOf("Netflix", "sub", "#b1060f", "netflix.com", 1), Config.svc[0].let { listOf(it.name, it.group, it.color, it.site, it.guide) })
+        assertEquals(12, Config.svc.count { it.group == "sub" }); assertEquals(8, Config.svc.count { it.group == "fac" })
+        assertEquals("Digi", Config.svc[12].name)
+    }
+
     @Test fun rlMatchesWebOracle() = cases("rl").forEachIndexed { i, c -> assertEquals("caz $i", c["out"], rulesOf(c["in"])) }
 
     @Test fun fxRateMatchesWebOracle() = cases("rate").forEachIndexed { i, c ->
