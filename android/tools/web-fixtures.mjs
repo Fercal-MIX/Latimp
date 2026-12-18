@@ -207,3 +207,111 @@ const dupState = stBase(); dupState.items.splice(2, 0, { ...dupState.items[1], n
 const delStates = [[dupState, "a2"], [stBase(), "a2"], [stBase(), "a1"], [stBase(), "a5"], [stBase(), "nope"]];
 const dlOut = delStates.filter(([, id]) => id !== "nope").map(([state, id]) => ({ in: { state, id }, ...sv.del(state, id) }));
 writeFileSync(join(out, "save-cases.json"), JSON.stringify({ today: TODAY, tables: { gord: sv.GORD, xt: Object.fromEntries(Object.entries(sv.XT).map(([k, l]) => [k, l.map((a) => [a[0], a[2]])])), at: sv.AT, pt: sv.PT }, save: sdOut, draftNew: dnOut, carsMigrate: cmOut, remove: dlOut }));
+
+// Acțiunile cardului (etapa 2b2): lanțul final renew (q3c + q8h, q8i, q9w), Smart Snooze (q9w), itpCalc și cursul valutar (q8a), regulile RL() și butonul principal al cardului.
+// Mediu fals ca mai sus (utilizator GRATUIT), dar cu Date fixat: `new Date()` și `Date.now()` dau NOW, setat de fiecare caz, într-un fus orar fix (altfel `snz` ISO ar depinde de mașina care rulează scriptul).
+process.env.TZ = "Europe/Bucharest";
+const q5c = readFileSync(join(root, "src/parts/q5c.html"), "utf8"), q5e = readFileSync(join(root, "src/parts/q5e.html"), "utf8");
+const q8d = readFileSync(join(root, "src/parts/q8d.html"), "utf8"), q9w = readFileSync(join(root, "src/parts/q9w.html"), "utf8");
+const a8Rules = slice(q8a, "const RULES0={", "const MONL=", "RULES0/RL in q8a");
+const a8Itp = slice(q8a, "function itpCalc(fr){", "function itpGo(){", "itpCalc in q8a");
+const a8Fx = grab(q8a, /^const fxRate=.*;$/m, "fxRate") + "\n" + grab(q8a, /^function fxApply\(\).*$/m, "fxApply");
+const a8Cards = slice(q8a, "{const cd1=card;card=function(x,allow){", "\n\n/* ---- memento-uri", "card q8a") + "\n" + grab(q8a, /^\{const cd2=card;.*\}$/m, "card cuAnulez q8a");
+const c3Card = slice(q3c, "function card(x,allow){", "function renew(id){", "card q3c"), c3Renew = slice(q3c, "function renew(id){", "function emptyX(){", "renew q3c");
+const c3Done = grab(q3c, /^const DONE=.*;$/m, "DONE");
+const h8Renew = grab(q8h, /^if\(typeof renew=="function"\)\{const r0=renew;.*\}$/m, "renew q8h"), h8Peak = slice(q8h, "function peakCheck(){", "/* U9", "peakCheck q8h");
+const i8Spot = grab(q8i, /^const spOn=.*;$/m, "spOn") + "\n" + grab(q8i, /^const SPT=.*;$/m, "SPT");
+const i8Renew = sliceIncl(q8i, "{const rn=renew;renew=function(id){const x=S.items.find(i=>i.id==id);", "return rn.apply(this,arguments)}}", "renew q8i");
+const i8Card = slice(q8i, "{const cd=card;card=function(x){let h=cd.apply(this,arguments);if(!spOn(x)", "function starBurst(", "card q8i");
+const d8Card = slice(q8d, "{const cd4=card;", "function howWas(", "card q8d");
+const w9Habit = slice(q9w, "function habit(){", "function snooze(id){", "habit+snzOpts q9w") + "\n" + slice(q9w, "function snzSet(", "/* termenul amânat", "snzSet q9w") + "\n" + grab(q9w, /^const snzOn=.*;$/m, "snzOn");
+const w9Guide = slice(q9w, "const GUIDE0={", "const guideOf=", "GUIDE0 q9w") + "\n" + grab(q9w, /^const guideOf=.*;$/m, "guideOf");
+const w9Card = slice(q9w, "{const cd=card;card=function(x){let h=cd.apply(this,arguments);if(!x||x.ex)return h;", "/* ---------- Weekly Briefing", "card q9w");
+const act = new Function(`const RealDate=globalThis.Date;let NOW=0;class FD extends RealDate{constructor(...a){if(a.length)super(...a);else super(NOW)}static now(){return NOW}}const Date=FD;
+let S,CNT=null,FX=null,TOAST=null,EDIT=null,CFG={flags:{gifts:true}};const WEB=false,mOK=()=>false,moOK=()=>false,save=()=>{},render=()=>{},closeSheet=()=>{},flashCard=()=>{},fxCard=()=>{},soft=()=>{},toast=m=>{TOAST=m},editItem=id=>{EDIT=id},nice=s=>s,can=()=>false,
+ STAR="",esc=s=>String(s==null?"":s),leaf=()=>"",phTag=()=>"",stepTag=()=>"",kmLine=()=>"",sugg=()=>"",ico=()=>"",money=n=>String(n),offLinks=()=>"",$=()=>undefined,setTimeout=()=>0,document={createElement:()=>({setAttribute(){},remove(){}}),body:{appendChild(){}}};
+const ${dayMs};const td=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+${q2Agenda.join("\n")}\n${lfc}\n${normCSrc}\n${findCarSrc}\n${carsMigrateSrc}\n${q3aAgenda.join("\n")}\n${q3cAgenda.join("\n")}\n${q8aTyn}\n${q8aTypes}
+${grab(q5c, /^const HM=.*;$/m, "HM")}\n${grab(q5c, /^const ntH=.*;$/m, "ntH")}\n${grab(q5e, /^const PDT=.*;$/m, "PDT")}\n${grab(q5e, /^const pk=.*;$/m, "pk")}\n${grab(q5e, /^function personBtn\(x\).*$/m, "personBtn")}
+${c3Done}\n${c3Card}\n${c3Renew}\n${a8Rules}\n${a8Itp}\n${a8Fx}\n${a8Cards}
+${h8Peak}\n${h8Renew}\n${i8Spot}\n${i8Renew}\n${i8Card}\n${d8Card}\n${w9Habit}\n${w9Guide}\n${w9Card}
+const j = v => JSON.parse(JSON.stringify(v));
+const setNow = ms => { NOW = ms };
+const renewRun = (state, id, nowMs) => { S = structuredClone(state); setNow(nowMs); TOAST = null; EDIT = null; renew(id);
+  const kind = EDIT !== null ? "edit" : TOAST === "Gata, l-am scos din agendă" ? "removed" : /^Următorul termen: /.test(TOAST || "") ? "moved" : "noop";
+  const x = S.items.find(i => i.id == id); return { kind, state: j(S), d: kind === "moved" ? x.d : null } };
+const snzRun = (state, id, nowMs) => { S = structuredClone(state); setNow(nowMs); const x = S.items.find(i => i.id == id);
+  return snzOpts(x).map(([d, t]) => { S = structuredClone(state); snzSet(id, +d, t); return { label: t, until: new RealDate(+d).toISOString(), after: j(S) } }) };
+const itpRun = (fr, rules, nowMs) => { CNT = rules === null ? null : { rules }; setNow(nowMs); return itpCalc(fr) };
+const fxRun = (state, fx, rules, nowMs) => { S = structuredClone(state); FX = fx; CNT = rules === null ? null : { rules }; setNow(nowMs); const before = JSON.stringify(S.items); fxApply(); return { changed: JSON.stringify(S.items) !== before, state: j(S) } };
+const rlRun = rules => { CNT = rules === null ? null : { rules }; return j(RL()) };
+const rateRun = (cu, fx, rules) => { FX = fx; CNT = rules === null ? null : { rules }; return fxRate(cu) };
+const KIND = { solve: "SOLVE", spDone: "CELEBRATE", giftFor: "GIFT", pOpen: "PERSON", snooze: "SNOOZE" }, DONEK = { "Gata": "DONE", "Am plătit": "PAID", "Am reînnoit": "RENEWED", "Am făcut": "MADE" };
+// primul buton fără clasa „g” din .acts, ca în q9y (cardMore); dacă toate au „g”, primul
+const primRun = (state, x, nowMs) => { S = structuredClone(state); setNow(nowMs); const h = card(x), j0 = h.lastIndexOf('<div class="acts">') + 18, e = h.indexOf("</div>", j0);
+  const bt = [...h.slice(j0, e).matchAll(/<button( class="([^"]*)")? onclick="(\\w+)\\([^"]*\\)">([^<]*)<\\/button>/g)].map(m => ({ g: m[2] === "g", fn: m[3], label: m[4] }));
+  const p = bt.find(b => !b.g) || bt[0]; return p.fn === "renew" ? DONEK[p.label] : p.fn === "editItem" ? (p.label === "Detalii" ? "DETAILS" : "EDIT") : KIND[p.fn] };
+const guideTypes = Object.keys(GUIDE0).filter(k => GUIDE0[k].r || GUIDE0[k].s);
+return { renewRun, snzRun, itpRun, fxRun, rlRun, rateRun, primRun, RULES0, guideTypes };`)();
+const ms = (s) => new Date(s).getTime(); // „2026-12-16T10:00:00”, fără Z = ora locală din Europe/Bucharest
+const NOW0 = "2026-12-16T10:00:00";
+const car2 = { id: "k1", n: "B 123 ABC", km: 152000 };
+const rst = (items, o = {}) => ({ cars: [structuredClone(car2), { id: "k0", n: "Fara km" }], items, nt: { d: 7, h: "09:00" }, ...o });
+const hist25 = Array.from({ length: 25 }, (_, i) => ({ d: "2024-01-" + String(i + 1).padStart(2, "0"), p: i, km: null }));
+const rItems = [
+  { id: "f1", g: "fac", t: "cur", n: "Enel", p: 230, d: "2026-12-10", ad: 10, rep: 1 }, { id: "f2", g: "fac", t: "gaz", n: "", p: 0, d: "2026-03-31", ad: 31 },
+  { id: "f3", g: "fac", t: "net", n: "Digi", p: "12,5", d: "2026-12-30" }, { id: "f4", g: "fac", t: "cur", p: "80", d: "2027-02-28", ad: "30", hist: hist25, ss: [{ n: "a", dn: true }, { n: "b" }] },
+  { id: "a1", g: "auto", t: "itp", n: "B 123 ABC", car: "k1", d: "2027-03-01", rep: 24, p: 150, kmi: 15000, kml: 100000, ss: [{ n: "a", dn: true }, { n: "b", dn: false }] },
+  { id: "a2", g: "auto", t: "rca", n: "B 123 ABC", car: "k1", d: "2026-11-30", rep: 12, hist: [{ d: "2025-11-30", p: 900, km: 140000 }] }, { id: "a3", g: "auto", t: "rev", car: "k0", d: "2026-12-16", rep: "6", kmi: 5000 },
+  { id: "a4", g: "auto", t: "itp", car: "k1", d: "2027-01-31", rep: 1 }, { id: "a5", g: "auto", t: "alt", car: "zz", d: "2026-12-20", rep: 0 }, { id: "a6", g: "auto", t: "alt", d: "2026-12-20" },
+  { id: "a7", g: "auto", t: "rca", car: "k1", d: "", rep: 12 }, { id: "a8", g: "auto", t: "rca", car: "k1", d: "2026-02-30", rep: 12 }, { id: "a9", g: "auto", t: "rca", car: "k1", d: "2026-12-20", rep: 12, ex: 1 },
+  { id: "p1", g: "per", t: "prog", n: "Dentist", d: "2026-12-20", rep: 0, auto: false }, { id: "p2", g: "per", t: "zi", n: "Ana", d: "2027-01-10", rep: 12, auto: true }, { id: "p3", g: "per", t: "ev", n: "Concert", d: "2026-12-20", sp: true },
+  { id: "d1", g: "doc", t: "pas", n: "Ana", d: "2027-05-01", rep: 60, p: 300 }, { id: "d2", g: "doc", t: "ci", n: "", d: "2026-12-14", rep: 0 }, { id: "c1", g: "casa", t: "cen", n: "Apt", d: "2026-12-16", rep: 24 }, { id: "c2", g: "casa", t: "xc", n: "", d: "2026-12-10", rep: 0 },
+  { id: "s1", g: "san", t: "den", n: "Ana", d: "2026-12-12", rep: 6 }, { id: "t1", g: "fis", t: "imp", n: "", d: "2027-03-31", rep: 12, p: "150" }, { id: "t2", g: "fis", t: "du", d: "2026-05-25", rep: 12 },
+  { id: "u1", g: "sub", t: "sub", n: "Netflix", p: 40, c: "m", d: "2026-12-20" },
+];
+const renewIn = [], few = rItems.filter((z) => ["a1", "f1", "u1", "p1"].includes(z.id));
+rItems.forEach((it) => renewIn.push([rst([structuredClone(it)]), it.id, NOW0]));
+renewIn.push(
+  [rst(few), "nope", NOW0],
+  // obiceiul: 40 de intrări se taie la ultimele 40; duminică 00:05; seara târziu
+  [rst(few, { hab: Array.from({ length: 40 }, (_, i) => [i % 7, i % 24]) }), "a1", "2026-12-16T23:30:00"], [rst(few, { hab: [[1, 9]] }), "f1", "2026-12-20T00:05:00"], [rst(few, { hab: [[1, 9], [2], "a"] }), "a1", NOW0],
+  // clipa liniștită: nimic deschis luna asta după mutare
+  [rst([{ id: "z1", g: "auto", t: "itp", car: "k1", d: "2026-12-20", rep: 12 }]), "z1", NOW0], [rst([{ id: "z1", g: "auto", t: "itp", car: "k1", d: "2026-12-20", rep: 12 }], { peakM: "2026-12" }), "z1", NOW0],
+  [rst([{ id: "z1", g: "auto", t: "itp", car: "k1", d: "2026-12-20", rep: 12 }, { id: "z2", g: "fac", t: "cur", d: "2026-12-28" }]), "z1", NOW0], [rst([{ id: "z1", g: "auto", t: "itp", car: "k1", d: "2026-12-20", rep: 12 }, { id: "z2", g: "fac", t: "cur", d: "2026-12-28", k: true }, { id: "z3", g: "sub", t: "sub", d: "2026-12-18" }, { id: "z4", g: "auto", t: "alt", d: "2026-12-01", ex: 1 }]), "z1", NOW0],
+  [rst([{ id: "z1", g: "per", t: "prog", d: "2026-12-20", rep: 0 }]), "z1", NOW0], [rst([{ id: "z1", g: "auto", t: "itp", car: "k1", d: "2026-12-20", rep: 0 }]), "z1", NOW0],
+  [rst(few, { peakM: 5 }), "f1", NOW0], [{ items: [{ id: "q", g: "auto", t: "rca", d: "2027-01-01", rep: 12, kmi: 1, car: "k1" }], cars: [{ id: "k1", km: "100" }] }, "q", NOW0],
+);
+const renewOut = renewIn.map(([state, id, now]) => ({ in: { state, id, now }, out: act.renewRun(state, id, ms(now)) }));
+
+const sItems = [{ id: "n1", g: "per", t: "prog", n: "A", d: "2026-12-17" }, { id: "n2", g: "fac", t: "cur", d: "2026-12-16" }, { id: "n3", g: "auto", t: "rca", d: "2026-12-20" }, { id: "n4", g: "casa", t: "cen", d: "2026-12-30", snc: 2 }, { id: "n5", g: "doc", t: "ci", d: "2027-03-01", snc: "x" }, { id: "n6", g: "auto", t: "itp", d: "2026-12-15" }, { id: "n7", g: "auto", t: "itp", d: "" }, { id: "n8", g: "auto", t: "itp", d: "2026-12-18", snz: "2026-12-17T05:00:00.000Z" }];
+const habs = [undefined, [[2, 18], [4, 9]], [[2, 18], [2, 19], [2, 18], [4, 9], [2, 20]], [[0, 7], [0, 8], [0, 22], [1, 3]], [[5, 23], [5, 23], [5, 1], [6, 6], "x", [1]]];
+const snzIn = [];
+for (const now of ["2026-12-16T08:00:00", "2026-12-16T23:30:00", "2026-12-16T19:59:00", "2026-12-16T20:00:00", "2026-12-15T10:00:00", "2026-12-15T19:00:00", "2026-12-20T06:15:00", "2026-12-31T21:00:00"])
+  for (const hab of habs) snzIn.push([{ items: sItems, nt: { d: 7, h: "09:00" }, ...(hab ? { hab } : {}) }, now]);
+snzIn.push([{ items: sItems, nt: { d: 7, h: "07:30" }, hab: habs[2] }, "2026-12-16T12:00:00"], [{ items: sItems, nt: { d: 7, h: "xx" } }, "2026-12-16T12:00:00"], [{ items: sItems }, "2026-12-16T12:00:00"], [{ items: sItems, nt: { h: "23:30" } }, "2026-12-16T22:00:00"]);
+const snzOut = snzIn.flatMap(([state, now]) => state.items.map((it) => { const st = { ...state, items: [it] }; return { in: { state: st, id: it.id, now }, out: act.snzRun(st, it.id, ms(now)) } }));
+
+const ruleSets = [null, { itp: { first: 24 } }, { itp: { first: "48", next: "x", old: 6, oldAge: 5 } }, { itp: null }, { itp: [1] }, { fx: { EUR: 4.9 } }, { fx: null }, { v: "x", early: [1], rov: { note: "n" } }, { extra: { a: 1 }, links: { rca: [["x", "https://y"]] } }, [1, 2], { itp: { first: 0, next: 0, old: 0, oldAge: 0 } }];
+const rlOut = ruleSets.map((r) => ({ in: r, out: act.rlRun(r) }));
+const frs = ["2023-12-20", "2023-12-10", "2023-12-16", "2014-06-15", "2011-05-05", "2022-02-28", "2026-02-30", "", "abc", "2026-12-16", "2030-01-01", "2012-12-16", "2014-12-16", "2002-02-02"];
+const itpOut = [0, 1, 2, 4, 10].map((i) => ruleSets[i]).flatMap((r) => frs.map((fr) => ({ in: { fr, rules: r }, out: act.itpRun(fr, r, ms(NOW0)) })));
+const fxItems = () => [{ id: "e", g: "sub", t: "sub", cu: "EUR", pa: 10, p: 40 }, { id: "u", g: "sub", t: "sub", cu: "USD", pa: "9.99", p: "x" }, { id: "b", g: "sub", t: "sub", cu: "GBP", pa: 7.5 }, { id: "c", g: "sub", t: "sub", cu: "CHF", pa: 3, p: 16.2 },
+  { id: "k", g: "sub", t: "sub", cu: "CAD", pa: 3, p: 1 }, { id: "r", g: "sub", t: "sub", cu: "RON", pa: 3, p: 1 }, { id: "n", g: "sub", t: "sub", pa: 3, p: 1 }, { id: "z", g: "sub", t: "sub", cu: "EUR", pa: 0, p: 1 }, { id: "o", g: "fac", t: "cur", cu: "EUR", pa: 3, p: 1 }, { id: "ok", g: "sub", t: "sub", cu: "EUR", pa: 10, p: 50 }];
+const fxs = [null, { EUR: 5.1, USD: "4.7" }, { EUR: "abc", USD: -1, GBP: 0 }, {}, "x", [5], { EUR: 5, at: "2026-12-16" }];
+const fxCombos = [[null, null], [fxs[1], null], [fxs[2], null], [fxs[3], null], [fxs[4], null], [fxs[5], null], [fxs[6], null], [null, { fx: { EUR: 4.97 } }], [null, { fx: null }], [fxs[2], { fx: { EUR: 4.97, USD: 4.6 } }], [null, { fx: "x" }]];
+const fxOut = fxCombos.map(([fx, rules]) => ({ in: { state: { items: fxItems() }, fx, rules }, out: act.fxRun({ items: fxItems() }, fx, rules, ms(NOW0)) }));
+const rateOut = fxCombos.flatMap(([fx, rules]) => ["EUR", "USD", "RON", "CAD", "", null, "GBP"].map((cu) => ({ in: { cu, fx, rules }, out: act.rateRun(cu, fx, rules) })));
+const pToday = (n) => { const d = new Date(2026, 11, 16 + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const primIn = [];
+const pg = [["sub", "sub"], ["auto", "itp"], ["auto", "alt"], ["auto", "xa"], ["fac", "cur"], ["fac", "xf"], ["fis", "imp"], ["fis", "xt"], ["casa", "cen"], ["casa", "xc"], ["san", "den"], ["doc", "ci"], ["doc", "cb"],
+  ["per", "zi"], ["per", "onom"], ["per", "anv"], ["per", "prog"], ["per", "ev"], ["per", "alt"]];
+for (const [g, t] of pg) for (const off of [-3, 0, 1, 5, 25, 60]) for (const extra of [{}, { n: "Ana", auto: true, rep: 12 }, { n: "  ", auto: true, rep: 12 }, { auto: true, rep: 12 }, { auto: false, rep: 0, sp: true }, { auto: true, rep: 12, sp: false }, { ex: 1 }, { ex: 1, auto: true, rep: 12 }, { auto: true, rep: 12, spd: pToday(off) }])
+  primIn.push({ id: "x", g, t, n: "", d: pToday(off), ...extra });
+primIn.push({ id: "x", g: "per", t: "zi", n: "Ana", d: "", auto: true }, { id: "x", g: "per", t: "zi", n: "Ana", d: "2026-02-30", auto: true }, { id: "x", g: "xyz", t: "q", d: pToday(3) });
+const primOut = primIn.map((x) => ({ in: { x, nt: x.id }, out: act.primRun({ items: [x], nt: { d: 7 } }, x, ms(NOW0)) }));
+writeFileSync(join(out, "actions-cases.json"), JSON.stringify({ today: TODAY, now: NOW0, zone: "Europe/Bucharest", renew: renewOut, snooze: snzOut, rl: rlOut, itp: itpOut, fx: fxOut, rate: rateOut, primary: primOut }));
+// Valorile implicite ale site-ului (RULES0 și ghidurile), citite de :core la rulare; generate, nu copiate de mână.
+const mainRes = join(root, "android/core/src/main/resources/web");
+mkdirSync(mainRes, { recursive: true });
+writeFileSync(join(mainRes, "actions-defaults.json"), JSON.stringify({ rules: act.RULES0, guideTypes: act.guideTypes }));
