@@ -236,7 +236,7 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
 }
 
 /** Loc pentru „⋯” (48 dp, la 8 dp de margine) în dreapta ultimelor rânduri ale cardului. */
-private val MORE_RESERVE = 40.dp
+private val MORE_RESERVE = 0.dp // MUTATIE TEMPORARA (RED)
 
 @Composable
 private fun Tag(t: String, accent: Boolean) {
