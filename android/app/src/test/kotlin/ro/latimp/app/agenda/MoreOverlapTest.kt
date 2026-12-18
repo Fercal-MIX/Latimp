@@ -46,18 +46,18 @@ class MoreOverlapTest {
         }
     }
 
-    // Titlu scurt, fără preț, la font normal: doar rândul cu eticheta și starea se poate lăsa sub „⋯”. Se parcurg lățimi de ecran: pentru orice lățime a rândului
-    // între (coloană − MORE_RESERVE) și coloană, rândul ar încăpea pe o singură linie sub „⋯” fără rezervă; un pas de 8 dp prinde fereastra de 40 dp.
+    // Titlu scurt, fără preț: doar rândul cu eticheta și starea se poate lăsa sub „⋯”. Pentru orice lățime a rândului între (coloană − MORE_RESERVE) și coloană,
+    // rândul ar încăpea pe o singură linie sub „⋯” fără rezervă; lățimea ecranului și fontul se parcurg ca fereastra aceea de 40 dp să fie nimerită.
     @Test fun moreDoesNotCoverTagRowOfShortTitle() {
         val short = LtState.parse("""{"items":[{"id":"p1","g":"per","t":"prog","n":"Dentist","d":"2026-12-21"}],"cars":[]}""")
-        val w = mutableStateOf(232)
-        rule.setContent { LtTheme { Box(Modifier.width(w.value.dp)) { Shell(short, LocalDate.of(2026, 12, 16)) } } }
-        for (width in 232..320 step 8) {
-            rule.runOnIdle { w.value = width }
+        val w = mutableStateOf(232); val fs = mutableStateOf(1f)
+        rule.setContent { LtTheme { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fs.value)) { Box(Modifier.width(w.value.dp)) { Shell(short, LocalDate.of(2026, 12, 16)) } } } }
+        for (scale in listOf(0.8f, 0.9f, 1f)) for (width in 232..320 step 8) {
+            rule.runOnIdle { fs.value = scale; w.value = width }
             val more = rule.onNodeWithTag("more_p1").performScrollTo().fetchSemanticsNode().boundsInRoot
             val texts = rule.onAllNodes(SemanticsMatcher("text") { it.config.contains(SemanticsProperties.Text) }, useUnmergedTree = true).fetchSemanticsNodes()
             val hit = texts.filter { it.boundsInRoot.overlaps(more) }.map { it.config[SemanticsProperties.Text].joinToString() + it.boundsInRoot }
-            assertTrue("lățime $width dp: „⋯” acoperă: $hit", hit.isEmpty())
+            assertTrue("font $scale, lățime $width dp: „⋯” acoperă: $hit", hit.isEmpty())
         }
     }
 }
