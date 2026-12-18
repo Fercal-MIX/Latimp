@@ -87,11 +87,11 @@ internal fun CancelSheet(x: JsonObject, onMark: () -> Unit, onDismiss: () -> Uni
     SheetScaffold(onDismiss) {
         Text(stringResource(R.string.cx_title, x.str("n").orEmpty()), style = MaterialTheme.typography.headlineSmall)
         CX_STEPS[g.group].forEachIndexed { i, s -> Text("${i + 1}. " + stringResource(s), Modifier.padding(top = 10.dp)) }
-        if (g.site != null) Text(
-            g.site, color = col.primary, fontWeight = FontWeight.W700,
+        g.site?.let { site -> Text(
+            site, color = col.primary, fontWeight = FontWeight.W700,
             modifier = Modifier.padding(top = 10.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(99.dp)).background(col.primary.copy(alpha = 0.1f))
-                .clickable(role = Role.Button) { uri.openUri("https://www." + g.site) }.padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
-        )
+                .clickable(role = Role.Button) { uri.openUri("https://www." + site) }.padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
+        ) }
         Text(stringResource(R.string.cx_note), color = col.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
         val ps = Modifier.padding(top = 8.dp)
         SheetButton(stringResource(if (truthy(x["k"])) R.string.cx_unmark else R.string.act_mark), primary = true, modifier = ps.padding(top = 10.dp).testTag("cx_mark"), onClick = onMark)
