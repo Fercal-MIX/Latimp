@@ -35,7 +35,7 @@ class MoreOverlapTest {
         rule.setContent { LtTheme { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) { Shell(STATE, LocalDate.of(2026, 12, 16)) } } }
         for (id in listOf("p1", "s1")) {
             val more = rule.onNodeWithTag("more_$id").performScrollTo().fetchSemanticsNode().boundsInRoot
-            val texts = rule.onAllNodes(SemanticsMatcher("text") { it.config.contains(SemanticsProperties.Text) }).fetchSemanticsNodes()
+            val texts = rule.onAllNodes(SemanticsMatcher("text") { it.config.contains(SemanticsProperties.Text) }, useUnmergedTree = true).fetchSemanticsNodes()
             val hit = texts.filter { it.boundsInRoot.overlaps(more) }.map { it.config[SemanticsProperties.Text].joinToString() + it.boundsInRoot }
             assertTrue("„⋯” al cardului $id acoperă: $hit", hit.isEmpty())
         }
