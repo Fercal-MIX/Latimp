@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTextReplacement
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
@@ -103,7 +105,7 @@ class DeleteUndoTest {
     @Test fun undoAppliesToLatestState() {
         start()
         deleteTwice()
-        rule.onNodeWithTag("more_a3").performScrollTo().performClick()
+        rule.onNodeWithTag("more_a3").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) // sub Snackbar: fără atingere reală
         rule.onNodeWithTag("more_edit").performClick()
         rule.onNodeWithTag("f_n").performScrollTo().performTextReplacement("Cloud Pro")
         rule.onNodeWithText("Salvează").performScrollTo().performClick()
@@ -123,8 +125,7 @@ class DeleteUndoTest {
         rule.onNodeWithText("Anulează").performClick()
         rule.mainClock.advanceTimeBy(500)
         assertEquals(listOf("a1", "a2", "a3"), ids(app.state.value)) // restaurat în memorie
-        rule.mainClock.advanceTimeBy(6000)
-        rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists()
+        rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists() // după fereastra de anulare
     }
 
     @Test fun failureMessageAfterUndoWindowWithoutUndo() {
@@ -138,8 +139,9 @@ class DeleteUndoTest {
     @Test fun motionOffRemovesCardWithoutFade() {
         start(SEED.replace("\"cars\":[]", "\"cars\":[],\"ui\":{\"motion\":\"off\"}"))
         openEditor()
-        rule.onNodeWithText("Șterge").performScrollTo().performClick()
         rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Șterge").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(32)
         rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(50) // mai puțin decât cei 240 ms ai estompării
         assertEquals(listOf("a1", "a3"), ids(disk()))
@@ -148,8 +150,9 @@ class DeleteUndoTest {
     @Test fun motionOnWaitsForFade() {
         start()
         openEditor()
-        rule.onNodeWithText("Șterge").performScrollTo().performClick()
         rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Șterge").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(32)
         rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(50)
         assertEquals(listOf("a1", "a2", "a3"), ids(disk()))
