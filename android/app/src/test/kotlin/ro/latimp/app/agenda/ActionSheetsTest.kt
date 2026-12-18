@@ -3,10 +3,12 @@ package ro.latimp.app.agenda
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -127,7 +129,7 @@ class ActionSheetsTest {
         text("Fără ITP valabil riști amendă", true).assertExists()
         text("Cum rezolvi").performClick()
         text("Alege o stație ITP autorizată RAR și programează-te.", true).assertExists() // pașii sunt numerotați
-        text("RAR: stații ITP").assertExists()
+        rule.onAllNodesWithText("RAR: stații ITP").assertCountEquals(2) // linkul cardului și cel din foaie
     }
 
     @Test fun solveDoneRenewsOnce() {
