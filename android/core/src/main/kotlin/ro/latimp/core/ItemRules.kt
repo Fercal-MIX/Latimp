@@ -37,7 +37,7 @@ object ItemRules {
     // ---- ajutoare cu semantica JavaScript ----
     private const val WS = " \t\n\u000B\u000C\r      　﻿           "
     private fun jsTrim(s: String) = s.trim { it in WS }
-    private fun text(e: JsonElement?): String? = (e as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
+    internal fun text(e: JsonElement?): String? = (e as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
     private fun orEmpty(e: JsonElement?): String = if (Agenda.truthy(e)) text(e) ?: "" else ""
     private fun same(a: JsonElement?, b: JsonElement?): Boolean = a != null && b != null && a !is JsonNull && b !is JsonNull && text(a) == text(b)
     private val FLOAT = Regex("^[$WS]*([+-]?(?:Infinity|(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?))")
@@ -47,16 +47,16 @@ object ItemRules {
     private fun parseFloat(e: JsonElement?): Double = text(e)?.let { s -> FLOAT.find(s)?.groupValues?.get(1)?.toDouble() } ?: Double.NaN
 
     /** `+x`; shortcut: scrierile hex/binar/octal (`+"0x10"`) dau NaN, nu 16; formularul nu le produce. */
-    private fun plus(e: JsonElement?): Double = when {
+    internal fun plus(e: JsonElement?): Double = when {
         e == null -> Double.NaN
         e is JsonNull -> 0.0
         e is JsonPrimitive && e.isString -> jsTrim(e.content).let { if (it.isEmpty()) 0.0 else if (NUMBER.matches(it)) it.toDouble() else Double.NaN }
         e is JsonPrimitive -> if (e.content == "true") 1.0 else if (e.content == "false") 0.0 else e.content.toDouble()
         else -> Double.NaN
     }
-    private fun round(x: Double) = Math.floor(x + 0.5)
+    internal fun round(x: Double) = Math.floor(x + 0.5)
     private fun round2(p: Double) = round(p * 100) / 100
-    private fun num(d: Double): JsonElement = LtState.num(d)
+    internal fun num(d: Double): JsonElement = LtState.num(d)
     private fun s(v: String) = JsonPrimitive(v)
 
     private fun normC(s: String): String = s.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it in "ăâîșțşţ" }

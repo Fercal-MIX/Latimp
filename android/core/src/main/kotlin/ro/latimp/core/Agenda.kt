@@ -20,7 +20,7 @@ object Agenda {
     private val DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 
     // `pd` din site: new Date(a, b-1, c), cu depășiri normalizate ca în JS
-    private fun pd(s: String): LocalDate {
+    internal fun pd(s: String): LocalDate {
         val (a, b, c) = s.split("-").map { it.toLong() }
         return LocalDate.of(a.toInt(), 1, 1).plusMonths(b - 1).plusDays(c - 1)
     }
