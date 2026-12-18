@@ -55,6 +55,7 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 trap 'adb exec-out screencap -p > fail.png; adb logcat -d -t 80 | tail -80' ERR # diagnostic la eșec
 ui() { node android/tools/ui.mjs "$@"; }
+hidekb() { adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4 || true; } # tastatura moale acoperă câmpurile și blochează derularea foii
 # exact un abonament „Proba” de 9 lei în fișierul de pe disc
 has_proba() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json | node -e 'const i=JSON.parse(require("fs").readFileSync(0,"utf8")).items.filter(x=>x.n==="Proba");process.exit(i.length===1&&i[0].g==="sub"&&i[0].p===9?0:1)'; }
 adb shell cmd uimode night no
@@ -66,10 +67,8 @@ adb exec-out screencap -p > add-menu.png
 ui tap "Abonament"
 ui find "Nume" >/dev/null; sleep 1
 adb exec-out screencap -p > add-sheet.png
-ui edit 1; adb shell input text Proba
-ui edit 2; adb shell input text 9
-# tastatura moale (dacă apare) acoperă „Salvează”
-adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4
+ui edit 1; adb shell input text Proba; hidekb
+ui edit 2 --scroll; adb shell input text 9; hidekb
 ui tap "Salvează" --scroll
 for i in $(seq 10); do has_proba && break; sleep 1; done; has_proba # scris pe disc imediat
 ui find "Proba" --has --scroll >/dev/null; sleep 1
@@ -134,8 +133,7 @@ ui find "Cum anulez" >/dev/null; sleep 1
 adb exec-out screencap -p > details.png
 ui tap "Editează"
 ui find "Nume" >/dev/null
-ui edit 2; adb shell input keyevent 123; for i in 1 2 3 4 5 6; do adb shell input keyevent 67; done; adb shell input text 12
-adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4
+ui edit 2 --scroll; adb shell input keyevent 123; for i in 1 2 3 4 5 6; do adb shell input keyevent 67; done; adb shell input text 12; hidekb
 ui tap '^lei(\W.*)?$' --re --scroll
 ui tap "EUR"
 sleep 1
