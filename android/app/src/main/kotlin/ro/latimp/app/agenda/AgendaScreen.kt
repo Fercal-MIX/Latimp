@@ -281,8 +281,8 @@ private fun PrimaryButton(b: Btn, x: JsonObject, id: String, canWrite: Boolean, 
     Text(
         btnLabel(b, x), fontSize = 16.sp, fontWeight = FontWeight.W700, maxLines = 1, overflow = TextOverflow.Ellipsis,
         color = if (canWrite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(end = MORE_RESERVE).defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).wrapContentHeight(Alignment.CenterVertically).testTag("act_$id")
-            .clickable(enabled = canWrite, role = Role.Button) { onAction(b, x) },
+        modifier = Modifier.padding(end = MORE_RESERVE).testTag("act_$id").clickable(enabled = canWrite, role = Role.Button) { onAction(b, x) } // ținta atinsă = tot ce e dedesubt: 48x48 dp
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).wrapContentHeight(Alignment.CenterVertically),
     )
 }
 
