@@ -131,7 +131,7 @@ internal object Draft {
     }
 
     /** `grab()` la „Salvează”: ce ar fi citit site-ul din câmpurile afișate. Prețul, data și textele sunt deja în [d] așa cum au fost scrise. */
-    fun grab(d: JsonObject): JsonObject {
+    fun grab(d: JsonObject, rate: (String) -> Double = { 1.0 }): JsonObject {
         val m = d.toMutableMap()
         if (text(d, "g") == "sub") m["c"] = s(if (text(d, "c") == "y") "y" else "m")
         if (repOptions(d) != null) m["rep"] = JsonPrimitive(repValue(d))

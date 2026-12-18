@@ -51,14 +51,14 @@ import ro.latimp.core.Saved
 fun EditSheet(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
     onSaved: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit,
-    newId: () -> String = { ItemRules.uid() },
-) = key(draft) { EditSheetBody(state, draft, editing, today, onSaved, onDelete, onDismiss, newId) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
+    newId: () -> String = { ItemRules.uid() }, fx: JsonObject? = null,
+) = key(draft) { EditSheetBody(state, draft, editing, today, onSaved, onDelete, onDismiss, newId, fx) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSheetBody(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
-    onSaved: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String,
+    onSaved: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?,
 ) {
     val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
     var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
