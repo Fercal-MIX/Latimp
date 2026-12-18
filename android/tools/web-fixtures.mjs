@@ -279,6 +279,7 @@ renewIn.push(
   // clipa liniștită: nimic deschis luna asta după mutare
   [rst([{ id: "z1", g: "auto", t: "itp", car: "k1", d: "2026-12-20", rep: 12 }]), "z1", NOW0], [rst([{ id: "z1", g: "auto", t: "itp", car: "k1", d: "2026-12-20", rep: 12 }], { peakM: "2026-12" }), "z1", NOW0],
   [rst([{ id: "z1", g: "auto", t: "itp", car: "k1", d: "2026-12-20", rep: 12 }, { id: "z2", g: "fac", t: "cur", d: "2026-12-28" }]), "z1", NOW0], [rst([{ id: "z1", g: "auto", t: "itp", car: "k1", d: "2026-12-20", rep: 12 }, { id: "z2", g: "fac", t: "cur", d: "2026-12-28", k: true }, { id: "z3", g: "sub", t: "sub", d: "2026-12-18" }, { id: "z4", g: "auto", t: "alt", d: "2026-12-01", ex: 1 }]), "z1", NOW0],
+  [rst([{ id: "z1", g: "auto", t: "itp", car: "k1", d: "2027-01-20", rep: 0 }]), "z1", NOW0], [rst([{ id: "z1", g: "sub", t: "sub", d: "2027-01-20" }]), "z1", NOW0], [rst([{ id: "z1", g: "per", t: "zi", d: "2027-01-20", rep: 12, auto: true }]), "z1", NOW0],
   [rst([{ id: "z1", g: "per", t: "prog", d: "2026-12-20", rep: 0 }]), "z1", NOW0], [rst([{ id: "z1", g: "auto", t: "itp", car: "k1", d: "2026-12-20", rep: 0 }]), "z1", NOW0],
   [rst(few, { peakM: 5 }), "f1", NOW0], [{ items: [{ id: "q", g: "auto", t: "rca", d: "2027-01-01", rep: 12, kmi: 1, car: "k1" }], cars: [{ id: "k1", km: "100" }] }, "q", NOW0],
 );
@@ -289,8 +290,11 @@ const habs = [undefined, [[2, 18], [4, 9]], [[2, 18], [2, 19], [2, 18], [4, 9], 
 const snzIn = [];
 for (const now of ["2026-12-16T08:00:00", "2026-12-16T23:30:00", "2026-12-16T19:59:00", "2026-12-16T20:00:00", "2026-12-15T10:00:00", "2026-12-15T19:00:00", "2026-12-20T06:15:00", "2026-12-31T21:00:00"])
   for (const hab of habs) snzIn.push([{ items: sItems, nt: { d: 7, h: "09:00" }, ...(hab ? { hab } : {}) }, now]);
+const dstItems = ["2027-03-29", "2027-03-28", "2027-11-01", "2027-10-31"].map((d, i) => ({ id: "w" + i, g: "auto", t: "rca", d }));
+snzIn.push([{ items: dstItems }, "2027-03-25T10:00:00"], [{ items: dstItems }, "2027-10-28T10:00:00"]);
 snzIn.push([{ items: sItems, nt: { d: 7, h: "07:30" }, hab: habs[2] }, "2026-12-16T12:00:00"], [{ items: sItems, nt: { d: 7, h: "xx" } }, "2026-12-16T12:00:00"], [{ items: sItems }, "2026-12-16T12:00:00"], [{ items: sItems, nt: { h: "23:30" } }, "2026-12-16T22:00:00"]);
-const snzOut = snzIn.flatMap(([state, now]) => state.items.map((it) => { const st = { ...state, items: [it] }; return { in: { state: st, id: it.id, now }, out: act.snzRun(st, it.id, ms(now)) } }));
+const snzStates = [], snzOut = snzIn.flatMap(([state, now]) => state.items.map((it) => { const st = { ...state, items: [it] }, k = JSON.stringify(st); let si = snzStates.findIndex((z) => JSON.stringify(z) === k); if (si < 0) si = snzStates.push(st) - 1;
+  return { s: si, id: it.id, now, out: act.snzRun(st, it.id, ms(now)).map((o) => ({ label: o.label, until: o.until, snz: o.after.items[0].snz, snc: o.after.items[0].snc })) } }));
 
 const ruleSets = [null, { itp: { first: 24 } }, { itp: { first: "48", next: "x", old: 6, oldAge: 5 } }, { itp: null }, { itp: [1] }, { fx: { EUR: 4.9 } }, { fx: null }, { v: "x", early: [1], rov: { note: "n" } }, { extra: { a: 1 }, links: { rca: [["x", "https://y"]] } }, [1, 2], { itp: { first: 0, next: 0, old: 0, oldAge: 0 } }];
 const rlOut = ruleSets.map((r) => ({ in: r, out: act.rlRun(r) }));
@@ -303,14 +307,17 @@ const fxCombos = [[null, null], [fxs[1], null], [fxs[2], null], [fxs[3], null], 
 const fxOut = fxCombos.map(([fx, rules]) => ({ in: { state: { items: fxItems() }, fx, rules }, out: act.fxRun({ items: fxItems() }, fx, rules, ms(NOW0)) }));
 const rateOut = fxCombos.flatMap(([fx, rules]) => ["EUR", "USD", "RON", "CAD", "", null, "GBP"].map((cu) => ({ in: { cu, fx, rules }, out: act.rateRun(cu, fx, rules) })));
 const pToday = (n) => { const d = new Date(2026, 11, 16 + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-const primIn = [];
 const pg = [["sub", "sub"], ["auto", "itp"], ["auto", "alt"], ["auto", "xa"], ["fac", "cur"], ["fac", "xf"], ["fis", "imp"], ["fis", "xt"], ["casa", "cen"], ["casa", "xc"], ["san", "den"], ["doc", "ci"], ["doc", "cb"],
   ["per", "zi"], ["per", "onom"], ["per", "anv"], ["per", "prog"], ["per", "ev"], ["per", "alt"]];
-for (const [g, t] of pg) for (const off of [-3, 0, 1, 5, 25, 60]) for (const extra of [{}, { n: "Ana", auto: true, rep: 12 }, { n: "  ", auto: true, rep: 12 }, { auto: true, rep: 12 }, { auto: false, rep: 0, sp: true }, { auto: true, rep: 12, sp: false }, { ex: 1 }, { ex: 1, auto: true, rep: 12 }, { auto: true, rep: 12, spd: pToday(off) }])
-  primIn.push({ id: "x", g, t, n: "", d: pToday(off), ...extra });
-primIn.push({ id: "x", g: "per", t: "zi", n: "Ana", d: "", auto: true }, { id: "x", g: "per", t: "zi", n: "Ana", d: "2026-02-30", auto: true }, { id: "x", g: "xyz", t: "q", d: pToday(3) });
-const primOut = primIn.map((x) => ({ in: { x, nt: x.id }, out: act.primRun({ items: [x], nt: { d: 7 } }, x, ms(NOW0)) }));
-writeFileSync(join(out, "actions-cases.json"), JSON.stringify({ today: TODAY, now: NOW0, zone: "Europe/Bucharest", renew: renewOut, snooze: snzOut, rl: rlOut, itp: itpOut, fx: fxOut, rate: rateOut, primary: primOut }));
+const primExtras = [{}, { n: "Ana", auto: true, rep: 12 }, { n: "  ", auto: true, rep: 12 }, { auto: true, rep: 12 }, { auto: false, rep: 0, sp: true }, { auto: true, rep: 12, sp: false }, { ex: 1 }, { ex: 1, auto: true, rep: 12 }, { auto: true, rep: 12, spd: "=d" }];
+const primOffs = [-3, 0, 1, 5, 25, 60], primNt = [7, 1, 30];
+const primX = (g, t, off, ei) => { const x = { id: "x", g, t, n: "", d: pToday(off), ...primExtras[ei] }; if (x.spd === "=d") x.spd = x.d; return x };
+// [grup, tip, zile față de azi, indexul extra, nt.d, rezultat]; nt.d 1 și 30 doar pentru grupul „per”, singurul la care „Amână” poate fi primul buton
+const primOut = [];
+for (const [g, t] of pg) for (const off of primOffs) for (let ei = 0; ei < primExtras.length; ei++) for (const ntd of g === "per" ? primNt : [7])
+  primOut.push([g, t, off, ei, ntd, act.primRun({ items: [primX(g, t, off, ei)], nt: { d: ntd } }, primX(g, t, off, ei), ms(NOW0))]);
+const primOdd = [{ id: "x", g: "per", t: "zi", n: "Ana", d: "", auto: true }, { id: "x", g: "per", t: "zi", n: "Ana", d: "2026-02-30", auto: true }, { id: "x", g: "xyz", t: "q", d: pToday(3) }].map((x) => ({ x, out: act.primRun({ items: [x], nt: { d: 7 } }, x, ms(NOW0)) }));
+writeFileSync(join(out, "actions-cases.json"), JSON.stringify({ today: TODAY, now: NOW0, zone: "Europe/Bucharest", renew: renewOut, snooze: { states: snzStates, cases: snzOut }, rl: rlOut, itp: itpOut, fx: fxOut, rate: rateOut, primary: { extras: primExtras, offs: primOffs, cases: primOut, odd: primOdd } }));
 // Valorile implicite ale site-ului (RULES0 și ghidurile), citite de :core la rulare; generate, nu copiate de mână.
 const mainRes = join(root, "android/core/src/main/resources/web");
 mkdirSync(mainRes, { recursive: true });
