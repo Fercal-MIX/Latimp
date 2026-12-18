@@ -55,6 +55,7 @@ fun EditSheet(
 ) {
     val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
     var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
+    var confirmDelete by remember { mutableStateOf(false) } // `cur.del` din delItem: primul tap cere confirmarea, al doilea șterge
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val msgs = mapOf(
@@ -89,7 +90,7 @@ fun EditSheet(
                 Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SheetButton(stringResource(R.string.btn_save), primary = true, onClick = ::save)
                     SheetButton(stringResource(R.string.btn_cancel), onClick = onDismiss)
-                    if (editing && onDelete != null) SheetButton(stringResource(R.string.btn_delete), danger = true, onClick = onDelete)
+                    if (editing && onDelete != null) SheetButton(stringResource(if (confirmDelete) R.string.btn_delete_again else R.string.btn_delete), danger = true, onClick = { if (confirmDelete) onDelete() else confirmDelete = true })
                 }
             }
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))

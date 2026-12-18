@@ -149,6 +149,10 @@
     <string name="btn_save">Salvează</string>
     <string name="btn_cancel">Renunță</string>
     <string name="btn_delete">Șterge</string>
+    <string name="btn_delete_again">Apasă din nou ca să ștergi</string>
+    <string name="deleted">Termen șters</string>
+    <string name="undo">Anulează</string>
+    <string name="restored">Termenul a revenit</string>
     <string name="err_date">Alege o dată validă</string>
     <string name="err_month">Alege luna și anul</string>
     <string name="err_name_price">Completează numele și prețul</string>

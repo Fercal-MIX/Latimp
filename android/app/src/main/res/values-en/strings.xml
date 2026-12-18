@@ -149,6 +149,10 @@
     <string name="btn_save">Save</string>
     <string name="btn_cancel">Cancel</string>
     <string name="btn_delete">Delete</string>
+    <string name="btn_delete_again">Tap again to delete</string>
+    <string name="deleted">Date deleted</string>
+    <string name="undo">Cancel</string>
+    <string name="restored">Date restored</string>
     <string name="err_date">Pick a valid date</string>
     <string name="err_month">Pick the month and year</string>
     <string name="err_name_price">Fill in the name and price</string>

@@ -1,5 +1,8 @@
 package ro.latimp.app.agenda
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -70,7 +73,7 @@ private val HeroDark = listOf(Color(0xFF0D4A33), Color(0xFF17694A))
 
 /** Agenda în citire: inelul, „Ce urmează” și lista pe luni. [state] a trecut deja prin `Agenda.roll`. */
 @Composable
-fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, onEdit: (JsonObject) -> Unit = {}) {
+fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, fadingId: String? = null, onEdit: (JsonObject) -> Unit = {}) {
     val loc = appLocale()
     val names = typeNames()
     val maxT = Agenda.maxT(state)
@@ -95,7 +98,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
                 next.forEach { NextCard(it, today, loc, names) }
             }
         }
-        if (all.isNotEmpty()) Ledger(all, today, maxT, loc, names, canWrite, onEdit)
+        if (all.isNotEmpty()) Ledger(all, today, maxT, loc, names, canWrite, fadingId, onEdit)
     }
 }
 
@@ -169,7 +172,7 @@ private fun NextCard(x: JsonObject, today: LocalDate, loc: java.util.Locale, nam
 }
 
 @Composable
-private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, onEdit: (JsonObject) -> Unit) {
+private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fadingId: String?, onEdit: (JsonObject) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(
         Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant)
@@ -187,21 +190,22 @@ private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: ja
                 last = m
             }
             HorizontalDivider(color = cs.outline) // și între antet și primul card, ca `.lg>*+*`
-            ItemCard(x, i, today, maxT, loc, names, canWrite, onEdit)
+            ItemCard(x, i, today, maxT, loc, names, canWrite, x.s("id") == fadingId, onEdit)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, onEdit: (JsonObject) -> Unit) {
+private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fading: Boolean, onEdit: (JsonObject) -> Unit) {
     val cs = MaterialTheme.colorScheme
+    val alpha by animateFloatAsState(if (fading) 0f else 1f, tween(240), label = "fade") // `fadeOut` la ștergere; durata 0 la animații oprite se aplică singură
     val g = x.s("g")
     val st = Agenda.status(x, today, maxT)
     val sev = Agenda.sev(Agenda.left(x.date!!, today), maxT)
     val d = LocalDate.parse(x.date!!)
     val statusColor = when (sev) { Agenda.Sev.D -> cs.error; Agenda.Sev.WA -> cs.tertiary; Agenda.Sev.NONE -> cs.onSurfaceVariant }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("card_" + (x.s("id") ?: index)).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.alpha(alpha).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("card_" + (x.s("id") ?: index)).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Leaf(d, sev, loc, shortDate(d, loc))
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {

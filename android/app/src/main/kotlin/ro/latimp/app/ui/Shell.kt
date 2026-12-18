@@ -29,6 +29,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.platform.LocalContext
+import android.provider.Settings
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -52,6 +62,9 @@ import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.R
 import ro.latimp.app.agenda.AgendaScreen
 
+private const val FADE_MS = 240
+private const val UNDO_MS = 5000L
+
 enum class Tab(val label: Int, val tag: String) {
     AGENDA(R.string.tab_agenda, "tab_agenda"),
     FREE(R.string.tab_free, "tab_free"),
@@ -71,6 +84,30 @@ fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFai
     val scroll = remember { object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset { if (available.y < -1f) fabShown = false else if (available.y > 1f) fabShown = true; return Offset.Zero }
     } }
+    // Ștergerea ca pe site (q8h): cardul se estompează, apoi se scoate și se scrie pe disc la loc; 5 s „Anulează” pune elementul (ținut în memorie) pe aceeași poziție și scrie iar.
+    val scope = rememberCoroutineScope()
+    val latest by rememberUpdatedState(state)
+    val ctx = LocalContext.current
+    var fadingId by remember { mutableStateOf<String?>(null) }
+    val deletedMsg = stringResource(R.string.deleted); val undoLbl = stringResource(R.string.undo); val restoredMsg = stringResource(R.string.restored)
+    fun delete(id: String) {
+        sheet = null
+        scope.launch {
+            fadingId = id
+            // animații oprite din sistem: dispare instant (site: `moOK()`)
+            if (Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f) delay(FADE_MS.toLong())
+            val (gone, removed) = ItemRules.remove(latest, id)
+            fadingId = null
+            if (removed == null) return@launch
+            onCommit(gone)
+            snack.currentSnackbarData?.dismiss()
+            val r = withTimeoutOrNull(UNDO_MS) { snack.showSnackbar(deletedMsg, undoLbl, duration = SnackbarDuration.Indefinite) }
+            if (r == SnackbarResult.ActionPerformed) {
+                onCommit(ItemRules.restore(latest, removed.first, removed.second))
+                snack.showSnackbar(restoredMsg)
+            }
+        }
+    }
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     Scaffold(
@@ -101,7 +138,7 @@ fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFai
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).nestedScroll(scroll), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
-            if (tab == Tab.AGENDA) AgendaScreen(state, today, canWrite) { if (canWrite) sheet = it to true }
+            if (tab == Tab.AGENDA) AgendaScreen(state, today, canWrite, fadingId) { if (canWrite) sheet = it to true }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
             if (tab == Tab.AGENDA) Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // textul de așteptare rămâne la vedere; doar „+” alunecă afară la derulare
@@ -113,6 +150,6 @@ fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFai
         }
     }
     sheet?.takeIf { canWrite }?.let { (draft, editing) ->
-        EditSheet(state, draft, editing, today, onSaved = onCommit, onDelete = null, onDismiss = { sheet = null })
+        EditSheet(state, draft, editing, today, onSaved = onCommit, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null })
     }
 }
