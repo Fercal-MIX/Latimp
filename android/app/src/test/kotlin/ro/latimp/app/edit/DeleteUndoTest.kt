@@ -139,8 +139,8 @@ class DeleteUndoTest {
     @Test fun motionOffRemovesCardWithoutFade() {
         start(SEED.replace("\"cars\":[]", "\"cars\":[],\"ui\":{\"motion\":\"off\"}"))
         openEditor()
-        rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Șterge").performScrollTo().performClick()
+        rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(32)
         rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(50) // mai puțin decât cei 240 ms ai estompării
@@ -150,8 +150,8 @@ class DeleteUndoTest {
     @Test fun motionOnWaitsForFade() {
         start()
         openEditor()
-        rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Șterge").performScrollTo().performClick()
+        rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(32)
         rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(50)
