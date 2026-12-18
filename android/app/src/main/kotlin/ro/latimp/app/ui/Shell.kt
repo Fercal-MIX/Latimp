@@ -76,9 +76,9 @@ fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFai
     val snack = remember { SnackbarHostState() }
     val failMsg = stringResource(R.string.save_failed)
     // O scriere eșuată nu ascunde „Anulează”: mesajul apare după ce fereastra de anulare s-a închis.
-    var undoOpen by remember { mutableStateOf(false) }
+    var undoOpen by remember { mutableIntStateOf(0) } // ferestre de anulare deschise (ștergeri suprapuse)
     var failShown by remember { mutableIntStateOf(0) }
-    LaunchedEffect(saveFailed, undoOpen) { if (saveFailed > failShown && !undoOpen) { failShown = saveFailed; snack.currentSnackbarData?.dismiss(); snack.showSnackbar(failMsg) } }
+    LaunchedEffect(saveFailed, undoOpen) { if (saveFailed > failShown && undoOpen == 0) { failShown = saveFailed; snack.currentSnackbarData?.dismiss(); snack.showSnackbar(failMsg) } }
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
     // Foaia deschisă: ciorna (termenul nou sau copia celui editat) și dacă e editare. Doar cât se poate scrie.
     var sheet by remember { mutableStateOf<Pair<JsonObject, Boolean>?>(null) }
@@ -102,10 +102,12 @@ fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFai
             val (gone, removed) = ItemRules.remove(latest, id)
             fadingId = null
             if (removed == null) return@launch
-            undoOpen = true
-            onCommit(gone)
-            snack.currentSnackbarData?.dismiss()
-            val r = try { withTimeoutOrNull(UNDO_MS) { snack.showSnackbar(deletedMsg, undoLbl, duration = SnackbarDuration.Indefinite) } } finally { undoOpen = false }
+            val r = try {
+                undoOpen++
+                onCommit(gone)
+                snack.currentSnackbarData?.dismiss()
+                withTimeoutOrNull(UNDO_MS) { snack.showSnackbar(deletedMsg, undoLbl, duration = SnackbarDuration.Indefinite) }
+            } finally { undoOpen-- }
             if (r == SnackbarResult.ActionPerformed) {
                 onCommit(ItemRules.restore(latest, removed.first, removed.second))
                 snack.showSnackbar(restoredMsg)

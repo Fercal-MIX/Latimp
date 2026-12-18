@@ -129,6 +129,24 @@ class DeleteUndoTest {
         rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists() // după fereastra de anulare
     }
 
+    @Test fun overlappingDeletesKeepLastUndoUntilItsWindowEnds() {
+        start()
+        store.fail = true
+        deleteTwice() // a2
+        rule.onNodeWithTag("more_a3").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithTag("more_edit").performClick()
+        rule.onNodeWithText("Șterge").performScrollTo().performClick()
+        rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(500)
+        val fail = "Nu am putut salva copia. Încerc la următoarea modificare."
+        rule.onNodeWithText("Anulează").assertExists()
+        rule.mainClock.advanceTimeBy(4000)
+        rule.onNodeWithText("Anulează").assertExists() // fereastra lui a3 încă deschisă
+        rule.onNodeWithText(fail).assertDoesNotExist()
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onNodeWithText(fail).assertExists()
+    }
+
     @Test fun failureMessageAfterUndoWindowWithoutUndo() {
         start()
         store.fail = true
