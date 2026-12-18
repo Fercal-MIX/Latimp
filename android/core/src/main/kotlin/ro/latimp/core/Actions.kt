@@ -98,8 +98,8 @@ object Actions {
 
     // `habRec` din q9w: (ziua săptămânii, ora) la fiecare „Gata”, ultimele 40
     private fun habRec(state: JsonObject, now: LocalDateTime): JsonObject {
-        val e = JsonArray(listOf(n((now.dayOfWeek.value % 7).toDouble()), n(now.hour.toDouble())))
-        return state.put("hab" to JsonArray(((state["hab"] as? JsonArray)?.toList() ?: emptyList()).plus(e).takeLast(40)))
+        val e: JsonElement = JsonArray(listOf(n((now.dayOfWeek.value % 7).toDouble()), n(now.hour.toDouble())))
+        return state.put("hab" to JsonArray(((state["hab"] as? JsonArray).orEmpty() + listOf(e)).takeLast(40))) // `+ e` ar lipi elementele lui e (JsonArray e iterabil)
     }
 
     // `peakCheck` din q8h: când nu mai e nimic deschis luna asta, se notează luna (o dată pe lună); fără animație
