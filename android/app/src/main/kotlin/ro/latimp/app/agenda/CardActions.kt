@@ -73,6 +73,8 @@ internal fun JsonObject.mapItem(id: String, f: (JsonObject) -> JsonObject): Json
 internal fun JsonObject.item(id: String): JsonObject? =
     (this["items"] as? JsonArray)?.firstOrNull { it is JsonObject && (it["id"] as? JsonPrimitive)?.content == id } as? JsonObject
 
+internal fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content
+
 internal fun JsonObject.with(k: String, v: JsonElement) = JsonObject(this + (k to v))
 
 /** `RL().links[t]` filtrate ca `offLinks` (q8a): cel mult 3, doar https. shortcut: regulile din server/copia salvată vin la etapa 3; acum doar implicitele. */

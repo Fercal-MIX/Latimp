@@ -288,13 +288,16 @@ private fun PrimaryButton(b: Btn, x: JsonObject, id: String, canWrite: Boolean, 
 
 @Composable
 private fun btnLabel(b: Btn, x: JsonObject): String = stringResource(when {
-    b == Btn.SNOOZE && snoozed(x) -> R.string.act_snoozed
+    b == Btn.SNOOZE && snoozed(x, LocalNowMs.current()) -> R.string.act_snoozed
     b == Btn.MARK && truthy(x["k"]) -> R.string.act_keep
     else -> b.label
 })
 
+/** Ceasul aplicației (injectat de `Shell`): „Amânat” se decide după el, nu după ceasul sistemului. */
+internal val LocalNowMs = androidx.compose.runtime.staticCompositionLocalOf<() -> Long> { System::currentTimeMillis }
+
 /** `snzOn`: amânat până la o clipă din viitor. */
-private fun snoozed(x: JsonObject) = x.s("snz")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() > System.currentTimeMillis() }.getOrNull() } == true
+private fun snoozed(x: JsonObject, nowMs: Long) = x.s("snz")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() > nowMs }.getOrNull() } == true
 
 /** `offLinks` (q8a): linkurile oficiale ale tipului, deasupra butoanelor; se deschid în browser. */
 @OptIn(ExperimentalLayoutApi::class)

@@ -36,6 +36,10 @@ private val TYPE_NAMES = mapOf(
     "idx" to R.string.tyn_idx, "rgz" to R.string.tyn_rgz, "cas" to R.string.tyn_cas,
 )
 
+/** `ttl` al site-ului: titlul cardului, și în foile acțiunilor. */
+@Composable
+internal fun itemTitle(x: kotlinx.serialization.json.JsonObject): String = Agenda.title(x, typeNames())
+
 /** `GN` din q3c.html: eticheta grupului pe card. */
 @Composable
 internal fun groupName(g: String?): String? = when (g) {
@@ -82,7 +86,7 @@ internal fun statusText(s: Agenda.Status): String = when (s.kind) {
 }
 
 @Composable
-private fun whenText(n: Int): String = when (n) {
+internal fun whenText(n: Int): String = when (n) {
     0 -> stringResource(R.string.when_today)
     1 -> stringResource(R.string.when_tomorrow)
     else -> stringResource(R.string.when_days, n)

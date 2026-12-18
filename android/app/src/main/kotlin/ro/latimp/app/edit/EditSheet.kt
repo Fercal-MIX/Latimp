@@ -113,11 +113,21 @@ private fun groupLabel(g: String): Int = when (g) {
 
 /** `.btn` din q1.html: plin cu accentul (principal), pe fundal (secundar) sau cu text roșu (ștergere). */
 @Composable
-private fun SheetButton(label: String, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
+internal fun SheetButton(label: String, primary: Boolean = false, danger: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(if (primary) c.primary else c.surface)
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(if (primary) c.primary else c.surface)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = if (primary) c.onPrimary else if (danger) c.error else c.onSurface, fontWeight = FontWeight.W700) }
+}
+
+/** Foaia de jos a acțiunilor de pe card (Amână, Rezolvă, Detalii, Cum anulezi): același înveliș ca la [EditSheet], fără câmpuri. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SheetScaffold(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.surfaceContainer, contentColor = c.onSurface) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
+    }
 }

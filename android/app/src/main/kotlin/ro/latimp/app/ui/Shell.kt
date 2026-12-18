@@ -72,9 +72,20 @@ import ro.latimp.app.agenda.with
 import java.time.LocalDateTime
 import kotlinx.serialization.json.JsonNull
 import ro.latimp.core.Actions
+import androidx.compose.runtime.CompositionLocalProvider
+import ro.latimp.app.agenda.CancelSheet
+import ro.latimp.app.agenda.DetailsSheet
+import ro.latimp.app.agenda.LocalNowMs
+import ro.latimp.app.agenda.SnoozeSheet
+import ro.latimp.app.agenda.SolveSheet
+import ro.latimp.app.agenda.toggleCheck
 
 private const val FADE_MS = 240
 private const val UNDO_MS = 5000L
+private val OPENERS = setOf(Btn.EDIT, Btn.DETAILS, Btn.SNOOZE, Btn.SOLVE, Btn.CANCEL_HOW) // deschid o foaie, nu scriu: fără gardă de atingere dublă
+
+/** Foile acțiunilor de pe card; [String] = id-ul termenului. */
+private enum class Panel { SNOOZE, SOLVE, DETAILS, CANCEL }
 
 enum class Tab(val label: Int, val tag: String) {
     AGENDA(R.string.tab_agenda, "tab_agenda"),
@@ -99,6 +110,7 @@ fun Shell(
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
     // Foaia deschisă: ciorna (termenul nou sau copia celui editat) și dacă e editare. Doar cât se poate scrie.
     var sheet by remember { mutableStateOf<Pair<JsonObject, Boolean>?>(null) }
+    var panel by remember { mutableStateOf<Pair<Panel, String>?>(null) }
     var fabShown by remember { mutableStateOf(true) }
     // „+” alunecă afară la derulare în jos și revine la derulare în sus, ca pe site.
     val scroll = remember { object : NestedScrollConnection {
@@ -139,7 +151,7 @@ fun Shell(
     fun flash(id: String) { if (!reduceMotion(latest, ctx)) scope.launch { flashId = id; delay(900); if (flashId == id) flashId = null } }
     fun act(b: Btn, x: JsonObject) {
         val id = (x["id"] as? JsonPrimitive)?.content ?: return
-        if (!canWrite || (b != Btn.EDIT && b != Btn.DETAILS && !guard.allow(id + b.tag))) return
+        if (!canWrite || (b !in OPENERS && !guard.allow(id + b.tag))) return
         when (b) {
             Btn.DONE, Btn.PAID, Btn.RENEWED, Btn.MADE -> {
                 var r: Actions.Renewed? = null
@@ -156,9 +168,11 @@ fun Shell(
                 note(ctx.getString(if ((x["t"] as? JsonPrimitive)?.content == "zi") R.string.msg_birthday else R.string.msg_checked))
             }
             Btn.MARK -> onUpdate { cur -> cur.mapItem(id) { it.with("k", JsonPrimitive(!truthy(it["k"]))) } }
-            // „Detalii” = foaia de editare până vine foaia Detalii (Task 4); „Amână”, „Rezolvă”, „Cum anulez” se leagă tot în Task 4.
-            Btn.EDIT, Btn.DETAILS -> sheet = x to true
-            Btn.SNOOZE, Btn.SOLVE, Btn.CANCEL_HOW -> {}
+            Btn.EDIT -> sheet = x to true
+            Btn.SNOOZE -> panel = Panel.SNOOZE to id
+            Btn.SOLVE -> panel = Panel.SOLVE to id
+            Btn.DETAILS -> panel = Panel.DETAILS to id
+            Btn.CANCEL_HOW -> panel = Panel.CANCEL to id
         }
     }
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
@@ -191,7 +205,7 @@ fun Shell(
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).nestedScroll(scroll), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
-            if (tab == Tab.AGENDA) AgendaScreen(state, today, canWrite, fadingId, fadeMs, flashId, ::act)
+            if (tab == Tab.AGENDA) CompositionLocalProvider(LocalNowMs provides clock) { AgendaScreen(state, today, canWrite, fadingId, fadeMs, flashId, ::act) }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
             if (tab == Tab.AGENDA) Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // textul de așteptare rămâne la vedere; doar „+” alunecă afară la derulare
@@ -204,5 +218,18 @@ fun Shell(
     }
     sheet?.takeIf { canWrite }?.let { (draft, editing) ->
         EditSheet(state, draft, editing, today, onSaved = onCommit, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null })
+    }
+    panel?.takeIf { canWrite }?.let { (p, id) ->
+        val item = state.item(id)
+        when (p) {
+            Panel.SNOOZE -> SnoozeSheet(state, id, clock(), onPick = { opt, label ->
+                panel = null
+                if (guard.allow(id + "snooze_pick")) { onUpdate { cur -> Actions.snooze(cur, id, opt) }; note(ctx.getString(R.string.snz_done, label.lowercase(loc))) }
+            }, onDismiss = { panel = null })
+            Panel.SOLVE -> SolveSheet(state, id, today, onToggle = { i -> onUpdate { cur -> cur.mapItem(id) { toggleCheck(it, i) } } },
+                onDone = { b -> panel = null; item?.let { act(b, it) } }, onSnooze = { panel = Panel.SNOOZE to id }, onDismiss = { panel = null })
+            Panel.DETAILS -> item?.let { DetailsSheet(it, today, fx, onEdit = { panel = null; sheet = it to true }, onCancelHow = { panel = Panel.CANCEL to id }, onDismiss = { panel = null }) }
+            Panel.CANCEL -> item?.let { CancelSheet(it, onMark = { panel = null; act(Btn.MARK, it) }, onDismiss = { panel = null }) }
+        }
     }
 }
