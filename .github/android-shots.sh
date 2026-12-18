@@ -53,6 +53,7 @@ done
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+adb shell settings put global hide_error_dialogs 1 # ANR-ul lansatorului („Quickstep isn't responding”) acoperea aplicația
 trap 'adb exec-out screencap -p > fail.png; adb logcat -d -t 80 | tail -80' ERR # diagnostic la eșec
 ui() { node android/tools/ui.mjs "$@"; }
 hidekb() { adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4 || true; } # tastatura moale acoperă câmpurile și blochează derularea foii
