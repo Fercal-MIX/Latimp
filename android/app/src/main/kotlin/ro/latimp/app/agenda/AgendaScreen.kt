@@ -73,7 +73,7 @@ private val HeroDark = listOf(Color(0xFF0D4A33), Color(0xFF17694A))
 
 /** Agenda în citire: inelul, „Ce urmează” și lista pe luni. [state] a trecut deja prin `Agenda.roll`. */
 @Composable
-fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, fadingId: String? = null, onEdit: (JsonObject) -> Unit = {}) {
+fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, fadingId: String? = null, fadeMs: Int = 240, onEdit: (JsonObject) -> Unit = {}) {
     val loc = appLocale()
     val names = typeNames()
     val maxT = Agenda.maxT(state)
@@ -98,7 +98,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
                 next.forEach { NextCard(it, today, loc, names) }
             }
         }
-        if (all.isNotEmpty()) Ledger(all, today, maxT, loc, names, canWrite, fadingId, onEdit)
+        if (all.isNotEmpty()) Ledger(all, today, maxT, loc, names, canWrite, fadingId, fadeMs, onEdit)
     }
 }
 
@@ -172,7 +172,7 @@ private fun NextCard(x: JsonObject, today: LocalDate, loc: java.util.Locale, nam
 }
 
 @Composable
-private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fadingId: String?, onEdit: (JsonObject) -> Unit) {
+private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fadingId: String?, fadeMs: Int, onEdit: (JsonObject) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(
         Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant)
@@ -190,16 +190,16 @@ private fun Ledger(items: List<JsonObject>, today: LocalDate, maxT: Int, loc: ja
                 last = m
             }
             HorizontalDivider(color = cs.outline) // și între antet și primul card, ca `.lg>*+*`
-            ItemCard(x, i, today, maxT, loc, names, canWrite, x.s("id") == fadingId, onEdit)
+            ItemCard(x, i, today, maxT, loc, names, canWrite, x.s("id") == fadingId, fadeMs, onEdit)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fading: Boolean, onEdit: (JsonObject) -> Unit) {
+private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fading: Boolean, fadeMs: Int, onEdit: (JsonObject) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val alpha by animateFloatAsState(if (fading) 0f else 1f, tween(240), label = "fade") // `fadeOut` la ștergere; durata 0 la animații oprite se aplică singură
+    val alpha by animateFloatAsState(if (fading) 0f else 1f, tween(fadeMs), label = "fade") // `fadeOut` la ștergere; instant când animațiile sunt oprite
     val g = x.s("g")
     val st = Agenda.status(x, today, maxT)
     val sev = Agenda.sev(Agenda.left(x.date!!, today), maxT)

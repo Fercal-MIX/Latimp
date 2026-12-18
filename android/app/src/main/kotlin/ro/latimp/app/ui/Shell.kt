@@ -30,11 +30,11 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.platform.LocalContext
-import android.provider.Settings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -75,7 +75,10 @@ enum class Tab(val label: Int, val tag: String) {
 fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFailed: Int = 0, onCommit: (JsonObject) -> Unit = {}) {
     val snack = remember { SnackbarHostState() }
     val failMsg = stringResource(R.string.save_failed)
-    LaunchedEffect(saveFailed) { if (saveFailed > 0) { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(failMsg) } }
+    // O scriere eșuată nu ascunde „Anulează”: mesajul apare după ce fereastra de anulare s-a închis.
+    var undoOpen by remember { mutableStateOf(false) }
+    var failShown by remember { mutableIntStateOf(0) }
+    LaunchedEffect(saveFailed, undoOpen) { if (saveFailed > failShown && !undoOpen) { failShown = saveFailed; snack.currentSnackbarData?.dismiss(); snack.showSnackbar(failMsg) } }
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
     // Foaia deschisă: ciorna (termenul nou sau copia celui editat) și dacă e editare. Doar cât se poate scrie.
     var sheet by remember { mutableStateOf<Pair<JsonObject, Boolean>?>(null) }
@@ -88,20 +91,21 @@ fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFai
     val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(state)
     val ctx = LocalContext.current
+    val fadeMs = if (reduceMotion(latest, ctx)) 0 else FADE_MS
     var fadingId by remember { mutableStateOf<String?>(null) }
     val deletedMsg = stringResource(R.string.deleted); val undoLbl = stringResource(R.string.undo); val restoredMsg = stringResource(R.string.restored)
     fun delete(id: String) {
         sheet = null
         scope.launch {
             fadingId = id
-            // animații oprite din sistem: dispare instant (site: `moOK()`)
-            if (Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f) delay(FADE_MS.toLong())
+            if (fadeMs > 0) delay(fadeMs.toLong())
             val (gone, removed) = ItemRules.remove(latest, id)
             fadingId = null
             if (removed == null) return@launch
+            undoOpen = true
             onCommit(gone)
             snack.currentSnackbarData?.dismiss()
-            val r = withTimeoutOrNull(UNDO_MS) { snack.showSnackbar(deletedMsg, undoLbl, duration = SnackbarDuration.Indefinite) }
+            val r = try { withTimeoutOrNull(UNDO_MS) { snack.showSnackbar(deletedMsg, undoLbl, duration = SnackbarDuration.Indefinite) } } finally { undoOpen = false }
             if (r == SnackbarResult.ActionPerformed) {
                 onCommit(ItemRules.restore(latest, removed.first, removed.second))
                 snack.showSnackbar(restoredMsg)
@@ -138,7 +142,7 @@ fun Shell(state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFai
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).nestedScroll(scroll), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
-            if (tab == Tab.AGENDA) AgendaScreen(state, today, canWrite, fadingId) { if (canWrite) sheet = it to true }
+            if (tab == Tab.AGENDA) AgendaScreen(state, today, canWrite, fadingId, fadeMs) { if (canWrite) sheet = it to true }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
             if (tab == Tab.AGENDA) Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // textul de așteptare rămâne la vedere; doar „+” alunecă afară la derulare

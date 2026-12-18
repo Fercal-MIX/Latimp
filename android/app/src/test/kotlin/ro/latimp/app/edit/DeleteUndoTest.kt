@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -15,7 +16,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -40,17 +40,22 @@ private const val SEED = """{"items":[
 class DeleteUndoTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val folder = TemporaryFolder()
-    private lateinit var store: StateStore
     private lateinit var app: AppState
+    private class Flaky(dir: java.io.File) : StateStore(dir) {
+        var fail = false
+        override fun save(s: JsonObject) { if (fail) throw java.io.IOException("disc plin") else super.save(s) }
+    }
+    private lateinit var store: Flaky
 
-    @Before fun setUp() {
-        store = StateStore(folder.root); store.save(LtState.parse(SEED))
+    private fun start(seed: String = SEED) {
+        store = Flaky(folder.root); store.save(LtState.parse(seed))
         val li = LegacyImport(folder.root, store); li.apply(emptyMap()) // preluarea terminată: se poate scrie
         app = AppState(store, li); app.load(TODAY)
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0) { app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); val f by app.saveFailed.collectAsState(); Shell(s, TODAY, true, f) { app.commit(it) } } }
     }
 
     private fun disk(): JsonObject = JsonObject(StateStore(folder.root).load() - "at")
+    private fun nameOf(s: JsonObject, id: String) = s["items"]!!.jsonArray.map { it.jsonObject }.first { it["id"]!!.jsonPrimitive.content == id }["n"]!!.jsonPrimitive.content
     private fun ids(s: JsonObject) = s["items"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
 
     private fun openEditor() {
@@ -61,6 +66,7 @@ class DeleteUndoTest {
     private fun deleteTwice() { openEditor(); rule.onNodeWithText("Șterge").performScrollTo().performClick(); rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(300) }
 
     @Test fun deleteNeedsSecondTap() {
+        start()
         val before = disk()
         openEditor()
         rule.onNodeWithText("Șterge").performScrollTo().performClick()
@@ -71,6 +77,7 @@ class DeleteUndoTest {
     }
 
     @Test fun undoRestoresSamePosition() {
+        start()
         val before = disk()
         deleteTwice()
         rule.onNodeWithText("Termen șters").assertExists()
@@ -82,10 +89,71 @@ class DeleteUndoTest {
     }
 
     @Test fun deleteCommitsAfterTimeout() {
+        start()
         deleteTwice()
+        assertEquals(listOf("a1", "a3"), ids(disk())) // deja pe disc în fereastra de anulare
+        rule.onNodeWithText("Anulează").assertExists()
         rule.mainClock.advanceTimeBy(6000)
         rule.onNodeWithText("Termen șters").assertDoesNotExist()
+        rule.onNodeWithText("Anulează").assertDoesNotExist()
         assertEquals(listOf("a1", "a3"), ids(disk()))
         assertEquals(listOf("a1", "a3"), ids(app.state.value))
+    }
+
+    @Test fun undoAppliesToLatestState() {
+        start()
+        deleteTwice()
+        rule.onNodeWithTag("more_a3").performScrollTo().performClick()
+        rule.onNodeWithTag("more_edit").performClick()
+        rule.onNodeWithTag("f_n").performScrollTo().performTextReplacement("Cloud Pro")
+        rule.onNodeWithText("Salvează").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Anulează").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals(listOf("a1", "a2", "a3"), ids(disk()))
+        assertEquals("Cloud Pro", nameOf(disk(), "a3"))
+    }
+
+    @Test fun saveFailureKeepsUndoThenShowsMessage() {
+        start()
+        store.fail = true
+        deleteTwice()
+        rule.onNodeWithText("Anulează").assertExists() // eșecul nu o ascunde
+        rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertDoesNotExist()
+        rule.onNodeWithText("Anulează").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals(listOf("a1", "a2", "a3"), ids(app.state.value)) // restaurat în memorie
+        rule.mainClock.advanceTimeBy(6000)
+        rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists()
+    }
+
+    @Test fun failureMessageAfterUndoWindowWithoutUndo() {
+        start()
+        store.fail = true
+        deleteTwice()
+        rule.mainClock.advanceTimeBy(5500)
+        rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists()
+    }
+
+    @Test fun motionOffRemovesCardWithoutFade() {
+        start(SEED.replace("\"cars\":[]", "\"cars\":[],\"ui\":{\"motion\":\"off\"}"))
+        openEditor()
+        rule.onNodeWithText("Șterge").performScrollTo().performClick()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(50) // mai puțin decât cei 240 ms ai estompării
+        assertEquals(listOf("a1", "a3"), ids(disk()))
+    }
+
+    @Test fun motionOnWaitsForFade() {
+        start()
+        openEditor()
+        rule.onNodeWithText("Șterge").performScrollTo().performClick()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(50)
+        assertEquals(listOf("a1", "a2", "a3"), ids(disk()))
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(listOf("a1", "a3"), ids(disk()))
     }
 }
