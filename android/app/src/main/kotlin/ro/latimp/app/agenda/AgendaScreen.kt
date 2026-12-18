@@ -213,13 +213,13 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                 // fără preț, titlul ar ajunge sub „⋯” (plutește jos-dreapta): lasă loc; cu preț, titlul se oprește înaintea lui
                 val hasPrice = g == "sub" || (groupName(g) != null && Agenda.amount(x) > 0)
-                Text(Agenda.title(x, names), fontSize = 16.sp, fontWeight = FontWeight.W700, lineHeight = 21.sp, modifier = Modifier.weight(1f).padding(end = if (hasPrice) 0.dp else MORE_RESERVE))
+                Text(Agenda.title(x, names), fontSize = 16.sp, fontWeight = FontWeight.W700, lineHeight = 21.sp, modifier = Modifier.weight(1f).padding(end = if (hasPrice) 0.dp else MORE_RESERVE).testTag("title_" + (x.s("id") ?: index)))
                 // prețul: abonamentele pe lună/an, grupurile q3c „X lei” când prețul e pozitiv
                 val price = if (g == "sub") stringResource(if (x.s("c") == "m") R.string.per_month else R.string.per_year, money(Agenda.amount(x), loc))
                     else if (groupName(g) != null && Agenda.amount(x) > 0) stringResource(R.string.price_lei, money(Agenda.amount(x), loc)) else null
                 if (price != null) Text(price, fontSize = 15.sp, fontWeight = FontWeight.W700, softWrap = false)
             }
-            FlowRow(Modifier.padding(top = 3.dp, end = MORE_RESERVE), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            FlowRow(Modifier.padding(top = 3.dp, end = MORE_RESERVE).testTag("meta_" + (x.s("id") ?: index)), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 if (Agenda.isEx(x)) Tag(stringResource(R.string.tag_example), false)
                 else if (g == "auto") Tag(stringResource(R.string.tag_auto), true)
                 else if (g == "per") Tag(names[x.s("t")] ?: stringResource(R.string.tag_personal), true)
