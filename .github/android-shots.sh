@@ -79,7 +79,7 @@ adb shell am start -n ro.latimp.app/.MainActivity
 ui find "Proba" --has --scroll >/dev/null # cardul vine de pe disc, după repornire
 has_proba
 # Editează din „⋯” de pe card
-ui more "Proba"
+ui tapin "Proba" "Detalii" # 2b2: un abonament are „Editează” în foaia „Detalii”, nu în „⋯”
 ui tap "Editează"
 ui find "Salvează" >/dev/null; sleep 1
 adb exec-out screencap -p > edit-sheet.png
@@ -92,3 +92,54 @@ wait
 ui find "Proba" --has --scroll >/dev/null
 sleep 7 # după fereastra de 5 s: o ștergere rămasă în urmă ar fi pe disc până acum
 has_proba
+
+# 6. 2b2: acțiunile cardului, fiecare verificată strict pe disc (buzunar.v2.json)
+disk() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json; }
+# chk <expresie JS cu `s` = starea și `f(n)` = elementul cu numele n>: așteaptă până la 10 s, apoi cade
+chk() { for i in $(seq 10); do disk | node -e 'const s=JSON.parse(require("fs").readFileSync(0,"utf8"));const f=n=>s.items.find(x=>x.n===n);process.exit((eval(process.argv[1]))?0:1)' "$1" && return 0; sleep 1; done; echo "VERIFICARE PICATĂ: $1"; disk; return 1; }
+adb shell cmd uimode night no
+adb shell am force-stop ro.latimp.app
+adb shell am start -n ro.latimp.app/.MainActivity
+ui find "Dentist" --has --scroll >/dev/null; sleep 1
+adb exec-out screencap -p > card-actions.png
+# 6a. Amână pe Dentist (singurul termen ne-abonament în 7 zile; abonamentele n-au „Amână” pe site): prima opțiune
+ui more "Dentist"
+ui tap "Amână"
+ui find "Anulează" >/dev/null; sleep 1
+adb exec-out screencap -p > snooze.png
+ui tap '^(Peste 3 ore|Cu o zi înainte de termen|[^,]+, \d\d:\d\d)$' --re
+chk 'f("Dentist").snc===1 && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(f("Dentist").snz) && Date.parse(f("Dentist").snz)>Date.now()+20*60000 && Date.parse(f("Dentist").snz)<Date.now()+48*3600000'
+disk | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="Dentist");console.log("Dentist după Amână:",JSON.stringify(d))'
+# 6b. Gata pe Dentist: termenul dispare, restul rămâne
+ui tap "Gata" --scroll
+chk '!f("Dentist") && f("Netflix") && f("Proba")'
+# 6c. ITP Dacia: „Am reînnoit” (pe card e „Rezolvă”, „Am reînnoit” e în „⋯”): data avansează cu rep luni
+itp0=$(disk | node -e 'const i=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.t==="itp");console.log(i.d,i.rep)')
+echo "ITP înainte: $itp0"
+itp_exp=$(node -e 'const [d0,rep]=process.argv[1].split(" ");const [y,m,d]=d0.split("-").map(Number);const t=new Date(Date.UTC(y,m-1+Number(rep),1));t.setUTCDate(Math.min(d,new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate()));console.log(t.toISOString().slice(0,10))' "$itp0")
+ui more "ITP Dacia"
+ui tap "Am reînnoit"
+chk "s.items.find(x=>x.t==='itp').d==='$itp_exp' && s.items.find(x=>x.t==='itp').hist.length===1 && s.items.find(x=>x.t==='itp').hist[0].d==='${itp0% *}'"
+echo "ITP după: $itp_exp"
+# 6d. Foaia de editare a ITP-ului (captura itp.png), fără salvare
+ui more "ITP Dacia"
+ui tap "Editează"
+ui find "Calculează data ITP" --scroll >/dev/null; sleep 1
+adb exec-out screencap -p > itp.png
+adb shell am force-stop ro.latimp.app
+adb shell am start -n ro.latimp.app/.MainActivity
+# 6e. Netflix: Detalii (details.png), apoi Editează, moneda EUR, preț 12: cu, pa și p (curs implicit EUR = 5, fără curs salvat în probă)
+ui tapin "Netflix" "Detalii"
+ui find "Cum anulez" >/dev/null; sleep 1
+adb exec-out screencap -p > details.png
+ui tap "Editează"
+ui find "Salvează" --scroll >/dev/null
+ui tap '^lei(\W.*)?$' --re
+ui tap "EUR"
+ui edit 2; adb shell input keyevent 123; for i in 1 2 3 4 5 6; do adb shell input keyevent 67; done; adb shell input text 12
+adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4
+sleep 1
+adb exec-out screencap -p > currency.png
+ui tap "Salvează" --scroll
+chk 'f("Netflix").cu==="EUR" && f("Netflix").pa===12 && f("Netflix").p===60 && f("Netflix").ph.length===1 && f("Netflix").ph[0].p===40'
+disk | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="Netflix");console.log("Netflix după EUR:",JSON.stringify(d))'
