@@ -64,13 +64,13 @@ ui tap "Adaugă un termen"
 ui find "Abonament" >/dev/null; sleep 1
 adb exec-out screencap -p > add-menu.png
 ui tap "Abonament"
-ui find "Salvează" >/dev/null; sleep 1
+ui find "Nume" >/dev/null; sleep 1
 adb exec-out screencap -p > add-sheet.png
 ui edit 1; adb shell input text Proba
 ui edit 2; adb shell input text 9
 # tastatura moale (dacă apare) acoperă „Salvează”
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4
-ui tap "Salvează"
+ui tap "Salvează" --scroll
 for i in $(seq 10); do has_proba && break; sleep 1; done; has_proba # scris pe disc imediat
 ui find "Proba" --has --scroll >/dev/null; sleep 1
 adb exec-out screencap -p > after-save.png
@@ -81,7 +81,7 @@ has_proba
 # Editează din „⋯” de pe card
 ui tapin "Proba" "Detalii" # 2b2: un abonament are „Editează” în foaia „Detalii”, nu în „⋯”
 ui tap "Editează"
-ui find "Salvează" >/dev/null; sleep 1
+ui find "Nume" >/dev/null; sleep 1
 adb exec-out screencap -p > edit-sheet.png
 # Șterge de două ori, apoi „Anulează” în cele 5 s
 ui tap "Șterge" --scroll; sleep 1
@@ -133,11 +133,11 @@ ui tapin "Netflix" "Detalii"
 ui find "Cum anulez" >/dev/null; sleep 1
 adb exec-out screencap -p > details.png
 ui tap "Editează"
-ui find "Salvează" --scroll >/dev/null
-ui tap '^lei(\W.*)?$' --re
-ui tap "EUR"
+ui find "Nume" >/dev/null
 ui edit 2; adb shell input keyevent 123; for i in 1 2 3 4 5 6; do adb shell input keyevent 67; done; adb shell input text 12
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4
+ui tap '^lei(\W.*)?$' --re --scroll
+ui tap "EUR"
 sleep 1
 adb exec-out screencap -p > currency.png
 ui tap "Salvează" --scroll
