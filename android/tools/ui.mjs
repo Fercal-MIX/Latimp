@@ -36,7 +36,10 @@ const pick = (nodes) => {
   return nodes.find(exact);
 };
 for (let i = 0; i < 25; i++) {
-  const n = pick(dump());
+  const all = dump();
+  const w = all.some((x) => /isn't responding/.test(x.text)) && all.find((x) => x.text === "Wait"); // ANR al lansatorului pe emulator
+  if (w) { tap(mid(w)); await sleep(1000); continue; }
+  const n = pick(all);
   if (n) { const c = mid(n); if (cmd !== "find") tap(c); console.log(c.join(" ")); process.exit(0); }
   if (i >= 3 && (scroll || cmd === "more")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300");
   await sleep(800);
