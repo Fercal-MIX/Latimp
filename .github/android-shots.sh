@@ -11,7 +11,8 @@ adb install latimp.apk
 adb shell am start -n ro.latimp.app/.MainActivity
 for i in $(seq 60); do pid=$(adb shell pidof ro.latimp.app | tr -d '\r') && [ -n "$pid" ] && break; sleep 1; done
 adb forward tcp:9222 localabstract:webview_devtools_remote_$pid
-node android/tools/seed-webview.mjs 9222
+# DevTools a expirat o dată: până la 3 încercări
+for t in 1 2 3; do node android/tools/seed-webview.mjs 9222 && break; [ $t = 3 ] && exit 1; sleep 5; done
 sleep 3 # lasă WebView-ul să scrie pe disc înainte de oprire
 adb shell am force-stop ro.latimp.app
 adb forward --remove tcp:9222
@@ -47,3 +48,44 @@ for i in 1 2 3 4; do
   adb shell input swipe 540 1900 540 700 400
   sleep 2
 done
+
+# 5. Proba de adăugare/editare/ștergere (după preluare, deci scrierile sunt permise); fără animații, ca să nu prindem cadre la mijloc
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+ui() { node android/tools/ui.mjs "$@"; }
+has_proba() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json | grep -q Proba; }
+adb shell cmd uimode night no
+adb shell am force-stop ro.latimp.app
+adb shell am start -n ro.latimp.app/.MainActivity
+ui tap "Adaugă un termen"
+ui find "Abonament" >/dev/null; sleep 1
+adb exec-out screencap -p > add-menu.png
+ui tap "Abonament"
+ui find "Salvează" >/dev/null; sleep 1
+adb exec-out screencap -p > add-sheet.png
+ui edit 1; adb shell input text Proba
+ui edit 2; adb shell input text 9
+# tastatura moale (dacă apare) acoperă „Salvează”
+adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4
+ui tap "Salvează"
+ui find "Proba" --has >/dev/null; sleep 1
+adb exec-out screencap -p > after-save.png
+adb shell am force-stop ro.latimp.app
+adb shell am start -n ro.latimp.app/.MainActivity
+ui find "Proba" --has >/dev/null # cardul vine de pe disc, după repornire
+has_proba
+# Editează din „⋯” de pe card
+ui more "Proba"
+ui tap "Editează"
+ui find "Salvează" >/dev/null; sleep 1
+adb exec-out screencap -p > edit-sheet.png
+# Șterge de două ori, apoi „Anulează” în cele 5 s
+ui tap "Șterge" --scroll
+ui tap "Apasă din nou ca să ștergi" --scroll
+read -r ux uy < <(ui find "Anulează")
+adb exec-out screencap -p > undo.png
+adb shell input tap "$ux" "$uy"
+ui find "Proba" --has >/dev/null
+for i in $(seq 10); do has_proba && break; sleep 1; done
+has_proba

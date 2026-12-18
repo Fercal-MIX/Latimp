@@ -1,0 +1,46 @@
+// Ajutor pentru proba pe emulator: găsește elemente în `uiautomator dump` și le atinge.
+//   node ui.mjs find <text|desc>     scrie "x y" (centrul) când apare; iese 1 după ~25 s
+//   node ui.mjs tap <text|desc>      la fel, apoi atinge; --scroll derulează foaia cât timp nu apare
+//   node ui.mjs edit <n>             atinge al n-lea câmp de text (1 = nume, 2 = preț la abonament)
+//   node ui.mjs more <text>          atinge „⋯” de pe cardul care conține textul
+import { execFileSync } from "node:child_process";
+const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 24 });
+const dump = () => {
+  try {
+    const x = adb("exec-out", "uiautomator", "dump", "/dev/tty");
+    const dec = (s) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+    return [...x.matchAll(/<node ([^>]*?)\/?>/g)].map((m) => {
+      const a = Object.fromEntries([...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map((k) => [k[1], dec(k[2])]));
+      const b = (a.bounds || "").match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/);
+      return { text: a.text || "", desc: a["content-desc"] || "", cls: a.class || "", box: b ? b.slice(1).map(Number) : [0, 0, 0, 0] };
+    });
+  } catch { return []; }
+};
+const mid = (n) => [Math.round((n.box[0] + n.box[2]) / 2), Math.round((n.box[1] + n.box[3]) / 2)];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const [cmd, arg, ...flags] = process.argv.slice(2);
+const scroll = flags.includes("--scroll");
+const tap = ([x, y]) => adb("shell", "input", "tap", String(x), String(y));
+const has = flags.includes("--has"); // --has: textul conține (cardul unit are titlul, data și prețul într-un singur nod)
+const exact = (n) => has ? (n.text + "\n" + n.desc).includes(arg) : n.text === arg || n.desc === arg;
+const pick = (nodes) => {
+  if (cmd === "edit") return nodes.filter((n) => n.cls === "android.widget.EditText")[Number(arg) - 1];
+  if (cmd === "more") {
+    const more = nodes.filter((n) => n.desc === "Mai multe acțiuni" || n.desc.startsWith("Mai multe"));
+    for (const card of nodes.filter((n) => (n.text + n.desc).includes(arg) && !n.cls.includes("EditText"))) {
+      const m = more.find((o) => mid(o)[1] >= card.box[1] && mid(o)[1] <= card.box[3]);
+      if (m) return m;
+    }
+    return undefined;
+  }
+  return nodes.find(exact);
+};
+for (let i = 0; i < 25; i++) {
+  const n = pick(dump());
+  if (n) { const c = mid(n); if (cmd !== "find") tap(c); console.log(c.join(" ")); process.exit(0); }
+  if (i >= 3 && (scroll || cmd === "more")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300");
+  await sleep(800);
+}
+console.error(`nu am găsit: ${cmd} ${arg}`);
+adb("exec-out", "uiautomator", "dump", "/dev/tty");
+process.exit(1);
