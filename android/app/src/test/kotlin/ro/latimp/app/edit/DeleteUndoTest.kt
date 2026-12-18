@@ -45,7 +45,8 @@ class DeleteUndoTest {
 
     @Before fun setUp() {
         store = StateStore(folder.root); store.save(LtState.parse(SEED))
-        app = AppState(store, LegacyImport(folder.root, store)); app.load(TODAY)
+        val li = LegacyImport(folder.root, store); li.apply(emptyMap()) // preluarea terminată: se poate scrie
+        app = AppState(store, li); app.load(TODAY)
         rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0) { app.commit(it) } } }
     }
 
