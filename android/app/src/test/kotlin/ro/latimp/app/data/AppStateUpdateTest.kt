@@ -51,7 +51,6 @@ class AppStateUpdateTest {
         // `update` lucrează mereu pe starea curentă: a doua rulare pleacă de la data deja reînnoită (garda de 600 ms e în UI)
         app.update { renewState(it, "a") }
         val twice = d(app.state.value, "a")
-        assertEquals(d(renewState(app.state.value, "a").also { }, "a").let { twice }, twice)
         assertNotEquals(once, twice)
         assertEquals(2, st.saves)
     }
@@ -59,9 +58,10 @@ class AppStateUpdateTest {
     @Test fun renewKeepsConcurrentChange() {
         val (app, _) = start()
         val stale = app.state.value // ce ar fi captat compoziția
-        app.update { JsonObject(it + ("items" to JsonPrimitive("x"))).let { s -> // altă schimbare: redenumește B
-            val items = it["items"]!!.jsonArray.map { e -> val o = e.jsonObject; if (o["id"]!!.jsonPrimitive.content == "b") JsonObject(o + ("n" to JsonPrimitive("B2"))) else o }
-            JsonObject(it + ("items" to kotlinx.serialization.json.JsonArray(items))) } }
+        app.update { cur -> // altă schimbare: redenumește B
+            val items = cur["items"]!!.jsonArray.map { e -> val o = e.jsonObject; if (o["id"]!!.jsonPrimitive.content == "b") JsonObject(o + ("n" to JsonPrimitive("B2"))) else o }
+            JsonObject(cur + ("items" to kotlinx.serialization.json.JsonArray(items)))
+        }
         app.update { renewState(it, "a") } // nu pleacă de la `stale`
         assertEquals("B2", item(app.state.value, "b")["n"]!!.jsonPrimitive.content)
         assertNotEquals(d(stale, "a"), d(app.state.value, "a"))
