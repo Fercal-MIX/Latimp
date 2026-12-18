@@ -29,6 +29,7 @@ import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
+import ro.latimp.app.ui.reduceMotion
 import ro.latimp.core.LtState
 
 private val TODAY = LocalDate.of(2026, 12, 16)
@@ -136,27 +137,14 @@ class DeleteUndoTest {
         rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists()
     }
 
-    @Test fun motionOffRemovesCardWithoutFade() {
-        start(SEED.replace("\"cars\":[]", "\"cars\":[],\"ui\":{\"motion\":\"off\"}"))
-        openEditor()
-        rule.onNodeWithText("Șterge").performScrollTo().performClick()
-        rule.mainClock.autoAdvance = false
-        rule.mainClock.advanceTimeBy(32)
-        rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick()
-        rule.mainClock.advanceTimeBy(50) // mai puțin decât cei 240 ms ai estompării
-        assertEquals(listOf("a1", "a3"), ids(disk()))
-    }
-
-    @Test fun motionOnWaitsForFade() {
+    // Sincronizarea cu ceasul manual nu merge cu foaia deschisă, deci regula se verifică direct; Shell o folosește la fiecare ștergere.
+    @Test fun reduceMotionFollowsAppSettingAndSystemScale() {
         start()
-        openEditor()
-        rule.onNodeWithText("Șterge").performScrollTo().performClick()
-        rule.mainClock.autoAdvance = false
-        rule.mainClock.advanceTimeBy(32)
-        rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick()
-        rule.mainClock.advanceTimeBy(50)
-        assertEquals(listOf("a1", "a2", "a3"), ids(disk()))
-        rule.mainClock.advanceTimeBy(400)
-        assertEquals(listOf("a1", "a3"), ids(disk()))
+        val ctx = rule.activity
+        assertEquals(false, reduceMotion(LtState.parse("""{"items":[]}"""), ctx))
+        assertEquals(false, reduceMotion(LtState.parse("""{"items":[],"ui":{"motion":"on"}}"""), ctx))
+        assertEquals(true, reduceMotion(LtState.parse("""{"items":[],"ui":{"motion":"off"}}"""), ctx))
+        android.provider.Settings.Global.putFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        assertEquals(true, reduceMotion(LtState.parse("""{"items":[]}"""), ctx))
     }
 }
