@@ -52,6 +52,12 @@ class AgendaScreenTest {
         rule.onNodeWithText("Rupt").assertDoesNotExist()
         rule.onNodeWithTag("card_a1").assertExists()
     }
+    // Fără `id`, „Editează” ar adăuga un duplicat (și „Șterge” n-ar face nimic): „⋯” nu apare.
+    @Test fun itemWithoutIdHasNoMoreMenu() {
+        show(items = """[{"g":"sub","t":"sub","n":"FaraId","p":5,"c":"m","d":"2026-12-20"}]""")
+        rule.onNodeWithTag("card_0").assertExists()
+        rule.onAllNodesWithTag("more_0").assertCountEquals(0)
+    }
     @Test fun heroExpired() {
         show(items = """[{"id":"e","g":"auto","t":"itp","n":"Dacia","d":"2026-12-13"}]""")
         rule.onNodeWithTag("hero").assertTextEquals("Atenție", "A expirat ceva", "ITP · Dacia, de 3 zile")

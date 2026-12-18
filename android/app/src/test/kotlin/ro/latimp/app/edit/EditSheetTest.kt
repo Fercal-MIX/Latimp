@@ -3,6 +3,7 @@ package ro.latimp.app.edit
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -129,6 +130,53 @@ class EditSheetTest {
         listOf("att", "snz", "hist").forEach { assertEquals(before[it], after[it]) }
         assertEquals(JsonPrimitive("Spotify Duo"), after["n"])
         assertEquals(JsonPrimitive("a2"), after["id"])
+    }
+
+    // Stop-gap 2b2: la un abonament în altă monedă (`cu` != RON) prețul în lei e doar de citit; salvarea nu atinge p/pa/ph (altfel `ph` primește o intrare falsă, iar fxApply de pe site anulează prețul).
+    @Test fun foreignCurrencyPriceIsReadOnlyAndSaveKeepsFxFields() {
+        val st = state(items = """[{"id":"e1","g":"sub","t":"sub","n":"Figma","p":15,"c":"m","d":"2026-12-23","cu":"EUR","pa":3,"ph":[{"d":"2026-11-01","p":14}]}]""")
+        val before = st["items"]!!.jsonArray[0].jsonObject
+        val o = show(ItemRules.draftEdit(st, "e1")!!, st, editing = true)
+        rule.onNodeWithTag("f_p").performScrollTo().assertTextContains("15")
+        runCatching { rule.onNodeWithTag("f_p").performTextReplacement("99") } // câmp doar de citit: poate arunca sau poate ignora
+        rule.onNodeWithTag("f_p").assertTextContains("15")
+        rule.onNodeWithTag("f_n").performScrollTo().performTextReplacement("Figma Pro")
+        tap("Salvează")
+        val after = items(o).single().jsonObject
+        listOf("p", "pa", "ph", "cu").forEach { assertEquals(it, before[it], after[it]) }
+        assertEquals(JsonPrimitive("Figma Pro"), after["n"])
+    }
+
+    @Test fun ronPriceStaysEditable() {
+        val st = state(items = """[{"id":"e2","g":"sub","t":"sub","n":"Netflix","p":40,"c":"m","d":"2026-12-23","cu":"RON"}]""")
+        val o = show(ItemRules.draftEdit(st, "e2")!!, st, editing = true)
+        rule.onNodeWithTag("f_p").performScrollTo().performTextReplacement("45")
+        tap("Salvează")
+        assertEquals(JsonPrimitive(45), items(o).single().jsonObject["p"])
+    }
+
+    @Test @Config(qualifiers = "en") fun trialEndErrorIsTranslated() {
+        show(JsonObject(withD(ItemRules.draftNew("sub", null, TODAY), "2027-01-05") + mapOf("n" to JsonPrimitive("X"), "p" to JsonPrimitive("5"), "tr" to JsonPrimitive("x"))))
+        tap("Save")
+        rule.onNodeWithText("Pick the date the trial ends").assertExists()
+    }
+
+    @Test fun editedItemGoneClosesSheet() {
+        val o = show(JsonObject(withD(ItemRules.draftNew("sub", null, TODAY), "2027-01-05") + mapOf("id" to JsonPrimitive("ghost"), "n" to JsonPrimitive("X"), "p" to JsonPrimitive("5"))), editing = true)
+        tap("Salvează")
+        assertTrue(o.dismissed); assertNull(o.saved)
+    }
+
+    @Test fun sheetFollowsNewDraft() {
+        val st = state(items = """[{"id":"a","g":"sub","t":"sub","n":"Unu","p":1,"c":"m","d":"2026-12-23"},{"id":"b","g":"sub","t":"sub","n":"Doi","p":2,"c":"m","d":"2026-12-24"}]""")
+        val dr = mutableStateOf(ItemRules.draftEdit(st, "a")!!)
+        val o = Out()
+        rule.setContent { LtTheme { EditSheet(st, dr.value, true, TODAY, { o.saved = it }, null, { o.dismissed = true }) } }
+        rule.runOnIdle { dr.value = ItemRules.draftEdit(st, "b")!! }
+        rule.onNodeWithTag("f_n").performScrollTo().assertTextContains("Doi")
+        tap("Salvează")
+        assertEquals(JsonPrimitive("b"), items(o).last().jsonObject["id"])
+        assertEquals(JsonPrimitive("Doi"), items(o).last().jsonObject["n"])
     }
 
     @Test fun cardMonthBecomesLastDay() {
