@@ -3,6 +3,8 @@ package ro.latimp.app
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -45,6 +47,7 @@ class ShellTest {
 
     @Test fun tabRowIsSelectableGroup() {
         rule.setContent { LtTheme { Shell(LtState.fresh(), LocalDate.of(2026, 12, 16)) } }
-        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).assertExists()
+        // bara de unelte a Agendei are și ea un grup (Listă/Calendar): îl căutăm pe cel care conține filele
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and hasAnyDescendant(hasTestTag("tab_agenda"))).assertExists()
     }
 }

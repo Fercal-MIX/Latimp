@@ -105,8 +105,9 @@ class FiltersTest {
         start("""{"items":[$many],"cars":[]}""")
         val target = "card_m10" // al 10-lea din listă, adică ultimul din „Ce urmează” (primul e în erou)
         rule.onNodeWithTag(target).assertIsNotDisplayed()
+        rule.mainClock.autoAdvance = false // „fulgerul” durează sub o secundă: ceasul îl pornim noi
         rule.onAllNodesWithTag("next")[8].performSemanticsAction(SemanticsActions.OnClick) // cartonașul e în afara ecranului, pe orizontală
-        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(400)
         rule.onNodeWithTag(target).assertIsDisplayed()
         rule.onNodeWithTag(target).assert(SemanticsMatcher.expectValue(CardFlash, true))
         rule.mainClock.advanceTimeBy(1200)

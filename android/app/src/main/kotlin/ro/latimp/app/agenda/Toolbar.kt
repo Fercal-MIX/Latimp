@@ -77,8 +77,7 @@ internal fun AgendaToolbar(fil: String, calv: String, onSearch: () -> Unit, onCa
 private fun Seg(tag: String, label: Int, on: Boolean, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Box(Modifier.widthIn(min = 64.dp).fillMaxHeight().testTag(tag).selectable(on, role = Role.RadioButton, onClick = onClick).padding(3.dp), Alignment.Center) {
-        Box(Modifier.fillMaxSize().clip(CircleShape).background(if (on) cs.primary else Color.Transparent).padding(horizontal = 12.dp), Alignment.Center) {
-            Text(stringResource(label), fontSize = 13.sp, fontWeight = if (on) FontWeight.W700 else FontWeight.W600, color = if (on) cs.onPrimary else cs.onSurfaceVariant, maxLines = 1)
-        }
+        Box(Modifier.matchParentSize().clip(CircleShape).background(if (on) cs.primary else Color.Transparent)) // matchParentSize: fillMaxSize ar lua tot locul rândului
+        Text(stringResource(label), Modifier.padding(horizontal = 12.dp), fontSize = 13.sp, fontWeight = if (on) FontWeight.W700 else FontWeight.W600, color = if (on) cs.onPrimary else cs.onSurfaceVariant, maxLines = 1)
     }
 }
