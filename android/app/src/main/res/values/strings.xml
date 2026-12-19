@@ -352,4 +352,12 @@
     <string name="sr_two">Scrie cel puțin două litere.</string>
     <string name="sr_terms">Termene</string>
     <string name="sr_none">Nimic găsit pentru „%1$s”.</string>
+    <string name="cal_prev">Luna trecută</string>
+    <string name="cal_next">Luna următoare</string>
+    <string name="cal_legend">Punct: termen. Cifră colorată: zi liberă legală.</string>
+    <string name="cal_empty">Nimic în ziua asta.</string>
+    <string name="cal_add_day">Adaugă în ziua asta</string>
+    <string name="cal_close">Închide ziua</string>
+    <string name="cal_terms_one">%1$d termen</string>
+    <string name="cal_terms_many">%1$d termene</string>
 </resources>

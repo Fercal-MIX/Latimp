@@ -57,6 +57,9 @@ internal fun monthLabel(d: LocalDate, today: LocalDate, l: Locale): String {
     return if (d.year != today.year) "$m ${d.year}" else m
 }
 
+/** `mn` din `calView`: luna și anul, cu majusculă; numele lunii vine din `Locale`. */
+internal fun monthYear(d: LocalDate, l: Locale): String = pattern(l, "yMMMM").format(d).replaceFirstChar { it.titlecase(l) }
+
 private val MON_RO = listOf("ian", "feb", "mar", "apr", "mai", "iun", "iul", "aug", "sep", "oct", "nov", "dec")
 
 /** Luna prescurtată de pe foaia de calendar: `MON` din q3a.html pentru ro, formatul limbii altfel. */

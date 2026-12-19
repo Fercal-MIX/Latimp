@@ -93,8 +93,8 @@ private fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it.i
 private val JsonObject.date: String? get() = s("d")?.takeIf { Agenda.okDate(it) }
 
 // --ha1 / --ha2 din q1.html (rândurile 6, 8)
-private val HeroLight = listOf(Color(0xFF11523A), Color(0xFF1C7752))
-private val HeroDark = listOf(Color(0xFF0D4A33), Color(0xFF17694A))
+internal val HeroLight = listOf(Color(0xFF11523A), Color(0xFF1C7752))
+internal val HeroDark = listOf(Color(0xFF0D4A33), Color(0xFF17694A))
 
 /** Pagina lungă a listei (`LIM`, q5i): atâtea carduri, apoi „Arată încă”. */
 internal const val LEDGER_PAGE = 60
@@ -108,6 +108,8 @@ class AgendaNav(
     val jumpId: String? = null, val jumpSeq: Int = 0, // `jumpTo` (q9w): cerere de „du-mă la card”; [jumpSeq] o face nouă și la același id
     val onFilters: () -> Unit = {}, val onSearch: () -> Unit = {}, val onCalv: (String) -> Unit = {}, val onMore: () -> Unit = {},
     val onJumpDone: () -> Unit = {}, // cererea s-a consumat: la reintrarea pe filă nu se repetă
+    val cmo: Int = 0, val cday: String = "", // `CMO` (luni față de azi) și `CDAY` (ziua aleasă, "" = niciuna) din calendar
+    val onMonth: (Int, String) -> Unit = { _, _ -> }, val onAddOn: (String) -> Unit = {}, // schimbă luna și ziua deodată; `calAdd`: foaia nouă cu data aleasă
     val onFlash: (String) -> Unit = {}, val onEditCar: (String?) -> Unit = {}, val onAddForCar: (String) -> Unit = {}, val onFisPack: () -> Unit = {}, val onClearEx: () -> Unit = {},
 )
 
@@ -134,7 +136,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val places = remember { Places() }
-    // `nxGo` din q9v: în listă, du-mă la card și fă-l să clipească; cardul care nu e în listă (alt filtru, dincolo de „Arată încă”) nu face nimic. În calendar, ziua se deschide la Task 5.
+    // `nxGo` din q9v: în listă, du-mă la card și fă-l să clipească; cardul care nu e în listă (alt filtru, dincolo de „Arată încă”) nu face nimic. În calendar, deschide luna și ziua termenului.
     fun centre(id: String): Boolean {
         val c = places.cards[id]?.takeIf { it.isAttached } ?: return false
         val ct = places.content?.takeIf { it.isAttached } ?: return false
@@ -144,7 +146,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
         return true
     }
     fun jump(x: JsonObject) {
-        if (nav.calv == "month") return // shortcut: `CMO`/`CDAY` (nxGo din q8k) vin cu calendarul, Task 5
+        if (nav.calv == "month") { val d = LocalDate.parse(x.date!!); nav.onMonth((d.year - today.year) * 12 + d.monthValue - today.monthValue, d.toString()); return } // `nxGo` (q8k): luna și ziua termenului
         centre((raw.firstOrNull { it.s("d") == x.s("d") && !truthy(it["ex"]) } ?: return).s("id") ?: return)
     }
     // `jumpTo` (q9w), după ce Shell a trecut pe „Toate” și „Listă”: așteaptă cardul să fie așezat (cel mult ~10 cadre), apoi `scrollIntoView({block:"center"})` + clipire.
@@ -169,14 +171,16 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
             )
             // marginea de 16 dp e umplutura rândului, deci cartonașele se derulează până la marginea ecranului
             Row(Modifier.testTag("next_strip").horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                next.forEach { NextCard(it, today, loc, names) { jump(it) } }
+                next.forEach { NextCard(it, today, loc, names, nav.calv == "month" && it.date == nav.cday) { jump(it) } }
             }
         }
         AgendaToolbar(nav.fil, nav.calv, nav.onSearch, nav.onCalv, nav.onFilters)
         // shortcut: cardurile de bani (`moneyCard`, `budCard`, `useCard`) de la Abonamente și Facturi vin în planul 2d
         if (saving > 0 && (nav.fil == "all" || nav.fil == "sub")) SavingsCard(saving, loc)
         when {
-            nav.calv == "month" -> {} // shortcut: grila lunii (`calView`) vine la Task 5
+            nav.calv == "month" -> MonthView(a, today, maxT, nav.cmo, nav.cday, canWrite, fadeMs == 0, nav.onMonth, nav.onAddOn) { day ->
+                Ledger(day, today, maxT, loc, names, canWrite, fadingId, fadeMs, flashId, places, false, onAction)
+            }
             nav.fil == "auto" && cars.isNotEmpty() -> AutoView(cars, a, today, maxT, loc, names, canWrite, fadingId, fadeMs, flashId, places, nav, onAction)
             a.isNotEmpty() -> {
                 Ledger(a.take(nav.lim), today, maxT, loc, names, canWrite, fadingId, fadeMs, flashId, places, true, onAction)
@@ -332,12 +336,12 @@ private fun Ring(n: Int) {
 }
 
 @Composable
-private fun NextCard(x: JsonObject, today: LocalDate, loc: java.util.Locale, names: Map<String, String>, onTap: () -> Unit) {
+private fun NextCard(x: JsonObject, today: LocalDate, loc: java.util.Locale, names: Map<String, String>, on: Boolean, onTap: () -> Unit) {
     val d = Agenda.left(x.date!!, today)
     val mu = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         Modifier.width(132.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onTap).padding(12.dp)
+            .border(if (on) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outline), RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onTap).padding(12.dp)
             .testTag("next").semantics(mergeDescendants = true) {},
     ) {
         Row(verticalAlignment = Alignment.Bottom) {

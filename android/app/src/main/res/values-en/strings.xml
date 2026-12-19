@@ -352,4 +352,12 @@
     <string name="sr_two">Type at least two letters.</string>
     <string name="sr_terms">Due dates</string>
     <string name="sr_none">Nothing found for “%1$s”.</string>
+    <string name="cal_prev">Previous month</string>
+    <string name="cal_next">Next month</string>
+    <string name="cal_legend">Dot: due date. Coloured number: public holiday.</string>
+    <string name="cal_empty">Nothing on this day.</string>
+    <string name="cal_add_day">Add on this day</string>
+    <string name="cal_close">Close the day</string>
+    <string name="cal_terms_one">%1$d due date</string>
+    <string name="cal_terms_many">%1$d due dates</string>
 </resources>

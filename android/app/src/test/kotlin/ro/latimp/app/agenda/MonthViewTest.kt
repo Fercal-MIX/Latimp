@@ -109,8 +109,8 @@ class MonthViewTest {
 
     @Test fun upcomingStripOpensDay() {
         start()
-        rule.onAllNodesWithTag("next").assertCountEquals(3) // în calendar „Ce urmează” rămâne întreg (primul termen nu e în erou)
-        rule.onAllNodesWithTag("next")[2].performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle() // Mașină, 17 ian. 2027
+        rule.onAllNodesWithTag("next").assertCountEquals(4) // în calendar „Ce urmează” rămâne întreg, cu primul termen (cel din erou) cu tot
+        rule.onAllNodesWithTag("next")[3].performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle() // Mașină, 17 ian. 2027
         rule.onNodeWithTag("cal_title").assertTextEquals("Ianuarie 2027")
         rule.onNodeWithTag("cal_day_title").assertTextEquals("17 ian.")
         rule.onNodeWithTag("card_m1").assertExists()

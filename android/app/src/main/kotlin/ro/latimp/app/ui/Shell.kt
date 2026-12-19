@@ -119,6 +119,8 @@ fun Shell(
     var fil by rememberSaveable { mutableStateOf("all") }
     var calv by rememberSaveable { mutableStateOf("list") }
     var lim by rememberSaveable { mutableStateOf(LEDGER_PAGE) }
+    var cmo by rememberSaveable { mutableIntStateOf(0) } // `CMO`: luna calendarului, în luni față de azi
+    var cday by rememberSaveable { mutableStateOf("") } // `CDAY`: ziua aleasă în calendar, "" = niciuna
     var searchOpen by remember { mutableStateOf(false) }
     var jumpId by remember { mutableStateOf<String?>(null) } // `jumpTo`: cererea de „du-mă la card”; [jumpSeq] o repetă și pentru același id
     var jumpSeq by remember { mutableIntStateOf(0) } // nu se salvează: la rotire n-are voie să repete saltul
@@ -208,10 +210,14 @@ fun Shell(
         if (s != null) note(ctx.getString(R.string.ex_cleared))
     }
     // `jumpTo` (q9w): filtrul pe „Toate”, vederea pe „Listă”, apoi cardul în centru și clipește (AgendaScreen așteaptă să fie așezat).
-    fun jumpTo(id: String) { fil = "all"; calv = "list"; tab = Tab.AGENDA; jumpId = id; jumpSeq++ }
+    fun setCalv(v: String) { calv = v; cday = "" } // `viewSeg` (q5e): `CALV=…;CDAY=''`
+    fun jumpTo(id: String) { fil = "all"; setCalv("list"); tab = Tab.AGENDA; jumpId = id; jumpSeq++ }
     val nav = AgendaNav(
         fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true }, onJumpDone = { jumpId = null },
-        onCalv = { calv = it }, onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack, onClearEx = ::clearEx,
+        onCalv = ::setCalv, cmo = cmo, cday = cday, onMonth = { m, d -> cmo = m; cday = d },
+        // `calAdd` (q5e): `editItem()` (grupul după `FIL`: Auto/Personal, altfel abonament) cu data zilei alese
+        onAddOn = { d -> if (canWrite) sheet = ItemRules.draftNew(if (fil == "auto" || fil == "per") fil else "sub", null, today).with("d", JsonPrimitive(d)) to false },
+        onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack, onClearEx = ::clearEx,
     )
     val backdrop = rememberBackdrop()
     val still = fadeMs == 0 // `reduceMotion`: estomparea, bara și meniurile apar instant
@@ -239,7 +245,7 @@ fun Shell(
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().backdropBlur(backdrop, still, exempt = navOpen), Alignment.BottomCenter) {
             if (!navOpen) Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.65f to MaterialTheme.colorScheme.background))) // `.nav:before`
             Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = navInset + BAR_GAP), Alignment.BottomCenter) {
-                NavMenu(if (navOpen) Tab.AGENDA else null, still, fil, calv, chipsData, onFil = { fil = it; navOpen = false }, onCalv = { calv = it; navOpen = false }, onClose = { navOpen = false })
+                NavMenu(if (navOpen) Tab.AGENDA else null, still, fil, calv, chipsData, onFil = { fil = it; navOpen = false }, onCalv = { setCalv(it); navOpen = false }, onClose = { navOpen = false })
                 NavBar(tab, navOpen, still, ::tapTab)
             }
         }
