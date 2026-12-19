@@ -50,6 +50,9 @@ const lfc = grab(src, /^const LFC=.*;$/m, "LFC") + "\n" + grab(src, /^const left
 const q3aAgenda = [/^const TYN=.*;$/m, /^const AT=.*;$/m, /^const maxT=.*;$/m, /^const ttl=.*;$/m, /^const sev=.*;$/m, /^function roll\(\)\{.*\}$/m].map((re) => grab(q3a, re, String(re) + " in q3a.html"));
 const q3cAgenda = [/^Object\.assign\(GN,.*\);$/m, /^const XT=\{[\s\S]*?\]\]\};$/m, /^Object\.values\(XT\).*;$/m, /^TYN\.onom=.*;$/m, /^const mT=.*;$/m, /^function stat\(x\)\{[\s\S]*?<\/span>`\}$/m].map((re) => grab(q3c, re, String(re) + " in q3c.html"));
 const q8aTyn = grab(q8a, /^TYN\.idx=.*;$/m, "TYN in q8a.html");
+// Insula vie (2c-6): `snzOn` (q9w), `urg` (q9i) și `urgent` (insigna filei, q3a). `Date.now()` e fixat, ca amânările să fie deterministe.
+const q9wU = readFileSync(join(root, "src/parts/q9w.html"), "utf8"), q9i = readFileSync(join(root, "src/parts/q9i.html"), "utf8");
+const urgSrc = [grab(q9wU, /^const snzOn=.*;$/m, "snzOn"), grab(q9i, /^ const urg=.*;$/m, "urg").trim(), grab(q3a, /^const urgent=.*;$/m, "urgent")].join("\n");
 // Vederea (2c): `dia`/`GORD` (q3c), `holYear`/`HOL` (q4c), `calView` (q5e, fără „Ce urmează” din q8k: celulele zilelor sunt aceleași), `srRun` (q5f), `islNext`/`nxHtml` (q8k).
 // DOM-ul e stubat: esc/nice/LOC/card sunt identități, fiindcă din HTML citim doar clasele și numărul de termene.
 const q4c = readFileSync(join(root, "src/parts/q4c.html"), "utf8"), q5eV = readFileSync(join(root, "src/parts/q5e.html"), "utf8"), q5f = readFileSync(join(root, "src/parts/q5f.html"), "utf8"), q8kSrc = readFileSync(join(root, "src/parts/q8k.html"), "utf8");
@@ -63,10 +66,10 @@ const TODAY = "2026-12-16";
 // can() fără acces plătit: mT(x) cade pe maxT(), ca în aplicația fără memento personalizat.
 const normCSrc = grab(q3a, /^const normC=.*;$/m, "normC"), findCarSrc = grab(q3a, /^const findCar=.*;$/m, "findCar");
 const carsMigrateSrc = grab(q3a, /^function carsMigrate\(\)\{[\s\S]*?\n if\(ch&&S\.at\)save\(\)\}$/m, "carsMigrate");
-const ag = new Function(`let S,UC=0;const uid=()=>"u"+(++UC),save=()=>{};const ${dayMs};let TD=new Date(2026,11,16);const td=()=>new Date(TD);const can=()=>false;
+const ag = new Function(`let NOWMS=0;const Date=class extends globalThis.Date{static now(){return NOWMS}};let S,UC=0;const uid=()=>"u"+(++UC),save=()=>{};const ${dayMs};let TD=new Date(2026,11,16);const td=()=>new Date(TD);const can=()=>false;
 ${normCSrc}\n${findCarSrc}\n${carsMigrateSrc}
-${q2Agenda.join("\n")}\n${lfc}\n${q3aAgenda.join("\n")}\n${q3cAgenda.join("\n")}\n${q8aTyn}\n${viewSrc}
-return {setS:v=>{S=v;UC=0},get S(){return S},roll,carsMigrate,maxT,sev,ttl,mon,okDate,left,stat,TYN,GN,...view}`)();
+${q2Agenda.join("\n")}\n${lfc}\n${q3aAgenda.join("\n")}\n${q3cAgenda.join("\n")}\n${q8aTyn}\n${viewSrc}\n${urgSrc}
+return {setNow:v=>{NOWMS=v},urg,urgent,setS:v=>{S=v;UC=0},get S(){return S},roll,carsMigrate,maxT,sev,ttl,mon,okDate,left,stat,TYN,GN,...view}`)();
 // stat() dă HTML: scot tipul (kind/verb/n) din textul lui.
 const VERBS = ["se reînnoiește", "expiră", "scadentă", "de plătit", "programat", "are loc"];
 const parseStat = (h) => { const t = h.replace(/<[^>]+>/g, ""); let m;
@@ -236,7 +239,7 @@ const i8Spot = grab(q8i, /^const spOn=.*;$/m, "spOn") + "\n" + grab(q8i, /^const
 const i8Renew = sliceIncl(q8i, "{const rn=renew;renew=function(id){const x=S.items.find(i=>i.id==id);", "return rn.apply(this,arguments)}}", "renew q8i");
 const i8Card = slice(q8i, "{const cd=card;card=function(x){let h=cd.apply(this,arguments);if(!spOn(x)", "function starBurst(", "card q8i");
 const d8Card = slice(q8d, "{const cd4=card;", "function howWas(", "card q8d");
-const w9Habit = slice(q9w, "function habit(){", "function snooze(id){", "habit+snzOpts q9w") + "\n" + slice(q9w, "function snzSet(", "/* termenul amânat", "snzSet q9w") + "\n" + grab(q9w, /^const snzOn=.*;$/m, "snzOn");
+const w9Habit = slice(q9w, "function habit(){", "function snooze(id){", "habit+snzOpts q9w") + "\n" + slice(q9w, "function snzSet(", "/* termenul amânat", "snzSet q9w") + "\n" + grab(q9wU, /^const snzOn=.*;$/m, "snzOn");
 const w9Guide = slice(q9w, "const GUIDE0={", "const guideOf=", "GUIDE0 q9w") + "\n" + grab(q9w, /^const guideOf=.*;$/m, "guideOf");
 const a8Svc = slice(q8a, "const SVC=[", "const CXG=[0,", "SVC q8a") + "\n" + slice(q8a, "const CXG=[0,", "function svcPick(", "CXG q8a");
 const j8Cat = slice(q8j, "const ABC=[", "const ABCOL=", "ABC q8j") + "\n" + grab(q8j, /^const abCatOf=.*;$/m, "abCatOf");
@@ -436,9 +439,25 @@ const search = { today: srToday, state: { items: srItemsList, nt: { d: 7 } }, qu
 // Zilele libere: holYear (listele brute) și HOL (aceeași îmbinare, pe un singur an).
 const years = [2025, 2026, 2027, 2028, 2029, 2030];
 const holidays = { raw: Object.fromEntries(years.map((y) => [y, ag.holYear(y)])), merged: Object.fromEntries(years.map((y) => [y, holMerged(y)])) };
-// Eticheta insulei (islPaint/islToggle): pe pastilă și în panoul deschis.
-const islandWhen = [0, 1, 2, 3, 10, 29, 30, 365].map((d) => ({ left: d, pill: d == 0 ? "azi" : d == 1 ? "mâine" : "în " + d + " zile", open: d == 0 ? "Azi" : d == 1 ? "Mâine" : "Peste " + d + " zile" }));
-writeFileSync(join(out, "view-cases.json"), JSON.stringify({ cases: viewCases, search, tyn: ag.TYN, gn: ag.GN, holidays, islandWhen }));
+// Insula vie: `urg()` și insigna `urgent()`, pe termene expirate, de azi, amânate (cu oră, cu zi, stricat), exemple și fără dată.
+const urgentCases = [];
+for (const today of ["2026-12-16", "2028-02-10"]) for (const ntd of [7, 1, undefined]) {
+  ag.setTD(D0(today)); const now = Date.parse(today + "T12:00:00Z"); ag.setNow(now);
+  const iso = (ms) => new Date(now + ms).toISOString();
+  const items = [
+    { id: "u1", g: "sub", t: "sub", n: "Expirat", p: 5, c: "m", d: shift(today, -3) }, { id: "u2", g: "fac", t: "cur", n: "Azi", p: 9, d: shift(today, 0) },
+    { id: "u3", g: "per", t: "prog", n: "Mâine", d: shift(today, 1) }, { id: "u4", g: "auto", t: "itp", n: "Dacia", d: shift(today, 3), rep: 24 },
+    { id: "u5", g: "auto", t: "rca", n: "Dacia", d: shift(today, 7), rep: 12 }, { id: "u6", g: "per", t: "ev", n: "Opt zile", d: shift(today, 8) },
+    { id: "u7", g: "per", t: "ev", n: "Departe", d: shift(today, 30) }, { id: "u8", g: "sub", t: "sub", n: "Exemplu", p: 1, c: "m", d: shift(today, -1), ex: 1 },
+    { id: "u9", g: "per", t: "prog", n: "Amânat", d: shift(today, 0), snz: iso(3600e3) }, { id: "ua", g: "per", t: "prog", n: "Amânare trecută", d: shift(today, 0), snz: iso(-3600e3) },
+    { id: "ub", g: "per", t: "prog", n: "Amânat pe zi", d: shift(today, 2), snz: shift(today, 1) }, { id: "uc", g: "per", t: "prog", n: "Amânat azi", d: shift(today, 2), snz: today },
+    { id: "ud", g: "per", t: "prog", n: "Stricat", d: shift(today, 2), snz: "mâine" }, { id: "uf", g: "per", t: "prog", n: "Gol", d: "" },
+    { id: "ug", g: "doc", t: "pas", n: "Azi 2", d: shift(today, 0) },
+  ];
+  const st = ntd === undefined ? { items } : { items, nt: { d: ntd } }; ag.setS(structuredClone(st));
+  urgentCases.push({ today, now: iso(0), state: st, urg: ag.urg().map((x) => x.id), badge: ag.urgent() });
+}
+writeFileSync(join(out, "view-cases.json"), JSON.stringify({ cases: viewCases, search, tyn: ag.TYN, gn: ag.GN, holidays, urgentCases }));
 
 // Mașinile (q3a saveCar/delCar) și „Taxe obișnuite” (q3c fisPack): funcțiile reale ale site-ului, cu foaia și DOM-ul înlocuite.
 const carSrc = slice(q3a, "function saveCar(){", "function addForCar(", "saveCar+delCar q3a");

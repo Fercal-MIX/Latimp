@@ -1,8 +1,10 @@
 package ro.latimp.core
 
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.serialization.json.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -83,8 +85,15 @@ class AgendaViewTest {
         val a = listOf("p" to "2026-12-15", "e" to "2026-12-16", "z" to "2026-02-30", "ok" to "2026-12-17").map { (i, d) -> buildJsonObject { put("id", i); put("d", d); if (i == "e") put("ex", 1) } }
         assertEquals(listOf("ok"), ids(AgendaView.upcoming(a, t))) }
 
-    @Test fun islandWhenMatchesWebOracle() = objs(fx["islandWhen"]).forEach { w ->
-        val n = w["left"]!!.jsonPrimitive.int
-        assertEquals(w["pill"]!!.jsonPrimitive.content, AgendaView.islandWhen(n))
-        assertEquals(w["open"]!!.jsonPrimitive.content, AgendaView.islandWhen(n, open = true)) }
+    @Test fun urgentMatchesWebOracle() = objs(fx["urgentCases"]).forEach { c ->
+        val st = c["state"]!!.jsonObject; val t = LocalDate.parse(c["today"]!!.jsonPrimitive.content); val maxT = Agenda.maxT(st)
+        assertEquals(strs(c["urg"]), ids(AgendaView.urgent(st, t, maxT, Instant.parse(c["now"]!!.jsonPrimitive.content))))
+        assertEquals(c["badge"]!!.jsonPrimitive.int, AgendaView.urgentCount(st, t, maxT)) }
+
+    @Test fun snoozedReadsFullAndDateOnlyStamps() {
+        val now = Instant.parse("2026-12-16T12:00:00Z")
+        fun snz(v: String) = buildJsonObject { put("snz", v) }
+        assertTrue(AgendaView.snoozed(snz("2026-12-16T12:00:00.001Z"), now)); assertFalse(AgendaView.snoozed(snz("2026-12-16T12:00:00.000Z"), now))
+        assertTrue(AgendaView.snoozed(snz("2026-12-17"), now)); assertFalse(AgendaView.snoozed(snz("2026-12-16"), now))
+        assertFalse(AgendaView.snoozed(snz(""), now)); assertFalse(AgendaView.snoozed(snz("mâine"), now)); assertFalse(AgendaView.snoozed(buildJsonObject {}, now)) }
 }
