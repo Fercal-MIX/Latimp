@@ -24,6 +24,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -407,7 +408,7 @@ internal fun Island(
                     islandShape = shape.key; islandMood = if (faceOn) mood.name.lowercase() else "none"; islandAnimated = animated
                     if (blinkHook) islandBlink = blink
                 }
-                .clickable(onClick = ::tap)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = ::tap) // fără val de atingere/focus: pe site `.lti` n-are, iar sub voal dreptunghiul se vedea
                 .draggable(dragState, Orientation.Vertical, onDragStopped = {
                     val dy = dragY; dragY = 0f
                     if (dy < -24f * density.density && shape != Form.IDLE && shape != Form.ALERT && shape != Form.CMP) { msgs.dismiss(); bigOpen = false }
