@@ -197,7 +197,7 @@ ui tap "A expirat ceva. Atinge pentru detalii"
 ui find "Deschide" >/dev/null; sleep 1
 adb exec-out screencap -p > island-open.png
 ui tap "Deschide"
-ui card Vaccin '^Programare$' --scroll >/dev/null # cardul (are eticheta grupului); eroul nu mai există cât insula poartă alerta, iar rândul insulei nu are etichetă
+ui card Vaccin 'Programare' --scroll >/dev/null # cardul (are eticheta grupului); eroul nu mai există cât insula poartă alerta, iar rândul insulei nu are etichetă
 # 7e. Meniul „+” cu fundalul estompat
 ui tap "Adaugă un termen"
 ui find "Abonament" >/dev/null; sleep 1
