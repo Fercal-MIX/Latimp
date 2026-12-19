@@ -121,7 +121,7 @@ internal fun MonthView(
         if (dayItems.isNotEmpty()) dayCards(dayItems)
         else Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant).border(BorderStroke(1.dp, cs.outline), RoundedCornerShape(20.dp)).padding(16.dp)) {
             Text(stringResource(R.string.cal_empty), Modifier.testTag("cal_empty"), color = cs.onSurfaceVariant, fontSize = 14.sp)
-            SheetButton(stringResource(R.string.add_a_date), Modifier.padding(top = 8.dp).testTag("cal_empty_add"), enabled = canWrite) { onAddOn(cday) }
+            SheetButton(stringResource(R.string.add_a_date), modifier = Modifier.padding(top = 8.dp).testTag("cal_empty_add"), enabled = canWrite) { onAddOn(cday) }
         }
     }
 }
