@@ -36,7 +36,7 @@ object ItemRules {
 
     // ---- ajutoare cu semantica JavaScript ----
     private const val WS = " \t\n\u000B\u000C\r      　﻿           "
-    private fun jsTrim(s: String) = s.trim { it in WS }
+    internal fun jsTrim(s: String) = s.trim { it in WS }
     internal fun text(e: JsonElement?): String? = (e as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
     private fun orEmpty(e: JsonElement?): String = if (Agenda.truthy(e)) text(e) ?: "" else ""
     /** `!(x||"").trim()` din JavaScript. */
