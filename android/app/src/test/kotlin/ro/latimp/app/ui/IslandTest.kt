@@ -22,6 +22,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -324,6 +326,33 @@ class IslandTest {
         rule.onNodeWithTag("badge_agenda", useUnmergedTree = true).assertTextEquals("3").assertContentDescriptionEquals("3 de rezolvat")
         rule.runOnIdle { cur.value = LtState.parse(CALM) }
         rule.onNodeWithTag("badge_agenda", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    // `saveItem` (q3b/q3c): „Adăugat în agendă” / „Salvat”; `delItem` (q3b): „Șters”, apoi bara „Anulează” (q8h)
+    private fun type(tag: String, v: String) = rule.onNodeWithTag(tag).performScrollTo().performTextReplacement(v)
+    @Test fun saveNewShowsAddedInIsland() {
+        show(CALM)
+        rule.onNodeWithContentDescription("Adaugă un termen").performClick()
+        rule.onNodeWithTag("add_sub").performClick()
+        type("f_n", "Netflix"); type("f_p", "40")
+        rule.onNodeWithText("Salvează").performScrollTo().performClick(); adv(100)
+        inIsland("Adăugat în agendă").assertExists()
+    }
+    @Test fun saveEditShowsSavedInIsland() {
+        show(CALM)
+        rule.onNodeWithTag("act_f1").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) // Detalii
+        type("f_n", "Departe 2")
+        rule.onNodeWithText("Salvează").performScrollTo().performClick(); adv(100)
+        inIsland("Salvat").assertExists()
+        inIsland("Adăugat în agendă").assertDoesNotExist()
+    }
+    @Test fun deleteShowsSiteMessageAndUndo() {
+        show(CALM)
+        rule.onNodeWithTag("act_f1").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Șterge").performScrollTo().performClick()
+        rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick(); adv(400)
+        inIsland("Șters").assertExists()
+        rule.onNodeWithText("Anulează").assertExists() // bara de anulare rămâne, ca pe site
     }
 
     @Test fun kindMatchesSiteClassification() {
