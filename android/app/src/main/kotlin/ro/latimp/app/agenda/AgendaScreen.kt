@@ -360,8 +360,8 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
     val flash by animateFloatAsState(if (flashing) 0.14f else 0f, tween(if (fadeMs == 0) 0 else 300), label = "flash") // `flashCard`; fără animații, doar evidențiere instantă
     val id = x.s("id")?.takeIf { it.isNotEmpty() } // fără `id`, „Editează” ar adăuga un duplicat și „Șterge” n-ar face nimic
     val btns = remember(x, today, maxT) { if (id == null) null else cardButtons(x, today, maxT) }
-    Box(Modifier.alpha(alpha).fillMaxWidth().background(cs.primary.copy(alpha = flash)).semantics { cardFlash = flashing }.then(if (id == null) Modifier else Modifier.onGloballyPositioned { places.cards[id] = it })) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("card_" + (x.s("id") ?: index)).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Box(Modifier.alpha(alpha).fillMaxWidth().background(cs.primary.copy(alpha = flash)).then(if (id == null) Modifier else Modifier.onGloballyPositioned { places.cards[id] = it })) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("card_" + (x.s("id") ?: index)).semantics(mergeDescendants = true) { cardFlash = flashing }, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Leaf(d, sev, loc, shortDate(d, loc))
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {

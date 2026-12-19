@@ -25,6 +25,8 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -279,6 +281,7 @@ class FiltersTest {
         cards().assertCountEquals(60)
         rule.onNodeWithTag("ledger_more").assertTextEquals("Arată încă 60 din 70")
         rule.onNodeWithTag("ledger_more").performScrollTo().performClick(); rule.waitForIdle()
+        if (cards().fetchSemanticsNodes().size != 120) org.junit.Assert.fail("DIAG n=" + cards().fetchSemanticsNodes().size + " " + rule.onRoot().printToString(1500))
         cards().assertCountEquals(120)
         rule.onNodeWithTag("ledger_more").assertTextEquals("Arată încă 10 din 10")
         rule.onNodeWithTag("ledger_more").performScrollTo().performClick(); rule.waitForIdle()
