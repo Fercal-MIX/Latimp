@@ -18,6 +18,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -52,8 +54,9 @@ class MonthViewTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val folder = TemporaryFolder()
 
+    private lateinit var store: StateStore
     private fun start() {
-        val store = StateStore(folder.root); store.save(LtState.parse(SEED))
+        store = StateStore(folder.root); store.save(LtState.parse(SEED))
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         val app = AppState(store, li); app.load(TODAY)
         rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
@@ -105,6 +108,25 @@ class MonthViewTest {
         tap("cday_2026-12-21")
         tap("cal_add_day")
         rule.onNodeWithTag("f_d").assertTextContains("2026-12-21")
+    }
+
+    @Test fun addOnDayUsesActiveFilterGroup() { // `editItem` (q3c): grupul filtrului activ când e din GORD, nu mereu abonament
+        start()
+        rule.onNodeWithTag("tb_filters").performClick(); rule.onNodeWithTag("nav_f_fac").performClick(); rule.waitForIdle()
+        tap("cday_2026-12-18")
+        tap("cal_empty_add")
+        rule.onNodeWithTag("f_d").assertTextContains("2026-12-18")
+        rule.onNodeWithTag("f_cat").assertDoesNotExist() // doar abonamentul are categorie; Facturi are „Ce factură”
+    }
+
+    @Test fun cancelNewFromDayWritesNothing() {
+        start()
+        val before = store.load()
+        tap("cday_2026-12-21"); tap("cal_add_day")
+        rule.onNodeWithTag("f_d").assertTextContains("2026-12-21")
+        rule.onNodeWithText("Anulează").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
+        rule.onNodeWithTag("f_d").assertDoesNotExist()
+        assertEquals(before, store.load())
     }
 
     @Test fun upcomingStripOpensDay() {
