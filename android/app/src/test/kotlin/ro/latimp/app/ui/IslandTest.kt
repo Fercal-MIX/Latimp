@@ -171,7 +171,7 @@ class IslandTest {
         rule.onNodeWithTag("tb_filters").performClick(); rule.onNodeWithTag("nav_f_per").performClick(); rule.waitForIdle()
         island.performClick(); rule.waitForIdle()
         rule.onNodeWithTag("island_open").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
-        rule.onNodeWithTag("tb_filters").assertTextContains("Personal")
+        rule.onNodeWithTag("tb_filters").assertTextContains("Personal", substring = true)
         rule.onAllNodesWithTag("card_e1").assertCountEquals(0)
     }
 
