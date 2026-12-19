@@ -142,4 +142,24 @@ class SearchTest {
         val mid = (b.top + b.bottom).value / 2
         assertTrue("card centrat, nu sub bară: $mid", mid in 250f..550f)
     }
+
+    @Test @Config(sdk = [35], qualifiers = "ro-w360dp-h800dp")
+    fun jumpDoesNotReplayOnTabReturn() { // site: jumpTo rulează o dată; la revenirea pe Agendă nu mai derulează
+        val many = (1..14).joinToString(",") { """{"id":"m$it","g":"sub","t":"sub","n":"Abon $it","p":10,"c":"m","d":"2027-01-${(it + 5).toString().padStart(2, '0')}"}""" }
+        val store = StateStore(folder.root); store.save(LtState.parse("""{"items":[$many],"cars":[]}"""))
+        val li = LegacyImport(folder.root, store); li.apply(emptyMap())
+        val app = AppState(store, li); app.load(TODAY)
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
+        open(); type("abon 10")
+        rule.onNodeWithTag("sr_m10").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("card_m10").assertIsDisplayed()
+        rule.onNodeWithTag("tab_free").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("tab_agenda").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("card_m10").assertIsNotDisplayed() // lista a reintrat de sus, nu a fost derulată din nou
+    }
+
+    @Test fun searchFieldHasSiteLabel() {
+        start(); open()
+        rule.onNodeWithTag("sr_q").assert(SemanticsMatcher("desc") { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Caută în aplicație") == true })
+    }
 }
