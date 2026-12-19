@@ -163,7 +163,7 @@ ui tap "Caută în aplicație"
 ui edit 1; adb shell input text netf; hidekb
 ui find "Netflix" --has >/dev/null; sleep 1
 adb exec-out screencap -p > search.png
-ui tap '^Netflix[\s\S]*›' --re
+ui tap "Netflix" # exact: în foaie rezultatul e un nod cu titlul singur; cardul din spate nu e în dump
 ui find "Filtre" >/dev/null # exact: cu filtrul „Abonamente” ar fi „Filtre · Abonamente”
 ui find "Netflix" --has --scroll >/dev/null
 # 7c. Calendarul: ziua unui termen din luna curentă arată cardul; „Adaugă în ziua asta” scrie termenul pe data zilei
