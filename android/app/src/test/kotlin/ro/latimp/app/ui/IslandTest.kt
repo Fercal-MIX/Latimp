@@ -72,8 +72,8 @@ class IslandTest {
         rule.setContent { LtTheme { Shell(cur.value, TODAY, true, fails.intValue, onUpdate = { f -> f(cur.value)?.also { cur.value = it } }, clock = { now }) { cur.value = it } } }
     }
     private val island get() = rule.onNodeWithTag("island")
-    /** Cu ceasul oprit, scrierile de stare din temporizatoare ajung în desen doar după un `waitForIdle` (care nu mută ceasul). */
-    private fun adv(ms: Long) { rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }
+    /** Cu ceasul oprit, o scriere de stare dintr-un temporizator ajunge în desen abia după ce bucla principală se golește și mai trece un cadru: de aceea două cadre în plus (48 ms). */
+    private fun adv(ms: Long) { rule.mainClock.advanceTimeBy(ms); rule.waitForIdle(); rule.mainClock.advanceTimeBy(48); rule.waitForIdle() }
     private fun inIsland(t: String) = rule.onNode(hasText(t) and hasAnyAncestor(hasTestTag("island")), useUnmergedTree = true)
     private fun bigOpen() = shape("big")
     private fun bigClosed() = island.assert(SemanticsMatcher("nu e panoul mare") { it.config.getOrNull(IslandShape) != "big" })
@@ -151,7 +151,7 @@ class IslandTest {
     @Test fun bigPanelOpenJumpsToCardAndFlashes() {
         show(EXPIRED)
         rule.mainClock.autoAdvance = false
-        island.performClick(); rule.waitForIdle()
+        island.performClick(); adv(50)
         rule.onNodeWithTag("island_open").performClick()
         adv(400)
         bigClosed(); rule.onNodeWithTag("island_scrim").assertDoesNotExist()
