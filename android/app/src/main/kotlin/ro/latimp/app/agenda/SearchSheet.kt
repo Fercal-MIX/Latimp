@@ -57,8 +57,8 @@ internal fun SearchSheet(state: JsonObject, today: LocalDate, onGo: (String) -> 
     val gn = GROUPS.associateWith { groupLabel(it) }
     var q by rememberSaveable { mutableStateOf<String?>(null) } // null = nimic scris încă
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
     SheetScaffold(onDismiss) {
+        LaunchedEffect(Unit) { focus.requestFocus() } // în foaie, nu în afara ei: câmpul trebuie să existe când se cere focusul
         Text(stringResource(R.string.sr_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 10.dp))
         TextBox("sr_q", q.orEmpty(), { q = it }, stringResource(R.string.sr_hint), max = 60, modifier = Modifier.focusRequester(focus))
         Column(Modifier.padding(top = 10.dp).testTag("sr_results").semantics { liveRegion = LiveRegionMode.Polite }) {
