@@ -146,7 +146,60 @@ ui tap "Salvează" --scroll
 chk 'f("Netflix").cu==="EUR" && f("Netflix").pa===12 && f("Netflix").p===60 && f("Netflix").ph.length===1 && f("Netflix").ph[0].p===40'
 disk | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="Netflix");console.log("Netflix după EUR:",JSON.stringify(d))'
 
-# 7. Poarta: ANR sau crash al LaTimp de la instalarea APK-ului Kotlin încoace pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)
+# 7. 2c: meniul Agendei, căutarea, calendarul, insula și estomparea
+adb shell cmd uimode night no
+adb shell am force-stop ro.latimp.app
+adb shell am start -n ro.latimp.app/.MainActivity
+# 7a. Atingerea filei Agendă active deschide meniul; „Abonamente” strânge meniul și pune filtrul
+ui tap "Agendă" --has
+ui find "Ce vezi" >/dev/null; sleep 1
+adb exec-out screencap -p > menu.png
+ui tap '^Abonamente' --re
+ui find "Filtre · Abonamente" --has >/dev/null
+ui find "Plătești acum" --has >/dev/null
+sleep 1
+# 7b. Căutarea: „netf” găsește Netflix; atingerea lui readuce filtrul pe „Toate” și duce la card
+ui tap "Caută în aplicație"
+ui edit 1; adb shell input text netf; hidekb
+ui find "Netflix" --has >/dev/null; sleep 1
+adb exec-out screencap -p > search.png
+ui tap '^Netflix[\s\S]*›' --re
+ui find "Filtre" >/dev/null # exact: cu filtrul „Abonamente” ar fi „Filtre · Abonamente”
+ui find "Netflix" --has --scroll >/dev/null
+# 7c. Calendarul: ziua unui termen din luna curentă arată cardul; „Adaugă în ziua asta” scrie termenul pe data zilei
+dev_today=$(adb shell date +%Y-%m-%d | tr -d '\r')
+cal_day=$(disk | node -e 'const m=process.argv[1].slice(0,7);const i=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.d&&x.d.startsWith(m));if(!i)process.exit(1);console.log(i.d)' "$dev_today")
+echo "Ziua aleasă: $cal_day"
+ui tap "Calendar"
+ui find "Luna următoare" >/dev/null
+ui tap "^$((10#${cal_day:8:2})) [^,]*, \d+ termen" --re
+ui find "Adaugă în ziua asta" >/dev/null; sleep 1
+ui absent "Nimic în ziua asta."
+adb exec-out screencap -p > calendar.png
+ui tap "Adaugă în ziua asta"
+ui find "Nume" >/dev/null; sleep 1
+ui edit 1; adb shell input text ZiProba; hidekb
+ui edit 2 --scroll; adb shell input text 5; hidekb
+ui tap "Salvează" --scroll
+chk "f('ZiProba') && f('ZiProba').d==='$cal_day'"
+disk | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="ZiProba");console.log("ZiProba:",JSON.stringify(d))'
+# 7d. Insula: iCloud (data de azi - 2 zile, în datele semănate) a expirat, deci pastila arată „!” roșu
+adb shell am force-stop ro.latimp.app
+adb shell am start -n ro.latimp.app/.MainActivity
+ui find "A expirat ceva. Atinge pentru detalii" >/dev/null; sleep 1
+adb exec-out screencap -p > island.png
+ui tap "A expirat ceva. Atinge pentru detalii"
+ui find "Deschide" >/dev/null; sleep 1
+adb exec-out screencap -p > island-open.png
+ui tap "Deschide"
+ui find "iCloud" --has --scroll >/dev/null
+# 7e. Meniul „+” cu fundalul estompat
+ui tap "Adaugă un termen"
+ui find "Abonament" >/dev/null; sleep 1
+adb exec-out screencap -p > blur.png
+adb shell input keyevent 4
+
+# 8. Poarta: ANR sau crash al LaTimp de la instalarea APK-ului Kotlin încoace pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)
 trap - ERR
 log=$(adb logcat -d -b main,crash,system)
 anr=$(echo "$log" | grep -E "ANR in ro\.latimp\.app" || true)
