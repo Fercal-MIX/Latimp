@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -110,17 +111,25 @@ class SearchTest {
         rule.onAllNodesWithTag("sr_q").assertCountEquals(0)
     }
 
-    @Test fun searchResultResetsViewAndFlashes() {
+    @Test fun searchResultResetsView() {
         start()
         rule.onNodeWithTag("tb_filters").performClick(); rule.onNodeWithTag("nav_f_auto").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("tb_month").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("tb_filters").assertTextContains("Auto", substring = true)
         open(); type("netflix")
+        rule.onNodeWithTag("sr_a1").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("tb_filters").assertTextEquals("Filtre")
+        rule.onNodeWithTag("tb_list").assert(SemanticsMatcher("selected") { it.config.getOrNull(SemanticsProperties.Selected) == true })
+        rule.onNodeWithTag("card_a1").assertExists()
+    }
+
+    @Test fun searchResultFlashesCard() {
+        start(); open(); type("netflix")
         rule.onNodeWithTag("sr_a1").performSemanticsAction(SemanticsActions.OnClick) // acțiunea semantică; apoi oprim ceasul, ca clipirea (900 ms) să se vadă
         rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(600)
-        rule.onNodeWithTag("tb_filters").assert(SemanticsMatcher("Filtre") { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") == "Filtre" })
-        rule.onNodeWithTag("tb_list").assert(SemanticsMatcher("selected") { it.config.getOrNull(SemanticsProperties.Selected) == true })
         rule.onNodeWithTag("card_a1").assert(SemanticsMatcher.expectValue(CardFlash, true))
+        rule.mainClock.advanceTimeBy(1200)
+        rule.onNodeWithTag("card_a1").assert(SemanticsMatcher.expectValue(CardFlash, false))
     }
 }
