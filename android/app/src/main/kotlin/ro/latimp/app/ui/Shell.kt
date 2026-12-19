@@ -5,6 +5,17 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Brush
+import kotlinx.serialization.json.JsonArray
+import ro.latimp.core.AgendaView
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -18,14 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
@@ -39,14 +43,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -111,6 +112,10 @@ fun Shell(
     var failShown by remember { mutableIntStateOf(0) }
     LaunchedEffect(saveFailed, undoOpen) { if (saveFailed > failShown && undoOpen == 0) { failShown = saveFailed; snack.currentSnackbarData?.dismiss(); snack.showSnackbar(failMsg) } }
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
+    // Starea vederii (`FIL`, `CALV` din site): a ecranului, nu a datelor; se păstrează la rotire, nu se scrie în `buzunar.v2`. Task 3-5 le desenează.
+    var fil by rememberSaveable { mutableStateOf("all") }
+    var calv by rememberSaveable { mutableStateOf("list") }
+    var navOpen by remember { mutableStateOf(false) } // meniul filei active, deschis
     // Foaia deschisă: ciorna (termenul nou sau copia celui editat) și dacă e editare. Doar cât se poate scrie.
     var sheet by remember { mutableStateOf<Pair<JsonObject, Boolean>?>(null) }
     var panel by remember { mutableStateOf<Pair<Panel, String>?>(null) }
@@ -178,47 +183,44 @@ fun Shell(
             Btn.CANCEL_HOW -> panel = Panel.CANCEL to id
         }
     }
-    CompositionLocalProvider(LocalRl provides remember(rules) { Config.rl(rules) }) {
+    val backdrop = rememberBackdrop()
+    val still = fadeMs == 0 // `reduceMotion`: estomparea, bara și meniurile apar instant
+    val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val chipsData = remember(state) { AgendaView.chips((state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()) }
+    // Atingerea filei (q8l): cu meniul deschis îl închide și, dacă e altă filă, o alege; pe cea activă din Agendă îl deschide.
+    fun tapTab(t: Tab) {
+        if (navOpen) { navOpen = false; if (t != tab) tab = t }
+        else if (t != tab) tab = t
+        else if (t == Tab.AGENDA) navOpen = true // shortcut: meniurile Timp liber și Mai mult vin la etapele 5 și 7; până atunci atingerea filei active nu face nimic
+    }
+    CompositionLocalProvider(LocalRl provides remember(rules) { Config.rl(rules) }, LocalBackdrop provides backdrop) {
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
-    Scaffold(
-        snackbarHost = { SnackbarHost(snack) },
-        bottomBar = {
-            Column {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Row(Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Tab.entries.forEach {
-                            val on = tab == it
-                            Box(
-                                Modifier.weight(1f).height(48.dp).clip(CircleShape)
-                                    .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                                    .testTag(it.tag)
-                                    .selectable(selected = on, role = Role.Tab, onClick = { tab = it }),
-                                Alignment.Center,
-                            ) {
-                                Text(
-                                    stringResource(it.label), style = MaterialTheme.typography.labelLarge,
-                                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-    ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad).nestedScroll(scroll), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
-            if (tab == Tab.AGENDA) CompositionLocalProvider(LocalNowMs provides clock) { AgendaScreen(state, today, canWrite, fadingId, fadeMs, flashId, ::act) }
+    BackHandler(enabled = navOpen) { navOpen = false }
+    if (navOpen) BackdropEffect(menu = true)
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // Pagina se estompează sub foi și meniuri; „+”, bara cu meniul deschis și mesajele rămân limpezi, deasupra voalului.
+        Box(Modifier.fillMaxSize().testTag("page").backdropBlur(backdrop, still).nestedScroll(scroll), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
+            if (tab == Tab.AGENDA) CompositionLocalProvider(LocalNowMs provides clock) { AgendaScreen(state, today, canWrite, fadingId, fadeMs, flashId, navInset + BAR_RESERVE, ::act) }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
-            if (tab == Tab.AGENDA) Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                // textul de așteptare rămâne la vedere; doar „+” alunecă afară la derulare
-                if (!canWrite) Text(stringResource(R.string.loading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AnimatedVisibility(fabShown, exit = slideOutVertically { it * 2 } + fadeOut()) {
-                    AddFab(canWrite) { k -> val (g, t) = addDraftArgs(k); sheet = ItemRules.draftNew(g, t, today) to false }
-                }
+        }
+        val veil by animateFloatAsState(if (backdrop.menuOpen) 1f else 0f, if (still) snap() else tween(250), label = "veil")
+        if (veil > 0f) Box(Modifier.fillMaxSize().background(menuVeil().let { it.copy(alpha = it.alpha * veil) }).then(if (navOpen) Modifier.pointerInput(Unit) { detectTapGestures { navOpen = false } } else Modifier))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().backdropBlur(backdrop, still, exempt = navOpen), Alignment.BottomCenter) {
+            if (!navOpen) Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.65f to MaterialTheme.colorScheme.background))) // `.nav:before`
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = navInset + BAR_GAP), Alignment.BottomCenter) {
+                NavMenu(if (navOpen) Tab.AGENDA else null, still, fil, calv, chipsData, onFil = { fil = it; navOpen = false }, onCalv = { calv = it; navOpen = false }, onClose = { navOpen = false })
+                NavBar(tab, navOpen, still, ::tapTab)
             }
         }
+        if (tab == Tab.AGENDA) Row(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = navInset + BAR_GAP + BAR_HEIGHT + 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // textul de așteptare rămâne la vedere; doar „+” alunecă afară la derulare
+            if (!canWrite) Text(stringResource(R.string.loading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            AnimatedVisibility(fabShown, exit = slideOutVertically { it * 2 } + fadeOut()) {
+                AddFab(canWrite) { k -> val (g, t) = addDraftArgs(k); sheet = ItemRules.draftNew(g, t, today) to false }
+            }
+        }
+        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = navInset + BAR_GAP + BAR_HEIGHT + 8.dp))
     }
     sheet?.takeIf { canWrite }?.let { (draft, editing) ->
         EditSheet(state, draft, editing, today, onSaved = onCommit, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,

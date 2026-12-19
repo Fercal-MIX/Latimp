@@ -307,4 +307,9 @@
     <string name="f_old_id">Am buletin vechi, fără cip</string>
     <string name="note_old_id">Rămâne valabil până la data de pe el, dar cel mult până la 3 august 2031. Îți amintim din timp.</string>
     <string name="msg_itp_done">Data calculată: %1$s. Verific-o pe ultima fișă ITP.</string>
+    <string name="nav_show">Ce vezi</string>
+    <string name="nav_view">Cum arată</string>
+    <string name="fil_all">Toate</string>
+    <string name="view_list">Listă</string>
+    <string name="view_calendar">Calendar</string>
 </resources>

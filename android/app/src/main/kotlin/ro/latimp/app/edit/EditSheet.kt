@@ -14,11 +14,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,6 +40,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
 import ro.latimp.app.agenda.LocalRl
 import ro.latimp.app.agenda.OfficialLinks
+import ro.latimp.app.ui.LtSheet
 import ro.latimp.core.Config
 import ro.latimp.core.ItemRules
 import ro.latimp.core.Saved
@@ -89,7 +88,7 @@ private fun EditSheetBody(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.surfaceContainer, contentColor = c.onSurface) {
+    LtSheet(onDismiss) {
         Box {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                 Text(stringResource(if (editing) R.string.edit_title_edit else R.string.edit_title_new), style = MaterialTheme.typography.headlineSmall)
@@ -133,11 +132,9 @@ internal fun SheetButton(label: String, primary: Boolean = false, danger: Boolea
 }
 
 /** Foaia de jos a acțiunilor de pe card (Amână, Rezolvă, Detalii, Cum anulezi): același înveliș ca la [EditSheet], fără câmpuri. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SheetScaffold(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    val c = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.surfaceContainer, contentColor = c.onSurface) {
+    LtSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
     }
 }

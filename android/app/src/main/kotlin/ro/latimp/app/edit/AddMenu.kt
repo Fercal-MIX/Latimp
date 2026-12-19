@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ro.latimp.app.R
+import ro.latimp.app.ui.BackdropEffect
+import ro.latimp.app.ui.menuContainer
 
 /** Pictogramă din căile SVG ale site-ului (`AIC` din q8i.html): contur de 2, capete rotunde, sau umplută (punctele din „⋯”). */
 fun siteIcon(name: String, vararg paths: String, filled: Boolean = false): ImageVector =
@@ -75,7 +77,8 @@ fun AddFab(enabled: Boolean, onPick: (String) -> Unit) {
                 .semantics { contentDescription = desc }.clickable(enabled = enabled, role = Role.Button) { open = !open },
             Alignment.Center,
         ) { Icon(if (open) IC_CLOSE else IC_PLUS, null, tint = cs.onPrimary) }
-        DropdownMenu(open, { open = false }) {
+        if (open) BackdropEffect(menu = true)
+        DropdownMenu(open, { open = false }, containerColor = menuContainer()) {
             OPTIONS.forEach { o ->
                 DropdownMenuItem(
                     text = { Text(stringResource(o.label)) }, leadingIcon = { Icon(o.icon, null, tint = cs.primary) },

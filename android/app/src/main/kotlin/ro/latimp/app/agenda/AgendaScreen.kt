@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -67,6 +68,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
+import ro.latimp.app.ui.BackdropEffect
+import ro.latimp.app.ui.menuContainer
 import ro.latimp.core.Actions
 import ro.latimp.core.Agenda
 import ro.latimp.core.Config
@@ -80,7 +83,7 @@ private val HeroDark = listOf(Color(0xFF0D4A33), Color(0xFF17694A))
 
 /** Agenda în citire: inelul, „Ce urmează” și lista pe luni. [state] a trecut deja prin `Agenda.roll`. */
 @Composable
-fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, fadingId: String? = null, fadeMs: Int = 240, flashId: String? = null, onAction: (Btn, JsonObject) -> Unit = { _, _ -> }) {
+fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, fadingId: String? = null, fadeMs: Int = 240, flashId: String? = null, bottomInset: Dp = 0.dp, onAction: (Btn, JsonObject) -> Unit = { _, _ -> }) {
     val loc = appLocale()
     val names = typeNames()
     val maxT = Agenda.maxT(state)
@@ -92,7 +95,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
     val next = if (upcoming.size > 1 && Agenda.left(upcoming[0].date!!, today) > 0) upcoming.drop(1) else upcoming
 
     // shortcut: coloană derulabilă simplă, nu LazyColumn; agenda are zeci de elemente, nu mii. Trece la LazyColumn la 2c.
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 12.dp + bottomInset).testTag("agenda_scroll")) { // [bottomInset]: loc pentru bara plutitoare și „+”, ca ultimul card să nu stea sub ele
         Text(stringResource(R.string.agenda_sub), modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         Hero(hero, today, loc, names)
         if (next.isNotEmpty()) {
@@ -358,7 +361,8 @@ private fun MoreMenu(id: String, x: JsonObject, menu: List<Btn>, canWrite: Boole
             Modifier.size(48.dp).clip(CircleShape).semantics { contentDescription = moreDesc }.clickable(role = Role.Button) { open = true }.testTag("more_$id"),
             Alignment.Center,
         ) { Icon(IC_MORE, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-        DropdownMenu(open, { open = false }) {
+        if (open) BackdropEffect(menu = true)
+        DropdownMenu(open, { open = false }, containerColor = menuContainer()) {
             menu.forEach { b -> DropdownMenuItem(text = { Text(btnLabel(b, x)) }, enabled = canWrite, onClick = { open = false; onAction(b, x) }, modifier = Modifier.testTag("more_" + b.tag)) }
         }
     }

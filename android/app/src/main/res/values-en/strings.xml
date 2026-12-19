@@ -307,4 +307,9 @@
     <string name="f_old_id">I have an old ID card without a chip</string>
     <string name="note_old_id">It stays valid until the date on it, but no later than 3 August 2031. We\'ll remind you in time.</string>
     <string name="msg_itp_done">Worked-out date: %1$s. Check it against your last inspection sheet.</string>
+    <string name="nav_show">Show</string>
+    <string name="nav_view">View</string>
+    <string name="fil_all">All</string>
+    <string name="view_list">List</string>
+    <string name="view_calendar">Calendar</string>
 </resources>
