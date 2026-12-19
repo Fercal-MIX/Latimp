@@ -35,7 +35,7 @@ private val THREE = LtState.parse("""{"items":[${item("a1", "sub", "2026-12-21")
 private val EIGHT = LtState.parse("""{"items":[${(1..8).joinToString(",") { item("b$it", "sub", "2027-0${it}-10") }}],"cars":[]}""")
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ro")
+@Config(sdk = [35], qualifiers = "ro-w360dp-h800dp")
 class NavBarTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
@@ -53,10 +53,11 @@ class NavBarTest {
 
     @Test fun selectedTabPillMoves() {
         show()
-        rule.onNodeWithTag("tab_pill").assertLeftPositionInRootIsEqualTo(rule.onNodeWithTag("tab_agenda").getUnclippedBoundsInRoot().left)
+        fun gap(tab: String) = (rule.onNodeWithTag("tab_pill").getUnclippedBoundsInRoot().left - rule.onNodeWithTag(tab).getUnclippedBoundsInRoot().left).value
+        assertTrue(Math.abs(gap("tab_agenda")) <= 1f) // 1 dp: lățimea filei se rotunjește la pixel
         rule.onNodeWithTag("tab_free").performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag("tab_pill").assertLeftPositionInRootIsEqualTo(rule.onNodeWithTag("tab_free").getUnclippedBoundsInRoot().left)
+        assertTrue(Math.abs(gap("tab_free")) <= 1f)
     }
 
     @Test fun activeTabOpensMenu() {

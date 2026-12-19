@@ -48,7 +48,7 @@ private const val SEED = """{"items":[
  {"id":"r1","g":"auto","t":"itp","n":"Dacia","d":"2026-12-20","rep":24}],"cars":[],"nt":{"d":7}}"""
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ro")
+@Config(sdk = [35], qualifiers = "ro-w360dp-h900dp") // bara plutește peste conținut: ecran destul de înalt ca cardurile de sus să nu stea sub ea
 class ActionSheetsTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val folder = TemporaryFolder()

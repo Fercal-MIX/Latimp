@@ -232,7 +232,7 @@ private fun Chip(tag: String, label: String, count: String?, on: Boolean, onClic
     val cs = MaterialTheme.colorScheme
     // shortcut: pe site textul chipului ales e alb (și în tema întunecată, pe verdele deschis); aici `onPrimary`, ca să rămână lizibil.
     val fg = if (on) cs.onPrimary else cs.onSurface
-    Box(Modifier.height(48.dp).testTag(tag).selectable(on, role = Role.RadioButton, onClick = onClick), Alignment.Center) {
+    Box(Modifier.height(48.dp).widthIn(min = 48.dp).testTag(tag).selectable(on, role = Role.RadioButton, onClick = onClick), Alignment.Center) {
         Row(Modifier.clip(CircleShape).background(if (on) cs.primary else cs.background).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.W700)
             if (count != null) Text(count, Modifier.padding(start = 4.dp).alpha(0.7f), color = fg, fontSize = 14.sp, fontWeight = FontWeight.W700)
