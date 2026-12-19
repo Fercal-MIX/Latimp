@@ -347,4 +347,9 @@
     <string name="ex_cleared">Examples deleted</string>
     <string name="fis_have">You already have them in your agenda</string>
     <string name="ledger_more">Show %1$d more of %2$d</string>
+    <string name="sr_title">Search</string>
+    <string name="sr_hint">Due dates, people, ideas, lists</string>
+    <string name="sr_two">Type at least two letters.</string>
+    <string name="sr_terms">Due dates</string>
+    <string name="sr_none">Nothing found for “%1$s”.</string>
 </resources>

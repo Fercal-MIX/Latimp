@@ -81,6 +81,7 @@ import ro.latimp.app.agenda.LEDGER_PAGE
 import ro.latimp.app.agenda.LocalNowMs
 import ro.latimp.app.agenda.LocalRl
 import ro.latimp.core.Config
+import ro.latimp.app.agenda.SearchSheet
 import ro.latimp.app.agenda.SnoozeSheet
 import ro.latimp.app.agenda.SolveSheet
 import ro.latimp.app.agenda.toggleCheck
@@ -118,6 +119,9 @@ fun Shell(
     var fil by rememberSaveable { mutableStateOf("all") }
     var calv by rememberSaveable { mutableStateOf("list") }
     var lim by rememberSaveable { mutableStateOf(LEDGER_PAGE) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var jumpId by remember { mutableStateOf<String?>(null) } // `jumpTo`: cererea de „du-mă la card”; [jumpSeq] o repetă și pentru același id
+    var jumpSeq by remember { mutableIntStateOf(0) } // nu se salvează: la rotire n-are voie să repete saltul
     var carSheet by remember { mutableStateOf<String?>(null) } // foaia mașinii: "" = mașină nouă, altfel id-ul ei
     var navOpen by remember { mutableStateOf(false) } // meniul filei active, deschis
     // Foaia deschisă: ciorna (termenul nou sau copia celui editat) și dacă e editare. Doar cât se poate scrie.
@@ -203,8 +207,10 @@ fun Shell(
         val s = onUpdate { cur -> JsonObject(cur + ("items" to JsonArray(((cur["items"] as? JsonArray).orEmpty()).filterNot { truthy((it as? JsonObject)?.get("ex")) }))) }
         if (s != null) note(ctx.getString(R.string.ex_cleared))
     }
+    // `jumpTo` (q9w): filtrul pe „Toate”, vederea pe „Listă”, apoi cardul în centru și clipește (AgendaScreen așteaptă să fie așezat).
+    fun jumpTo(id: String) { fil = "all"; calv = "list"; tab = Tab.AGENDA; jumpId = id; jumpSeq++ }
     val nav = AgendaNav(
-        fil, calv, lim, onFilters = { navOpen = true }, onSearch = {}, // shortcut: „Caută” vine la Task 4
+        fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true },
         onCalv = { calv = it }, onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack, onClearEx = ::clearEx,
     )
     val backdrop = rememberBackdrop()
@@ -250,6 +256,7 @@ fun Shell(
         EditSheet(state, draft, editing, today, onSaved = onCommit, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
     }
+    if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onDismiss = { searchOpen = false })
     carSheet?.takeIf { canWrite }?.let { cid -> CarSheet(state, cid.takeIf { it.isNotEmpty() }, onUpdate, onDone = ::note, onDismiss = { carSheet = null }) }
     panel?.takeIf { canWrite }?.let { (p, id) ->
         val item = state.item(id)

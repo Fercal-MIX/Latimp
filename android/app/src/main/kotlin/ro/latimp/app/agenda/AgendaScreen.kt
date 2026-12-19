@@ -14,7 +14,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -103,6 +105,7 @@ internal const val LEDGER_PAGE = 60
  */
 class AgendaNav(
     val fil: String = "all", val calv: String = "list", val lim: Int = LEDGER_PAGE,
+    val jumpId: String? = null, val jumpSeq: Int = 0, // `jumpTo` (q9w): cerere de „du-mă la card”; [jumpSeq] o face nouă și la același id
     val onFilters: () -> Unit = {}, val onSearch: () -> Unit = {}, val onCalv: (String) -> Unit = {}, val onMore: () -> Unit = {},
     val onFlash: (String) -> Unit = {}, val onEditCar: (String?) -> Unit = {}, val onAddForCar: (String) -> Unit = {}, val onFisPack: () -> Unit = {}, val onClearEx: () -> Unit = {},
 )
@@ -131,14 +134,23 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
     val scope = rememberCoroutineScope()
     val places = remember { Places() }
     // `nxGo` din q9v: în listă, du-mă la card și fă-l să clipească; cardul care nu e în listă (alt filtru, dincolo de „Arată încă”) nu face nimic. În calendar, ziua se deschide la Task 5.
-    fun jump(x: JsonObject) {
-        if (nav.calv == "month") return // shortcut: `CMO`/`CDAY` (nxGo din q8k) vin cu calendarul, Task 5
-        val id = (raw.firstOrNull { it.s("d") == x.s("d") && !truthy(it["ex"]) } ?: return).s("id") ?: return // `nxGo`: primul termen cu data aceea, fără exemple
-        val c = places.cards[id]?.takeIf { it.isAttached } ?: return
-        val ct = places.content?.takeIf { it.isAttached } ?: return
+    fun centre(id: String): Boolean {
+        val c = places.cards[id]?.takeIf { it.isAttached } ?: return false
+        val ct = places.content?.takeIf { it.isAttached } ?: return false
         val target = (ct.localPositionOf(c, Offset.Zero).y - (places.viewport - c.size.height) / 2f).toInt().coerceIn(0, scroll.maxValue)
         nav.onFlash(id)
         scope.launch { if (fadeMs == 0) scroll.scrollTo(target) else scroll.animateScrollTo(target) }
+        return true
+    }
+    fun jump(x: JsonObject) {
+        if (nav.calv == "month") return // shortcut: `CMO`/`CDAY` (nxGo din q8k) vin cu calendarul, Task 5
+        centre((raw.firstOrNull { it.s("d") == x.s("d") && !truthy(it["ex"]) } ?: return).s("id") ?: return)
+    }
+    // `jumpTo` (q9w), după ce Shell a trecut pe „Toate” și „Listă”: așteaptă cardul să fie așezat (cel mult ~10 cadre), apoi `scrollIntoView({block:"center"})` + clipire.
+    LaunchedEffect(nav.jumpSeq) {
+        val id = nav.jumpId ?: return@LaunchedEffect
+        withFrameNanos { }; withFrameNanos { }
+        repeat(10) { if (centre(id)) return@LaunchedEffect; withFrameNanos { } }
     }
 
     // shortcut: coloană derulabilă simplă, nu LazyColumn; agenda are zeci de elemente (cu „Arată încă” după 60), nu mii, iar „Ce urmează” are nevoie de pozițiile cardurilor.

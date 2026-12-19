@@ -16,7 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
@@ -55,7 +55,7 @@ class SearchTest {
         rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
     }
     private fun open() { rule.onNodeWithTag("tb_search").performClick(); rule.waitForIdle() }
-    private fun type(q: String) { rule.onNodeWithTag("sr_q").performTextInput(q); rule.waitForIdle() }
+    private fun type(q: String) { rule.onNodeWithTag("sr_q").performTextReplacement(q); rule.waitForIdle() }
 
     @Test fun searchOpensWithFocus() {
         start(); open()

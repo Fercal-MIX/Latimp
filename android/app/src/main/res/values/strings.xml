@@ -347,4 +347,9 @@
     <string name="ex_cleared">Exemplele au fost șterse</string>
     <string name="fis_have">Le ai deja în agendă</string>
     <string name="ledger_more">Arată încă %1$d din %2$d</string>
+    <string name="sr_title">Caută</string>
+    <string name="sr_hint">Termene, persoane, idei, liste</string>
+    <string name="sr_two">Scrie cel puțin două litere.</string>
+    <string name="sr_terms">Termene</string>
+    <string name="sr_none">Nimic găsit pentru „%1$s”.</string>
 </resources>
