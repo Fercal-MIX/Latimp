@@ -124,13 +124,13 @@ object ItemRules {
     }
 
     /**
-     * `fisPack()` din q3c: termenele fiscale obișnuite (impozit local pe 31 martie, declarația unică pe 25 aprilie, rata a doua pe 30 septembrie) care lipsesc din grupul „Taxe”.
+     * `fisPack()` din q3c: termenele fiscale obișnuite (impozit local pe 31 martie, declarația unică pe 25 mai, rata a doua pe 30 septembrie) care lipsesc din grupul „Taxe”.
      * `nextOcc`: anul acesta, sau cel viitor dacă data a trecut. Întoarce starea și câte s-au adăugat. Cine apelează scrie starea.
      */
     fun fisPack(state: JsonObject, today: LocalDate, newId: () -> String = { uid() }): Pair<JsonObject, Int> {
         val items = ((state["items"] as? JsonArray) ?: JsonArray(emptyList())).toMutableList()
         var n = 0
-        listOf(Triple("imp", 3, 31), Triple("du", 4, 25), Triple("imp2", 9, 30)).forEach { (t, mo, day) ->
+        listOf(Triple("imp", 3, 31), Triple("du", 5, 25), Triple("imp2", 9, 30)).forEach { (t, mo, day) ->
             if (items.any { val x = it as? JsonObject; x != null && text(x["g"]) == "fis" && text(x["t"]) == t }) return@forEach
             var d = LocalDate.of(today.year, mo, day); if (d.isBefore(today)) d = d.plusYears(1)
             items.add(JsonObject(linkedMapOf(

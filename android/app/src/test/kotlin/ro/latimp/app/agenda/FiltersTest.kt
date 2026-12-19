@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -271,6 +273,50 @@ class FiltersTest {
         rule.onNodeWithText("Am adăugat 3 termene fiscale").assertExists()
         rule.onAllNodesWithTag("empty_card").assertCountEquals(0)
         rule.onNodeWithTag("tb_filters").assertTextEquals("Filtre · Taxe")
+    }
+
+    private val stripOf = { items: String -> start("""{"items":[$items],"cars":[]}""") }
+    private fun sub(id: String, n: String, d: String, extra: String = "") = """{"id":"$id","g":"sub","t":"sub","n":"$n","p":10,"c":"m","d":"$d"$extra}"""
+
+    @Test fun upcomingHiddenWithSingleItem() { // q9v: „Ce urmează” numai cu cel puțin 2 termene viitoare; altfel nu apare nimic, nu se repetă termenul din erou
+        stripOf(sub("a1", "Netflix", "2026-12-20"))
+        rule.onNodeWithTag("hero").assertExists(); rule.onAllNodesWithTag("next_strip").assertCountEquals(0); rule.onAllNodesWithTag("next").assertCountEquals(0)
+    }
+
+    @Test fun upcomingHiddenWhenFirstIsToday() { // primul e azi (left == 0): site-ul nu inserează nimic
+        stripOf(sub("a1", "Netflix", "2026-12-16") + "," + sub("a2", "Spotify", "2026-12-20"))
+        rule.onNodeWithTag("hero").assertExists(); rule.onAllNodesWithTag("next_strip").assertCountEquals(0)
+    }
+
+    @Test fun upcomingTapJumpsToFirstNonExampleWithThatDate() { // `nxGo`: S.items.find(i => i.d == ds && !i.ex)
+        stripOf(sub("a1", "Hero", "2026-12-20") + "," + sub("e0", "Exemplu", "2027-01-20", ",\"ex\":1") + "," + sub("x1", "Alfa", "2027-01-20") + "," + sub("x2", "Beta", "2027-01-20"))
+        rule.mainClock.autoAdvance = false
+        rule.onAllNodesWithTag("next").filter(hasText("Beta"))[0].performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(100)
+        rule.onNodeWithTag("card_x1").assert(SemanticsMatcher.expectValue(CardFlash, true))
+        rule.onNodeWithTag("card_x2").assert(SemanticsMatcher.expectValue(CardFlash, false))
+        rule.onNodeWithTag("card_e0").assert(SemanticsMatcher.expectValue(CardFlash, false))
+    }
+
+    @Test fun examplesCardClearsOnlyExamples() {
+        stripOf(sub("a1", "Netflix", "2026-12-20") + "," + sub("e0", "Exemplu", "2027-01-20", ",\"ex\":1"))
+        rule.onNodeWithTag("ex_card").assertExists()
+        rule.onNodeWithText("Exemplele sunt marcate.").assertExists()
+        rule.onNodeWithTag("ex_clear").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(listOf("a1"), ids(disk()))
+        rule.onAllNodesWithTag("ex_card").assertCountEquals(0)
+        rule.onNodeWithText("Exemplele au fost șterse").assertExists()
+    }
+
+    @Test fun noExamplesNoCard() { start(); rule.onAllNodesWithTag("ex_card").assertCountEquals(0) }
+
+    @Test fun carSavedMessageNotShownWhenWriteRefused() {
+        rule.setContent { LtTheme { Shell(LtState.parse(SEED), TODAY, true, 0, onUpdate = { null }) } }
+        filter("auto")
+        rule.onNodeWithTag("car_add").performClick()
+        rule.onNodeWithTag("car_name").performTextReplacement("Duster")
+        rule.onNodeWithText("Salvează").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onAllNodesWithText("Salvat").assertCountEquals(0)
     }
 
     private fun more() { rule.onNodeWithTag("ledger_more").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle() }

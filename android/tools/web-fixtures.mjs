@@ -439,3 +439,27 @@ const holidays = { raw: Object.fromEntries(years.map((y) => [y, ag.holYear(y)]))
 // Eticheta insulei (islPaint/islToggle): pe pastilă și în panoul deschis.
 const islandWhen = [0, 1, 2, 3, 10, 29, 30, 365].map((d) => ({ left: d, pill: d == 0 ? "azi" : d == 1 ? "mâine" : "în " + d + " zile", open: d == 0 ? "Azi" : d == 1 ? "Mâine" : "Peste " + d + " zile" }));
 writeFileSync(join(out, "view-cases.json"), JSON.stringify({ cases: viewCases, search, tyn: ag.TYN, gn: ag.GN, holidays, islandWhen }));
+
+// Mașinile (q3a saveCar/delCar) și „Taxe obișnuite” (q3c fisPack): funcțiile reale ale site-ului, cu foaia și DOM-ul înlocuite.
+const carSrc = slice(q3a, "function saveCar(){", "function addForCar(", "saveCar+delCar q3a");
+const fisSrc = slice(q3c, "function fisPack(){", "/* ---- listă: carduri", "fisPack q3c");
+const cw = new Function(`let S,CE={id:"",n:"",del:false},KN="",UC=0,TOAST=null,FIL="all",TD=new Date(2026,11,16);const uid=()=>"u"+(++UC),save=()=>{},closeSheet=()=>{},render=()=>{},drawCar=()=>{},toast=m=>{TOAST=m},gate=()=>false,$=i=>i=="k_n"?{value:KN}:undefined,td=()=>new Date(TD);const ${dayMs};
+${q2Agenda.join("\n")}\n${normCSrc}\n${findCarSrc}\n${grab(q3c, /^const nextOcc=.*;$/m, "nextOcc")}\n${carSrc}\n${fisSrc}
+const snap = () => JSON.parse(JSON.stringify(S));
+const save1 = (state, id, nm) => { S = structuredClone(state); UC = 0; TOAST = null; CE = { id, n: "", del: false }; KN = nm; saveCar(); return TOAST === "Salvat" ? { state: snap() } : { err: TOAST } };
+const del2 = (state, id) => { S = structuredClone(state); CE = { id, n: "", del: false }; KN = ""; delCar(); const first = snap(); delCar(); return { first, second: snap() } };
+const fis = (state, y, m, d) => { S = structuredClone(state); UC = 0; TOAST = null; TD = new Date(y, m, d); fisPack(); return { state: snap(), toast: TOAST } };
+return { save1, del2, fis };`)();
+const carSt = { cars: [{ id: "c1", n: "Dacia" }, { id: "c2", n: "B 123 ABC" }], items: [
+  { id: "i1", g: "auto", t: "itp", n: "Dacia", car: "c1", d: "2027-01-14", rep: 24 }, { id: "i2", g: "auto", t: "rca", n: "Dacia", car: "c1", d: "2027-02-14", rep: 12 },
+  { id: "i3", g: "auto", t: "itp", n: "B 123 ABC", car: "c2", d: "2027-03-14", rep: 24 }, { id: "s1", g: "sub", t: "sub", n: "Netflix", p: 40, c: "m", d: "2026-12-21" }], zz: 1 };
+const carSaves = [[carSt, "", "Logan"], [carSt, "", "  " + "x".repeat(40) + " "], [carSt, "", "   "], [carSt, "", "b123abc"], [carSt, "c1", "B-123-ABC"], [carSt, "c1", "Logan"], [carSt, "c1", "dacia"], [carSt, "nope", "Logan"],
+  [carSt, "", "ȘTEFAN ț"], [carSt, "", "***"], [{ items: [], cars: [] }, "", "Logan"], [carSt, "c1", ""]];
+const carDels = [[carSt, "c1"], [carSt, "c2"], [carSt, "nope"]];
+const fisStates = [{ items: [] }, { items: [{ id: "x", g: "fis", t: "du", d: "2026-04-25" }, { id: "y", g: "per", t: "imp", d: "2026-04-25" }] }, { items: [{ g: "fis", t: "imp" }, { g: "fis", t: "du" }, { g: "fis", t: "imp2" }] }];
+const fisDays = [[2026, 11, 16], [2026, 2, 31], [2026, 2, 30], [2026, 3, 26], [2026, 8, 30], [2027, 0, 1]];
+writeFileSync(join(out, "car-cases.json"), JSON.stringify({
+  saves: carSaves.map(([state, id, name]) => ({ in: state, id, name, ...cw.save1(state, id, name) })),
+  dels: carDels.map(([state, id]) => ({ in: state, id, ...cw.del2(state, id) })),
+  fis: fisStates.flatMap((state) => fisDays.map(([y, m, d]) => ({ in: state, today: `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`, ...cw.fis(state, y, m, d) }))),
+}));
