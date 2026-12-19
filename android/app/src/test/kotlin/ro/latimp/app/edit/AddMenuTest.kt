@@ -51,10 +51,9 @@ class AddMenuTest {
         rule.onNodeWithText("Se încarcă…").assertExists()
     }
 
-    @Test fun moreMenuEditOpensSheet() { // abonamentul n-are „Editează” pe card: Detalii → „Editează” din foaia Detalii
+    @Test fun detailsOpensEditSheet() { // ca pe site: „Detalii” al abonamentului cheamă `editItem` (nu există foaie de detalii)
         show()
         rule.onNodeWithTag("act_a1").performScrollTo().performClick() // cardul e sub marginea ecranului mic al testului
-        rule.onNodeWithTag("det_edit").performClick()
         rule.onNodeWithTag("f_note").assertExists()
     }
 

@@ -115,8 +115,7 @@ class CardTagsTest {
 
     @Test fun cachedFxOverridesDefaultInEditNote() {
         start(rules = LtState.parse("""{"fx":{"EUR":7}}"""))
-        rule.onNodeWithTag("act_e1").performScrollTo().performClick()
-        rule.onNodeWithTag("det_edit").performClick()
+        rule.onNodeWithTag("act_e1").performScrollTo().performClick() // Detalii = foaia de editare
         rule.onNodeWithTag("f_p").performScrollTo().performTextReplacement("4")
         rule.onNodeWithText("4 EUR ≈ 28 lei", substring = true).assertExists()
     }

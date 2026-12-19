@@ -258,6 +258,9 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
     }
 }
 
+/** Cardul clipește acum (`flashCard`); citit în teste, fiindcă fundalul animat nu se vede în semantică. */
+internal val CardFlash = androidx.compose.ui.semantics.SemanticsPropertyKey<Boolean>("CardFlash")
+
 /** Loc pentru „⋯” (48 dp, la 8 dp de margine) în dreapta ultimelor rânduri ale cardului. */
 private val MORE_RESERVE = 40.dp
 

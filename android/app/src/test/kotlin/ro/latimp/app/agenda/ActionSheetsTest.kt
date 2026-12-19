@@ -148,26 +148,26 @@ class ActionSheetsTest {
         text("Amână ITP · Dacia").assertExists()
     }
 
-    @Test fun detailsShowsPriceHistory() {
+    @Test fun priceChangeIsATagOnTheCard() { // `phTag` (q3c): pe card, nu într-o foaie
         start()
-        rule.onNodeWithTag("act_h1").performScrollTo().performClick()
-        text("s-a scumpit cu 6 lei").assertExists()
-        rule.onNodeWithTag("det_price").assertExists()
+        rule.onNodeWithTag("card_h1").assertTextContains("s-a scumpit cu 6 lei")
+        rule.onNode(androidx.compose.ui.test.hasTestTag("card_n1") and androidx.compose.ui.test.hasText("s-a scumpit", substring = true)).assertDoesNotExist()
         assertEquals(0, saves)
     }
 
-    @Test fun detailsShowsCachedFxLine() {
+    @Test fun detailsOpensEditSheetWithCachedFxLine() { // pe site „Detalii” = `editItem`; linia valutară e nota câmpului de preț
         start()
         rule.onNodeWithTag("act_e1").performScrollTo().performClick()
+        rule.onNodeWithTag("f_note").assertExists()
         text("8 EUR ≈ 40 lei (curs BCE din 15 dec", true).assertExists()
     }
 
-    @Test fun detailsEditOpensEditSheet() {
+    @Test fun detailsButtonOpensEditSheetNotAPanel() {
         start()
         rule.onNodeWithTag("act_n1").performScrollTo().performClick()
-        rule.onNodeWithTag("f_note").assertDoesNotExist()
-        rule.onNodeWithTag("det_edit").performClick()
         rule.onNodeWithTag("f_note").assertExists()
+        rule.onNodeWithTag("det_edit").assertDoesNotExist()
+        rule.onNodeWithTag("det_price").assertDoesNotExist()
     }
 
     @Test fun cancelGuideOpensForKnownProvider() {
@@ -184,8 +184,8 @@ class ActionSheetsTest {
 
     @Test fun cancelGuideFallsBackForUnknownProvider() {
         start()
-        rule.onNodeWithTag("act_o1").performScrollTo().performClick() // Detalii
-        rule.onNodeWithTag("det_cancel").performClick()
+        rule.onNodeWithTag("more_o1").performScrollTo().performClick() // „⋯” → „Cum anulez”, ca pe site
+        rule.onNodeWithTag("more_cancel").performClick()
         text("Cum anulezi Altceva").assertExists()
         text("Deschide secțiunea despre abonament sau plată.", true).assertExists()
         text("netflix.com").assertDoesNotExist()

@@ -88,6 +88,59 @@ object ItemRules {
         return JsonObject(state + mapOf("cars" to JsonArray(cars), "items" to JsonArray(out)))
     }
 
+    /**
+     * `saveCar()` din q3a: [id] gol sau null = mașină nouă. Numele se taie la spații și la 30 de caractere; gol sau deja luat (după `normC`) = mesajul site-ului.
+     * Redenumirea schimbă și `n` pe termenele mașinii. Id necunoscut: nu se schimbă nimic, dar e tot „Salvat” (ca `if(k){…}` pe site). Cine apelează scrie starea.
+     * shortcut: limita FREE_CARS (`editCar`) rămâne deschisă, ca celelalte limite gratuite; etapa 6.
+     */
+    fun saveCar(state: JsonObject, id: String?, name: String, newId: () -> String = { uid() }): Saved {
+        val nm = jsTrim(name).take(30)
+        if (nm.isEmpty()) return Saved.Err("Completează numărul sau numele")
+        val cars = ((state["cars"] as? JsonArray) ?: JsonArray(emptyList())).toMutableList()
+        val d = findCar(cars, nm)
+        if (d != null && text(d["id"]) != id) return Saved.Err("Ai deja o mașină cu acest nume")
+        var items = state["items"]
+        val out: String
+        if (!id.isNullOrEmpty()) {
+            out = id
+            val i = cars.indexOfFirst { text((it as? JsonObject)?.get("id")) == id }
+            if (i >= 0) {
+                cars[i] = JsonObject((cars[i] as JsonObject) + ("n" to s(nm)))
+                items = (items as? JsonArray)?.let { a -> JsonArray(a.map { e -> if (e is JsonObject && text(e["car"]) == id) JsonObject(e + ("n" to s(nm))) else e }) } ?: items
+            }
+        } else { out = newId(); cars.add(JsonObject(mapOf("id" to s(out), "n" to s(nm)))) }
+        return Saved.Ok(JsonObject(state + mapOf("cars" to JsonArray(cars)) + (if (items != null) mapOf("items" to items) else emptyMap())), out)
+    }
+
+    /** Câte termene au `car == id` (numărul din „Apasă din nou ca să ștergi mașina și cele N termene”). */
+    fun carItems(state: JsonObject, id: String): Int = (state["items"] as? JsonArray)?.count { text((it as? JsonObject)?.get("car")) == id } ?: 0
+
+    /** `delCar()` din q3a: scoate mașina și toate termenele ei; aceeași stare dacă id-ul nu există. Cine apelează scrie starea. */
+    fun delCar(state: JsonObject, id: String): JsonObject {
+        val cars = state["cars"] as? JsonArray ?: return state
+        if (cars.none { text((it as? JsonObject)?.get("id")) == id } && carItems(state, id) == 0) return state
+        val items = (state["items"] as? JsonArray)?.let { a -> JsonArray(a.filter { text((it as? JsonObject)?.get("car")) != id }) }
+        return JsonObject(state + mapOf("cars" to JsonArray(cars.filter { text((it as? JsonObject)?.get("id")) != id })) + (if (items != null) mapOf("items" to items) else emptyMap()))
+    }
+
+    /**
+     * `fisPack()` din q3c: termenele fiscale obișnuite (impozit local pe 31 martie, declarația unică pe 25 aprilie, rata a doua pe 30 septembrie) care lipsesc din grupul „Taxe”.
+     * `nextOcc`: anul acesta, sau cel viitor dacă data a trecut. Întoarce starea și câte s-au adăugat. Cine apelează scrie starea.
+     */
+    fun fisPack(state: JsonObject, today: LocalDate, newId: () -> String = { uid() }): Pair<JsonObject, Int> {
+        val items = ((state["items"] as? JsonArray) ?: JsonArray(emptyList())).toMutableList()
+        var n = 0
+        listOf(Triple("imp", 3, 31), Triple("du", 4, 25), Triple("imp2", 9, 30)).forEach { (t, mo, day) ->
+            if (items.any { val x = it as? JsonObject; x != null && text(x["g"]) == "fis" && text(x["t"]) == t }) return@forEach
+            var d = LocalDate.of(today.year, mo, day); if (d.isBefore(today)) d = d.plusYears(1)
+            items.add(JsonObject(linkedMapOf(
+                "id" to s(newId()), "g" to s("fis"), "t" to s(t), "n" to s(""), "d" to s(d.toString()), "rep" to JsonPrimitive(12), "auto" to JsonPrimitive(false),
+                "ad" to JsonPrimitive(day), "note" to s(""), "sh" to JsonPrimitive(false), "p" to JsonNull)))
+            n++
+        }
+        return JsonObject(state + ("items" to JsonArray(items))) to n
+    }
+
     /** Obiectul `cur` cu care se deschide foaia: `editItem()` cu `FIL`=[group] (orice alt text = „Altceva”), apoi `setT(type)` dacă tipul diferă. */
     fun draftNew(group: String, type: String?, today: LocalDate): JsonObject {
         val g = if (group in GORD) group else "sub"
