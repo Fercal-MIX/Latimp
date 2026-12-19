@@ -5,6 +5,7 @@
 //   node ui.mjs more <text>          atinge „⋯” de pe cardul care conține textul
 //   node ui.mjs tapin <text> <buton> atinge butonul (text exact) de sub titlul cardului care conține textul
 //   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus); la find/tap, nodul de jos (eticheta filei Agendă are textul titlului ecranului)
+//   node ui.mjs card <titlu> <regex> iese 0 când există un card cu titlul exact și, chiar sub el (cel mult 150 px), un text care se potrivește (preț, etichetă); nu atinge nimic. Cartonașul din „Ce urmează” și eroul n-au prețul sau eticheta cardului.
 //   node ui.mjs absent <text>       o singură privire: iese 0 dacă elementul NU e pe ecran, 1 dacă e
 //   --text: la tap/find scrie textul nodului găsit (sau descrierea, dacă n-are text), nu coordonatele
 //   --re: textul e o expresie regulată, ancorată de tine (^…$), peste text sau descriere
@@ -34,6 +35,10 @@ const NEAR = 450; // butonul e al cardului doar dacă e aproape de titlu (titlul
 const cards = (nodes) => { const c = nodes.filter((n) => (n.text + n.desc).includes(arg) && !n.cls.includes("EditText")); return flags.includes("--last") ? c.reverse() : c; };
 const pick = (nodes) => {
   if (cmd === "edit") return nodes.filter((n) => n.cls === "android.widget.EditText")[Number(arg) - 1];
+  if (cmd === "card") {
+    const rx = new RegExp(flags.find((f) => !f.startsWith("--")));
+    return nodes.filter((t) => t.text === arg).find((t) => nodes.some((o) => o !== t && rx.test(o.text + "\n" + o.desc) && o.box[1] >= t.box[1] - 20 && o.box[1] - t.box[1] < 150));
+  }
   if (cmd === "more") {
     const more = nodes.filter((n) => (n.desc === "Mai multe acțiuni" || n.desc.startsWith("Mai multe")) && mid(n)[1] < BAR);
     for (const card of cards(nodes)) {
@@ -60,7 +65,7 @@ for (let i = 0; i < 25; i++) {
   const w = all.some((x) => /isn't responding/.test(x.text) && !/latimp/i.test(x.text)) && all.find((x) => x.text === "Wait");
   if (w && anr++ < 10) { tap(mid(w)); await sleep(1000); i--; continue; } // ANR-ul nu consumă încercările (cel mult 10 ori)
   const n = pick(all);
-  if (n) { const c = mid(n); if (cmd !== "find") tap(c); console.log(flags.includes("--text") ? n.text || n.desc : c.join(" ")); process.exit(0); }
+  if (n) { const c = mid(n); if (cmd !== "find" && cmd !== "card") tap(c); console.log(flags.includes("--text") ? n.text || n.desc : c.join(" ")); process.exit(0); }
   if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300");
   await sleep(800);
 }

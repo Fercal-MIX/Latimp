@@ -165,7 +165,7 @@ ui find "Netflix" --has >/dev/null; sleep 1
 adb exec-out screencap -p > search.png
 ui tap "Netflix" # exact: în foaie rezultatul e un nod cu titlul singur; cardul din spate nu e în dump
 ui find "Filtre" >/dev/null # exact: cu filtrul „Abonamente” ar fi „Filtre · Abonamente”
-ui find 'Netflix[\s\S]*lei/lună' --re --scroll >/dev/null # cardul însuși (are prețul); „Ce urmează” și eroul nu-l au
+ui card Netflix 'lei/lună' --scroll >/dev/null # cardul însuși (titlul și prețul lui); „Ce urmează” și eroul nu au prețul
 # 7c. Calendarul: ziua unui termen din luna curentă arată cardul; „Adaugă în ziua asta” scrie termenul pe data zilei
 dev_today=$(adb shell date +%Y-%m-%d | tr -d '\r')
 # primul abonament lunar al lunii (Netflix sau Spotify): cardul lui are preț, deci se deosebește de cartonașul din „Ce urmează”
@@ -176,7 +176,7 @@ ui find "Luna următoare" >/dev/null
 ui tap "^$((10#${cal_day:8:2})) [^,]*, \d+ termen" --re
 ui find "Adaugă în ziua asta" >/dev/null; sleep 1
 ui absent "Nimic în ziua asta."
-ui find "$cal_name"'[\s\S]*lei/lună' --re >/dev/null # cardul zilei e pe ecran (nu doar lipsa mesajului gol)
+ui card "$cal_name" 'lei/lună' >/dev/null # cardul zilei e pe ecran (nu doar lipsa mesajului gol)
 adb exec-out screencap -p > calendar.png
 ui tap "Adaugă în ziua asta"
 ui find "Nume" >/dev/null; sleep 1
@@ -185,7 +185,7 @@ ui edit 2 --scroll; adb shell input text 5; hidekb
 ui tap "Salvează" --scroll
 chk "f('ZiProba') && f('ZiProba').d==='$cal_day'"
 disk | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="ZiProba");console.log("ZiProba:",JSON.stringify(d))'
-ui find 'ZiProba[\s\S]*lei/(lună|an)' --re --scroll >/dev/null # cardul termenului nou în ziua aleasă
+ui card ZiProba 'lei/(lună|an)' --scroll >/dev/null # cardul termenului nou în ziua aleasă
 ui absent "Nimic în ziua asta." # ziua aleasă are carduri (cel de mai jos e „⋯” de pe cardurile ei, nu din „Ce urmează”)
 ui find "Mai multe acțiuni" --scroll >/dev/null
 # 7d. Insula: „Vaccin” (azi - 3 zile, fără rostogolire) e singurul termen expirat din datele semănate, deci pastila arată „!” roșu (iCloud, azi - 2 zile, se rostogolește singur)
@@ -197,7 +197,7 @@ ui tap "A expirat ceva. Atinge pentru detalii"
 ui find "Deschide" >/dev/null; sleep 1
 adb exec-out screencap -p > island-open.png
 ui tap "Deschide"
-ui find 'Vaccin[\s\S]*Programare' --re --scroll >/dev/null # cardul (are eticheta grupului); eroul nu mai există cât insula poartă alerta, iar rândul insulei nu are etichetă
+ui card Vaccin '^Programare$' --scroll >/dev/null # cardul (are eticheta grupului); eroul nu mai există cât insula poartă alerta, iar rândul insulei nu are etichetă
 # 7e. Meniul „+” cu fundalul estompat
 ui tap "Adaugă un termen"
 ui find "Abonament" >/dev/null; sleep 1
