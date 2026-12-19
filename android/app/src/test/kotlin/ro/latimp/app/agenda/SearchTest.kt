@@ -116,8 +116,8 @@ class SearchTest {
         rule.onNodeWithTag("tb_month").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("tb_filters").assertTextContains("Auto", substring = true)
         open(); type("netflix")
+        rule.onNodeWithTag("sr_a1").performSemanticsAction(SemanticsActions.OnClick) // acțiunea semantică; apoi oprim ceasul, ca clipirea (900 ms) să se vadă
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithTag("sr_a1").performSemanticsAction(SemanticsActions.OnClick) // ceasul oprit: atingerea reală nu ajunge în foaie
         rule.mainClock.advanceTimeBy(600)
         rule.onNodeWithTag("tb_filters").assert(SemanticsMatcher("Filtre") { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") == "Filtre" })
         rule.onNodeWithTag("tb_list").assert(SemanticsMatcher("selected") { it.config.getOrNull(SemanticsProperties.Selected) == true })
