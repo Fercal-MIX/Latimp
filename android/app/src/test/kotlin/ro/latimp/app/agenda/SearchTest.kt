@@ -134,11 +134,11 @@ class SearchTest {
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         val app = AppState(store, li); app.load(TODAY)
         rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
-        rule.onNodeWithTag("card_m14").assertIsNotDisplayed()
-        open(); type("abon 14")
-        rule.onNodeWithTag("sr_m14").performClick(); rule.waitForIdle()
-        rule.onNodeWithTag("card_m14").assertIsDisplayed()
-        val b = rule.onNodeWithTag("card_m14").getUnclippedBoundsInRoot()
+        rule.onNodeWithTag("card_m10").assertIsNotDisplayed()
+        open(); type("abon 10")
+        rule.onNodeWithTag("sr_m10").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("card_m10").assertIsDisplayed()
+        val b = rule.onNodeWithTag("card_m10").getUnclippedBoundsInRoot()
         val mid = (b.top + b.bottom).value / 2
         assertTrue("card centrat, nu sub bară: $mid", mid in 250f..550f)
     }
