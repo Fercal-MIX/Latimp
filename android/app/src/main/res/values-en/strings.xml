@@ -342,6 +342,9 @@
     <string name="fis_pack">Add the usual tax deadlines</string>
     <string name="fis_added_one">Added %1$d tax date</string>
     <string name="fis_added_many">Added %1$d tax dates</string>
+    <string name="ex_marked">Examples are marked.</string>
+    <string name="ex_clear">Delete examples</string>
+    <string name="ex_cleared">Examples deleted</string>
     <string name="fis_have">You already have them in your agenda</string>
     <string name="ledger_more">Show %1$d more of %2$d</string>
 </resources>

@@ -342,6 +342,9 @@
     <string name="fis_pack">Adaugă termenele fiscale obișnuite</string>
     <string name="fis_added_one">Am adăugat %1$d termen fiscal</string>
     <string name="fis_added_many">Am adăugat %1$d termene fiscale</string>
+    <string name="ex_marked">Exemplele sunt marcate.</string>
+    <string name="ex_clear">Șterge exemplele</string>
+    <string name="ex_cleared">Exemplele au fost șterse</string>
     <string name="fis_have">Le ai deja în agendă</string>
     <string name="ledger_more">Arată încă %1$d din %2$d</string>
 </resources>

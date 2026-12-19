@@ -198,9 +198,14 @@ fun Shell(
         fil = "fis"
         note(if (n == 0) ctx.getString(R.string.fis_have) else ctx.getString(if (n == 1) R.string.fis_added_one else R.string.fis_added_many, n))
     }
+    fun clearEx() {
+        if (!canWrite) return
+        val s = onUpdate { cur -> JsonObject(cur + ("items" to JsonArray(((cur["items"] as? JsonArray).orEmpty()).filterNot { truthy((it as? JsonObject)?.get("ex")) }))) }
+        if (s != null) note(ctx.getString(R.string.ex_cleared))
+    }
     val nav = AgendaNav(
         fil, calv, lim, onFilters = { navOpen = true }, onSearch = {}, // shortcut: „Caută” vine la Task 4
-        onCalv = { calv = it }, onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack,
+        onCalv = { calv = it }, onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack, onClearEx = ::clearEx,
     )
     val backdrop = rememberBackdrop()
     val still = fadeMs == 0 // `reduceMotion`: estomparea, bara și meniurile apar instant

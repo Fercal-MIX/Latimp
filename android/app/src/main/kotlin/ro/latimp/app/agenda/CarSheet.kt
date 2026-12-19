@@ -54,12 +54,12 @@ internal fun CarSheet(state: JsonObject, id: String?, onUpdate: ((JsonObject) ->
     fun save() {
         when (val r = ItemRules.saveCar(state, id, name)) {
             is Saved.Err -> scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msgs[r.message] ?: r.message) }
-            is Saved.Ok -> { onUpdate { cur -> (ItemRules.saveCar(cur, id, name) as? Saved.Ok)?.state }; onDone(saved); onDismiss() }
+            is Saved.Ok -> { if (onUpdate { cur -> (ItemRules.saveCar(cur, id, name) as? Saved.Ok)?.state } != null) onDone(saved); onDismiss() } // scrierea refuzată (null) nu spune „Salvat”
         }
     }
     fun delete() {
         if (!confirm) { confirm = true; return }
-        onUpdate { cur -> ItemRules.delCar(cur, id!!).takeIf { it != cur } }; onDone(deleted); onDismiss()
+        if (onUpdate { cur -> ItemRules.delCar(cur, id!!).takeIf { it != cur } } != null) onDone(deleted); onDismiss()
     }
 
     LtSheet(onDismiss) {

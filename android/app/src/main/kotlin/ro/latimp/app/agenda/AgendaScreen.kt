@@ -104,7 +104,7 @@ internal const val LEDGER_PAGE = 60
 class AgendaNav(
     val fil: String = "all", val calv: String = "list", val lim: Int = LEDGER_PAGE,
     val onFilters: () -> Unit = {}, val onSearch: () -> Unit = {}, val onCalv: (String) -> Unit = {}, val onMore: () -> Unit = {},
-    val onFlash: (String) -> Unit = {}, val onEditCar: (String?) -> Unit = {}, val onAddForCar: (String) -> Unit = {}, val onFisPack: () -> Unit = {},
+    val onFlash: (String) -> Unit = {}, val onEditCar: (String?) -> Unit = {}, val onAddForCar: (String) -> Unit = {}, val onFisPack: () -> Unit = {}, val onClearEx: () -> Unit = {},
 )
 
 /** Pozițiile cardurilor desenate, ca „Ce urmează” să poată aduce un card în centru (`scrollIntoView({block:"center"})`). */
@@ -124,7 +124,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
     val hero = a.firstOrNull()
     // „Ce urmează” (q8k `nxHtml`) e din toate termenele, nu doar din filtru. În listă primul termen e deja în cardul de sus, deci pornește de la următorul (q9v); în calendar rămâne întreg.
     val up = AgendaView.upcoming(items, today)
-    val next = if (nav.calv != "month" && up.size > 1 && Agenda.left(up[0].date!!, today) > 0) up.drop(1) else up
+    val next = if (nav.calv == "month") up else if (up.size > 1 && Agenda.left(up[0].date!!, today) > 0) up.drop(1) else emptyList() // `navHarvest` (q9v): în listă, nimic când nu sunt 2 termene sau primul e azi
     val saving = raw.filter { it.s("g") == "sub" && truthy(it["k"]) }.sumOf { Agenda.monthly(it) }
 
     val scroll = rememberScrollState()
@@ -133,7 +133,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
     // `nxGo` din q9v: în listă, du-mă la card și fă-l să clipească; cardul care nu e în listă (alt filtru, dincolo de „Arată încă”) nu face nimic. În calendar, ziua se deschide la Task 5.
     fun jump(x: JsonObject) {
         if (nav.calv == "month") return // shortcut: `CMO`/`CDAY` (nxGo din q8k) vin cu calendarul, Task 5
-        val id = x.s("id") ?: return
+        val id = (raw.firstOrNull { it.s("d") == x.s("d") && !truthy(it["ex"]) } ?: return).s("id") ?: return // `nxGo`: primul termen cu data aceea, fără exemple
         val c = places.cards[id]?.takeIf { it.isAttached } ?: return
         val ct = places.content?.takeIf { it.isAttached } ?: return
         val target = (ct.localPositionOf(c, Offset.Zero).y - (places.viewport - c.size.height) / 2f).toInt().coerceIn(0, scroll.maxValue)
@@ -173,6 +173,8 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
             }
             else -> EmptyCard(nav.fil, canWrite, nav.onFisPack)
         }
+        // shortcut: `toolsCard` (q3a) vine cu planul 2d; cardul „Exemplele sunt marcate” stă după locul lui, ca pe site
+        if (raw.any { truthy(it["ex"]) }) ExamplesCard(canWrite, nav.onClearEx)
     }
 }
 
@@ -220,8 +222,19 @@ private fun EmptyCard(fil: String, canWrite: Boolean, onFisPack: () -> Unit) {
             Text(stringResource(R.string.empty_title), fontSize = 17.sp, fontWeight = FontWeight.W700)
             Text(stringResource(hint ?: R.string.empty_generic), color = cs.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = if (hint != null) 4.dp else 0.dp))
         }
+        // shortcut: ramura „<Grup> fac parte din Control” (`!can("cat_extra")`, q3c) vine cu etapa 6; până atunci `cat_extra` e deschis
         // `fisPack` pe site e la îndemâna oricui (`gate("cat_extra")` e deschis ca restul limitelor gratuite)
         if (fil == "fis") SheetButton(stringResource(R.string.fis_pack), modifier = Modifier.padding(top = 8.dp).testTag("fis_pack"), enabled = canWrite, onClick = onFisPack)
+    }
+}
+
+/** „Exemplele sunt marcate.” + „Șterge exemplele” (q3a, `clearEx`): apare oricui are elemente de exemplu, în orice filtru. */
+@Composable
+private fun ExamplesCard(canWrite: Boolean, onClear: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant).border(BorderStroke(1.dp, cs.outline), RoundedCornerShape(20.dp)).padding(16.dp).testTag("ex_card")) {
+        Text(stringResource(R.string.ex_marked), color = cs.onSurfaceVariant, fontSize = 14.sp)
+        SheetButton(stringResource(R.string.ex_clear), modifier = Modifier.padding(top = 8.dp).testTag("ex_clear"), enabled = canWrite, onClick = onClear)
     }
 }
 
