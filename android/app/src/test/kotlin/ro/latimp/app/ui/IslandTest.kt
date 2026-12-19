@@ -297,7 +297,7 @@ class IslandTest {
         island.assert(SemanticsMatcher.expectValue(IslandBlink, false))
         // pașii de 20 ms prind începutul și sfârșitul clipirii, oricât de întârziat pornește bucla
         fun blink() = island.fetchSemanticsNode().config.getOrNull(IslandBlink) == true
-        fun until(want: Boolean): Long { var t = 0L; while (blink() != want && t < 5000) { adv(20); t += 68 }; return t }
+        fun until(want: Boolean): Long { val t0 = rule.mainClock.currentTime; while (blink() != want && rule.mainClock.currentTime - t0 < 5000) adv(20); return rule.mainClock.currentTime - t0 }
         val on1 = until(true); val off1 = until(false); val on2 = until(true)
         assertTrue("prima clipire ~3,6 s: $on1", on1 in 3500..3900)
         assertTrue("durează ~130 ms: $off1", off1 in 40..260)
