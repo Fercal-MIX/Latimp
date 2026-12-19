@@ -53,8 +53,9 @@ private val IC_CLOSE = siteIcon("close", "M6 6l12 12M18 6L6 18")
 val IC_CAR = siteIcon("car", "M5 16v-5l2-5h10l2 5v5M5 16h14M7.5 16v2M16.5 16v2M5 11h14")
 val IC_MORE = siteIcon("more", "M3 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0z", "M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0z", "M17 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0z", filled = true)
 
-/** `ADDM` din q8i.html, fără „Eveniment de viață” și „Din mesaj sau e-mail” (etapele 4 și 3). Cheia, textul, pictograma. */
+/** `ADDM` din q8i.html, fără „Eveniment de viață” și „Din mesaj sau e-mail” (etapele 5 și 3). Cheia, textul, pictograma. */
 private class AddOption(val key: String, val label: Int, val icon: ImageVector)
+// shortcut: „Eveniment de viață” (q9w, etapa 5) și „Din mesaj sau e-mail” (q9x, etapa 3) lipsesc din meniu până la etapele lor
 private val OPTIONS = listOf(
     AddOption("sub", R.string.add_sub, siteIcon("repeat", "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3", "M18 3v4h-4M6 21v-4h4")),
     AddOption("fac", R.string.add_fac, siteIcon("receipt", "M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z", "M9 8h6M9 12h6M9 16h3")),

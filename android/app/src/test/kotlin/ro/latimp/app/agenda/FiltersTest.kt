@@ -90,7 +90,8 @@ class FiltersTest {
     @Test fun heroThenUpcomingThenToolbar() {
         start()
         rule.onNodeWithText("Ce urmează").assertExists()
-        val hero = top("hero"); val next = top("next_strip"); val tb = top("tb_filters"); val first = top("card_a1")
+        val title = top("agenda_title"); val sub = top("agenda_subtitle"); val hero = top("hero"); val next = top("next_strip"); val tb = top("tb_filters"); val first = top("card_a1")
+        assertTrue("titlu, subtitlu, apoi erou: $title < $sub < $hero", title < sub && sub < hero)
         assertTrue("erou, apoi Ce urmează: $hero < $next", hero < next)
         assertTrue("Ce urmează, apoi bara de unelte: $next < $tb", next < tb)
         assertTrue("bara de unelte, apoi lista: $tb < $first", tb < first)
@@ -285,7 +286,8 @@ class FiltersTest {
 
     @Test fun upcomingHiddenWhenFirstIsToday() { // primul e azi (left == 0): site-ul nu inserează nimic
         stripOf(sub("a1", "Netflix", "2026-12-16") + "," + sub("a2", "Spotify", "2026-12-20"))
-        rule.onNodeWithTag("hero").assertExists(); rule.onAllNodesWithTag("next_strip").assertCountEquals(0)
+        rule.onAllNodesWithTag("hero").assertCountEquals(0) // „Azi” e în insulă (q9y + q9i), nu în pagină
+        rule.onAllNodesWithTag("next_strip").assertCountEquals(0)
     }
 
     @Test fun upcomingTapJumpsToFirstNonExampleWithThatDate() { // `nxGo`: S.items.find(i => i.d == ds && !i.ex)

@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -72,7 +74,7 @@ class IslandTest {
     private fun show(json: String, manual: Boolean = false) {
         if (manual) rule.mainClock.autoAdvance = false
         cur = mutableStateOf(LtState.parse(json))
-        rule.setContent { LtTheme { Shell(cur.value, TODAY, true, fails.intValue, onUpdate = { f -> f(cur.value)?.also { cur.value = it } }, clock = { now }) { cur.value = it } } }
+        rule.setContent { LtTheme { androidx.compose.runtime.CompositionLocalProvider(LocalIslandBlinkHook provides true) { Shell(cur.value, TODAY, true, fails.intValue, onUpdate = { f -> f(cur.value)?.also { cur.value = it } }, clock = { now }) { cur.value = it } } } }
     }
     private val island get() = rule.onNodeWithTag("island")
     /** Cu ceasul oprit, o scriere de stare dintr-un temporizator ajunge în desen abia după ce bucla principală se golește și mai trece un cadru: de aceea două cadre în plus (48 ms). */
@@ -162,6 +164,15 @@ class IslandTest {
         val flashed = (1..16).any { rule.mainClock.advanceTimeBy(50); rule.waitForIdle(); rule.onNodeWithTag("card_e1").fetchSemanticsNode().config.getOrNull(CardFlash) == true }
         assertTrue("cardul trebuia să clipească", flashed)
         bigClosed(); rule.onNodeWithTag("island_scrim").assertDoesNotExist()
+    }
+
+    @Test fun bigPanelOpenKeepsFilterAndDoesNothingForUnrenderedCard() { // `ltiGo` (q9i:137): nu schimbă filtrul; cardul din alt grup nu e desenat, deci nimic
+        show(EXPIRED)
+        rule.onNodeWithTag("tb_filters").performClick(); rule.onNodeWithTag("nav_f_per").performClick(); rule.waitForIdle()
+        island.performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("island_open").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
+        rule.onNodeWithTag("tb_filters").assertTextContains("Filtre ·")
+        rule.onAllNodesWithTag("card_e1").assertCountEquals(0)
     }
 
     @Test fun bigPanelDoneRenewsOnce() {

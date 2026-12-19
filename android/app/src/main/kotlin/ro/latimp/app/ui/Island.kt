@@ -192,6 +192,8 @@ private var SemanticsPropertyReceiver.islandShape by IslandShape
 private var SemanticsPropertyReceiver.islandMood by IslandMood
 private var SemanticsPropertyReceiver.islandBlink by IslandBlink
 private var SemanticsPropertyReceiver.islandAnimated by IslandAnimated
+/** Cârligul de test `IslandBlink` se pune doar cât e cerut: pe nodul cu `liveRegion` o schimbare la fiecare 3,6 s ar trimite evenimente la TalkBack. */
+internal val LocalIslandBlinkHook = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 private enum class Form(val key: String) { IDLE("idle"), ALERT("alert"), CMP("cmp"), NOTE("note"), BIG("big") }
 private enum class Mood { IDLE, OK, ER, INF, BUSY, WAIT, RED, YEL, JOY, SLEEP }
@@ -364,6 +366,7 @@ internal fun Island(
     }
 
     val ctxLabel = stringResource(R.string.isl_idle)
+    val blinkHook = LocalIslandBlinkHook.current
     val labelRed = stringResource(R.string.isl_expired_tap); val labelYel = stringResource(R.string.isl_soon_tap)
     val bigRed = stringResource(R.string.expired_something); val bigYel = stringResource(R.string.isl_soon_h)
     val label = when { msg != null -> msg.text; big -> if (red) bigRed else bigYel; shape == Form.IDLE -> ctxLabel; red -> labelRed; else -> labelYel }
@@ -401,7 +404,8 @@ internal fun Island(
                 .onPreviewKeyEvent { if (big && it.type == KeyEventType.KeyDown && it.key == Key.Escape) { close(); true } else false }
                 .semantics {
                     contentDescription = label; role = Role.Button; liveRegion = LiveRegionMode.Polite
-                    islandShape = shape.key; islandMood = if (faceOn) mood.name.lowercase() else "none"; islandBlink = blink; islandAnimated = animated
+                    islandShape = shape.key; islandMood = if (faceOn) mood.name.lowercase() else "none"; islandAnimated = animated
+                    if (blinkHook) islandBlink = blink
                 }
                 .clickable(onClick = ::tap)
                 .draggable(dragState, Orientation.Vertical, onDragStopped = {
@@ -418,7 +422,8 @@ internal fun Island(
                     translationY = dragY - (1f - enter.value) * 70.dp.toPx(); val s = (0.5f + 0.5f * enter.value) * pulse.value; scaleX = s; scaleY = s
                     alpha = enter.value.coerceIn(0f, 1f); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
                 }
-                    .shadow(14.dp, form, ambientColor = Color.Black, spotColor = Color.Black).clip(form).background(PILL).border(1.dp, Color(0x0FFFFFFF), form)
+                    .shadow(if (shape == Form.CMP) 0.dp else 14.dp, form, ambientColor = Color.Black, spotColor = Color.Black) // fără umbră în forma compactă: sub voalul foii (fereastră separată) umbra se taie în dreptunghi; pe site insula e deasupra voalului (z 35 > 30)
+                    .clip(form).background(PILL).border(1.dp, Color(0x0FFFFFFF), form)
                     .animateContentSize(if (still) snap() else spring(POP_DAMPING, 260f)),
             ) {
                 Box(Modifier.graphicsLayer { alpha = show.value; translationY = (1f - show.value) * 6.dp.toPx() }) {

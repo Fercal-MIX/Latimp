@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -131,6 +132,8 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
     // „Ce urmează” (q8k `nxHtml`) e din toate termenele, nu doar din filtru. În listă primul termen e deja în cardul de sus, deci pornește de la următorul (q9v); în calendar rămâne întreg.
     val up = AgendaView.upcoming(items, today)
     val next = if (nav.calv == "month") up else if (up.size > 1 && Agenda.left(up[0].date!!, today) > 0) up.drop(1) else emptyList() // `navHarvest` (q9v): în listă, nimic când nu sunt 2 termene sau primul e azi
+    // q9y fuzionează „Atenție”/„Azi” în cardul „De rezolvat curând” și q9i scoate cardul din pagină (e în insulă): eroul expirat sau de azi nu se mai desenează cât insula poartă alerta. Eroul poate fi un termen amânat (`a` îi păstrează), alerta nu (`alerts()`, q9w:95).
+    val heroInIsland = hero != null && Agenda.left(hero.date!!, today) <= 0 && AgendaView.urgent(state, today, maxT, java.time.Instant.ofEpochMilli(LocalNowMs.current())).isNotEmpty()
     val saving = raw.filter { it.s("g") == "sub" && truthy(it["k"]) }.sumOf { Agenda.monthly(it) }
 
     val scroll = rememberScrollState()
@@ -152,18 +155,24 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
     // `jumpTo` (q9w), după ce Shell a trecut pe „Toate” și „Listă”: așteaptă cardul să fie așezat (cel mult ~10 cadre), apoi `scrollIntoView({block:"center"})` + clipire.
     LaunchedEffect(nav.jumpSeq) {
         val id = nav.jumpId ?: return@LaunchedEffect
-        withFrameNanos { }; withFrameNanos { }
-        for (i in 0 until 10) { if (centre(id)) break; withFrameNanos { } }
-        nav.onJumpDone() // și când cardul nu e în listă: cererea nu rămâne agățată
+        try {
+            withFrameNanos { }; withFrameNanos { }
+            for (i in 0 until 10) { if (centre(id)) break; withFrameNanos { } }
+        } finally { nav.onJumpDone() } // și când cardul nu e în listă sau efectul se oprește (filă părăsită): cererea nu rămâne agățată
     }
 
     // shortcut: coloană derulabilă simplă, nu LazyColumn; agenda are zeci de elemente (cu „Arată încă” după 60), nu mii, iar „Ce urmează” are nevoie de pozițiile cardurilor.
     Column(Modifier.onSizeChanged { places.viewport = it.height }.verticalScroll(scroll).onGloballyPositioned { places.content = it }.padding(top = 12.dp + topInset, bottom = 12.dp + bottomInset).testTag("agenda_scroll")) { // [bottomInset]: loc pentru bara plutitoare și „+”, ca ultimul card să nu stea sub ele
-        Text(stringResource(R.string.agenda_sub), modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        // shortcut: pilula „Control” (`openPlan('agenda')`) e ascunsă pe planul gratuit (`accPost`, q7a:131); vine cu etapa 6
+        Text(
+            stringResource(R.string.tab_agenda), fontSize = 32.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.96).sp, lineHeight = 35.sp, // `.hd h1` (q2:155)
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp).semantics { heading() }.testTag("agenda_title"),
+        )
+        Text(stringResource(R.string.agenda_sub), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 3.dp, bottom = 12.dp).testTag("agenda_subtitle"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         if (nav.fil == "sub") {
             val subs = raw.filter { it.s("g") == "sub" } // `a` de pe site nu scoate datele invalide din totaluri
             SubHero(subs.sumOf { Agenda.monthly(it) }, subs.size, loc)
-        } else Hero(hero, today, loc, names)
+        } else if (!heroInIsland) Hero(hero, today, loc, names)
         if (next.isNotEmpty()) {
             Text(
                 stringResource(R.string.up_next), fontSize = 13.sp, fontWeight = FontWeight.W700, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -231,6 +240,7 @@ private fun SavingsCard(monthly: Double, loc: java.util.Locale) {
 }
 
 /** Cardul „Nimic aici încă” (`emptyX`, q3c, pentru grupurile plătite; altfel cel generic din `agenda()`). */
+// shortcut: butonul lat „Adaugă” cât agenda n-are elemente reale (q9y) lipsește; „+” e mereu la îndemână, iar „Din poză” vine cu etapa 3
 @Composable
 private fun EmptyCard(fil: String, canWrite: Boolean, onFisPack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -247,6 +257,7 @@ private fun EmptyCard(fil: String, canWrite: Boolean, onFisPack: () -> Unit) {
 }
 
 /** „Exemplele sunt marcate.” + „Șterge exemplele” (q3a, `clearEx`): apare oricui are elemente de exemplu, în orice filtru. */
+// shortcut: cardul de sponsor/exemplu (`!S.pro && (all|sub)`, q3a, la urma paginii) vine cu etapa 6 (planul gratuit și parteneri)
 @Composable
 private fun ExamplesCard(canWrite: Boolean, onClear: () -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -284,6 +295,7 @@ private fun AutoView(cars: List<JsonObject>, a: List<JsonObject>, today: LocalDa
     SheetButton(stringResource(R.string.car_add), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("car_add"), enabled = canWrite) { nav.onEditCar(null) }
 }
 
+// shortcut: rândul „N din 20 locuri gratuite” (`lim`, q3a:84) din erou vine cu limitele planului gratuit, etapa 6
 @Composable
 private fun Hero(nx: JsonObject?, today: LocalDate, loc: java.util.Locale, names: Map<String, String>) {
     val colors = if (isSystemInDarkTheme()) HeroDark else HeroLight

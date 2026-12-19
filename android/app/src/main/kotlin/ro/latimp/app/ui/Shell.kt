@@ -222,6 +222,8 @@ fun Shell(
     // `jumpTo` (q9w): filtrul pe „Toate”, vederea pe „Listă”, apoi cardul în centru și clipește (AgendaScreen așteaptă să fie așezat).
     fun setCalv(v: String) { calv = v; cday = "" } // `viewSeg` (q5e): `CALV=…;CDAY=''`
     fun jumpTo(id: String) { fil = "all"; setCalv("list"); tab = Tab.AGENDA; jumpId = id; jumpSeq++ }
+    // `ltiGo` (q9i:137), „Deschide” din insulă: doar trece pe Agendă și duce la card, fără să schimbe filtrul sau vederea; cardul care nu e desenat nu face nimic.
+    fun openFromIsland(id: String) { tab = Tab.AGENDA; jumpId = id; jumpSeq++ }
     val nav = AgendaNav(
         fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true }, onJumpDone = { jumpId = null },
         onCalv = ::setCalv, cmo = cmo, cday = cday, onMonth = { m, d -> cmo = m; cday = d },
@@ -278,7 +280,7 @@ fun Shell(
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = navInset + BAR_GAP + BAR_HEIGHT + 8.dp))
         Island(
             island, urgent, today, statusTop + 8.dp, truthy(ui?.get("simple")), still, (ui?.get("fs") as? JsonPrimitive)?.content.let { it == "l" || it == "xl" }, islandCompact(backdrop), canWrite,
-            clock, { pointer }, { hapticFor(view, it) }, onDone = { x -> act(doneButton((x["g"] as? JsonPrimitive)?.content), x) }, onOpen = ::jumpTo,
+            clock, { pointer }, { hapticFor(view, it) }, onDone = { x -> act(doneButton((x["g"] as? JsonPrimitive)?.content), x) }, onOpen = ::openFromIsland,
         )
     }
     sheet?.takeIf { canWrite }?.let { (draft, editing) ->

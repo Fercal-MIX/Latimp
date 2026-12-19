@@ -1,7 +1,12 @@
 package ro.latimp.app.agenda
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -58,13 +63,39 @@ class AgendaScreenTest {
         rule.onNodeWithTag("card_0").assertExists()
         rule.onAllNodesWithTag("more_0").assertCountEquals(0)
     }
-    @Test fun heroExpired() {
-        show(items = """[{"id":"e","g":"auto","t":"itp","n":"Dacia","d":"2026-12-13"}]""")
+    // q9y + q9i: cât insula poartă alerta, eroul „Atenție”/„Azi” nu se desenează; amânatul rămâne în erou (`a` îl păstrează), dar nu poartă alerta (q9w:95)
+    private val SNZ = "\",\"snz\":\"2099-01-01T00:00:00Z\""
+    @Test fun heroExpiredShowsWhenSnoozed() {
+        show(items = """[{"id":"e","g":"auto","t":"itp","n":"Dacia","d":"2026-12-13$SNZ}]""")
         rule.onNodeWithTag("hero").assertTextEquals("Atenție", "A expirat ceva", "ITP · Dacia, de 3 zile")
     }
-    @Test fun heroDueToday() {
-        show(items = """[{"id":"t","g":"per","t":"prog","n":"Dentist","d":"2026-12-16"}]""")
+    @Test fun heroDueTodayShowsWhenSnoozed() {
+        show(items = """[{"id":"t","g":"per","t":"prog","n":"Dentist","d":"2026-12-16$SNZ}]""")
         rule.onNodeWithTag("hero").assertTextEquals("Azi", "Dentist", "Termenul e azi")
+    }
+    @Test fun heroHiddenWhenIslandCarriesAlert() {
+        show(items = """[{"id":"e","g":"auto","t":"itp","n":"Dacia","d":"2026-12-13"},{"id":"f","g":"sub","t":"sub","n":"Netflix","p":40,"c":"m","d":"2026-12-30"}]""")
+        rule.onAllNodesWithTag("hero").assertCountEquals(0)
+        rule.onNodeWithTag("tb_filters").assertExists()
+    }
+    @Test fun heroDueTodayHiddenWhenIslandCarriesAlert() {
+        show(items = """[{"id":"t","g":"per","t":"prog","n":"Dentist","d":"2026-12-16"}]""")
+        rule.onAllNodesWithTag("hero").assertCountEquals(0)
+    }
+    @Test fun heroShownWhenTopItemIsFuture() { // 5 zile: inel în erou, insula tace (maxT 7, dar primul termen nu e azi sau trecut)
+        show(items = """[{"id":"f","g":"sub","t":"sub","n":"Netflix","p":40,"c":"m","d":"2026-12-21"}]""")
+        rule.onNodeWithTag("hero").assertTextContains("Netflix")
+    }
+    @Test fun subHeroShownEvenWithExpiredItem() {
+        val state = Agenda.roll(LtState.parse("""{"items":[{"id":"e","g":"sub","t":"sub","n":"Netflix","p":40,"c":"m","d":"2026-12-13"}],"nt":{"d":7}}"""), TODAY)
+        rule.setContent { LtTheme { AgendaScreen(state, TODAY, nav = AgendaNav(fil = "sub")) } }
+        rule.onNodeWithTag("hero").assertTextContains("Plătești acum")
+    }
+    @Test fun agendaHasTitleAndSubtitle() {
+        show()
+        rule.onNodeWithTag("agenda_title").assertTextEquals("Agendă").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        rule.onNodeWithTag("agenda_subtitle").assertTextEquals("Termene, plăți și zile importante")
+        assertTrue(rule.onNodeWithTag("agenda_title").getUnclippedBoundsInRoot().top < rule.onNodeWithTag("hero").getUnclippedBoundsInRoot().top)
     }
     @Test fun tags() {
         show(extra = """{"id":"x","g":"sub","n":"Demo","p":5,"c":"m","d":"2027-03-01","ex":1}""")
