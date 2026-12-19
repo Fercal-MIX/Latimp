@@ -65,7 +65,7 @@ class CarRulesTest {
         assertEquals(st, ItemRules.delCar(st, "nope"))
     }
 
-    private fun fis(today: String, base: String = """{"items":[]}""") = ItemRules.fisPack(LtState.parse(base), LocalDate.parse(today)) { "f" + it }
+    private fun fis(today: String, base: String = """{"items":[]}"""): Pair<kotlinx.serialization.json.JsonObject, Int> { var k = 0; return ItemRules.fisPack(LtState.parse(base), LocalDate.parse(today)) { "f" + ++k } }
 
     @Test fun fisPackAddsTheThreeUsualDeadlinesInSiteOrder() {
         val (s, n) = fis("2026-12-19")
