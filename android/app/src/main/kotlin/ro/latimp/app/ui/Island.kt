@@ -148,7 +148,7 @@ internal data class IslandMsg(val kind: Kind, val text: String)
  * Mesajele aplicației în pastilă (`msg`/`next`, q9i): unul odată, cu rând de așteptare.
  * O eroare nu e acoperită de un mesaj obișnuit (acela așteaptă la rând); același text reînnoiește doar timpul.
  * Atingerea fixează mesajul (rămâne până la a doua atingere), glisarea în sus îl închide.
- * shortcut: numărătoarea „Sunt multe cereri” (`ltiWait`) și „Se salvează…” (`ltiBusy`) vin cu sincronizarea, la etapa 6; [Kind.BUSY] și [Kind.WAIT] se desenează deja.
+ * shortcut: numărătoarea „Sunt multe cereri” (`ltiWait`) și „Se salvează…” (`ltiBusy`) vin cu sincronizarea, la etapa 3 (cont și sincronizare); [Kind.BUSY] și [Kind.WAIT] se desenează deja.
  */
 internal class IslandMessages(private val scope: CoroutineScope, private val haptic: (String) -> Unit = {}) {
     var cur by mutableStateOf<IslandMsg?>(null); private set
@@ -318,7 +318,7 @@ private fun night(ms: Long): Boolean = Instant.ofEpochMilli(ms).atZone(ZoneId.sy
  * Insula vie de sus (q9i): pastila neagră, mereu deasupra, cu fața, alertele și mesajele aplicației.
  * Liniștită: doar fața (clipește, privește spre deget, doarme între 23 și 7 după [clock]). Cu termene urgente: „!” roșu sau galben; atingerea desface panoul cu lista lor.
  * [compact]: o foaie e deschisă sau tastatura e sus (pastila rămâne un punct). [simple]: modul simplu ascunde fața și pastila liniștită. [still]: `reduceMotion`.
- * shortcut: panoul nu arată rândul „Memento: … Schimbă” (nu există încă ecranul memento-urilor) și nici minivacanța (`brLine`); vin cu etapa 7.
+ * shortcut: panoul nu arată rândul „Memento: … Schimbă” (nu există încă ecranul memento-urilor) și nici minivacanța (`brLine`); rândul Memento vine cu etapa 5 (memento-uri), minivacanța cu etapa 7 (Timp liber).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

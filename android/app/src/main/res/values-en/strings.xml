@@ -169,6 +169,9 @@
     <string name="btn_delete_again">Tap again to delete</string>
     <string name="deleted">Date deleted</string>
     <string name="undo">Cancel</string>
+    <string name="item_saved">Saved</string>
+    <string name="item_added">Added to agenda</string>
+    <string name="item_deleted">Deleted</string>
     <string name="restored">Date restored</string>
     <string name="err_date">Pick a valid date</string>
     <string name="err_month">Pick the month and year</string>

@@ -162,6 +162,7 @@ fun Shell(
             val r = try {
                 undoOpen++
                 onCommit(gone)
+                note(R.string.item_deleted) // `delItem` (q3b:68) întâi „Șters”, apoi bara „Anulează” (q8h)
                 snack.currentSnackbarData?.dismiss()
                 withTimeoutOrNull(UNDO_MS) { snack.showSnackbar(deletedMsg, undoLbl, duration = SnackbarDuration.Indefinite) }
             } finally { undoOpen-- }
@@ -281,7 +282,7 @@ fun Shell(
         )
     }
     sheet?.takeIf { canWrite }?.let { (draft, editing) ->
-        EditSheet(state, draft, editing, today, onSaved = onCommit, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
+        EditSheet(state, draft, editing, today, onSaved = { onCommit(it); note(if (editing) R.string.item_saved else R.string.item_added) }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
     }
     if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onDismiss = { searchOpen = false })

@@ -169,6 +169,9 @@
     <string name="btn_delete_again">Apasă din nou ca să ștergi</string>
     <string name="deleted">Termen șters</string>
     <string name="undo">Anulează</string>
+    <string name="item_saved">Salvat</string>
+    <string name="item_added">Adăugat în agendă</string>
+    <string name="item_deleted">Șters</string>
     <string name="restored">Termenul a revenit</string>
     <string name="err_date">Alege o dată validă</string>
     <string name="err_month">Alege luna și anul</string>
