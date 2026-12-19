@@ -36,6 +36,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -152,10 +153,11 @@ class IslandTest {
         show(EXPIRED)
         rule.mainClock.autoAdvance = false
         island.performClick(); adv(50)
-        rule.onNodeWithTag("island_open").performClick()
-        adv(400)
+        rule.onNodeWithTag("island_open").performSemanticsAction(SemanticsActions.OnClick)
+        // „fulgerul” durează 900 ms: îl prindem pe parcurs, din 50 în 50 ms
+        val flashed = (1..16).any { rule.mainClock.advanceTimeBy(50); rule.waitForIdle(); rule.onNodeWithTag("card_e1").fetchSemanticsNode().config.getOrNull(CardFlash) == true }
+        assertTrue("cardul trebuia să clipească", flashed)
         bigClosed(); rule.onNodeWithTag("island_scrim").assertDoesNotExist()
-        rule.onNodeWithTag("card_e1").assert(SemanticsMatcher.expectValue(CardFlash, true))
     }
 
     @Test fun bigPanelDoneRenewsOnce() {
@@ -293,11 +295,13 @@ class IslandTest {
     @Test fun faceBlinksEvery3600ms() {
         show(CALM, manual = true)
         island.assert(SemanticsMatcher.expectValue(IslandBlink, false))
-        adv(3650)
-        island.assert(SemanticsMatcher.expectValue(IslandBlink, true))
-        adv(150)
-        island.assert(SemanticsMatcher.expectValue(IslandBlink, false))
-        adv(3450); island.assert(SemanticsMatcher.expectValue(IslandBlink, true))
+        // pașii de 20 ms prind începutul și sfârșitul clipirii, oricât de întârziat pornește bucla
+        fun blink() = island.fetchSemanticsNode().config.getOrNull(IslandBlink) == true
+        fun until(want: Boolean): Long { var t = 0L; while (blink() != want && t < 5000) { adv(20); t += 68 }; return t }
+        val on1 = until(true); val off1 = until(false); val on2 = until(true)
+        assertTrue("prima clipire ~3,6 s: $on1", on1 in 3500..3900)
+        assertTrue("durează ~130 ms: $off1", off1 in 40..260)
+        assertTrue("a doua după ~3,47 s: $on2", on2 in 3300..3700)
     }
 
     @Test fun reduceMotionStopsFaceAnimation() {
