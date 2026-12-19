@@ -3,6 +3,7 @@ package ro.latimp.app.agenda
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -115,7 +117,7 @@ class SearchTest {
         rule.onNodeWithTag("tb_filters").assertTextContains("Auto", substring = true)
         open(); type("netflix")
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithTag("sr_a1").performClick()
+        rule.onNodeWithTag("sr_a1").performSemanticsAction(SemanticsActions.OnClick) // ceasul oprit: atingerea reală nu ajunge în foaie
         rule.mainClock.advanceTimeBy(600)
         rule.onNodeWithTag("tb_filters").assert(SemanticsMatcher("Filtre") { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") == "Filtre" })
         rule.onNodeWithTag("tb_list").assert(SemanticsMatcher("selected") { it.config.getOrNull(SemanticsProperties.Selected) == true })
