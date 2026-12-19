@@ -25,8 +25,6 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -275,16 +273,17 @@ class FiltersTest {
         rule.onNodeWithTag("tb_filters").assertTextEquals("Filtre · Taxe")
     }
 
+    private fun more() { rule.onNodeWithTag("ledger_more").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle() }
+
     @Test fun ledgerPagesAt60() {
         val many = (1..130).joinToString(",") { """{"id":"m$it","g":"sub","t":"sub","n":"Abon $it","p":10,"c":"m","d":"${2027 + it / 28}-${(it % 12 + 1).toString().padStart(2, '0')}-${(it % 27 + 1).toString().padStart(2, '0')}"}""" }
         start("""{"items":[$many],"cars":[]}""")
         cards().assertCountEquals(60)
         rule.onNodeWithTag("ledger_more").assertTextEquals("Arată încă 60 din 70")
-        rule.onNodeWithTag("ledger_more").performScrollTo().performClick(); rule.waitForIdle()
-        if (cards().fetchSemanticsNodes().size != 120) org.junit.Assert.fail("DIAG n=" + cards().fetchSemanticsNodes().size + " " + rule.onRoot().printToString(1500))
+        more() // performScrollTo lasă butonul sub bara plutitoare: atingerea ar nimeri-o pe ea, de aceea acțiunea semantică
         cards().assertCountEquals(120)
         rule.onNodeWithTag("ledger_more").assertTextEquals("Arată încă 10 din 10")
-        rule.onNodeWithTag("ledger_more").performScrollTo().performClick(); rule.waitForIdle()
+        more()
         cards().assertCountEquals(130)
         rule.onAllNodesWithTag("ledger_more").assertCountEquals(0)
     }
