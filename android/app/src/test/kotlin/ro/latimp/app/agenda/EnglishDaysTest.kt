@@ -23,7 +23,7 @@ private val NOW = LocalDateTime.of(2026, 12, 16, 10, 0).atZone(ZoneId.systemDefa
 
 /** Numele zilelor: cu litere mici doar în română; engleza rămâne „Saturday”. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "en-w360dp-h900dp") // bara plutește peste conținut: ecran înalt
+@Config(sdk = [35], qualifiers = "en-w360dp-h2400dp") // bara plutește peste conținut: ecran înalt, fără derulare
 class EnglishDaysTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 

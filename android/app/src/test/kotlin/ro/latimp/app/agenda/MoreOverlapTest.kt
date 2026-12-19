@@ -31,7 +31,7 @@ private val STATE = LtState.parse("""{"items":[
 
 /** „⋯” plutește peste card: la font mărit nu are voie să acopere text (titlu fără preț, titlu cu preț, etichete). */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ro-w360dp-h900dp") // bara plutește peste conținut: ecran destul de înalt ca cardurile de sus să nu stea sub ea
+@Config(sdk = [35], qualifiers = "ro-w360dp-h2400dp") // bara plutește peste conținut (performScrollTo duce cardul la marginea ecranului, sub bară): ecran destul de înalt ca nimic să nu aibă nevoie de derulare
 class MoreOverlapTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
@@ -83,5 +83,5 @@ class MoreOverlapTest {
 
     @Test fun noOverlapWithPrimaryButton() = primaryNeverTouchesMore()
 
-    @Test @Config(sdk = [35], qualifiers = "en-w360dp-h900dp") fun noOverlapWithPrimaryButtonEnglish() = primaryNeverTouchesMore()
+    @Test @Config(sdk = [35], qualifiers = "en-w360dp-h2400dp") fun noOverlapWithPrimaryButtonEnglish() = primaryNeverTouchesMore()
 }

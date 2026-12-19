@@ -23,7 +23,7 @@ private val TODAY = LocalDate.of(2026, 12, 16)
 private val WITH_ITEM = LtState.parse("""{"items":[{"id":"a1","g":"sub","t":"sub","n":"Netflix","p":40,"c":"m","d":"2026-12-21"}],"cars":[]}""")
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ro-w360dp-h900dp") // bara plutește peste conținut: ecran destul de înalt ca cardurile de sus să nu stea sub ea
+@Config(sdk = [35], qualifiers = "ro-w360dp-h2400dp") // bara plutește peste conținut (performScrollTo duce cardul la marginea ecranului, sub bară): ecran destul de înalt ca nimic să nu aibă nevoie de derulare
 class AddMenuTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 

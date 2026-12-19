@@ -50,7 +50,7 @@ private const val SEED = """{"items":[
  {"id":"x1","g":"sub","t":"sub","n":"Demo","p":5,"c":"m","d":"2027-03-01","ex":1}],"cars":[],"nt":{"d":7}}"""
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ro-w360dp-h900dp") // bara plutește peste conținut: ecran destul de înalt ca cardurile de sus să nu stea sub ea
+@Config(sdk = [35], qualifiers = "ro-w360dp-h2400dp") // bara plutește peste conținut (performScrollTo duce cardul la marginea ecranului, sub bară): ecran destul de înalt ca nimic să nu aibă nevoie de derulare
 class CardActionsTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val folder = TemporaryFolder()

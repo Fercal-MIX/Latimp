@@ -54,7 +54,7 @@ private const val SEED = """{"items":[
 
 /** Etichetele și steaua de pe card (q3c, q8a, q8i, q9w), „rules” din copia salvată, linkurile externe și zilele în engleză. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ro-w360dp-h900dp") // bara plutește peste conținut: ecran destul de înalt ca cardurile de sus să nu stea sub ea
+@Config(sdk = [35], qualifiers = "ro-w360dp-h2400dp") // bara plutește peste conținut (performScrollTo duce cardul la marginea ecranului, sub bară): ecran destul de înalt ca nimic să nu aibă nevoie de derulare
 class CardTagsTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val folder = TemporaryFolder()
