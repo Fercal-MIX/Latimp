@@ -50,14 +50,23 @@ const lfc = grab(src, /^const LFC=.*;$/m, "LFC") + "\n" + grab(src, /^const left
 const q3aAgenda = [/^const TYN=.*;$/m, /^const AT=.*;$/m, /^const maxT=.*;$/m, /^const ttl=.*;$/m, /^const sev=.*;$/m, /^function roll\(\)\{.*\}$/m].map((re) => grab(q3a, re, String(re) + " in q3a.html"));
 const q3cAgenda = [/^Object\.assign\(GN,.*\);$/m, /^const XT=\{[\s\S]*?\]\]\};$/m, /^Object\.values\(XT\).*;$/m, /^TYN\.onom=.*;$/m, /^const mT=.*;$/m, /^function stat\(x\)\{[\s\S]*?<\/span>`\}$/m].map((re) => grab(q3c, re, String(re) + " in q3c.html"));
 const q8aTyn = grab(q8a, /^TYN\.idx=.*;$/m, "TYN in q8a.html");
+// Vederea (2c): `dia`/`GORD` (q3c), `holYear`/`HOL` (q4c), `calView` (q5e, fără „Ce urmează” din q8k: celulele zilelor sunt aceleași), `srRun` (q5f), `islNext`/`nxHtml` (q8k).
+// DOM-ul e stubat: esc/nice/LOC/card sunt identități, fiindcă din HTML citim doar clasele și numărul de termene.
+const q4c = readFileSync(join(root, "src/parts/q4c.html"), "utf8"), q5eV = readFileSync(join(root, "src/parts/q5e.html"), "utf8"), q5f = readFileSync(join(root, "src/parts/q5f.html"), "utf8"), q8kSrc = readFileSync(join(root, "src/parts/q8k.html"), "utf8");
+const holSrc = grab(q4c, /^const HOL=.*$/m, "HOL");
+const viewSrc = [grab(q3c, /^const dia=.*;$/m, "dia"), grab(q3c, /^const PAIDG=.*;$/m, "GORD"), grab(q4c, /^function easterOrth\(y\)\{.*\}$/m, "easterOrth"), grab(q4c, /^function holYear\(y\)\{[\s\S]*?\]\]\}$/m, "holYear"),
+  grab(q5eV, /^function calView\(a\)\{[\s\S]*? return h\}$/m, "calView"), grab(q8kSrc, /^function islNext\(\)\{.*\}$/m, "islNext"), grab(q8kSrc, /^function nxHtml\(\)\{[\s\S]*?<\/div>`\}$/m, "nxHtml")].join("\n") + `
+let CMO=0,CDAY="",HOL=[];const esc=s=>String(s),LOC=()=>"ro",nice=s=>s,card=()=>"";
+function srItems(v){const q=dia(String(v||"").trim());if(q.length<2)return null;${grab(q5f, /^ const has=s=>.*;$/m, "has")}${grab(q5f, /^ const it=S\.items\.filter.*;$/m, "it").trim()}return it}
+const view={setTD:v=>{TD=v},setHol:v=>{HOL=v},setCmo:v=>{CMO=v},calView,islNext,nxHtml,srItems,holYear,dia,GORD};`;
 const TODAY = "2026-12-16";
 // can() fără acces plătit: mT(x) cade pe maxT(), ca în aplicația fără memento personalizat.
 const normCSrc = grab(q3a, /^const normC=.*;$/m, "normC"), findCarSrc = grab(q3a, /^const findCar=.*;$/m, "findCar");
 const carsMigrateSrc = grab(q3a, /^function carsMigrate\(\)\{[\s\S]*?\n if\(ch&&S\.at\)save\(\)\}$/m, "carsMigrate");
-const ag = new Function(`let S,UC=0;const uid=()=>"u"+(++UC),save=()=>{};const ${dayMs};const td=()=>new Date(2026,11,16);const can=()=>false;
+const ag = new Function(`let S,UC=0;const uid=()=>"u"+(++UC),save=()=>{};const ${dayMs};let TD=new Date(2026,11,16);const td=()=>new Date(TD);const can=()=>false;
 ${normCSrc}\n${findCarSrc}\n${carsMigrateSrc}
-${q2Agenda.join("\n")}\n${lfc}\n${q3aAgenda.join("\n")}\n${q3cAgenda.join("\n")}\n${q8aTyn}
-return {setS:v=>{S=v;UC=0},get S(){return S},roll,carsMigrate,maxT,sev,ttl,mon,okDate,left,stat,TYN,GN}`)();
+${q2Agenda.join("\n")}\n${lfc}\n${q3aAgenda.join("\n")}\n${q3cAgenda.join("\n")}\n${q8aTyn}\n${viewSrc}
+return {setS:v=>{S=v;UC=0},get S(){return S},roll,carsMigrate,maxT,sev,ttl,mon,okDate,left,stat,TYN,GN,...view}`)();
 // stat() dă HTML: scot tipul (kind/verb/n) din textul lui.
 const VERBS = ["se reînnoiește", "expiră", "scadentă", "de plătit", "programat", "are loc"];
 const parseStat = (h) => { const t = h.replace(/<[^>]+>/g, ""); let m;
@@ -361,3 +370,72 @@ writeFileSync(join(out, "actions-cases.json"), JSON.stringify({ today: TODAY, no
 const mainRes = join(root, "android/core/src/main/resources/web");
 mkdirSync(mainRes, { recursive: true });
 writeFileSync(join(mainRes, "actions-defaults.json"), JSON.stringify({ rules: act.RULES0, guideTypes: act.guideTypes, guides: act.GUIDE0, svc: act.SVC, cxg: act.CXG, abc: act.ABC.map((a) => [a[0], a[1], a[2] ? a[2].source : null]), tip: act.TIP0, onom: act.ONOM, eun: act.EUN }));
+
+// Vederea agendei (2c): filtre, numărători, căutare, luna, zilele libere, insula. Utilizator gratuit (can()=false), deci mT(x)=max(1,maxT()).
+// Expresiile din agenda() (filtrul și numărătoarea chips) și din islPaint/islToggle (eticheta „când”) sunt inline în site, nu funcții: le copiez aici, iar verificările de mai jos pică dacă textul lor se schimbă.
+const q3aSrc = q3a, q8kText = q8kSrc;
+for (const [t, e] of [[q3aSrc, 'filter(x=>FIL=="all"||x.g==FIL).sort((x,y)=>left(x.d)-left(y.d))'], [q3aSrc, 'const c=k=="all"?all.length:all.filter(x=>x.g==k).length'], [q8kText, 'd==0?"azi":d==1?"mâine":"în "+d+" zile"'], [q8kText, 'd==0?"Azi":d==1?"Mâine":"Peste "+d+" zile"']])
+  if (!t.includes(e)) throw new Error("agenda/insula s-a schimbat: " + e);
+const hol = new Function("holYear", "YS", "return " + holSrc.replace(/^const HOL=/, "").replace("[y-1,y,y+1,y+2]", "YS").replace(/;$/, ""));
+const holMerged = (y) => hol(ag.holYear, [y]);
+const D0 = (s) => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+const shift = (s, n) => { const d = D0(s); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const viewItems = (t) => [
+  { id: "a1", g: "sub", t: "sub", n: "Netflix", p: 40, c: "m", d: shift(t, 5) },
+  { id: "a2", g: "sub", t: "sub", n: "Spotify", p: 26, c: "m", d: shift(t, 7) },
+  { id: "a3", g: "auto", t: "itp", n: "Dacia", d: shift(t, 29), rep: 24 },
+  { id: "a4", g: "per", t: "zi", n: "Ana", d: shift(t, 11), rep: 12 },
+  { id: "a5", g: "sub", t: "sub", n: "iCloud", p: 120, c: "y", d: shift(t, -2) },
+  { id: "a6", g: "per", t: "prog", n: "Dentist", d: shift(t, 1) },
+  { id: "a7", g: "auto", t: "rca", n: "Dacia", d: shift(t, 60), rep: 12 },
+  { id: "a8", g: "fac", t: "cur", n: "Enel", p: 230, d: shift(t, 0) },
+  { id: "a9", g: "sub", t: "sub", n: "Exemplu", p: 9, c: "m", d: shift(t, 2), ex: 1 },
+  { id: "b1", g: "sub", t: "sub", n: "HBO", p: 30, c: "m", d: shift(t, 5) },
+  { id: "b2", g: "casa", t: "cen", n: "Apartament", d: shift(t, 3) },
+  { id: "b3", g: "doc", t: "pas", n: "Ana", d: "2026-12-25" },
+  { id: "b4", g: "san", t: "vet", n: "Rex", d: "2028-02-29" },
+  { id: "b5", g: "fis", t: "imp", n: "", d: "2025-06-01" },
+  { id: "b6", g: "per", t: "ev", n: "Concert", d: shift(t, 14) },
+];
+const viewCases = [];
+for (const today of ["2026-12-16", "2028-02-10", "2025-06-15"]) for (const ntd of [7, 2]) {
+  ag.setTD(D0(today)); ag.setHol(hol(ag.holYear, [2025, 2026, 2027, 2028, 2029, 2030]).sort((a, b) => a[0] < b[0] ? -1 : 1));
+  const items = viewItems(today), st = { items, nt: { d: ntd } }; ag.setS(structuredClone(st));
+  const S = ag.S, all = S.items, ids = (a) => a.map((x) => x.id);
+  const filt = (FIL) => all.filter((x) => FIL == "all" || x.g == FIL).sort((x, y) => ag.left(x.d) - ag.left(y.d));
+  const filtered = Object.fromEntries(["all", ...ag.GORD].map((k) => [k, ids(filt(k))]));
+  const chips = ["all", ...ag.GORD].map((k) => [k, k == "all" ? all.length : all.filter((x) => x.g == k).length]);
+  const months = [-1, 0, 1, 2].map((cmo) => {
+    ag.setCmo(cmo); const mkAll = (a) => [...ag.calView(a).matchAll(/<button class="cday([^"]*)" aria-label="([^"]*)" onclick="[^"]*">(\d+)(?:<i class="cd ([^"]*)"><\/i>)?<\/button>/g)].map((m) => ({
+      day: +m[3], t: m[1].split(" ").includes("t"), h: m[1].split(" ").includes("h"), dot: m[4] === undefined ? null : m[4], count: +(m[2].match(/, (\d+) termen/)?.[1] ?? 0) }));
+    const b = D0(today); b.setMonth(b.getMonth() + cmo, 1);
+    return { cmo, off: (b.getDay() + 6) % 7, year: b.getFullYear(), month: b.getMonth() + 1, days: mkAll(all), daysSub: mkAll(filt("sub")) };
+  });
+  ag.setCmo(0);
+  viewCases.push({ today, maxT: ag.maxT(), items, chips, filtered, months, upcoming: ids(all.filter((x) => !x.ex && ag.okDate(x.d) && ag.left(x.d) >= 0).sort((p, q) => ag.left(p.d) - ag.left(q.d)).slice(0, 10)),
+    island: ag.islNext()?.id ?? null,
+    // nxHtml e acum ținut doar ca verificare: aceleași 10 termene, în aceeași ordine
+    nx: [...ag.nxHtml().matchAll(/onclick="nxGo\('([^']+)'\)"/g)].map((m) => m[1]) });
+}
+// islNext/nxHtml reale trebuie să dea aceeași listă ca expresiile de mai sus
+for (const c of viewCases) { const byId = Object.fromEntries(c.items.map((x) => [x.id, x.d])); if (JSON.stringify(c.upcoming.map((i) => byId[i])) !== JSON.stringify(c.nx)) throw new Error("nxHtml diferă de lista upcoming"); }
+
+// Căutarea: doar grupul „Termene” din srRun, pe `dia`.
+const srToday = "2026-12-16"; ag.setTD(D0(srToday));
+const srItemsList = [
+  { id: "s1", g: "auto", t: "itp", n: "Mașină", d: "2026-12-20" }, { id: "s2", g: "auto", t: "rca", n: "masina soției", d: "2026-12-21", note: "la Țiriac" },
+  { id: "s3", g: "per", t: "prog", n: "Ţânţar ședință", d: "2026-12-22" }, { id: "s4", g: "per", t: "prog", n: "Şcoală", d: "2026-12-23", note: "ŞEDINŢĂ cu părinții" },
+  { id: "s5", g: "sub", t: "sub", n: "ITP abonament", d: "2026-12-24", p: 5, c: "m" }, { id: "s6", g: "sub", t: "sub", n: "Exemplu mașină", d: "2026-12-25", ex: 1, p: 5, c: "m" },
+  { id: "s7", g: "fac", t: "gaz", n: "Casă", d: "2026-12-26", p: 10 }, { id: "s8", g: "san", t: "den", n: "Î în î", d: "2026-12-27" },
+  ...Array.from({ length: 14 }, (_, i) => ({ id: "t" + i, g: "per", t: "prog", n: "Test număr " + i, d: shift(srToday, 3 + i) })),
+];
+ag.setS({ items: srItemsList, nt: { d: 7 } });
+const srQueries = ["masina", "Mașină", "MAȘINĂ", "MASINA", "itp", "ITP", "tantar", "ŢÂNŢAR", "sedinta", "ședin", "scoala", "Şcoală", "abonam", "Abonamente", "stomatolog", "î", "ma", "a", "", " ", "  masina  ", "test", "TEST NUM", "zzzz", "iî", "Casa", "gaz", "factur"];
+const search = { today: srToday, state: { items: srItemsList, nt: { d: 7 } }, queries: srQueries.map((q) => ({ q, ids: ag.srItems(q)?.map((x) => x.id) ?? null })) };
+
+// Zilele libere: holYear (listele brute) și HOL (aceeași îmbinare, pe un singur an).
+const years = [2025, 2026, 2027, 2028, 2029, 2030];
+const holidays = { raw: Object.fromEntries(years.map((y) => [y, ag.holYear(y)])), merged: Object.fromEntries(years.map((y) => [y, holMerged(y)])) };
+// Eticheta insulei (islPaint/islToggle): pe pastilă și în panoul deschis.
+const islandWhen = [0, 1, 2, 3, 10, 29, 30, 365].map((d) => ({ left: d, pill: d == 0 ? "azi" : d == 1 ? "mâine" : "în " + d + " zile", open: d == 0 ? "Azi" : d == 1 ? "Mâine" : "Peste " + d + " zile" }));
+writeFileSync(join(out, "view-cases.json"), JSON.stringify({ cases: viewCases, search, tyn: ag.TYN, gn: ag.GN, holidays, islandWhen }));
