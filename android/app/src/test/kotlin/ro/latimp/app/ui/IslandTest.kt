@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -63,11 +65,19 @@ class IslandTest {
     private val fails = mutableIntStateOf(0)
     private var now = at(12)
 
-    private fun show(json: String) {
+    /** [manual]: ceasul de test nu merge singur de la început, ca temporizatoarele să se numere din clipa 0. */
+    private fun show(json: String, manual: Boolean = false) {
+        if (manual) rule.mainClock.autoAdvance = false
         cur = mutableStateOf(LtState.parse(json))
         rule.setContent { LtTheme { Shell(cur.value, TODAY, true, fails.intValue, onUpdate = { f -> f(cur.value)?.also { cur.value = it } }, clock = { now }) { cur.value = it } } }
     }
     private val island get() = rule.onNodeWithTag("island")
+    /** Cu ceasul oprit, scrierile de stare din temporizatoare ajung în desen doar după un `waitForIdle` (care nu mută ceasul). */
+    private fun adv(ms: Long) { rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }
+    private fun inIsland(t: String) = rule.onNode(hasText(t) and hasAnyAncestor(hasTestTag("island")), useUnmergedTree = true)
+    private fun bigOpen() = shape("big")
+    private fun bigClosed() = island.assert(SemanticsMatcher("nu e panoul mare") { it.config.getOrNull(IslandShape) != "big" })
+    private fun fail(n: Int = 1) { rule.runOnIdle { fails.intValue = n } }
     private fun shape(s: String) = island.assert(SemanticsMatcher.expectValue(IslandShape, s))
     private fun mood(m: String) = island.assert(SemanticsMatcher.expectValue(IslandMood, m))
     private fun due(id: String) = cur.value["items"]!!.jsonArray.map { it.jsonObject }.first { it["id"]!!.jsonPrimitive.content == id }["d"]!!.jsonPrimitive.content
@@ -109,17 +119,17 @@ class IslandTest {
         rule.waitForIdle()
         shape("cmp"); mood("red")
         island.assertContentDescriptionEquals("A expirat ceva. Atinge pentru detalii")
-        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithText("Salvează").performScrollTo().performClick() // închide foaia
         rule.waitForIdle()
         shape("alert")
     }
 
     @Test fun bigPanelListsUrgentAndOpens() {
         show(EXPIRED)
-        rule.onNodeWithTag("island_big").assertDoesNotExist()
+        bigClosed()
         island.performClick()
-        rule.onNodeWithTag("island_big").assertExists()
-        rule.onNodeWithText("Atenție").assertExists(); rule.onNodeWithText("A expirat ceva").assertExists()
+        bigOpen()
+        inIsland("Atenție").assertExists(); inIsland("A expirat ceva").assertExists()
         rule.onNodeWithTag("island_row_e1").assertTextContains("Enel", substring = true).assertTextContains("expirat de 3 zile", substring = true)
         rule.onNodeWithTag("island_row_d1").assertTextContains("mâine", substring = true)
         rule.onNodeWithTag("island_row_n1").assertTextContains("în 5 zile", substring = true)
@@ -132,19 +142,19 @@ class IslandTest {
     @Test fun bigPanelSoonHeadingAndMoreRows() {
         show(state((1..6).joinToString(",") { """{"id":"s$it","g":"per","t":"prog","n":"Prog $it","d":"2026-12-${16 + it}"}""" }))
         island.performClick()
-        rule.onNodeWithText("Curând").assertExists(); rule.onNodeWithText("De rezolvat curând").assertExists()
+        inIsland("Curând").assertExists(); inIsland("De rezolvat curând").assertExists()
         rule.onNodeWithTag("island_row_s4").assertExists(); rule.onNodeWithTag("island_row_s5").assertDoesNotExist()
-        rule.onNodeWithText("și încă 2").assertExists()
+        inIsland("și încă 2").assertExists()
         rule.onNodeWithTag("island_done").assertDoesNotExist() // nimic expirat
     }
 
     @Test fun bigPanelOpenJumpsToCardAndFlashes() {
         show(EXPIRED)
         rule.mainClock.autoAdvance = false
-        island.performClick()
+        island.performClick(); rule.waitForIdle()
         rule.onNodeWithTag("island_open").performClick()
-        rule.mainClock.advanceTimeBy(400)
-        rule.onNodeWithTag("island_big").assertDoesNotExist(); rule.onNodeWithTag("island_scrim").assertDoesNotExist()
+        adv(400)
+        bigClosed(); rule.onNodeWithTag("island_scrim").assertDoesNotExist()
         rule.onNodeWithTag("card_e1").assert(SemanticsMatcher.expectValue(CardFlash, true))
     }
 
@@ -154,7 +164,7 @@ class IslandTest {
         rule.onNodeWithTag("island_done").performClick()
         rule.waitForIdle()
         assertEquals("2027-01-13", due("e1")) // o singură reînnoire
-        rule.onNodeWithTag("island_big").assertDoesNotExist()
+        bigClosed()
         payEnel() // aceeași atingere în 600 ms, de pe card: garda comună o ignoră
         rule.waitForIdle()
         assertEquals("2027-01-13", due("e1"))
@@ -170,34 +180,34 @@ class IslandTest {
     @Test fun bigPanelClosesWhenNothingUrgent() {
         show(state(ENEL, FAR))
         island.performClick()
-        rule.onNodeWithTag("island_big").assertExists()
+        bigOpen()
         rule.runOnIdle { cur.value = LtState.parse(CALM) } // ultimul termen urgent s-a rezolvat cât panoul era deschis
         rule.waitForIdle()
-        rule.onNodeWithTag("island_big").assertDoesNotExist(); rule.onNodeWithTag("island_scrim").assertDoesNotExist()
+        bigClosed(); rule.onNodeWithTag("island_scrim").assertDoesNotExist()
         island.assertContentDescriptionEquals("Nimic de rezolvat"); shape("idle")
         rule.runOnIdle { cur.value = LtState.parse(state(ENEL, FAR)) } // reapare ca pastilă, nu ca panou deschis
-        rule.onNodeWithTag("island_big").assertDoesNotExist(); shape("alert")
+        bigClosed(); shape("alert")
     }
 
     @Test fun scrimAndSecondTapCloseBigPanel() {
         show(EXPIRED)
         island.performClick(); rule.onNodeWithTag("island_scrim").performClick()
-        rule.onNodeWithTag("island_big").assertDoesNotExist()
-        island.performClick(); rule.onNodeWithTag("island_big").assertExists()
+        bigClosed()
+        island.performClick(); bigOpen()
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
-        rule.onNodeWithTag("island_big").assertDoesNotExist()
+        bigClosed()
     }
 
     @Test fun messagesGoThroughIsland() {
         show(SOON.replace(DENT, ENEL))
         rule.mainClock.autoAdvance = false
         payEnel()
-        rule.mainClock.advanceTimeBy(100)
+        adv(100)
         rule.onNode(hasText("Următorul termen: 13 ian.") and hasAnyAncestor(hasTestTag("island")), useUnmergedTree = true).assertExists()
         shape("note"); mood("inf")
         island.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
-        rule.mainClock.advanceTimeBy(3300)
+        adv(3300)
         rule.onNodeWithText("Următorul termen: 13 ian.").assertDoesNotExist()
         shape("alert") // înapoi la pastila de alertă
     }
@@ -205,13 +215,13 @@ class IslandTest {
     @Test fun errorLastsLongerAndKeepsRedFace() {
         show(CALM)
         rule.mainClock.autoAdvance = false
-        fails.intValue = 1
-        rule.mainClock.advanceTimeBy(100)
+        fail()
+        adv(100)
         rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists()
         shape("note"); mood("er")
-        rule.mainClock.advanceTimeBy(3300)
+        adv(3300)
         rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists() // 5,2 s, nu 3,2 s
-        rule.mainClock.advanceTimeBy(2000)
+        adv(2000)
         rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertDoesNotExist()
         shape("idle")
     }
@@ -219,16 +229,16 @@ class IslandTest {
     @Test fun errorNotCoveredByInfo() {
         show(state(ENEL, FAR))
         rule.mainClock.autoAdvance = false
-        fails.intValue = 1
-        rule.mainClock.advanceTimeBy(100)
+        fail()
+        adv(100)
         payEnel() // mesaj obișnuit cât eroarea e pe ecran
-        rule.mainClock.advanceTimeBy(100)
+        adv(100)
         mood("er")
         rule.onNodeWithText("Următorul termen: 13 ian.").assertDoesNotExist()
-        rule.mainClock.advanceTimeBy(5200)
+        adv(5200)
         rule.onNodeWithText("Următorul termen: 13 ian.").assertExists() // așteptase la rând
         mood("inf")
-        rule.mainClock.advanceTimeBy(3300)
+        adv(3300)
         rule.onNodeWithText("Următorul termen: 13 ian.").assertDoesNotExist()
     }
 
@@ -236,8 +246,8 @@ class IslandTest {
     fun messageKindUsesRomanianText() { // textul afișat e englezesc, clasificarea e a site-ului, pe textul românesc
         show(CALM)
         rule.mainClock.autoAdvance = false
-        fails.intValue = 1
-        rule.mainClock.advanceTimeBy(100)
+        fail()
+        adv(100)
         mood("er")
     }
 
@@ -245,18 +255,18 @@ class IslandTest {
         show(state(ENEL, FAR))
         rule.mainClock.autoAdvance = false
         payEnel()
-        rule.mainClock.advanceTimeBy(100)
+        adv(100)
         island.performClick() // fixat: nu mai dispare singur
-        rule.mainClock.advanceTimeBy(10_000)
+        adv(10_000)
         rule.onNodeWithText("Următorul termen: 13 ian.").assertExists()
         island.performClick() // desprins: trece mai departe
-        rule.mainClock.advanceTimeBy(100)
+        adv(100)
         rule.onNodeWithText("Următorul termen: 13 ian.").assertDoesNotExist()
-        rule.runOnIdle { fails.intValue = 1 }
-        rule.mainClock.advanceTimeBy(100)
+        fail()
+        adv(100)
         rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists()
         island.performTouchInput { swipe(Offset(width / 2f, height - 2f), Offset(width / 2f, -120f), 80) }
-        rule.mainClock.advanceTimeBy(100)
+        adv(100)
         rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertDoesNotExist()
     }
 
@@ -268,7 +278,7 @@ class IslandTest {
         show(CALM); mood("idle")
         rule.mainClock.autoAdvance = false
         for ((t, m) in listOf(at(6, 59) to "sleep", at(7) to "idle", at(22, 59) to "idle", at(23) to "sleep", at(3) to "sleep")) {
-            now = t; rule.mainClock.advanceTimeBy(20_100); mood(m)
+            now = t; adv(20_100); mood(m)
         }
     }
 
@@ -276,26 +286,24 @@ class IslandTest {
         now = at(2); show(CALM); mood("sleep")
         rule.mainClock.autoAdvance = false
         island.performClick()
-        rule.mainClock.advanceTimeBy(50); mood("joy")
-        rule.mainClock.advanceTimeBy(1300); mood("idle") // treaz încă 20 s
+        adv(50); mood("joy")
+        adv(1300); mood("idle") // treaz încă 20 s
     }
 
     @Test fun faceBlinksEvery3600ms() {
-        show(CALM)
-        rule.mainClock.autoAdvance = false
+        show(CALM, manual = true)
         island.assert(SemanticsMatcher.expectValue(IslandBlink, false))
-        rule.mainClock.advanceTimeBy(3650)
+        adv(3650)
         island.assert(SemanticsMatcher.expectValue(IslandBlink, true))
-        rule.mainClock.advanceTimeBy(150)
+        adv(150)
         island.assert(SemanticsMatcher.expectValue(IslandBlink, false))
-        rule.mainClock.advanceTimeBy(3450); island.assert(SemanticsMatcher.expectValue(IslandBlink, true))
+        adv(3450); island.assert(SemanticsMatcher.expectValue(IslandBlink, true))
     }
 
     @Test fun reduceMotionStopsFaceAnimation() {
-        show(state(FAR, extra = ""","ui":{"fs":"n","simple":false,"motion":"off"}"""))
+        show(state(FAR, extra = ""","ui":{"fs":"n","simple":false,"motion":"off"}"""), manual = true)
         island.assert(SemanticsMatcher.expectValue(IslandAnimated, false))
-        rule.mainClock.autoAdvance = false
-        rule.mainClock.advanceTimeBy(8000)
+        adv(8000)
         island.assert(SemanticsMatcher.expectValue(IslandBlink, false))
     }
 

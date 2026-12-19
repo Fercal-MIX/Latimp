@@ -145,9 +145,8 @@ fun NavBar(tab: Tab, open: Boolean, instant: Boolean, onTap: (Tab) -> Unit, modi
                     Icon(CARET, null, Modifier.align(Alignment.TopCenter).padding(top = 2.dp).alpha(if (on) 0.9f else 0f).rotate(if (on && open) 180f else 0f), tint = Color.White)
                     if (t == Tab.AGENDA && badge > 0) { // `.bg`: pastila roșie din colțul filei
                         val todo = stringResource(R.string.badge_todo, badge)
-                        Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = if (narrow) 4.dp else 8.dp).height(19.dp).widthIn(min = 19.dp).background(cs.error, CircleShape).padding(horizontal = 5.dp)
-                            .testTag("badge_agenda").semantics { contentDescription = todo }, Alignment.Center) {
-                            Text(badge.toString(), fontSize = 11.sp, fontWeight = FontWeight.W700, color = cs.onError)
+                        Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = if (narrow) 4.dp else 8.dp).height(19.dp).widthIn(min = 19.dp).background(cs.error, CircleShape).padding(horizontal = 5.dp), Alignment.Center) {
+                            Text(badge.toString(), Modifier.testTag("badge_agenda").semantics { contentDescription = todo }, fontSize = 11.sp, fontWeight = FontWeight.W700, color = cs.onError)
                         }
                     }
                 }
