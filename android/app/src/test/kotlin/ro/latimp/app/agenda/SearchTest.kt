@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -19,7 +20,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -115,6 +115,5 @@ class SearchTest {
         rule.onNodeWithTag("tb_filters").assert(SemanticsMatcher("Filtre") { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") == "Filtre" })
         rule.onNodeWithTag("tb_list").assert(SemanticsMatcher("selected") { it.config.getOrNull(SemanticsProperties.Selected) == true })
         rule.onNodeWithTag("card_a1").assert(SemanticsMatcher.expectValue(CardFlash, true))
-        assertTrue(true)
     }
 }

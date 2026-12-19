@@ -367,7 +367,7 @@ class FiltersTest {
 
     @Test fun searchButtonIsPresentAndHarmless() {
         start()
-        rule.onNodeWithTag("tb_search").assertIsEnabled().performClick() // legat în Task 4; până atunci nu strică nimic
+        rule.onNodeWithTag("tb_search").assertIsEnabled().performClick() // deschide foaia „Caută” (SearchTest); pagina rămâne dedesubt
         rule.onNodeWithTag("hero").assertExists()
     }
 }
