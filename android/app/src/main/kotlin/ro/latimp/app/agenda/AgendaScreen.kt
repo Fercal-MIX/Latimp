@@ -107,6 +107,7 @@ class AgendaNav(
     val fil: String = "all", val calv: String = "list", val lim: Int = LEDGER_PAGE,
     val jumpId: String? = null, val jumpSeq: Int = 0, // `jumpTo` (q9w): cerere de „du-mă la card”; [jumpSeq] o face nouă și la același id
     val onFilters: () -> Unit = {}, val onSearch: () -> Unit = {}, val onCalv: (String) -> Unit = {}, val onMore: () -> Unit = {},
+    val onJumpDone: () -> Unit = {}, // cererea s-a consumat: la reintrarea pe filă nu se repetă
     val onFlash: (String) -> Unit = {}, val onEditCar: (String?) -> Unit = {}, val onAddForCar: (String) -> Unit = {}, val onFisPack: () -> Unit = {}, val onClearEx: () -> Unit = {},
 )
 
@@ -150,7 +151,8 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
     LaunchedEffect(nav.jumpSeq) {
         val id = nav.jumpId ?: return@LaunchedEffect
         withFrameNanos { }; withFrameNanos { }
-        repeat(10) { if (centre(id)) return@LaunchedEffect; withFrameNanos { } }
+        for (i in 0 until 10) { if (centre(id)) break; withFrameNanos { } }
+        nav.onJumpDone() // și când cardul nu e în listă: cererea nu rămâne agățată
     }
 
     // shortcut: coloană derulabilă simplă, nu LazyColumn; agenda are zeci de elemente (cu „Arată încă” după 60), nu mii, iar „Ce urmează” are nevoie de pozițiile cardurilor.

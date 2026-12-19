@@ -210,7 +210,7 @@ fun Shell(
     // `jumpTo` (q9w): filtrul pe „Toate”, vederea pe „Listă”, apoi cardul în centru și clipește (AgendaScreen așteaptă să fie așezat).
     fun jumpTo(id: String) { fil = "all"; calv = "list"; tab = Tab.AGENDA; jumpId = id; jumpSeq++ }
     val nav = AgendaNav(
-        fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true },
+        fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true }, onJumpDone = { jumpId = null },
         onCalv = { calv = it }, onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack, onClearEx = ::clearEx,
     )
     val backdrop = rememberBackdrop()

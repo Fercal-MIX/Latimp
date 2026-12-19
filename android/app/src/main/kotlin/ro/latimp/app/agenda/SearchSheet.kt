@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,10 +58,11 @@ internal fun SearchSheet(state: JsonObject, today: LocalDate, onGo: (String) -> 
     val gn = GROUPS.associateWith { groupLabel(it) }
     var q by rememberSaveable { mutableStateOf<String?>(null) } // null = nimic scris încă
     val focus = remember { FocusRequester() }
+    val label = stringResource(R.string.tb_search) // `aria-label` al site-ului
     SheetScaffold(onDismiss) {
         LaunchedEffect(Unit) { focus.requestFocus() } // în foaie, nu în afara ei: câmpul trebuie să existe când se cere focusul
         Text(stringResource(R.string.sr_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 10.dp))
-        TextBox("sr_q", q.orEmpty(), { q = it }, stringResource(R.string.sr_hint), max = 60, modifier = Modifier.focusRequester(focus))
+        TextBox("sr_q", q.orEmpty(), { q = it }, stringResource(R.string.sr_hint), max = 60, modifier = Modifier.focusRequester(focus).semantics { contentDescription = label }, search = true)
         Column(Modifier.padding(top = 10.dp).testTag("sr_results").semantics { liveRegion = LiveRegionMode.Polite }) {
             val v = q
             if (v != null) {
