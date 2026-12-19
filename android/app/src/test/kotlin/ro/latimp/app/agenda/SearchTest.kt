@@ -102,6 +102,12 @@ class SearchTest {
         rule.onNodeWithTag("sr_results").assert(SemanticsMatcher("liveRegion") { it.config.getOrNull(SemanticsProperties.LiveRegion) != null })
     }
 
+    @Test fun searchResultClosesSheet() {
+        start(); open(); type("netflix")
+        rule.onNodeWithTag("sr_a1").performClick(); rule.waitForIdle()
+        rule.onAllNodesWithTag("sr_q").assertCountEquals(0)
+    }
+
     @Test fun searchResultResetsViewAndFlashes() {
         start()
         rule.onNodeWithTag("tb_filters").performClick(); rule.onNodeWithTag("nav_f_auto").performClick(); rule.waitForIdle()
@@ -111,7 +117,6 @@ class SearchTest {
         rule.mainClock.autoAdvance = false
         rule.onNodeWithTag("sr_a1").performClick()
         rule.mainClock.advanceTimeBy(600)
-        rule.onNodeWithTag("sr_q").assertDoesNotExist() // foaia s-a închis
         rule.onNodeWithTag("tb_filters").assert(SemanticsMatcher("Filtre") { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") == "Filtre" })
         rule.onNodeWithTag("tb_list").assert(SemanticsMatcher("selected") { it.config.getOrNull(SemanticsProperties.Selected) == true })
         rule.onNodeWithTag("card_a1").assert(SemanticsMatcher.expectValue(CardFlash, true))
