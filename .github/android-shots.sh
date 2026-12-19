@@ -183,6 +183,8 @@ ui edit 2 --scroll; adb shell input text 5; hidekb
 ui tap "Salvează" --scroll
 chk "f('ZiProba') && f('ZiProba').d==='$cal_day'"
 disk | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="ZiProba");console.log("ZiProba:",JSON.stringify(d))'
+ui absent "Nimic în ziua asta." # ziua aleasă are carduri (cel de mai jos e „⋯” de pe cardurile ei, nu din „Ce urmează”)
+ui find "Mai multe acțiuni" --scroll >/dev/null
 # 7d. Insula: „Vaccin” (azi - 3 zile, fără rostogolire) e singurul termen expirat din datele semănate, deci pastila arată „!” roșu (iCloud, azi - 2 zile, se rostogolește singur)
 adb shell am force-stop ro.latimp.app
 adb shell am start -n ro.latimp.app/.MainActivity
