@@ -6,9 +6,11 @@
 - filtrele pe grupuri, cu vederea lor (abonamente, Auto pe mașini);
 - căutarea;
 - calendarul pe luni;
-- insula de sus, care apare când inelul iese din ecran;
-- bara de jos plutitoare;
+- bara de jos plutitoare, cu meniurile ei (filtrele stau în meniul Agendei);
+- insula de sus „vie” din 1.39: pastila neagră mereu sus, cu fața, alertele și mesajele aplicației;
 - fundalul estompat sub foi și meniuri.
+
+> **Revizuit după Task 1 (19 dec.):** site-ul publicat (1.39, fără `__ltNav0`) nu folosește insula din `q8k` și rândul de filtre, ci insula vie din `q9i`, bara de unelte din `q9v` (Caută · Listă/Calendar · Filtre) și meniurile barei din `q8l`. Sarcinile 2–7 urmează site-ul publicat. Task 1 rămâne valabil.
 
 Totul se comportă ca site-ul pentru un utilizator gratuit.
 
@@ -53,10 +55,10 @@ Totul se comportă ca site-ul pentru un utilizator gratuit.
 ## Review Focus
 
 1. **Căutare cu diacritice și majuscule:** „masina” găsește „Mașină”, iar „ITP” găsește „itp”, după `dia()` al site-ului. Test în Task 1: `searchMatchesWebOracle` (cazuri cu ă/â/î/ș/ț și ş/ţ cu sedilă).
-2. **Un filtru care rămâne gol** (ultimul termen din grup e șters sau mutat în alt grup): apare starea goală a site-ului, numărătorile se actualizează și nimic nu se blochează. Test în Task 2: `emptyFilterAfterDeleteShowsSiteEmptyState`.
+2. **Un filtru care rămâne gol** (ultimul termen din grup e șters sau mutat în alt grup): apare starea goală a site-ului, numărătorile se actualizează și nimic nu se blochează. Test în Task 3: `emptyFilterAfterDeleteShowsSiteEmptyState`.
 3. **Luna care începe duminica și februarie bisect:** grila are decalajul corect (luni prima zi), iar ziua de azi vine din `today`, nu din ceasul telefonului. Test în Task 1: `monthGridMatchesWebOracle` (februarie 2028, iunie 2025, decembrie 2026).
-4. **Insula fără termen viitor sau cu termenul șters cât e deschisă:** insula nu apare, respectiv se închide singură. Test în Task 5: `islandHiddenWithoutUpcoming`, `islandClosesWhenItemDeleted`.
-5. **Atingerea unui rezultat din căutare cu alt filtru activ sau din vederea „Lună”:** filtrul trece pe „Toate”, vederea pe „Listă”, cardul vine în centru și clipește. Test în Task 3: `searchResultResetsViewAndFlashes`.
+4. **Insula când nu e nimic urgent sau când ultimul termen urgent e rezolvat cât panoul e deschis:** pastila arată „Nimic de rezolvat”, iar panoul se strânge singur (`ltiSync`). Test în Task 6: `islandIdleWithoutUrgent`, `bigPanelClosesWhenNothingUrgent`.
+5. **Atingerea unui rezultat din căutare cu alt filtru activ sau din vederea „Lună”:** filtrul trece pe „Toate”, vederea pe „Listă”, cardul vine în centru și clipește. Test în Task 4: `searchResultResetsViewAndFlashes`.
 
 ---
 
@@ -88,26 +90,84 @@ Totul se comportă ca site-ul pentru un utilizator gratuit.
 
 ---
 
-### Task 2: Filtrele și vederea fiecărui filtru
+### Task 2: Bara de jos plutitoare, meniurile ei și fundalul estompat
 
 **Files:**
-- Modify: `android/app/src/main/kotlin/ro/latimp/app/agenda/AgendaScreen.kt`, `ui/Shell.kt`, șirurile ro și en
+- Modify: `ui/Shell.kt`, `ui/Motion.kt`, `edit/EditSheet.kt`, `edit/AddMenu.kt`, foile din `agenda/` (voalul comun), șirurile ro și en
+- Create: `android/app/src/main/kotlin/ro/latimp/app/ui/NavMenu.kt`, `android/app/src/main/kotlin/ro/latimp/app/ui/Backdrop.kt`
+- Test: `android/app/src/test/kotlin/ro/latimp/app/ui/NavBarTest.kt`
+
+**Interfaces:**
+- Consumes: `AgendaView.chips` (Task 1).
+- Produces:
+  - `fil: String` și `calv: String` („list” / „month”), ambele saveable, ridicate în `Shell`; Task 3–6 le folosesc;
+  - `@Composable fun NavMenu(tab: Tab, …)`;
+  - `rememberBackdrop()` și `Modifier.backdropBlur(b)`, pe care foile și meniurile le anunță cât timp sunt deschise.
+
+Ce arată, după `.pn`/`.nmenu`/`navMenuHtml`/`show`/`hide` (`q8l`), `.ov` (`q1`), `.amenu`/`.ascrim` (`q8i`, `q8l`) și capturile `57`, `58`:
+- **Bara:**
+  - pastilă plutitoare de maximum 420 dp, centrată, peste bara sistemului;
+  - fundalul e culoarea cardului la 86%, cu umbra și conturul site-ului;
+  - fila aleasă are pastila verde (`--gr`), cu text alb și pictogramele site-ului; pastila alunecă între file;
+  - fiecare filă are săgeata mică (`nch`);
+  - conținutul își rezervă loc dedesubt, ca ultimul card și „+” să nu stea sub bară.
+- **Meniul filei:** atingerea filei active deschide meniul ei, care crește din bară (`barClip`). Escape, o atingere pe voal sau o nouă atingere pe filă îl închid. Atingerea altei file închide meniul și schimbă fila.
+- **Meniul Agendei:**
+  - titlul „Agendă”, cu filtrul activ;
+  - „Ce vezi”: filtrele cu numărătoarea lor, ca butoane-radio;
+  - „Cum arată”: „Listă” și „Calendar”;
+  - rândurile „Statistici pe categorii” și instrumentele (`A.t`) ajung în 2d și etapele următoare, deci sunt ascunse acum, cu `shortcut:`.
+- **Meniurile „Timp liber” și „Mai mult”:** vin cu etapele 5 și 7, deci acum atingerea filei active nu face nimic acolo (`shortcut:`).
+- **Voalul și estomparea:**
+  - sub foi: estompare de 6 dp și voalul `#0b0a1a` la 60%;
+  - sub meniul barei și meniurile „+” și „⋯”: estompare de 18 dp și `rgb(var(--sd)/.18)`;
+  - meniurile au fundalul cardului la 92%;
+  - sub Android 12 rămâne doar voalul (`shortcut:`);
+  - intrarea durează 250 ms, iar cu `reduceMotion` e instantanee.
+
+- [ ] **Step 1: Testele care pică:**
+  - `bottomBarIsFloatingPillMax420`;
+  - `selectedTabPillMoves`;
+  - `activeTabOpensMenu`;
+  - `agendaMenuListsFiltersWithCounts`;
+  - `agendaMenuSwitchesView`;
+  - `otherTabClosesMenuAndSwitches`;
+  - `lastCardNotUnderBar`;
+  - `sheetOpensBackdrop`;
+  - `menuOpensBackdrop`;
+  - `noBlurBelowApi31DoesNotCrash` (`@Config(sdk = [30])`);
+  - `tabTargetsAre48dp`.
+- [ ] **Step 2: Run — pică · Step 3: Implementare · Step 4: Run — trece**
+- [ ] **Step 5: Commit:** `git commit -m "Kotlin app: bara de jos plutitoare, meniul Agendei și fundalul estompat"`
+
+---
+
+### Task 3: Bara de unelte, „Ce urmează” și vederea fiecărui filtru
+
+**Files:**
+- Modify: `agenda/AgendaScreen.kt`, `ui/Shell.kt`, șirurile ro și en
 - Create: `android/app/src/main/kotlin/ro/latimp/app/agenda/CarSheet.kt`
 - Test: `android/app/src/test/kotlin/ro/latimp/app/agenda/FiltersTest.kt`
 
 **Interfaces:**
-- Consumes: `AgendaView.chips`, `AgendaView.filtered` (Task 1); `ItemRules` (mașinile: `carsMigrate`, ștergere).
-- Produces: `fil: String` (saveable) ridicat în `Shell`, transmis la `AgendaScreen(…, fil, onFil)`. Task 3 îl schimbă pe „all”.
+- Consumes: `fil`/`calv` și `NavMenu` (Task 2); `AgendaView.filtered`, `AgendaView.upcoming` (Task 1); `ItemRules` (mașinile).
 
-Ce arată, după `agenda()` final (`q3a`, apoi `q7z`/`q9i`/`q9y`) și capturile `50`, `51`:
-- **Rândul de filtre** sub rândul de unelte: „Toate N”, apoi grupurile în ordinea `GORD`, cu numărătoarea lor. Rândul derulează orizontal, iar filtrul ales vine la vedere, ca în `q2:154`.
+Ce arată, după `agenda()` final (`q3a` → `q7z` → `q9i` → `q9y`), `navHarvest` din `q9v` și capturile `50`, `51`:
+- **Ordinea de sus:** cardul eroului; „Ce urmează” (benzile orizontale `nxHtml`, fără primul termen când acesta e deja în erou și e peste mai mult de 0 zile); apoi bara de unelte.
+- **„Ce urmează” în listă:** atingerea unui termen aduce cardul în centru și îl face să clipească (`nxGo` din `q9v`).
+- **Bara de unelte:** „Caută” (Task 4), comutatorul „Listă / Calendar” (Task 5) și „Filtre”. „Filtre” deschide meniul Agendei din Task 2 și arată „Filtre · <grup>” evidențiat când filtrul nu e „Toate”.
 - **„Abonamente”:** eroul devine „Plătești acum / X lei/lună / Y lei pe an, în N abonamente”, cu „Economisești … lei pe lună” dacă sunt abonamente marcate de anulat. Cardurile de bani rămân pentru 2d (`shortcut:`).
-- **„Auto” cu mașini:** termenele se grupează pe mașini (`autoView`), cu titlul mașinii, „Editează” și „Adaugă mașină”. O mașină fără termene arată „Nu are termene încă.” și „Adaugă un termen”, cu mașina deja aleasă (`addForCar`). Foaia mașinii (`editCar`/`saveCar`/`delCar`) are ștergere în doi pași, care șterge și termenele mașinii, ca pe site. Butonul „Kilometri” e ascuns (`car_km`, `shortcut:`). `carCost` intră doar dacă nu e blocat pentru utilizatorul gratuit.
-- **Stările goale** sunt cele ale site-ului (`emptyX()` pentru grupurile plătite, altfel „Nimic aici încă”).
-- **Paginarea** `ledgerPage`: primele 60, apoi „Arată încă N din M”.
+- **„Auto” cu mașini:**
+  - termenele se grupează pe mașini (`autoView`), cu titlul mașinii, „Editează” și „Adaugă mașină”;
+  - o mașină fără termene arată „Nu are termene încă.” și „Adaugă un termen” (`addForCar`);
+  - foaia mașinii (`editCar`/`saveCar`/`delCar`) are ștergere în doi pași, care șterge și termenele mașinii;
+  - „Kilometri” e ascuns (`car_km`, `shortcut:`), iar `carCost` intră doar dacă nu e blocat pentru utilizatorul gratuit.
+- **Stările goale** ale site-ului (`emptyX()` pentru grupurile plătite, altfel „Nimic aici încă”) și **paginarea** `ledgerPage` (60, apoi „Arată încă N din M”).
 
 - [ ] **Step 1: Testele care pică:**
-  - `chipsShowCountsInSiteOrder`;
+  - `heroThenUpcomingThenToolbar`;
+  - `upcomingTapScrollsAndFlashes`;
+  - `filterButtonShowsActiveGroup`;
   - `filterSubShowsMonthlyTotalHero`;
   - `filterAutoGroupsByCar`;
   - `carSheetDeleteTwoStepRemovesCarItems`;
@@ -115,29 +175,29 @@ Ce arată, după `agenda()` final (`q3a`, apoi `q7z`/`q9i`/`q9y`) și capturile 
   - `ledgerPagesAt60`;
   - `filterSurvivesRotation`.
 - [ ] **Step 2: Run — pică · Step 3: Implementare · Step 4: Run — trece**
-- [ ] **Step 5: Commit:** `git commit -m "Kotlin app: filtrele Agendei, vederea Abonamente și Auto pe mașini"`
+- [ ] **Step 5: Commit:** `git commit -m "Kotlin app: bara de unelte, Ce urmează sus și vederile filtrelor"`
 
 ---
 
-### Task 3: Căutarea
+### Task 4: Căutarea
 
 **Files:**
 - Create: `android/app/src/main/kotlin/ro/latimp/app/agenda/SearchSheet.kt`
-- Modify: `AgendaScreen.kt` (rândul de unelte `.tb`), `ui/Shell.kt`
+- Modify: `AgendaScreen.kt`, `ui/Shell.kt`
 - Test: `android/app/src/test/kotlin/ro/latimp/app/agenda/SearchTest.kt`
 
 **Interfaces:**
-- Consumes: `AgendaView.search` (Task 1), `fil`/`onFil` (Task 2), `flash(id)` din `Shell` (2b2).
-- Produces: `fun jumpTo(id: String)` în `Shell`. Pune `fil = "all"` și `calv = "list"`, aduce cardul `c_<id>` în centrul ecranului și îl face să clipească.
+- Consumes: `AgendaView.search` (Task 1), `fil`/`calv` (Task 2), `flash(id)` din `Shell`.
+- Produces: `fun jumpTo(id: String)` în `Shell`. Pune `fil = "all"` și `calv = "list"`, aduce cardul `c_<id>` în centru și îl face să clipească. Task 6 îl folosește la „Deschide”.
 
 Ce arată, după `srBtn`/`srOpen`/`srRun`/`srGo` (`q5f`) și captura `52`:
-- În rândul de unelte: butonul „Caută” (lupa și textul, descriere „Caută în aplicație”) și, lângă el, comutatorul „Listă / Lună” (Task 4).
+- Butonul „Caută” stă în bara de unelte, cu lupa și descrierea „Caută în aplicație”.
 - Foaia „Caută”:
   - câmpul primește focus imediat, maximum 60 de caractere, cu textul de ajutor „Termene, persoane, idei, liste”;
   - sub 2 litere apare „Scrie cel puțin două litere.”;
-  - rezultatele apar sub titlul „Termene”: titlul termenului, apoi „grup · dată”, și „›”;
+  - rezultatele apar sub titlul „Termene”: titlul, apoi „grup · dată”, și „›”;
   - fără rezultate apare „Nimic găsit pentru „…”.”;
-  - rezultatele se anunță pentru TalkBack (regiune live).
+  - rezultatele se anunță ca regiune live pentru TalkBack.
 - Atingerea unui rezultat închide foaia și cheamă `jumpTo`.
 
 - [ ] **Step 1: Testele care pică:**
@@ -151,7 +211,7 @@ Ce arată, după `srBtn`/`srOpen`/`srRun`/`srGo` (`q5f`) și captura `52`:
 
 ---
 
-### Task 4: Calendarul pe luni
+### Task 5: Calendarul
 
 **Files:**
 - Create: `android/app/src/main/kotlin/ro/latimp/app/agenda/MonthView.kt`
@@ -159,110 +219,87 @@ Ce arată, după `srBtn`/`srOpen`/`srRun`/`srGo` (`q5f`) și captura `52`:
 - Test: `android/app/src/test/kotlin/ro/latimp/app/agenda/MonthViewTest.kt`
 
 **Interfaces:**
-- Consumes: `AgendaView.month`, `AgendaView.holidays`, `AgendaView.upcoming` (Task 1); cardul din 2b2; `ItemRules.draftNew` (Adaugă cu data aleasă).
-- Produces: `calv: String` („list” / „month”), `cmo: Int`, `cday: String` (saveable, în `Shell`).
+- Consumes: `AgendaView.month`, `AgendaView.holidays`, `AgendaView.upcoming` (Task 1); `calv` (Task 2); cardul din 2b2; `ItemRules.draftNew`.
+- Produces: `cmo: Int` și `cday: String`, saveable, în `Shell`.
 
-Ce arată, după `calView` din `q5e`, învelișul din `q8k`, `nxGo` din `q9v` și capturile `53`, `54`:
-- **Comutatorul „Listă / Lună”.** O schimbare golește ziua aleasă.
-- **„Ce urmează”** deasupra grilei: primele 10 termene viitoare. Atingerea unuia sare la luna și ziua lui (`nxGo`).
+Ce arată, după `calView` (`q5e`), învelișul din `q8k`, `nxGo` (`q9v`) și capturile `53`, `54`:
+- **„Listă / Calendar”:** schimbarea golește ziua aleasă. În calendar, „Ce urmează” apare deasupra grilei, iar atingerea unui termen deschide luna și ziua lui.
 - **Grila:**
-  - antetul are „‹”, „Luna AAAA” cu majusculă (în en, numele lunii din `Locale`) și „›”;
+  - antetul are „‹”, luna și anul cu majusculă (en: numele din `Locale`) și „›”;
   - zilele L M M J V S D;
   - ziua de azi e marcată;
   - zilele libere legale au cifra colorată;
-  - punctul are culoarea severității (`d` / `wa` / neutru);
+  - punctul are culoarea severității;
   - fiecare zi are descrierea „data, N termene, sărbătoare”;
-  - o glisare orizontală pe grilă schimbă luna (`calFx`);
+  - o glisare orizontală schimbă luna;
   - sub grilă apare nota „Punct: termen. Cifră colorată: zi liberă legală.”.
 - **Ziua aleasă:**
   - titlul e „data · sărbătoare”;
-  - urmează butoanele rapide „Adaugă în ziua asta”, „Azi” și „Închide ziua”;
-  - apoi cardurile zilei (aceleași carduri și acțiuni ca în listă). Dacă ziua e goală, apar „Nimic în ziua asta.” și „Adaugă un termen”, care deschide foaia nouă cu data aleasă (`calAdd`).
-- **Intrarea zilei** cu arc respectă `reduceMotion`.
+  - urmează „Adaugă în ziua asta”, „Azi” și „Închide ziua”;
+  - apoi cardurile zilei. Dacă ziua e goală, apar „Nimic în ziua asta.” și „Adaugă un termen”, care deschide foaia nouă cu data aleasă (`calAdd`).
+  - Intrarea cu arc respectă `reduceMotion`.
 
 - [ ] **Step 1: Testele care pică:**
-  - `monthViewShowsGridAndLegend`;
+  - `calendarShowsGridAndLegend`;
   - `dayTapShowsItsCards`;
   - `emptyDayAddPrefillsDate`;
-  - `upcomingStripJumpsToDay`;
+  - `upcomingStripOpensDay`;
   - `swipeChangesMonth`;
   - `holidayDayHasDescription`;
   - `todayButtonReturnsToCurrentMonth`.
 - [ ] **Step 2: Run — pică · Step 3: Implementare · Step 4: Run — trece**
-- [ ] **Step 5: Commit:** `git commit -m "Kotlin app: calendarul pe luni"`
+- [ ] **Step 5: Commit:** `git commit -m "Kotlin app: calendarul"`
 
 ---
 
-### Task 5: Insula de sus
+### Task 6: Insula vie de sus
 
 **Files:**
-- Create: `android/app/src/main/kotlin/ro/latimp/app/agenda/Island.kt`
-- Modify: `AgendaScreen.kt` (raportează poziția inelului și a titlurilor de lună), `ui/Shell.kt`
-- Test: `android/app/src/test/kotlin/ro/latimp/app/agenda/IslandTest.kt`
+- Modify: `android/tools/web-fixtures.mjs`, `AgendaView.kt` (adaugă `urgent`), `ui/Shell.kt` (mesajele trec prin insulă), `AgendaScreen.kt`
+- Create: `android/app/src/main/kotlin/ro/latimp/app/ui/Island.kt`
+- Test: `android/core/src/test/kotlin/ro/latimp/core/AgendaViewTest.kt` (`urgentMatchesWebOracle`), `android/app/src/test/kotlin/ro/latimp/app/ui/IslandTest.kt`
 
 **Interfaces:**
-- Consumes: `AgendaView.upcoming(…, n = 1)`, `AgendaView.islandWhen` (Task 1); `Actions.renew` prin `AppState.update` și garda de 600 ms (2b2).
-
-Ce arată, după `q8k` (`islNext`/`islPaint`/`islToggle`/`islScroll`) și capturile `55`, `56`:
-- **Când apare:** insula intră de sus doar pe fila Agendă, când nicio foaie nu e deschisă, există un termen viitor și inelul eroului a ieșit din ecran. Când inelul revine, iese.
-- **Pastila:**
-  - culorile sunt fundal `#11160f`, text `#f4f2ea` și accent `#f29a6e`;
-  - conține inelul mic de progres (`max(6, 100 − min(100, zile×3))`), titlul termenului și „azi / mâine / în N zile”;
-  - în vederea „Listă”, când citești o lună alta decât prima, pastila arată numele lunii (pictograma de calendar și luna), ca `islScroll`.
-- **Atingerea deschide panoul:**
-  - „Azi/Mâine/Peste N zile · data”, apoi titlul mare;
-  - butoanele: `DONE[g]` (doar dacă grupul e `auto` sau are `XT`) cheamă `renew`, „Deschide” deschide editarea, „Închide” închide panoul;
-  - o atingere în afara panoului îl închide;
-  - animația cu arc respectă `reduceMotion`.
-- **Accesibilitate:** pastila e buton, cu descrierea „Următorul termen” și starea extins sau restrâns.
-
-- [ ] **Step 1: Testele care pică:**
-  - `islandShowsWhenRingScrolledOut`;
-  - `islandHiddenWithoutUpcoming`;
-  - `islandHiddenWhileSheetOpen`;
-  - `islandShowsMonthLabelWhileReading`;
-  - `islandOpenDoneRenewsOnce`;
-  - `islandClosesWhenItemDeleted`;
-  - `islandTapOutsideCloses`.
-- [ ] **Step 2: Run — pică · Step 3: Implementare · Step 4: Run — trece**
-- [ ] **Step 5: Commit:** `git commit -m "Kotlin app: insula de sus"`
-
----
-
-### Task 6: Bara de jos plutitoare și fundalul estompat
-
-**Files:**
-- Modify: `ui/Shell.kt`, `ui/Motion.kt`, `edit/EditSheet.kt`, `edit/AddMenu.kt`, foile din `agenda/` (voalul comun)
-- Create: `android/app/src/main/kotlin/ro/latimp/app/ui/Backdrop.kt`
-- Test: `android/app/src/test/kotlin/ro/latimp/app/ui/BackdropTest.kt`
-
-**Interfaces:**
+- Consumes: `jumpTo` (Task 4); `Actions.renew` prin `AppState.update` și garda de 600 ms; `Actions` pentru „amânat” (`snzOn`); `reduceMotion`.
 - Produces:
-  - `@Composable fun rememberBackdrop(): Backdrop`, cu `val open: Boolean`;
-  - `Modifier.backdropBlur(b: Backdrop)`, pus pe conținutul ecranului;
-  - foile și meniurile îl anunță cât timp sunt deschise.
+  - `AgendaView.urgent(state: JsonObject, today: LocalDate, maxT: Int, now: Instant): List<JsonObject>`: `urg()` din `q9i`, adică fără exemple, fără cele amânate, cu `left ≤ mT` (pentru utilizatorul gratuit `mT = max(1, maxT)`), sortate;
+  - `fun islandMsg(text: String, kind: Kind? = null)`, care înlocuiește mesajele `Snackbar` simple. `Kind` e ok / er / inf / busy / wait, iar `kind()` din `q9i` se aplică pe textul românesc;
+  - `AgendaView.islandWhen` (insula veche) se șterge.
 
-Ce arată, după `.pn` (`q1`, `q8l`), `.ov` (`q1:170`), `.amenu`/`.ascrim` (`q8i`, `q8l`) și captura `57`:
-- **Bara de jos:**
-  - pastilă plutitoare de maximum 420 dp lățime, centrată, cu margine față de marginile ecranului și peste bara sistemului;
-  - fundalul e culoarea cardului la 86% opacitate, cu umbra și conturul site-ului;
-  - fila aleasă are pastila verde (`--gr`) cu text alb, care alunecă între file (`prfl`), cu pictogramele site-ului;
-  - conținutul Agendei își rezervă loc dedesubt, ca ultimul card și „+” să nu stea sub bară.
-- **Sub foi:** conținutul din spate se estompează cu 6 dp, peste un voal `#0b0a1a` la 60% (`99`).
-- **Sub meniurile „+” și „⋯”:** estompare de 18 dp și voalul `rgb(var(--sd)/.18)`. Meniul are fundalul cardului la 92%.
-- **Sub Android 12:** doar voalul, fără estompare (`shortcut:`).
-- **Animații:** intrarea și ieșirea voalului durează 250 ms, iar cu `reduceMotion` sunt instantanee.
+Ce arată, după `q9i` și capturile `58`, `59`:
+- **Pastila, mereu sus pe toate filele:**
+  - fundal în degrade `#232a1f` → `#11160f` → `#090c07`, cu umbrele site-ului; conținutul își rezervă loc sus;
+  - „Nimic de rezolvat”: doar fața, care clipește la 3,6 s, se uită spre deget și doarme între 23 și 7, după ceasul injectat;
+  - urgente: „!” roșu (ceva a expirat) sau galben (curând), cu descrierea „A expirat ceva. Atinge pentru detalii” sau „De rezolvat curând. Atinge pentru detalii”;
+  - compactă (doar un punct) cât e deschisă o foaie sau un câmp are focus.
+- **Panoul mare (atingere pe „!”):**
+  - „Atenție · A expirat ceva” sau „Curând · De rezolvat curând”;
+  - lista termenelor urgente, ca în `alertsPlus`;
+  - butoanele `DONE[g]`/„Gata” (doar dacă primul termen a expirat, nu e automat și nu e abonament) și „Deschide” (`jumpTo`);
+  - voalul sau o nouă atingere îl închid;
+  - se strânge singur când nu mai e nimic urgent.
+- **Mesajele aplicației** apar în pastilă:
+  - culorile după `kind`; durată 3,2 s, iar 5,2 s pentru erori;
+  - o eroare nu e acoperită de un mesaj obișnuit, care așteaptă la rând;
+  - atingerea fixează mesajul;
+  - glisarea în sus îl închide;
+  - TalkBack îl citește ca regiune live.
+- **„Anulează” la ștergere:** rămâne cum e, dacă pe site nu trece prin `toast`. Implementatorul verifică și raportează.
+- **Fața și animațiile** se opresc cu `reduceMotion`. Cu modul simplu (`ui.simple`), fața e ascunsă.
 
 - [ ] **Step 1: Testele care pică:**
-  - `bottomBarIsFloatingPillMax420`;
-  - `selectedTabPillMoves`;
-  - `lastCardNotUnderBar`;
-  - `sheetOpensBackdrop`;
-  - `menuOpensBackdrop`;
-  - `noBlurBelowApi31DoesNotCrash` (Robolectric `@Config(sdk = [30])`);
-  - `tabTargetsAre48dp`.
+  - `urgentMatchesWebOracle`;
+  - `islandIdleWithoutUrgent`;
+  - `islandRedWhenExpired`;
+  - `islandCompactWhileSheetOpen`;
+  - `bigPanelListsUrgentAndOpens`;
+  - `bigPanelDoneRenewsOnce`;
+  - `bigPanelClosesWhenNothingUrgent`;
+  - `messagesGoThroughIsland`;
+  - `errorNotCoveredByInfo`;
+  - `faceSleepsAtNight`.
 - [ ] **Step 2: Run — pică · Step 3: Implementare · Step 4: Run — trece**
-- [ ] **Step 5: Commit:** `git commit -m "Kotlin app: bara de jos plutitoare și fundalul estompat"`
+- [ ] **Step 5: Commit:** `git commit -m "Kotlin app: insula vie de sus, cu alertele și mesajele"`
 
 ---
 
@@ -272,20 +309,20 @@ Ce arată, după `.pn` (`q1`, `q8l`), `.ov` (`q1:170`), `.amenu`/`.ascrim` (`q8i
 - Modify: `.github/android-shots.sh`, `android/tools/ui.mjs`, linia `git add` din `.github/workflows/android-native.yml`
 
 După pașii din 2b2 (care rămân verzi, la fel ca poarta logcat), jobul `shots` mai face:
-1. Alege filtrul „Abonamente” și verifică pe ecran eroul „Plătești acum”.
+1. Atinge fila Agendă activă și alege „Abonamente” din meniu. Verifică „Filtre · Abonamente” și eroul „Plătești acum”.
 2. Deschide „Caută”, scrie „netf”, atinge rezultatul și verifică că filtrul a revenit la „Toate” și că Netflix e vizibil.
-3. Trece pe „Lună”, atinge ziua unui termen și verifică cardul zilei. Apoi „Adaugă în ziua asta” → salvează → verifică pe disc, cu `node`, data noului termen.
-4. Derulează până când inelul iese din ecran și verifică insula. O atinge și verifică panoul.
+3. Trece pe „Calendar”, atinge ziua unui termen și verifică cardul zilei. Apoi „Adaugă în ziua asta” → salvează → verifică pe disc, cu `node`, data noului termen.
+4. Verifică insula cu „!” pentru termenul care a expirat din datele de test. O atinge și verifică panoul.
 5. Deschide meniul „+” și face captura.
 
-Capturile `filters.png`, `search.png`, `month.png`, `island.png` și `blur.png` se pun pe `kotlin-shots` și se compară cu `android/docs/ref/2c/*.png`. Diferențele se trec în raport.
+Capturile `menu.png`, `search.png`, `calendar.png`, `island.png` și `blur.png` se pun pe `kotlin-shots` și se compară cu `android/docs/ref/2c/*.png`. Diferențele se trec în raport.
 
 - [ ] **Step 1: Pașii și rularea** `gh workflow run android-native.yml --ref kotlin -f shots=true`
 - [ ] **Step 2: Verificare.** Jobul e verde, iar capturile sunt aduse cu `git show origin/kotlin-shots:<nume>.png` și comparate.
-- [ ] **Step 3: Commit:** `git commit -m "Kotlin CI: proba filtrelor, căutării, calendarului și insulei pe emulator"`
+- [ ] **Step 3: Commit:** `git commit -m "Kotlin CI: proba meniului, căutării, calendarului și insulei pe emulator"`
 
 ---
 
 ## După 2c
 - Capturile se trimit utilizatorului.
-- Planul 2d: banii pe abonamente și facturi (bulele pe categorii, `moneyCard`, `budCard`, `useCard`), apoi etapa 3 (cont, server, FCM, widget, PIN).
+- Planul 2d: banii pe abonamente și facturi (bulele pe categorii, `moneyCard`, `budCard`, `useCard`, „Statistici pe categorii”), apoi etapa 3 (cont, server, FCM, widget, PIN).
