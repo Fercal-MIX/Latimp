@@ -80,8 +80,7 @@ adb shell am start -n ro.latimp.app/.MainActivity
 ui find "Proba" --has --scroll >/dev/null # cardul vine de pe disc, după repornire
 has_proba
 # Editează din „⋯” de pe card
-ui tapin "Proba" "Detalii" # 2b2: un abonament are „Editează” în foaia „Detalii”, nu în „⋯”
-ui tap "Editează"
+ui tapin "Proba" "Detalii" # un abonament n-are „Editează” pe card: „Detalii” deschide direct foaia de editare, ca pe site (`editItem`)
 ui find "Nume" >/dev/null; sleep 1
 adb exec-out screencap -p > edit-sheet.png
 # Șterge de două ori, apoi „Anulează” în cele 5 s
@@ -134,12 +133,10 @@ ui find "Calculează data ITP" --scroll >/dev/null; sleep 1
 adb exec-out screencap -p > itp.png
 adb shell am force-stop ro.latimp.app
 adb shell am start -n ro.latimp.app/.MainActivity
-# 6e. Netflix: Detalii (details.png), apoi Editează, moneda EUR, preț 12: cu, pa și p (curs implicit EUR = 5, fără curs salvat în probă)
+# 6e. Netflix: Detalii = foaia de editare (details.png), moneda EUR, preț 12: cu, pa și p (curs implicit EUR = 5, fără curs salvat în probă)
 ui tapin "Netflix" "Detalii" --last
-ui find "Cum anulez" >/dev/null; sleep 1
+ui find "Nume" >/dev/null; sleep 1
 adb exec-out screencap -p > details.png
-ui tap "Editează"
-ui find "Nume" >/dev/null
 ui edit 2 --scroll; adb shell input keyevent 123; for i in 1 2 3 4 5 6; do adb shell input keyevent 67; done; adb shell input text 12; hidekb
 ui tap '^lei(\W.*)?$' --re --scroll
 ui tap "EUR"

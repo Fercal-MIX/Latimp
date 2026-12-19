@@ -122,16 +122,16 @@ private fun groupLabel(g: String): Int = when (g) {
 
 /** `.btn` din q1.html: plin cu accentul (principal), pe fundal (secundar) sau cu text roșu (ștergere). */
 @Composable
-internal fun SheetButton(label: String, primary: Boolean = false, danger: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun SheetButton(label: String, primary: Boolean = false, danger: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
         modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(if (primary) c.primary else c.surface)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (primary) c.onPrimary else if (danger) c.error else c.onSurface, fontWeight = FontWeight.W700) }
+    ) { Text(label, color = (if (primary) c.onPrimary else if (danger) c.error else c.onSurface).copy(alpha = if (enabled) 1f else 0.5f), fontWeight = FontWeight.W700) }
 }
 
-/** Foaia de jos a acțiunilor de pe card (Amână, Rezolvă, Detalii, Cum anulezi): același înveliș ca la [EditSheet], fără câmpuri. */
+/** Foaia de jos a acțiunilor de pe card (Amână, Rezolvă, Cum anulezi): același înveliș ca la [EditSheet], fără câmpuri. */
 @Composable
 internal fun SheetScaffold(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     LtSheet(onDismiss) {

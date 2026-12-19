@@ -159,7 +159,7 @@ private val CLOSE_EASE = CubicBezierEasing(.32f, 0f, .15f, 1f)
 
 /** Numele grupului pe chip: `GN` din site, în limba aplicației. */
 @Composable
-private fun groupLabel(g: String): String = stringResource(when (g) {
+internal fun groupLabel(g: String): String = stringResource(when (g) {
     "all" -> R.string.fil_all; "sub" -> R.string.gn_sub; "fac" -> R.string.gn_fac; "auto" -> R.string.gn_auto; "casa" -> R.string.gn_casa
     "san" -> R.string.gn_san; "doc" -> R.string.gn_doc; "fis" -> R.string.gn_fis; else -> R.string.gn_per
 })

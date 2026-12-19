@@ -75,7 +75,9 @@ import kotlinx.serialization.json.JsonNull
 import ro.latimp.core.Actions
 import androidx.compose.runtime.CompositionLocalProvider
 import ro.latimp.app.agenda.CancelSheet
-import ro.latimp.app.agenda.DetailsSheet
+import ro.latimp.app.agenda.AgendaNav
+import ro.latimp.app.agenda.CarSheet
+import ro.latimp.app.agenda.LEDGER_PAGE
 import ro.latimp.app.agenda.LocalNowMs
 import ro.latimp.app.agenda.LocalRl
 import ro.latimp.core.Config
@@ -88,7 +90,7 @@ private const val UNDO_MS = 5000L
 private val OPENERS = setOf(Btn.EDIT, Btn.DETAILS, Btn.SNOOZE, Btn.SOLVE, Btn.CANCEL_HOW) // deschid o foaie, nu scriu: fără gardă de atingere dublă
 
 /** Foile acțiunilor de pe card; [String] = id-ul termenului. */
-private enum class Panel { SNOOZE, SOLVE, DETAILS, CANCEL }
+private enum class Panel { SNOOZE, SOLVE, CANCEL }
 
 enum class Tab(val label: Int, val tag: String) {
     AGENDA(R.string.tab_agenda, "tab_agenda"),
@@ -102,7 +104,7 @@ fun Shell(
     onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject? = { null }, // `AppState.update`: acțiunile cu o atingere primesc starea curentă din memorie
     clock: () -> Long = System::currentTimeMillis, // ceasul gărzii de atingere dublă, al foilor și al etichetei „Amânat” (injectabil în teste)
     rules: JsonObject? = null, // `rules` din copia salvată `latimp.cnt`, peste implicitele site-ului
-    fx: JsonObject? = null, // cursul valutar din copia salvată (`latimp.fx`), pentru linia valutară din Detalii
+    fx: JsonObject? = null, // cursul valutar din copia salvată (`latimp.fx`), pentru linia valutară din foaia de editare
     onCommit: (JsonObject) -> Unit = {},
 ) {
     val snack = remember { SnackbarHostState() }
@@ -112,9 +114,11 @@ fun Shell(
     var failShown by remember { mutableIntStateOf(0) }
     LaunchedEffect(saveFailed, undoOpen) { if (saveFailed > failShown && undoOpen == 0) { failShown = saveFailed; snack.currentSnackbarData?.dismiss(); snack.showSnackbar(failMsg) } }
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
-    // Starea vederii (`FIL`, `CALV` din site): a ecranului, nu a datelor; se păstrează la rotire, nu se scrie în `buzunar.v2`. Task 3-5 le desenează.
+    // Starea vederii (`FIL`, `CALV`, `LIM` din site): a ecranului, nu a datelor; se păstrează la rotire, nu se scrie în `buzunar.v2`.
     var fil by rememberSaveable { mutableStateOf("all") }
     var calv by rememberSaveable { mutableStateOf("list") }
+    var lim by rememberSaveable { mutableStateOf(LEDGER_PAGE) }
+    var carSheet by remember { mutableStateOf<String?>(null) } // foaia mașinii: "" = mașină nouă, altfel id-ul ei
     var navOpen by remember { mutableStateOf(false) } // meniul filei active, deschis
     // Foaia deschisă: ciorna (termenul nou sau copia celui editat) și dacă e editare. Doar cât se poate scrie.
     var sheet by remember { mutableStateOf<Pair<JsonObject, Boolean>?>(null) }
@@ -176,13 +180,28 @@ fun Shell(
                 note(ctx.getString(if ((x["t"] as? JsonPrimitive)?.content == "zi") R.string.msg_birthday else R.string.msg_checked))
             }
             Btn.MARK -> { onUpdate { cur -> cur.mapItem(id) { it.with("k", JsonPrimitive(!truthy(it["k"]))) } }?.item(id)?.let { if (truthy(it["k"])) flash(id) } } // `fxCard` doar la marcare (q8h)
-            Btn.EDIT -> sheet = x to true
+            Btn.EDIT, Btn.DETAILS -> sheet = x to true // pe site „Detalii” al abonamentului cheamă tot `editItem`
             Btn.SNOOZE -> panel = Panel.SNOOZE to id
             Btn.SOLVE -> panel = Panel.SOLVE to id
-            Btn.DETAILS -> panel = Panel.DETAILS to id
             Btn.CANCEL_HOW -> panel = Panel.CANCEL to id
         }
     }
+    // `addForCar` (q3a): foaia de termen nou, cu mașina aleasă. `fisPack` (q3c): termenele fiscale obișnuite care lipsesc.
+    fun addForCar(carId: String) {
+        val k = (state["cars"] as? JsonArray)?.firstOrNull { (it as? JsonObject)?.get("id").let { v -> v is JsonPrimitive && v.content == carId } } as? JsonObject ?: return
+        sheet = JsonObject(linkedMapOf("g" to JsonPrimitive("auto"), "t" to JsonPrimitive("itp"), "n" to (k["n"] ?: JsonPrimitive("")), "car" to JsonPrimitive(carId), "d" to JsonPrimitive(""), "rep" to JsonPrimitive(24), "note" to JsonPrimitive(""))) to false
+    }
+    fun fisPack() {
+        if (!canWrite) return
+        var n = 0
+        onUpdate { cur -> val (s, k) = ItemRules.fisPack(cur, today); n = k; s.takeIf { k > 0 } }
+        fil = "fis"
+        note(if (n == 0) ctx.getString(R.string.fis_have) else ctx.getString(if (n == 1) R.string.fis_added_one else R.string.fis_added_many, n))
+    }
+    val nav = AgendaNav(
+        fil, calv, lim, onFilters = { navOpen = true }, onSearch = {}, // shortcut: „Caută” vine la Task 4
+        onCalv = { calv = it }, onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack,
+    )
     val backdrop = rememberBackdrop()
     val still = fadeMs == 0 // `reduceMotion`: estomparea, bara și meniurile apar instant
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -201,7 +220,7 @@ fun Shell(
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Pagina se estompează sub foi și meniuri; „+”, bara cu meniul deschis și mesajele rămân limpezi, deasupra voalului.
         Box(Modifier.fillMaxSize().testTag("page").backdropBlur(backdrop, still).nestedScroll(scroll), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
-            if (tab == Tab.AGENDA) CompositionLocalProvider(LocalNowMs provides clock) { AgendaScreen(state, today, canWrite, fadingId, fadeMs, flashId, navInset + BAR_RESERVE, ::act) }
+            if (tab == Tab.AGENDA) CompositionLocalProvider(LocalNowMs provides clock) { AgendaScreen(state, today, canWrite, fadingId, fadeMs, flashId, navInset + BAR_RESERVE, nav, ::act) }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
         }
         val veil by animateFloatAsState(if (backdrop.menuOpen) 1f else 0f, if (still) snap() else tween(250), label = "veil")
@@ -226,6 +245,7 @@ fun Shell(
         EditSheet(state, draft, editing, today, onSaved = onCommit, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
     }
+    carSheet?.takeIf { canWrite }?.let { cid -> CarSheet(state, cid.takeIf { it.isNotEmpty() }, onUpdate, onDone = ::note, onDismiss = { carSheet = null }) }
     panel?.takeIf { canWrite }?.let { (p, id) ->
         val item = state.item(id)
         when (p) {
@@ -235,7 +255,6 @@ fun Shell(
             }, onDismiss = { panel = null })
             Panel.SOLVE -> SolveSheet(state, id, today, onToggle = { i -> onUpdate { cur -> cur.mapItem(id) { toggleCheck(it, i) } } },
                 onDone = { b -> panel = null; item?.let { act(b, it) } }, onSnooze = { panel = Panel.SNOOZE to id }, onDismiss = { panel = null })
-            Panel.DETAILS -> item?.let { DetailsSheet(it, today, fx, onEdit = { panel = null; sheet = it to true }, onCancelHow = { panel = Panel.CANCEL to id }, onDismiss = { panel = null }) }
             Panel.CANCEL -> item?.let { CancelSheet(it, onMark = { panel = null; act(Btn.MARK, it) }, onDismiss = { panel = null }) }
         }
     }
