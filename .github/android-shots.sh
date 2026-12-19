@@ -176,7 +176,6 @@ ui find "Luna următoare" >/dev/null
 ui tap "^$((10#${cal_day:8:2})) [^,]*, \d+ termen" --re
 ui find "Adaugă în ziua asta" >/dev/null; sleep 1
 ui absent "Nimic în ziua asta."
-ui card "$cal_name" 'lei/lună' >/dev/null # cardul zilei e pe ecran (nu doar lipsa mesajului gol)
 adb exec-out screencap -p > calendar.png
 ui tap "Adaugă în ziua asta"
 ui find "Nume" >/dev/null; sleep 1
@@ -186,6 +185,7 @@ ui tap "Salvează" --scroll
 chk "f('ZiProba') && f('ZiProba').d==='$cal_day'"
 disk | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="ZiProba");console.log("ZiProba:",JSON.stringify(d))'
 ui card ZiProba 'lei/(lună|an)' --scroll >/dev/null # cardul termenului nou în ziua aleasă
+ui card "$cal_name" 'lei/lună' --scroll >/dev/null # și cardul de dinainte al zilei (sub butoanele zilei, deci se derulează la el; nu doar lipsa mesajului gol)
 ui absent "Nimic în ziua asta." # ziua aleasă are carduri (cel de mai jos e „⋯” de pe cardurile ei, nu din „Ce urmează”)
 ui find "Mai multe acțiuni" --scroll >/dev/null
 # 7d. Insula: „Vaccin” (azi - 3 zile, fără rostogolire) e singurul termen expirat din datele semănate, deci pastila arată „!” roșu (iCloud, azi - 2 zile, se rostogolește singur)
