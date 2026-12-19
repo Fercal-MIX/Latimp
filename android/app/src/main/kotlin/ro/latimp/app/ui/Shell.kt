@@ -215,8 +215,8 @@ fun Shell(
     val nav = AgendaNav(
         fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true }, onJumpDone = { jumpId = null },
         onCalv = ::setCalv, cmo = cmo, cday = cday, onMonth = { m, d -> cmo = m; cday = d },
-        // `calAdd` (q5e): `editItem()` (grupul după `FIL`: Auto/Personal, altfel abonament) cu data zilei alese
-        onAddOn = { d -> if (canWrite) sheet = ItemRules.draftNew(if (fil == "auto" || fil == "per") fil else "sub", null, today).with("d", JsonPrimitive(d)) to false },
+        // `calAdd` (q5e): `editItem()` (grupul filtrului activ; `draftNew` cade pe abonament la „Toate”) cu data zilei alese
+        onAddOn = { d -> if (canWrite) sheet = ItemRules.draftNew(fil, null, today).with("d", JsonPrimitive(d)) to false },
         onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack, onClearEx = ::clearEx,
     )
     val backdrop = rememberBackdrop()

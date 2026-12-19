@@ -185,7 +185,7 @@ private fun rememberSwipe(still: Boolean, onStep: (Int) -> Unit): Modifier {
     val w = remember { floatArrayOf(0f) }
     val limit = with(LocalDensity.current) { 60.dp.toPx() }
     val dx = remember { floatArrayOf(0f) }
-    return Modifier.onSizeChanged { w[0] = it.width.toFloat() }.graphicsLayer { translationX = off.value; this.alpha = alpha.value }.pointerInput(still) {
+    return Modifier.onSizeChanged { w[0] = it.width.toFloat() }.pointerInput(still) { // înaintea `graphicsLayer`: gesturile se măsoară pe grila nemutată (prag 60 dp, ca pe site)
         detectHorizontalDragGestures(
             onDragStart = { dx[0] = 0f },
             onDragEnd = {
@@ -209,5 +209,5 @@ private fun rememberSwipe(still: Boolean, onStep: (Int) -> Unit): Modifier {
             onDragCancel = { dx[0] = 0f; scope.launch { off.snapTo(0f) } },
             onHorizontalDrag = { c, d -> c.consume(); dx[0] += d; scope.launch { off.snapTo(dx[0] * 0.6f) } },
         )
-    }
+    }.graphicsLayer { translationX = off.value; this.alpha = alpha.value }
 }

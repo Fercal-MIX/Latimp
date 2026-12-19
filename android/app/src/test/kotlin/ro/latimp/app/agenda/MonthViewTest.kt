@@ -124,7 +124,7 @@ class MonthViewTest {
         val before = store.load()
         tap("cday_2026-12-21"); tap("cal_add_day")
         rule.onNodeWithTag("f_d").assertTextContains("2026-12-21")
-        rule.onNodeWithText("Anulează").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
+        rule.onNodeWithText("Renunță").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         rule.onNodeWithTag("f_d").assertDoesNotExist()
         assertEquals(before, store.load())
     }
