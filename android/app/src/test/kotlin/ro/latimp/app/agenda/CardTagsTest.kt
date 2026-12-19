@@ -6,7 +6,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -74,14 +76,15 @@ class CardTagsTest {
 
     @Test fun toCancelTagAfterMarking() {
         start()
+        rule.onAllNodesWithText("de anulat", useUnmergedTree = true).assertCountEquals(1) // doar k1
         rule.onNodeWithTag("more_n1").performScrollTo().performClick(); rule.onNodeWithTag("more_mark").performClick()
         assertEquals("true", item("n1")["k"]!!.jsonPrimitive.content)
-        tag("de anulat").assertExists()
+        rule.onAllNodesWithText("de anulat", useUnmergedTree = true).assertCountEquals(2)
     }
 
     @Test fun tagsFromSiteCardCode() {
         start()
-        tag("de anulat").assertExists()              // k1
+        tag("de anulat").assertExists()              // k1 (singurul)
         tag("probă: încă 3 zile").assertExists()     // t1
         tag("proba s-a terminat").assertExists()     // t2
         tag("3,5 EUR").assertExists()                // e1
@@ -92,11 +95,11 @@ class CardTagsTest {
 
     @Test fun celebrateWritesSpdAndStarAppears() {
         start()
-        rule.onNodeWithTag("title_z1").assertTextEquals("Ana")
+        rule.onNodeWithTag("title_z1", useUnmergedTree = true).assertTextEquals("Ana")
         rule.onNodeWithTag("act_z1").performScrollTo().assertTextEquals("Am sărbătorit").performClick()
         assertEquals("2026-12-17", item("z1")["spd"]!!.jsonPrimitive.content)
         rule.onNodeWithText("La mulți ani! Steaua rămâne până la anul").assertExists()
-        rule.onNodeWithTag("title_z1").assertTextEquals("Ana ★")
+        rule.onNodeWithTag("title_z1", useUnmergedTree = true).assertTextEquals("Ana ★")
     }
 
     @Test fun linkTapWithoutHandlerDoesNotCrash() {

@@ -341,8 +341,8 @@ internal fun OfficialLinks(x: JsonObject, endPad: androidx.compose.ui.unit.Dp? =
         links.forEach { (label, url) ->
             Text(
                 LINK_LABELS[label]?.let { stringResource(it) } ?: label, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.W700,
-                modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = minHeight).clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
-                    .clickable(role = Role.Button) { openLink(uri, url) }.padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
+                modifier = Modifier.clickable(role = Role.Button) { openLink(uri, url) }.minimumInteractiveComponentSize() // ținta de 48 dp, aspectul rămâne [minHeight]
+                    .heightIn(min = minHeight).clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)).padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
             )
         }
     }
