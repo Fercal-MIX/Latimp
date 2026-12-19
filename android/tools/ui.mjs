@@ -4,7 +4,7 @@
 //   node ui.mjs edit <n>             atinge al n-lea câmp de text (1 = nume, 2 = preț la abonament)
 //   node ui.mjs more <text>          atinge „⋯” de pe cardul care conține textul
 //   node ui.mjs tapin <text> <buton> atinge butonul (text exact) de sub titlul cardului care conține textul
-//   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus)
+//   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus); la find/tap, nodul de jos (eticheta filei Agendă are textul titlului ecranului)
 //   node ui.mjs absent <text>       o singură privire: iese 0 dacă elementul NU e pe ecran, 1 dacă e
 //   --text: la tap/find scrie textul nodului găsit (sau descrierea, dacă n-are text), nu coordonatele
 //   --re: textul e o expresie regulată, ancorată de tine (^…$), peste text sau descriere
@@ -50,7 +50,7 @@ const pick = (nodes) => {
     }
     return undefined;
   }
-  return nodes.find(exact);
+  return flags.includes("--last") ? [...nodes].reverse().find(exact) : nodes.find(exact);
 };
 if (cmd === "absent") { const n = pick(dump()); if (n) { console.error(`încă pe ecran: ${arg}`); process.exit(1); } process.exit(0); }
 let anr = 0;

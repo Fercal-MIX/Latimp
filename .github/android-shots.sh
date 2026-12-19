@@ -151,7 +151,7 @@ adb shell cmd uimode night no
 adb shell am force-stop ro.latimp.app
 adb shell am start -n ro.latimp.app/.MainActivity
 # 7a. Atingerea filei Agendă active deschide meniul; „Abonamente” strânge meniul și pune filtrul
-ui tap "Agendă" --has
+ui tap "Agendă" --last # titlul ecranului are același text: fila e nodul de jos
 ui find "Ce vezi" >/dev/null; sleep 1
 adb exec-out screencap -p > menu.png
 ui tap '^Abonamente' --re
