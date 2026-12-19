@@ -2,7 +2,7 @@
 // Cere `adb forward tcp:<port> localabstract:webview_devtools_remote_<pid>` făcut înainte.
 const port = process.argv[2];
 if (!port) { console.error("usage: seed-webview.mjs <port>"); process.exit(2); }
-// Aceleași date ca android/docs/ref/refshots.py (date relative la azi), ca Agenda să se compare cu referința.
+// Aceleași date ca android/docs/ref/refshots.py (date relative la azi), plus „Vaccin” (expirat), ca Agenda să se compare cu referința.
 const d = (n) => { const t = new Date(); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
 const state = {
   items: [
@@ -13,6 +13,8 @@ const state = {
     { id: "a5", g: "sub", t: "sub", n: "iCloud", p: 120, c: "y", d: d(-2) },
     { id: "a6", g: "per", t: "prog", n: "Dentist", d: d(1) },
     { id: "a7", g: "auto", t: "rca", n: "Dacia", d: d(60), rep: 12 },
+    // Singurul termen expirat care rămâne expirat: abonamentele (iCloud) și termenele automate se rostogolesc la preluare, deci doar acesta aprinde „!” roșu pe insulă (2c, proba insulei).
+    { id: "a8", g: "per", t: "prog", n: "Vaccin", d: d(-3) },
   ],
   nt: { d: 7, h: "09:00", ask: "x" },
 };

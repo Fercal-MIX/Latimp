@@ -77,8 +77,9 @@ jobs:
           name: capturi
           path: "*.png"
       - name: Capturile pe ramura kotlin-shots
+        if: always()
         run: |
-          d=$(mktemp -d); cp zi.png noapte.png import.png agenda-*.png add-menu.png add-sheet.png after-save.png edit-sheet.png undo.png card-actions.png snooze.png details.png currency.png itp.png menu.png search.png calendar.png island.png island-open.png blur.png import.json "$d"; cd "$d"
-          git init -q && git checkout -q --orphan kotlin-shots && git add zi.png noapte.png import.png agenda-*.png add-menu.png add-sheet.png after-save.png edit-sheet.png undo.png card-actions.png snooze.png details.png currency.png itp.png menu.png search.png calendar.png island.png island-open.png blur.png import.json
+          d=$(mktemp -d); cp *.png import.json "$d"; cd "$d" # toate capturile câte există (și fail.png la eșec)
+          git init -q && git checkout -q --orphan kotlin-shots && git add .
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Capturi run ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" kotlin-shots

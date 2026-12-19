@@ -183,7 +183,7 @@ ui edit 2 --scroll; adb shell input text 5; hidekb
 ui tap "Salvează" --scroll
 chk "f('ZiProba') && f('ZiProba').d==='$cal_day'"
 disk | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="ZiProba");console.log("ZiProba:",JSON.stringify(d))'
-# 7d. Insula: iCloud (data de azi - 2 zile, în datele semănate) a expirat, deci pastila arată „!” roșu
+# 7d. Insula: „Vaccin” (azi - 3 zile, fără rostogolire) e singurul termen expirat din datele semănate, deci pastila arată „!” roșu (iCloud, azi - 2 zile, se rostogolește singur)
 adb shell am force-stop ro.latimp.app
 adb shell am start -n ro.latimp.app/.MainActivity
 ui find "A expirat ceva. Atinge pentru detalii" >/dev/null; sleep 1
@@ -192,7 +192,7 @@ ui tap "A expirat ceva. Atinge pentru detalii"
 ui find "Deschide" >/dev/null; sleep 1
 adb exec-out screencap -p > island-open.png
 ui tap "Deschide"
-ui find "iCloud" --has --scroll >/dev/null
+ui find "Vaccin" --has --scroll >/dev/null
 # 7e. Meniul „+” cu fundalul estompat
 ui tap "Adaugă un termen"
 ui find "Abonament" >/dev/null; sleep 1
