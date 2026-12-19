@@ -36,12 +36,12 @@ import ro.latimp.core.Saved
 
 /**
  * Foaia mașinii (`editCar`/`drawCar`/`saveCar`/`delCar`, q3a): numărul sau numele, „Salvează”, „Renunță” și, la editare, ștergerea în doi pași
- * (a doua atingere șterge mașina și toate termenele ei). [id] = null: mașină nouă. Scrie prin [onUpdate] (`AppState.update`); [onDone] primește mesajul de arătat după închidere.
+ * (a doua atingere șterge mașina și toate termenele ei). [id] = null: mașină nouă. Scrie prin [onUpdate] (`AppState.update`); [onDone] primește textul (resursa) mesajului de arătat după închidere.
  * shortcut: limita FREE_CARS („Planul gratuit are o singură mașină.”) rămâne deschisă, ca celelalte limite gratuite; etapa 6.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CarSheet(state: JsonObject, id: String?, onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDone: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun CarSheet(state: JsonObject, id: String?, onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDone: (Int) -> Unit, onDismiss: () -> Unit) {
     val car = id?.let { i -> (state["cars"] as? JsonArray)?.firstOrNull { (it as? JsonObject)?.str("id") == i } as? JsonObject }
     var name by remember { mutableStateOf(car?.str("n").orEmpty()) }
     var confirm by remember { mutableStateOf(false) } // `CE.del`: prima atingere cere confirmarea
@@ -49,17 +49,16 @@ internal fun CarSheet(state: JsonObject, id: String?, onUpdate: ((JsonObject) ->
     val scope = rememberCoroutineScope()
     val count = if (id == null) 0 else ItemRules.carItems(state, id)
     val msgs = mapOf("Completează numărul sau numele" to stringResource(R.string.err_car_name), "Ai deja o mașină cu acest nume" to stringResource(R.string.err_car_dup))
-    val saved = stringResource(R.string.car_saved); val deleted = stringResource(R.string.car_deleted)
 
     fun save() {
         when (val r = ItemRules.saveCar(state, id, name)) {
             is Saved.Err -> scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msgs[r.message] ?: r.message) }
-            is Saved.Ok -> { if (onUpdate { cur -> (ItemRules.saveCar(cur, id, name) as? Saved.Ok)?.state } != null) onDone(saved); onDismiss() } // scrierea refuzată (null) nu spune „Salvat”
+            is Saved.Ok -> { if (onUpdate { cur -> (ItemRules.saveCar(cur, id, name) as? Saved.Ok)?.state } != null) onDone(R.string.car_saved); onDismiss() } // scrierea refuzată (null) nu spune „Salvat”
         }
     }
     fun delete() {
         if (!confirm) { confirm = true; return }
-        if (onUpdate { cur -> ItemRules.delCar(cur, id!!).takeIf { it != cur } } != null) onDone(deleted); onDismiss()
+        if (onUpdate { cur -> ItemRules.delCar(cur, id!!).takeIf { it != cur } } != null) onDone(R.string.car_deleted); onDismiss()
     }
 
     LtSheet(onDismiss) {

@@ -6,6 +6,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.annotation.StringRes
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.LocalView
+import java.time.Instant
+import ro.latimp.core.Agenda
+import ro.latimp.app.agenda.doneButton
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.animation.core.animateFloatAsState
@@ -108,12 +115,17 @@ fun Shell(
     fx: JsonObject? = null, // cursul valutar din copia salvată (`latimp.fx`), pentru linia valutară din foaia de editare
     onCommit: (JsonObject) -> Unit = {},
 ) {
-    val snack = remember { SnackbarHostState() }
-    val failMsg = stringResource(R.string.save_failed)
+    val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    val view = LocalView.current
+    // Mesajele simple (`toast` pe site) trec prin insulă; textul se arată în limba aplicației, dar felul (verde, roșu, teracotă) se alege după textul românesc, ca `kind()`.
+    val island = remember { IslandMessages(scope) { hapticFor(view, it) } }
+    fun note(@StringRes id: Int, vararg a: Any) = island.show(ctx.getString(id, *a), kind(roText(ctx, id, *a)))
     // O scriere eșuată nu ascunde „Anulează”: mesajul apare după ce fereastra de anulare s-a închis.
     var undoOpen by remember { mutableIntStateOf(0) } // ferestre de anulare deschise (ștergeri suprapuse)
     var failShown by remember { mutableIntStateOf(0) }
-    LaunchedEffect(saveFailed, undoOpen) { if (saveFailed > failShown && undoOpen == 0) { failShown = saveFailed; snack.currentSnackbarData?.dismiss(); snack.showSnackbar(failMsg) } }
+    LaunchedEffect(saveFailed, undoOpen) { if (saveFailed > failShown && undoOpen == 0) { failShown = saveFailed; note(R.string.save_failed) } }
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
     // Starea vederii (`FIL`, `CALV`, `LIM` din site): a ecranului, nu a datelor; se păstrează la rotire, nu se scrie în `buzunar.v2`.
     var fil by rememberSaveable { mutableStateOf("all") }
@@ -135,12 +147,10 @@ fun Shell(
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset { if (available.y < -1f) fabShown = false else if (available.y > 1f) fabShown = true; return Offset.Zero }
     } }
     // Ștergerea ca pe site (q8h): cardul se estompează, apoi se scoate și se scrie pe disc la loc; 5 s „Anulează” pune elementul (ținut în memorie) pe aceeași poziție și scrie iar.
-    val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(state)
-    val ctx = LocalContext.current
     val fadeMs = if (reduceMotion(latest, ctx)) 0 else FADE_MS
     var fadingId by remember { mutableStateOf<String?>(null) }
-    val deletedMsg = stringResource(R.string.deleted); val undoLbl = stringResource(R.string.undo); val restoredMsg = stringResource(R.string.restored)
+    val deletedMsg = stringResource(R.string.deleted); val undoLbl = stringResource(R.string.undo)
     fun delete(id: String) {
         sheet = null
         scope.launch {
@@ -157,7 +167,7 @@ fun Shell(
             } finally { undoOpen-- }
             if (r == SnackbarResult.ActionPerformed) {
                 onCommit(ItemRules.restore(latest, removed.first, removed.second))
-                snack.showSnackbar(restoredMsg)
+                note(R.string.restored)
             }
         }
     }
@@ -165,7 +175,6 @@ fun Shell(
     val guard = remember(clock) { TapGuard(clock) }
     var flashId by remember { mutableStateOf<String?>(null) }
     val loc = appLocale()
-    fun note(msg: String) { scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msg) } }
     fun flash(id: String) { if (!reduceMotion(latest, ctx)) scope.launch { flashId = id; delay(900); if (flashId == id) flashId = null } }
     fun act(b: Btn, x: JsonObject) {
         val id = (x["id"] as? JsonPrimitive)?.content ?: return
@@ -175,15 +184,15 @@ fun Shell(
                 var r: Actions.Renewed? = null
                 val s = onUpdate { cur -> Actions.renew(cur, id, today, LocalDateTime.now()).also { r = it }.let { k -> when (k) { is Actions.Renewed.Moved -> k.state; is Actions.Renewed.Removed -> k.state; is Actions.Renewed.OpenEdit -> k.state; is Actions.Renewed.NoOp -> k.state } } } // `.state` se scrie și la OpenEdit/NoOp (hab, peakM)
                 when (val k = r) {
-                    is Actions.Renewed.Moved -> { flash(id); note(ctx.getString(R.string.msg_next_due, shortDate(LocalDate.parse(k.d), loc))) }
-                    is Actions.Renewed.Removed -> note(ctx.getString(R.string.msg_removed))
+                    is Actions.Renewed.Moved -> { flash(id); note(R.string.msg_next_due, shortDate(LocalDate.parse(k.d), loc)) }
+                    is Actions.Renewed.Removed -> note(R.string.msg_removed)
                     is Actions.Renewed.OpenEdit -> s?.item(id)?.let { sheet = it to true }
                     else -> {}
                 }
             }
             Btn.CELEBRATE -> {
                 onUpdate { cur -> cur.mapItem(id) { it.with("spd", it["d"] ?: JsonNull) } }
-                note(ctx.getString(if ((x["t"] as? JsonPrimitive)?.content == "zi") R.string.msg_birthday else R.string.msg_checked))
+                note(if ((x["t"] as? JsonPrimitive)?.content == "zi") R.string.msg_birthday else R.string.msg_checked)
             }
             Btn.MARK -> { onUpdate { cur -> cur.mapItem(id) { it.with("k", JsonPrimitive(!truthy(it["k"]))) } }?.item(id)?.let { if (truthy(it["k"])) flash(id) } } // `fxCard` doar la marcare (q8h)
             Btn.EDIT, Btn.DETAILS -> sheet = x to true // pe site „Detalii” al abonamentului cheamă tot `editItem`
@@ -202,12 +211,12 @@ fun Shell(
         var n = 0
         onUpdate { cur -> val (s, k) = ItemRules.fisPack(cur, today); n = k; s.takeIf { k > 0 } }
         fil = "fis"
-        note(if (n == 0) ctx.getString(R.string.fis_have) else ctx.getString(if (n == 1) R.string.fis_added_one else R.string.fis_added_many, n))
+        if (n == 0) note(R.string.fis_have) else note(if (n == 1) R.string.fis_added_one else R.string.fis_added_many, n)
     }
     fun clearEx() {
         if (!canWrite) return
         val s = onUpdate { cur -> JsonObject(cur + ("items" to JsonArray(((cur["items"] as? JsonArray).orEmpty()).filterNot { truthy((it as? JsonObject)?.get("ex")) }))) }
-        if (s != null) note(ctx.getString(R.string.ex_cleared))
+        if (s != null) note(R.string.ex_cleared)
     }
     // `jumpTo` (q9w): filtrul pe „Toate”, vederea pe „Listă”, apoi cardul în centru și clipește (AgendaScreen așteaptă să fie așezat).
     fun setCalv(v: String) { calv = v; cday = "" } // `viewSeg` (q5e): `CALV=…;CDAY=''`
@@ -220,6 +229,12 @@ fun Shell(
         onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack, onClearEx = ::clearEx,
     )
     val backdrop = rememberBackdrop()
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val maxT = Agenda.maxT(state)
+    val urgent = remember(state, today) { AgendaView.urgent(state, today, maxT, Instant.ofEpochMilli(clock())) } // `urg()` (q9i); amânările după ceasul injectat
+    val badge = remember(state, today) { AgendaView.urgentCount(state, today, maxT) } // `urgent()` (q3a): insigna filei Agendă
+    val ui = state["ui"] as? JsonObject
+    var pointer by remember { mutableStateOf<Offset?>(null) } // unde e degetul, ca fața să se uite spre el (`pointermove`)
     val still = fadeMs == 0 // `reduceMotion`: estomparea, bara și meniurile apar instant
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val chipsData = remember(state) { AgendaView.chips((state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()) }
@@ -234,10 +249,13 @@ fun Shell(
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     BackHandler(enabled = navOpen) { navOpen = false }
     if (navOpen) BackdropEffect(menu = true)
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(still) {
+        if (still) return@pointerInput
+        awaitPointerEventScope { while (true) { pointer = awaitPointerEvent(PointerEventPass.Initial).changes.lastOrNull()?.position } }
+    }) {
         // Pagina se estompează sub foi și meniuri; „+”, bara cu meniul deschis și mesajele rămân limpezi, deasupra voalului.
         Box(Modifier.fillMaxSize().testTag("page").backdropBlur(backdrop, still).nestedScroll(scroll), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
-            if (tab == Tab.AGENDA) CompositionLocalProvider(LocalNowMs provides clock) { AgendaScreen(state, today, canWrite, fadingId, fadeMs, flashId, navInset + BAR_RESERVE, nav, ::act) }
+            if (tab == Tab.AGENDA) CompositionLocalProvider(LocalNowMs provides clock) { AgendaScreen(state, today, canWrite, fadingId, fadeMs, flashId, navInset + BAR_RESERVE, statusTop + ISLAND_RESERVE, nav, ::act) }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
         }
         val veil by animateFloatAsState(if (backdrop.menuOpen) 1f else 0f, if (still) snap() else tween(250), label = "veil")
@@ -246,7 +264,7 @@ fun Shell(
             if (!navOpen) Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.65f to MaterialTheme.colorScheme.background))) // `.nav:before`
             Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = navInset + BAR_GAP), Alignment.BottomCenter) {
                 NavMenu(if (navOpen) Tab.AGENDA else null, still, fil, calv, chipsData, onFil = { fil = it; navOpen = false }, onCalv = { setCalv(it); navOpen = false }, onClose = { navOpen = false })
-                NavBar(tab, navOpen, still, ::tapTab)
+                NavBar(tab, navOpen, still, ::tapTab, badge = badge)
             }
         }
         if (tab == Tab.AGENDA) Row(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = navInset + BAR_GAP + BAR_HEIGHT + 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -257,19 +275,23 @@ fun Shell(
             }
         }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = navInset + BAR_GAP + BAR_HEIGHT + 8.dp))
+        Island(
+            island, urgent, today, statusTop + 8.dp, truthy(ui?.get("simple")), still, (ui?.get("fs") as? JsonPrimitive)?.content.let { it == "l" || it == "xl" }, islandCompact(backdrop), canWrite,
+            clock, { pointer }, { hapticFor(view, it) }, onDone = { x -> act(doneButton((x["g"] as? JsonPrimitive)?.content), x) }, onOpen = ::jumpTo,
+        )
     }
     sheet?.takeIf { canWrite }?.let { (draft, editing) ->
         EditSheet(state, draft, editing, today, onSaved = onCommit, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
     }
     if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onDismiss = { searchOpen = false })
-    carSheet?.takeIf { canWrite }?.let { cid -> CarSheet(state, cid.takeIf { it.isNotEmpty() }, onUpdate, onDone = ::note, onDismiss = { carSheet = null }) }
+    carSheet?.takeIf { canWrite }?.let { cid -> CarSheet(state, cid.takeIf { it.isNotEmpty() }, onUpdate, onDone = { note(it) }, onDismiss = { carSheet = null }) }
     panel?.takeIf { canWrite }?.let { (p, id) ->
         val item = state.item(id)
         when (p) {
             Panel.SNOOZE -> SnoozeSheet(state, id, clock(), onPick = { opt, label ->
                 panel = null
-                if (guard.allow(id + "snooze_pick")) { onUpdate { cur -> Actions.snooze(cur, id, opt) }; note(ctx.getString(R.string.snz_done, if (loc.language == "ro") label.lowercase(loc) else label)) }
+                if (guard.allow(id + "snooze_pick")) { onUpdate { cur -> Actions.snooze(cur, id, opt) }; note(R.string.snz_done, if (loc.language == "ro") label.lowercase(loc) else label) }
             }, onDismiss = { panel = null })
             Panel.SOLVE -> SolveSheet(state, id, today, onToggle = { i -> onUpdate { cur -> cur.mapItem(id) { toggleCheck(it, i) } } },
                 onDone = { b -> panel = null; item?.let { act(b, it) } }, onSnooze = { panel = Panel.SNOOZE to id }, onDismiss = { panel = null })

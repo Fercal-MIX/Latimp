@@ -72,6 +72,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -113,10 +115,11 @@ private fun tabAccent(t: Tab, dark: Boolean): Color = when (t) {
 /**
  * Bara de jos (`.nav` + `.pn` din q1 și q8l): pastilă plutitoare de cel mult 420 dp, cu pastila verde care alunecă între file.
  * [open]: meniul filei e deschis; pastila își lasă fundalul meniului (`.nav.mx .pn`) și săgeata filei active se întoarce.
- * shortcut: fundalul e cardul la 86% fără `backdrop-filter` (ar cere Haze sau captură); la insigna de pe Agendă (`b-agenda`) ajungem cu insula, etapa 2c/6.
+ * [badge]: insigna de pe Agendă (`b-agenda`, q2 `setB`): câte termene cer atenție, ascunsă la 0.
+ * shortcut: fundalul e cardul la 86% fără `backdrop-filter` (ar cere Haze sau captură).
  */
 @Composable
-fun NavBar(tab: Tab, open: Boolean, instant: Boolean, onTap: (Tab) -> Unit, modifier: Modifier = Modifier) {
+fun NavBar(tab: Tab, open: Boolean, instant: Boolean, onTap: (Tab) -> Unit, modifier: Modifier = Modifier, badge: Int = 0) {
     val cs = MaterialTheme.colorScheme
     val dark = isSystemInDarkTheme()
     val accent by animateColorAsState(tabAccent(tab, dark), if (instant) snap() else tween(400), label = "pill")
@@ -140,6 +143,13 @@ fun NavBar(tab: Tab, open: Boolean, instant: Boolean, onTap: (Tab) -> Unit, modi
                         Text(stringResource(t.label), fontSize = if (narrow) 13.sp else 14.sp, fontWeight = FontWeight.W700, maxLines = 1, color = if (on) Color.White else cs.onSurfaceVariant)
                     }
                     Icon(CARET, null, Modifier.align(Alignment.TopCenter).padding(top = 2.dp).alpha(if (on) 0.9f else 0f).rotate(if (on && open) 180f else 0f), tint = Color.White)
+                    if (t == Tab.AGENDA && badge > 0) { // `.bg`: pastila roșie din colțul filei
+                        val todo = stringResource(R.string.badge_todo, badge)
+                        Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = if (narrow) 4.dp else 8.dp).height(19.dp).widthIn(min = 19.dp).background(cs.error, CircleShape).padding(horizontal = 5.dp)
+                            .testTag("badge_agenda").semantics { contentDescription = todo }, Alignment.Center) {
+                            Text(badge.toString(), fontSize = 11.sp, fontWeight = FontWeight.W700, color = cs.onError)
+                        }
+                    }
                 }
             }
         }

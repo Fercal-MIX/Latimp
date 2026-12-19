@@ -118,7 +118,7 @@ private class Places { val cards = HashMap<String, LayoutCoordinates>(); var con
 
 /** Agenda: eroul, „Ce urmează”, bara de unelte și lista (după filtrul din [nav]). [state] a trecut deja prin `Agenda.roll`. */
 @Composable
-fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, fadingId: String? = null, fadeMs: Int = 240, flashId: String? = null, bottomInset: Dp = 0.dp, nav: AgendaNav = AgendaNav(), onAction: (Btn, JsonObject) -> Unit = { _, _ -> }) {
+fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, fadingId: String? = null, fadeMs: Int = 240, flashId: String? = null, bottomInset: Dp = 0.dp, topInset: Dp = 0.dp, nav: AgendaNav = AgendaNav(), onAction: (Btn, JsonObject) -> Unit = { _, _ -> }) {
     val loc = appLocale()
     val names = typeNames()
     val maxT = Agenda.maxT(state)
@@ -158,7 +158,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
     }
 
     // shortcut: coloană derulabilă simplă, nu LazyColumn; agenda are zeci de elemente (cu „Arată încă” după 60), nu mii, iar „Ce urmează” are nevoie de pozițiile cardurilor.
-    Column(Modifier.onSizeChanged { places.viewport = it.height }.verticalScroll(scroll).onGloballyPositioned { places.content = it }.padding(top = 12.dp, bottom = 12.dp + bottomInset).testTag("agenda_scroll")) { // [bottomInset]: loc pentru bara plutitoare și „+”, ca ultimul card să nu stea sub ele
+    Column(Modifier.onSizeChanged { places.viewport = it.height }.verticalScroll(scroll).onGloballyPositioned { places.content = it }.padding(top = 12.dp + topInset, bottom = 12.dp + bottomInset).testTag("agenda_scroll")) { // [bottomInset]: loc pentru bara plutitoare și „+”, ca ultimul card să nu stea sub ele
         Text(stringResource(R.string.agenda_sub), modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         if (nav.fil == "sub") {
             val subs = raw.filter { it.s("g") == "sub" } // `a` de pe site nu scoate datele invalide din totaluri
@@ -507,7 +507,7 @@ private fun btnLabel(b: Btn, x: JsonObject): String = stringResource(when {
 internal val LocalNowMs = androidx.compose.runtime.staticCompositionLocalOf<() -> Long> { System::currentTimeMillis }
 
 /** `snzOn`: amânat până la o clipă din viitor. */
-private fun snoozed(x: JsonObject, nowMs: Long) = x.s("snz")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() > nowMs }.getOrNull() } == true
+private fun snoozed(x: JsonObject, nowMs: Long) = AgendaView.snoozed(x, java.time.Instant.ofEpochMilli(nowMs))
 
 /** `offLinks` (q8a): linkurile oficiale ale tipului, deasupra butoanelor; se deschid în browser. */
 @OptIn(ExperimentalLayoutApi::class)

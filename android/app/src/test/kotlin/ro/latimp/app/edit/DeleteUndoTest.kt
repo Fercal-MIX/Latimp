@@ -4,6 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -56,6 +59,9 @@ class DeleteUndoTest {
         app = AppState(store, li); app.load(TODAY)
         rule.setContent { LtTheme { val s by app.state.collectAsState(); val f by app.saveFailed.collectAsState(); Shell(s, TODAY, true, f) { app.commit(it) } } }
     }
+
+    /** Mesajele simple (aici, eșecul scrierii) apar în insula de sus, nu într-un Snackbar; doar „Anulează” rămâne Snackbar. */
+    private fun inIsland(text: String) = rule.onNode(hasText(text) and hasAnyAncestor(hasTestTag("island")), useUnmergedTree = true)
 
     private fun disk(): JsonObject = JsonObject(StateStore(folder.root).load() - "at")
     private fun nameOf(s: JsonObject, id: String) = s["items"]!!.jsonArray.map { it.jsonObject }.first { it["id"]!!.jsonPrimitive.content == id }["n"]!!.jsonPrimitive.content
@@ -124,7 +130,7 @@ class DeleteUndoTest {
         rule.onNodeWithText("Anulează").performClick()
         rule.mainClock.advanceTimeBy(500)
         assertEquals(listOf("a1", "a2", "a3"), ids(app.state.value)) // restaurat în memorie
-        rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists() // după fereastra de anulare
+        inIsland("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists() // după fereastra de anulare
     }
 
     @Test fun overlappingDeletesKeepLastUndoUntilItsWindowEnds() {
@@ -141,7 +147,7 @@ class DeleteUndoTest {
         rule.onNodeWithText("Anulează").assertExists() // fereastra lui a3 încă deschisă
         rule.onNodeWithText(fail).assertDoesNotExist()
         rule.mainClock.advanceTimeBy(1500)
-        rule.onNodeWithText(fail).assertExists()
+        inIsland(fail).assertExists()
     }
 
     @Test fun failureMessageAfterUndoWindowWithoutUndo() {
@@ -149,7 +155,7 @@ class DeleteUndoTest {
         store.fail = true
         deleteTwice()
         rule.mainClock.advanceTimeBy(5500)
-        rule.onNodeWithText("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists()
+        inIsland("Nu am putut salva copia. Încerc la următoarea modificare.").assertExists()
     }
 
     // Sincronizarea cu ceasul manual nu merge cu foaia deschisă, deci regula se verifică direct; Shell o folosește la fiecare ștergere.

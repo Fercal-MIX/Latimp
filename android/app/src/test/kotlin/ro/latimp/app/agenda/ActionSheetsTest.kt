@@ -92,7 +92,7 @@ class ActionSheetsTest {
         assertEquals("1", x["snc"]!!.jsonPrimitive.content)
         assertEquals(1, updates); assertEquals(0, commits); assertEquals(1, saves)
         text("Amână Dentist").assertDoesNotExist() // foaia s-a închis
-        text("Îți amintesc: mâine, 09:00").assertExists()
+        rule.onNode(androidx.compose.ui.test.hasText("Îți amintesc: mâine, 09:00") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("island")), useUnmergedTree = true).assertExists() // mesajul simplu apare în insula de sus
     }
 
     @Test fun snoozeDismissWritesNothing() {

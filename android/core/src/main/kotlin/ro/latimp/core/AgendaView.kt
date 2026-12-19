@@ -1,6 +1,8 @@
 package ro.latimp.core
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -9,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Regulile vederii Agendei, portate din site: filtrele și numărătorile (`agenda()` din q3a), `dia` (q3c), căutarea (`srRun`, q5f),
- * luna (`calView`, q5e), zilele libere legale (`holYear`, q4c), „Ce urmează” și insula (`nxHtml`/`islNext`, q8k).
+ * luna (`calView`, q5e), zilele libere legale (`holYear`, q4c), „Ce urmează” (`nxHtml`/`islNext`, q8k) și termenele urgente ale insulei (`urg`, q9i).
  * Verificate cu `view-cases.json`, generat din codul site-ului. Ziua de azi vine mereu ca parametru.
  * shortcut: datele invalide la sfârșitul listei (site-ul le sortează după NaN, adică în ordine nedefinită); apar doar în stări corupte, la etapa 6.
  */
@@ -89,10 +91,24 @@ object AgendaView {
         items.filter { !Agenda.isEx(it) && Agenda.okDate(text(it, "d")) && Agenda.left(text(it, "d")!!, today) >= 0 }
             .sortedBy { Agenda.left(text(it, "d")!!, today) }.take(n)
 
-    /** Pe pastilă „azi” / „mâine” / „în N zile”; în panoul deschis „Azi” / „Mâine” / „Peste N zile”. */
-    fun islandWhen(left: Int, open: Boolean = false): String = when {
-        left == 0 -> if (open) "Azi" else "azi"
-        left == 1 -> if (open) "Mâine" else "mâine"
-        else -> if (open) "Peste $left zile" else "în $left zile"
+    /** `snzOn` (q9w): amânat până la o clipă din viitor; `new Date(x.snz)` primește și o dată fără oră (miezul nopții UTC). */
+    fun snoozed(x: JsonObject, now: Instant): Boolean {
+        val s = text(x, "snz")?.takeIf { it.isNotEmpty() } ?: return false
+        val at = runCatching { Instant.parse(s) }.getOrNull() ?: runCatching { LocalDate.parse(s).atStartOfDay().toInstant(ZoneOffset.UTC) }.getOrNull() ?: return false
+        return at.isAfter(now)
     }
+
+    /**
+     * `urg()` din q9i: ce ține insula aprinsă. Fără exemple și fără termenele amânate, cu cel mult `mT` zile rămase (și cele trecute), în ordinea zilelor.
+     * shortcut: `mT(x)` = `max(1, maxT)` (memento personalizat pe element, `custom_reminder`, la etapa 6); datele invalide nu intră (site-ul le rostogolește în luna următoare).
+     */
+    fun urgent(state: JsonObject, today: LocalDate, maxT: Int, now: Instant): List<JsonObject> {
+        val m = maxOf(1, maxT)
+        return items(state).filter { !Agenda.isEx(it) && !snoozed(it, now) && Agenda.okDate(text(it, "d")) && Agenda.left(text(it, "d")!!, today) <= m }
+            .sortedBy { Agenda.left(text(it, "d")!!, today) }
+    }
+
+    /** `urgent()` din q3a: numărul de pe insigna filei Agendă (nu scoate termenele amânate, ca site-ul). */
+    fun urgentCount(state: JsonObject, today: LocalDate, maxT: Int): Int =
+        items(state).count { !Agenda.isEx(it) && Agenda.okDate(text(it, "d")) && Agenda.left(text(it, "d")!!, today) <= minOf(7, maxT) }
 }

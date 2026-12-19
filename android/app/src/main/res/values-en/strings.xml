@@ -12,6 +12,14 @@
     <string name="attention">Attention</string>
     <string name="today_lbl">Today</string>
     <string name="expired_something">Something has expired</string>
+    <string name="isl_idle">Nothing to do</string>
+    <string name="isl_expired_tap">Something has expired. Tap for details</string>
+    <string name="isl_soon_tap">Coming up. Tap for details</string>
+    <string name="isl_soon">Soon</string>
+    <string name="isl_soon_h">Coming up</string>
+    <string name="isl_open">Open</string>
+    <string name="isl_more">and %1$d more</string>
+    <string name="badge_todo">%1$d to do</string>
     <string name="due_today">It\'s due today</string>
     <string name="hero_ago">%1$s, %2$d %3$s ago</string>
     <string name="unit_day">day</string>

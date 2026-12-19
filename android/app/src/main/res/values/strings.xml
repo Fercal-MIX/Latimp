@@ -12,6 +12,14 @@
     <string name="attention">Atenție</string>
     <string name="today_lbl">Azi</string>
     <string name="expired_something">A expirat ceva</string>
+    <string name="isl_idle">Nimic de rezolvat</string>
+    <string name="isl_expired_tap">A expirat ceva. Atinge pentru detalii</string>
+    <string name="isl_soon_tap">De rezolvat curând. Atinge pentru detalii</string>
+    <string name="isl_soon">Curând</string>
+    <string name="isl_soon_h">De rezolvat curând</string>
+    <string name="isl_open">Deschide</string>
+    <string name="isl_more">și încă %1$d</string>
+    <string name="badge_todo">%1$d de rezolvat</string>
     <string name="due_today">Termenul e azi</string>
     <string name="hero_ago">%1$s, de %2$d %3$s</string>
     <string name="unit_day">zi</string>
