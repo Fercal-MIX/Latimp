@@ -122,8 +122,10 @@ class IslandTest {
         rule.waitForIdle()
         shape("cmp"); mood("red")
         island.assertContentDescriptionEquals("A expirat ceva. Atinge pentru detalii")
-        rule.onNodeWithText("Salvează").performScrollTo().performClick() // închide foaia
+        rule.onNodeWithText("Salvează").performScrollTo().performClick() // închide foaia; site-ul confirmă cu „Salvat”
         rule.waitForIdle()
+        shape("note"); inIsland("Salvat").assertExists()
+        rule.mainClock.advanceTimeBy(4000); rule.waitForIdle()
         shape("alert")
     }
 
