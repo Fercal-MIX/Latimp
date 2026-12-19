@@ -10,7 +10,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -123,13 +127,19 @@ class SearchTest {
         rule.onNodeWithTag("card_a1").assertExists()
     }
 
-    @Test fun searchResultFlashesCard() {
-        start(); open(); type("netflix")
-        rule.onNodeWithTag("sr_a1").performSemanticsAction(SemanticsActions.OnClick) // acțiunea semantică; apoi oprim ceasul, ca clipirea (900 ms) să se vadă
-        rule.mainClock.autoAdvance = false
-        rule.mainClock.advanceTimeBy(600)
-        rule.onNodeWithTag("card_a1").assert(SemanticsMatcher.expectValue(CardFlash, true))
-        rule.mainClock.advanceTimeBy(1200)
-        rule.onNodeWithTag("card_a1").assert(SemanticsMatcher.expectValue(CardFlash, false))
+    @Test @Config(sdk = [35], qualifiers = "ro-w360dp-h800dp")
+    fun searchResultCentresCard() { // aceeași `centre` ca la „Ce urmează” (clipirea e acolo verificată); aici: cardul de jos vine în mijlocul ecranului
+        val many = (1..14).joinToString(",") { """{"id":"m$it","g":"sub","t":"sub","n":"Abon $it","p":10,"c":"m","d":"2027-01-${(it + 5).toString().padStart(2, '0')}"}""" }
+        val store = StateStore(folder.root); store.save(LtState.parse("""{"items":[$many],"cars":[]}"""))
+        val li = LegacyImport(folder.root, store); li.apply(emptyMap())
+        val app = AppState(store, li); app.load(TODAY)
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
+        rule.onNodeWithTag("card_m14").assertIsNotDisplayed()
+        open(); type("abon 14")
+        rule.onNodeWithTag("sr_m14").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("card_m14").assertIsDisplayed()
+        val b = rule.onNodeWithTag("card_m14").getUnclippedBoundsInRoot()
+        val mid = (b.top + b.bottom).value / 2
+        assertTrue("card centrat, nu sub bară: $mid", mid in 250f..550f)
     }
 }
