@@ -44,6 +44,7 @@ class FontScaleTest {
         fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(l)
         return l.single()
     }
+    private fun TextLayoutResult.info() = "w=${size.width} h=${size.height} lines=$lineCount ow=$didOverflowWidth oh=$didOverflowHeight in=${layoutInput.constraints} text=${layoutInput.text.text}"
 
     @Test fun totalRowKeepsPerYearTextWholeWithOpenCategory() {
         val s = state("""{"id":"o1","g":"sub","t":"sub","n":"Orange","p":1100,"c":"m","d":"2026-12-24"},{"id":"n1","g":"sub","t":"sub","n":"Netflix","p":40,"c":"m","d":"2026-12-21"}""")
@@ -52,7 +53,7 @@ class FontScaleTest {
         rule.onNodeWithTag("ab_total").assertTextEquals("1.100 lei")
         rule.onNodeWithTag("ab_total_sub").assertTextEquals("pe lună, 13.200 lei pe an")
         val sub = rule.onNodeWithTag("ab_total_sub").layout()
-        assertFalse("textul „pe lună, … pe an” e tăiat", sub.hasVisualOverflow)
+        assertFalse("textul „pe lună, … pe an” e tăiat: ${sub.info()}", sub.hasVisualOverflow)
         assertEquals("trece pe rândul următor, nu se strânge", 1, sub.lineCount)
     }
 
@@ -62,7 +63,7 @@ class FontScaleTest {
         rule.waitForIdle()
         val cells = rule.onAllNodesWithTag("money_cell", useUnmergedTree = true)
         assertEquals(3, cells.fetchSemanticsNodes().size)
-        for (i in 0 until 3) assertFalse("căsuța $i e tăiată", cells[i].layout().hasVisualOverflow)
+        for (i in 0 until 3) cells[i].layout().let { assertFalse("căsuța $i e tăiată: ${it.info()}", it.hasVisualOverflow) }
     }
 
     @Test fun forecastMonthLabelsAreNotClipped() {
@@ -71,6 +72,6 @@ class FontScaleTest {
         rule.waitForIdle()
         val months = rule.onAllNodesWithTag("fc_month", useUnmergedTree = true)
         assertEquals(12, months.fetchSemanticsNodes().size)
-        for (i in 0 until 12) months[i].layout().let { assertFalse("luna $i e tăiată", it.hasVisualOverflow); assertEquals(1, it.lineCount) }
+        for (i in 0 until 12) months[i].layout().let { assertFalse("luna $i e tăiată: ${it.info()}", it.hasVisualOverflow); assertEquals(1, it.lineCount) }
     }
 }
