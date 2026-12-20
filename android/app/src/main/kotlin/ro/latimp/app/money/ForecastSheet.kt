@@ -49,7 +49,7 @@ import ro.latimp.core.Money
  */
 @Composable
 fun ForecastSheet(state: JsonObject, today: LocalDate, onDismiss: () -> Unit) {
-    val cs = MaterialTheme.colorScheme; val loc = appLocale(); val names = typeNames()
+    val cs = MaterialTheme.colorScheme; val loc = appLocale(); val names = typeNames(); val ctx = androidx.compose.ui.platform.LocalContext.current
     val (months, tot, avg) = Money.forecast((state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>(), today)
     val mx = maxOf(1.0, months.maxOf { it.v })
     val hv = months.filter { Money.heavy(it.v, avg) }
@@ -78,7 +78,7 @@ fun ForecastSheet(state: JsonObject, today: LocalDate, onDismiss: () -> Unit) {
                     // `a[0].g!="sub"||a[0].c=="y"`: lunar, abonamentul nu e „o plată grea”; anualul da
                     val top = m.items.filter { (x, _) -> (x["g"] as? JsonPrimitive)?.content != "sub" || (x["c"] as? JsonPrimitive)?.content == "y" }
                         .sortedByDescending { it.second }.take(4)
-                        .joinToString(", ") { (x, v) -> stringResource(R.string.fc_row, Agenda.title(x, names), money(v, loc)) }
+                        .joinToString(", ") { (x, v) -> ctx.getString(R.string.fc_row, Agenda.title(x, names), money(v, loc)) }
                     Column {
                         Text(stringResource(R.string.fc_month_total, monthAndYear(m.d, loc), money(m.v, loc)), fontSize = 17.sp, fontWeight = FontWeight.W700)
                         Text(top.ifEmpty { stringResource(R.string.fc_small) }, color = cs.onSurfaceVariant, fontSize = 15.sp)

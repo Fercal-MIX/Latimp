@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -76,7 +77,7 @@ private fun Ar(label: String, value: String, bold: Boolean = false, valueColor: 
 fun MoneyCard(t: Money.Total, onForecast: () -> Unit) {
     val cs = MaterialTheme.colorScheme; val loc = appLocale(); val names = typeNames()
     MoneyBox("money_card") {
-        Text(stringResource(R.string.money_title), fontWeight = FontWeight.W700, fontSize = 17.sp, modifier = Modifier.semantics { androidx.compose.ui.semantics.heading() })
+        Text(stringResource(R.string.money_title), fontWeight = FontWeight.W700, fontSize = 17.sp, modifier = Modifier.semantics { heading() })
         Ar(stringResource(R.string.money_subs), stringResource(R.string.price_lei, money(t.subs, loc)))
         t.bills.forEach { (k, v) -> Ar(names[k] ?: k, stringResource(R.string.price_lei, money(v, loc))) }
         HorizontalDivider(Modifier.padding(top = 3.dp, bottom = 3.dp), color = cs.outline)
@@ -95,6 +96,8 @@ fun MoneyCard(t: Money.Total, onForecast: () -> Unit) {
     }
 }
 
+private fun num(e: kotlinx.serialization.json.JsonElement?) = (e as? JsonPrimitive)?.content?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
+
 /** `budSet` pe ecran: ce se vede în câmp pentru valoarea salvată (gol când e 0), ca `inc||""`. */
 private fun shown(v: Double) = if (v > 0) (if (v == Math.floor(v)) v.toLong().toString() else v.toString()) else ""
 
@@ -105,10 +108,10 @@ private fun shown(v: Double) = if (v > 0) (if (v == Math.floor(v)) v.toLong().to
 @Composable
 fun BudgetCard(bud: JsonObject?, subsAndBills: Double, onSet: (key: String, raw: String) -> Unit, enabled: Boolean = true) {
     val cs = MaterialTheme.colorScheme; val loc = appLocale()
-    val inc = Agenda.numOr0(bud?.get("inc")).takeIf { it > 0 } ?: 0.0
-    val fn = Agenda.numOr0(bud?.get("fun")).takeIf { it > 0 } ?: 0.0
+    val inc = num(bud?.get("inc")).takeIf { it > 0 } ?: 0.0
+    val fn = num(bud?.get("fun")).takeIf { it > 0 } ?: 0.0
     MoneyBox("bud_card") {
-        Text(stringResource(R.string.bud_title), fontWeight = FontWeight.W700, fontSize = 17.sp, modifier = Modifier.semantics { androidx.compose.ui.semantics.heading() })
+        Text(stringResource(R.string.bud_title), fontWeight = FontWeight.W700, fontSize = 17.sp, modifier = Modifier.semantics { heading() })
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) { FieldLabel(stringResource(R.string.bud_inc)); BudgetField("bud_inc", shown(inc), enabled) { onSet("inc", it) } }
             Column(Modifier.weight(1f)) { FieldLabel(stringResource(R.string.bud_fun)); BudgetField("bud_fun", shown(fn), enabled) { onSet("fun", it) } }
