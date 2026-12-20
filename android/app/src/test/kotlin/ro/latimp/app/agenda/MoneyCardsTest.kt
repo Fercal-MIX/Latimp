@@ -58,7 +58,7 @@ class MoneyCardsTest {
     }
 
     private fun filter(g: String) { rule.onNodeWithTag("tb_filters").performClick(); rule.onNodeWithTag("nav_f_$g").performClick(); rule.waitForIdle() }
-    private fun bud() = app.state.value["bud"]?.jsonObject
+    private fun bud() = app.state.value["bud"] as? JsonObject
 
     @Test fun moneyCardsOnlyOnSubAndBills() {
         start()
@@ -110,7 +110,7 @@ class MoneyCardsTest {
         rule.onNodeWithText("Total pe 12 luni: 5.412 lei.", substring = true).assertExists()
         rule.onNodeWithText("Lunile grele").assertExists()
         rule.onNodeWithText("februarie 2027: 1.276 lei").assertExists()
-        rule.onNodeWithText("RCA", substring = true).assertExists()
+        rule.onNodeWithText("Dacia 900 lei", substring = true).assertExists()
         rule.onNodeWithTag("fc_close").performClick(); rule.waitForIdle()
         rule.onAllNodesWithTag("fc_chart").assertCountEquals(0)
     }
