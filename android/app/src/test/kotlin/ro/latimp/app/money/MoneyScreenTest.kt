@@ -57,15 +57,15 @@ class MoneyScreenTest {
     @Test fun moreTabShowsMoneyBlock() {
         start()
         rule.onNodeWithTag("tab_more").performClick()
-        rule.onNodeWithTag("money_block_total").assertTextEquals("316 lei") // 40 + 20 + 26 + 230
+        rule.onNodeWithTag("money_block_total", useUnmergedTree = true).assertTextEquals("316 lei") // 40 + 20 + 26 + 230
         rule.onNodeWithTag("money_block").assertExists()
     }
 
     @Test fun moreTabBlockWithoutSums() {
         start(NO_SUMS)
         rule.onNodeWithTag("tab_more").performClick()
-        rule.onNodeWithTag("money_block_empty").assertExists()
-        rule.onAllNodesWithTag("money_block_total").assertCountEquals(0)
+        rule.onNodeWithTag("money_block_empty", useUnmergedTree = true).assertExists()
+        rule.onAllNodesWithTag("money_block_total", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun bubbleTapOpensCategory() {
@@ -126,7 +126,7 @@ class MoneyScreenTest {
         start("""{"items":[$ITEMS],"cars":[],"ui":{"motion":"off"}}"""); openMoney()
         rule.mainClock.autoAdvance = false
         rule.onNodeWithTag("bubble_str").performClick()
-        rule.mainClock.advanceTimeBy(48)
+        rule.mainClock.advanceTimeBy(200) // o treime din 600 ms: cu numărătoarea ar fi pe la 140
         rule.onNodeWithTag("ab_total").assertTextEquals("60 lei") // fără numărătoare de 600 ms
         rule.onNodeWithTag("bubble_str:n1").assertExists() // plățile apar pe loc, nu cresc din bula categoriei
     }
