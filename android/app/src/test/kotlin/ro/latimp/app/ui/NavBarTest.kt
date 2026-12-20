@@ -17,7 +17,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -58,6 +60,18 @@ class NavBarTest {
         rule.onNodeWithTag("tab_free").performClick()
         rule.waitForIdle()
         assertTrue(Math.abs(gap("tab_free")) <= 1f)
+    }
+
+    @Test fun fabUnderOpenAgendaMenu() { // q8i/q8l: `.afab` și `.nmenu` au z-index 12, meniul vine mai târziu în pagină și acoperă „+”
+        show()
+        openAgendaMenu()
+        val fab = rule.onNodeWithContentDescription("Adaugă un termen")
+        val menu = rule.onNodeWithTag("nav_menu").fetchSemanticsNode().boundsInRoot
+        val c = fab.fetchSemanticsNode().boundsInRoot.center
+        assertTrue("meniul acoperă „+”: $menu ⊃ $c", menu.contains(c))
+        fab.performTouchInput { click(center) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("add_alt").assertDoesNotExist() // atingerea a nimerit meniul, nu „+”
     }
 
     @Test fun activeTabOpensMenu() {

@@ -310,6 +310,14 @@ class FiltersTest {
         rule.onNodeWithText("Exemplele au fost șterse").assertExists()
     }
 
+    @Test fun examplesCardAfterListOrEmptyCard() { // q3a: după lista (sau cardul „Nimic aici încă”), ca ultimul bloc al paginii
+        stripOf(sub("a1", "Netflix", "2026-12-20") + "," + sub("e0", "Exemplu", "2027-01-20", ",\"ex\":1"))
+        val lastCard = cards().fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
+        assertTrue("cardul Exemple vine după ultimul termen", rule.onNodeWithTag("ex_card").fetchSemanticsNode().boundsInRoot.top >= lastCard)
+        filter("fac") // niciun termen la Facturi: cardul „Nimic aici încă”, apoi Exemple
+        assertTrue("după cardul gol", rule.onNodeWithTag("ex_card").fetchSemanticsNode().boundsInRoot.top >= rule.onNodeWithTag("empty_card").fetchSemanticsNode().boundsInRoot.bottom)
+    }
+
     @Test fun noExamplesNoCard() { start(); rule.onAllNodesWithTag("ex_card").assertCountEquals(0) }
 
     @Test fun carSavedMessageNotShownWhenWriteRefused() {
