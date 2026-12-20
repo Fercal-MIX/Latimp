@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,7 +63,6 @@ private fun pct(v: Double, t: Double) = floor(v / t * 100 + .5).toInt() // `Math
  * [open] = categoria împărțită ([onOpenCat] null = toate); una care nu mai există (ultima plată ștearsă sau mutată) întoarce ecranul la toate, ca `ABOPEN=null`.
  * shortcut: rândul „Banii mei” din meniul Mai mult al barei vine la etapa 7; până atunci ecranul se deschide doar din bloc.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MoneyScreen(
     state: JsonObject, open: String?, onOpenCat: (String?) -> Unit, onEdit: (id: String) -> Unit, onAdd: () -> Unit, still: Boolean,
@@ -105,7 +102,7 @@ fun MoneyScreen(
             }
             return@Column
         }
-        FlowRow(Modifier.padding(top = 4.dp), Arrangement.spacedBy(10.dp), Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(top = 4.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             if (c != null) {
                 val back = stringResource(R.string.ab_all_desc)
                 Text(
@@ -115,7 +112,7 @@ fun MoneyScreen(
                 )
             }
             Text(leiText(shownV.value.toDouble()), Modifier.testTag("ab_total"), fontSize = 36.sp, fontWeight = FontWeight.W800, letterSpacing = (-.7).sp)
-            Text(stringResource(R.string.ab_tot_sub, money(goal * 12, loc)), Modifier.testTag("ab_total_sub"), color = cs.onSurfaceVariant)
+            Text(stringResource(R.string.ab_tot_sub, money(goal * 12, loc)), Modifier.weight(1f, fill = false).testTag("ab_total_sub"), color = cs.onSurfaceVariant)
         }
         BubbleFigure(cats, c?.k, still, onOpenCat = { onOpenCat(it) }, onEdit = onEdit)
         val sc = cats.firstOrNull { it.k == listKey }
