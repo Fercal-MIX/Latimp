@@ -207,7 +207,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
             }
             else -> EmptyCard(nav.fil, canWrite, nav.onFisPack)
         }
-        // shortcut: `toolsCard` (q3a) vine cu planul 2d; cardul „Exemplele sunt marcate” stă după locul lui, ca pe site
+        // după listă și înaintea cardului de sponsor, ca în `agenda()` (q3a); `toolsCard` (invitația la Control, doar `!S.pro`) ar sta chiar înaintea lui: etapa 6
         if (raw.any { truthy(it["ex"]) }) ExamplesCard(canWrite, nav.onClearEx)
     }
 }

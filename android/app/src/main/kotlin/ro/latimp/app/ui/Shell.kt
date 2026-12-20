@@ -291,18 +291,19 @@ fun Shell(
         }
         val veil by animateFloatAsState(if (backdrop.menuOpen) 1f else 0f, if (still) snap() else tween(250), label = "veil")
         if (veil > 0f) Box(Modifier.fillMaxSize().background(menuVeil().let { it.copy(alpha = it.alpha * veil) }).then(if (navOpen) Modifier.pointerInput(Unit) { detectTapGestures { navOpen = false } } else Modifier))
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().backdropBlur(backdrop, still, exempt = navOpen), Alignment.BottomCenter) {
-            if (!navOpen) Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.65f to MaterialTheme.colorScheme.background))) // `.nav:before`
-            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = navInset + BAR_GAP), Alignment.BottomCenter) {
-                NavMenu(if (navOpen) Tab.AGENDA else null, still, fil, calv, chipsData, onFil = { fil = it; navOpen = false }, onCalv = { setCalv(it); navOpen = false }, onClose = { navOpen = false })
-                NavBar(tab, navOpen, still, ::tapTab, badge = badge)
-            }
-        }
+        // „+” stă între voal și bară: meniul Agendei deschis îl acoperă, ca pe site (`.afab` și `.nmenu` au z-index 12, meniul vine mai târziu)
         if (tab == Tab.AGENDA) Row(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = navInset + BAR_GAP + BAR_HEIGHT + 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // textul de așteptare rămâne la vedere; doar „+” alunecă afară la derulare
             if (!canWrite) Text(stringResource(R.string.loading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             AnimatedVisibility(fabShown, exit = slideOutVertically { it * 2 } + fadeOut()) {
                 AddFab(canWrite) { k -> val (g, t) = addDraftArgs(k); sheet = ItemRules.draftNew(g, t, today) to false }
+            }
+        }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().backdropBlur(backdrop, still, exempt = navOpen), Alignment.BottomCenter) {
+            if (!navOpen) Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.65f to MaterialTheme.colorScheme.background))) // `.nav:before`
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = navInset + BAR_GAP), Alignment.BottomCenter) {
+                NavMenu(if (navOpen) Tab.AGENDA else null, still, fil, calv, chipsData, onFil = { fil = it; navOpen = false }, onCalv = { setCalv(it); navOpen = false }, onClose = { navOpen = false })
+                NavBar(tab, navOpen, still, ::tapTab, badge = badge)
             }
         }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = navInset + BAR_GAP + BAR_HEIGHT + 8.dp))
