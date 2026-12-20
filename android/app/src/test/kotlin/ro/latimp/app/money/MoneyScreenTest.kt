@@ -10,6 +10,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
@@ -125,7 +127,7 @@ class MoneyScreenTest {
     @Test fun reduceMotionSnapsBubbles() {
         start("""{"items":[$ITEMS],"cars":[],"ui":{"motion":"off"}}"""); openMoney()
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithTag("bubble_str").performClick()
+        rule.onNodeWithTag("bubble_str").performSemanticsAction(SemanticsActions.OnClick) // fără ceas automat, atingerea reală n-ar ajunge
         rule.mainClock.advanceTimeBy(200) // o treime din 600 ms: cu numărătoarea ar fi pe la 140
         rule.onNodeWithTag("ab_total").assertTextEquals("60 lei") // fără numărătoare de 600 ms
         rule.onNodeWithTag("bubble_str:n1").assertExists() // plățile apar pe loc, nu cresc din bula categoriei
