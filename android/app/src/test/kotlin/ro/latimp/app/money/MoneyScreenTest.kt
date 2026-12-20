@@ -120,6 +120,19 @@ class MoneyScreenTest {
         back(); rule.onNodeWithTag("tab_agenda").assertIsSelected() // apoi comportamentul de până acum
     }
 
+    @Test fun subtitleIsTheSitesTextInEachState() {
+        start(NO_SUMS); openMoney()
+        rule.onNodeWithTag("ab_subtitle").assertTextEquals("Cât plătești pe lună, pe categorii") // abView: fără bule, q9v nu schimbă nimic
+    }
+
+    @Test fun subtitleAfterClosingCategoryIsTheOneFromAbText() {
+        start(); openMoney()
+        rule.onNodeWithTag("ab_subtitle").assertTextEquals("Cât te costă pe lună, pe categorii") // q9v, la prima afișare
+        rule.onNodeWithTag("bubble_str").performClick(); rule.waitForIdle()
+        back()
+        rule.onNodeWithTag("ab_subtitle").assertTextEquals("Cât plătești pe lună, pe categorii") // `abText` din q8j îl pune înapoi, q9v schimbă doar titlul
+    }
+
     @Test fun emptyStateAddsSubscription() {
         start(NO_SUMS); openMoney()
         rule.onNodeWithTag("ab_empty").assertExists()

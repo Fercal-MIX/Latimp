@@ -1,13 +1,17 @@
 package ro.latimp.app.money
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,10 +30,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -48,6 +54,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
+import ro.latimp.app.agenda.MoreDark
+import ro.latimp.app.agenda.MoreLight
 import ro.latimp.app.agenda.appLocale
 import ro.latimp.app.agenda.money
 import ro.latimp.app.agenda.shortDate
@@ -63,6 +71,7 @@ private fun pct(v: Double, t: Double) = floor(v / t * 100 + .5).toInt() // `Math
  * [open] = categoria împărțită ([onOpenCat] null = toate); una care nu mai există (ultima plată ștearsă sau mutată) întoarce ecranul la toate, ca `ABOPEN=null`.
  * shortcut: rândul „Banii mei” din meniul Mai mult al barei vine la etapa 7; până atunci ecranul se deschide doar din bloc.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MoneyScreen(
     state: JsonObject, open: String?, onOpenCat: (String?) -> Unit, onEdit: (id: String) -> Unit, onAdd: () -> Unit, still: Boolean,
@@ -75,9 +84,9 @@ fun MoneyScreen(
     val c = cats.firstOrNull { it.k == open }
     LaunchedEffect(open, c == null) { if (open != null && c == null) onOpenCat(null) }
     val goal = (c?.v ?: total)
-    // numărătoarea de 600 ms, ease-out cubic (`abText`)
-    val shownV = remember { Animatable(goal.toFloat()) }
-    LaunchedEffect(goal, still) { if (still) shownV.snapTo(goal.toFloat()) else shownV.animateTo(goal.toFloat(), tween(600, easing = androidx.compose.animation.core.EaseOutCubic)) }
+    // subtitlul de la `abView` (cu „Cât te costă” din q9v) rămâne doar până la prima deschidere a unei categorii; `abText` îl pune apoi înapoi pe cel din q8j
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(c != null) { if (c != null) opened = true }
     // lista se schimbă după o estompare de 200 ms
     var listKey by remember { mutableStateOf(c?.k) }
     val fade = remember { Animatable(1f) }
@@ -91,28 +100,29 @@ fun MoneyScreen(
         )
         Text(if (c != null) catName(c.k) else stringResource(R.string.mny_title), Modifier.testTag("ab_title").semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
         Text(
-            if (c == null) stringResource(R.string.ab_sub_all) else if (c.pays.size == 1) stringResource(R.string.ab_sub_cat_one, pct(c.v, total)) else stringResource(R.string.ab_sub_cat_many, c.pays.size, pct(c.v, total)),
+            if (c == null) stringResource(if (cats.isEmpty() || opened) R.string.ab_sub_pay else R.string.ab_sub_all) else if (c.pays.size == 1) stringResource(R.string.ab_sub_cat_one, pct(c.v, total)) else stringResource(R.string.ab_sub_cat_many, c.pays.size, pct(c.v, total)),
             Modifier.testTag("ab_subtitle").padding(bottom = 12.dp), color = cs.onSurfaceVariant,
         )
         if (cats.isEmpty()) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant).border(1.dp, cs.outline, RoundedCornerShape(20.dp)).padding(16.dp).testTag("ab_empty")) {
                 Text(stringResource(R.string.ab_empty_title), fontSize = 17.sp, fontWeight = FontWeight.W700)
                 Text(stringResource(R.string.ab_empty_body), Modifier.padding(top = 4.dp), color = cs.onSurfaceVariant)
-                SheetButton(stringResource(R.string.ab_empty_add), primary = true, modifier = Modifier.padding(top = 12.dp).testTag("ab_empty_add"), onClick = onAdd)
+                SheetButton(stringResource(R.string.ab_empty_add), primary = true, brush = Brush.linearGradient(if (isSystemInDarkTheme()) MoreDark else MoreLight), modifier = Modifier.padding(top = 12.dp).testTag("ab_empty_add"), onClick = onAdd)
             }
             return@Column
         }
-        Row(Modifier.padding(top = 4.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        // `.abtot`: flex-wrap + baseline; sub-titlul trece pe rândul următor când nu mai încape
+        FlowRow(Modifier.padding(top = 4.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
             if (c != null) {
                 val back = stringResource(R.string.ab_all_desc)
                 Text(
-                    stringResource(R.string.ab_all), Modifier.testTag("ab_back").semantics { contentDescription = back }.clip(RoundedCornerShape(99.dp)).background(cs.surfaceVariant)
+                    stringResource(R.string.ab_all), Modifier.alignByBaseline().testTag("ab_back").semantics { contentDescription = back }.clip(RoundedCornerShape(99.dp)).background(cs.surfaceVariant)
                         .border(1.dp, cs.outline, RoundedCornerShape(99.dp)).clickable(role = Role.Button) { onOpenCat(null) }.defaultMinSize(minHeight = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 14.dp),
                     fontWeight = FontWeight.W700,
                 )
             }
-            Text(leiText(shownV.value.toDouble()), Modifier.testTag("ab_total"), fontSize = 36.sp, fontWeight = FontWeight.W800, letterSpacing = (-.7).sp)
-            Text(stringResource(R.string.ab_tot_sub, money(goal * 12, loc)), Modifier.weight(1f, fill = false).testTag("ab_total_sub"), color = cs.onSurfaceVariant)
+            CountUp(goal, still, Modifier.alignByBaseline().testTag("ab_total"))
+            Text(stringResource(R.string.ab_tot_sub, money(goal * 12, loc)), Modifier.alignByBaseline().testTag("ab_total_sub"), color = cs.onSurfaceVariant)
         }
         BubbleFigure(cats, c?.k, still, onOpenCat = { onOpenCat(it) }, onEdit = onEdit)
         val sc = cats.firstOrNull { it.k == listKey }
@@ -137,6 +147,20 @@ fun MoneyScreen(
         Text(stringResource(R.string.ab_note), Modifier.padding(top = 10.dp), color = cs.onSurfaceVariant, fontSize = 14.sp)
         Text(stringResource(R.string.ab_note2), Modifier.padding(top = 8.dp), color = cs.onSurfaceVariant, fontSize = 14.sp)
     }
+}
+
+/**
+ * Numărătoarea de 600 ms, ease-out cubic (`abText`): fracția 0→1 se citește doar aici, deci doar acest text se recompune la fiecare cadru.
+ * Valoarea se calculează în Double, ca în JS, iar la sfârșit se arată chiar [goal].
+ */
+@Composable
+private fun CountUp(goal: Double, still: Boolean, modifier: Modifier) {
+    val last = remember { doubleArrayOf(goal) }
+    val from = remember(goal) { last[0].also { last[0] = goal } }
+    val frac = remember(goal, still) { Animatable(if (still || from == goal) 1f else 0f) }
+    LaunchedEffect(frac) { if (frac.value < 1f) frac.animateTo(1f, tween(600, easing = EaseOutCubic)) }
+    val p = frac.value
+    Text(leiText(if (p >= 1f) goal else from + (goal - from) * p), modifier, fontSize = 36.sp, fontWeight = FontWeight.W800, letterSpacing = (-.7).sp)
 }
 
 /** `.abr`: punct de culoare, nume + a doua linie, suma + a doua linie; tot rândul e un buton. */

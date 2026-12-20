@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -49,12 +51,12 @@ class MoneyCardsTest {
     private lateinit var app: AppState
     private var saves = 0
 
-    private fun start(seed: String = SEED) {
+    private fun start(seed: String = SEED, canWrite: Boolean = true) {
         val store = object : StateStore(folder.root) { override fun save(s: JsonObject) { saves++; super.save(s) } }
         store.save(LtState.parse(seed)); saves = 0
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         app = AppState(store, li); app.load(TODAY); saves = 0
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, canWrite, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
     }
 
     private fun filter(g: String) { rule.onNodeWithTag("tb_filters").performClick(); rule.onNodeWithTag("nav_f_$g").performClick(); rule.waitForIdle() }
@@ -89,6 +91,16 @@ class MoneyCardsTest {
         assertEquals("121", bud()!!["fun"]!!.jsonPrimitive.content) // `budSet`: rotunjit
         assertEquals("0", bud()!!["inc"]!!.jsonPrimitive.content)
         rule.onNodeWithTag("bud_fun").assertTextContains("121")
+    }
+
+    @Test fun budgetFieldsAreDisabledWhileWritesAreOff() {
+        start(canWrite = false); filter("sub")
+        rule.onNodeWithTag("bud_inc").assertIsNotEnabled(); rule.onNodeWithTag("bud_fun").assertIsNotEnabled()
+    }
+
+    @Test fun budgetFieldsAreEnabledWhenWritesAreOn() {
+        start(); filter("sub")
+        rule.onNodeWithTag("bud_inc").assertIsEnabled()
     }
 
     @Test fun budgetWarnsWhenOverspent() {

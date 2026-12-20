@@ -79,8 +79,9 @@ fun MoneyBlock(s: Money.Sum, onOpen: () -> Unit, still: Boolean = false) {
 private fun RowScope.Cell(label: String, v: Double) {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(cs.background).padding(10.dp)) {
-        Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.W600, color = cs.onSurfaceVariant, maxLines = 1)
-        Text(leiText(v), fontSize = 15.sp, fontWeight = FontWeight.W700, maxLines = 1)
+        // fără `maxLines`: pe site căsuța își trece textul pe rândul următor, iar la fonturi mari nu taie nimic
+        Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.W600, color = cs.onSurfaceVariant)
+        Text(leiText(v), Modifier.testTag("money_cell"), fontSize = 15.sp, fontWeight = FontWeight.W700)
     }
 }
 

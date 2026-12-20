@@ -97,6 +97,9 @@ private val JsonObject.date: String? get() = s("d")?.takeIf { Agenda.okDate(it) 
 // --ha1 / --ha2 din q1.html (rândurile 6, 8)
 internal val HeroLight = listOf(Color(0xFF11523A), Color(0xFF1C7752))
 internal val HeroDark = listOf(Color(0xFF0D4A33), Color(0xFF17694A))
+/** `--hc1/--hc2` pe fila Mai mult (q1:6,8): butoanele `.btn` de acolo sunt închise la culoare, nu verzi. */
+internal val MoreLight = listOf(Color(0xFF29281C), Color(0xFF4A4830))
+internal val MoreDark = listOf(Color(0xFF1E1D12), Color(0xFF3A3925))
 
 /** Pagina lungă a listei (`LIM`, q5i): atâtea carduri, apoi „Arată încă”. */
 internal const val LEDGER_PAGE = 60
@@ -207,7 +210,8 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
             }
             else -> EmptyCard(nav.fil, canWrite, nav.onFisPack)
         }
-        // după listă și înaintea cardului de sponsor, ca în `agenda()` (q3a); `toolsCard` (invitația la Control, doar `!S.pro`) ar sta chiar înaintea lui: etapa 6
+        // după listă și înaintea cardului de sponsor, ca în `agenda()` (q3a); `toolsCard` ar sta chiar înaintea lui: `!S.pro` = invitația la Control; pentru `S.pro`, doar la „Toate”, grupul „Instrumente”, cu „Următoarele 12 luni” primul, mutat de q9v (`navHarvest`) în meniul Agendei
+        // shortcut: rândul „Următoarele 12 luni” (și restul Instrumentelor) din meniul Agendei vine la etapa 6; până atunci previziunea se deschide doar din cardul „Pe lună, în total”
         if (raw.any { truthy(it["ex"]) }) ExamplesCard(canWrite, nav.onClearEx)
     }
 }

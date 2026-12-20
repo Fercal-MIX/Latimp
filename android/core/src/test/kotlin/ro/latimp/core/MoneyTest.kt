@@ -40,8 +40,8 @@ class MoneyTest {
         assertTrue("$t fără NaN", got.all { it.v.isFinite() } && m.t.isFinite()) }
 
     @Test fun totalMatchesWebOracle() = cases.forEachIndexed { i, c ->
-        val w = c["total"] ?: return@forEachIndexed // site-ul ar scrie NaN: nu e în oracol
         val got = Money.total(items(c), today(c)); val t = tag(c, i)
+        val w = c["total"] ?: return@forEachIndexed assertTrue("$t fără NaN", got!!.total.isFinite()) // site-ul ar scrie NaN: nu e în oracol, dar la noi totalul rămâne finit
         if (w is JsonNull) return@forEachIndexed assertNull(t, got)
         w as JsonObject; got!!
         assertEquals("$t abonamente", dbl(w["subs"]), got.subs, eps); assertEquals("$t total", dbl(w["total"]), got.total, eps)

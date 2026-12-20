@@ -257,14 +257,14 @@ internal fun decimalOnly(t: String): String {
 }
 
 @Composable
-internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false, modifier: Modifier = Modifier, search: Boolean = false, onDone: (() -> Unit)? = null) {
+internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false, modifier: Modifier = Modifier, search: Boolean = false, enabled: Boolean = true, onDone: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     OutlinedTextField(
         value = value,
         // „12,5” de la tastatura românească devine „12.5”, ca în câmpul numeric al site-ului; altfel parseFloat l-ar citi 12
         onValueChange = { onChange((if (decimal) decimalOnly(it) else it).take(max)) },
-        modifier = modifier.fillMaxWidth().testTag(tag), singleLine = true, shape = RoundedCornerShape(12.dp),
+        modifier = modifier.fillMaxWidth().testTag(tag), enabled = enabled, singleLine = true, shape = RoundedCornerShape(12.dp),
         placeholder = if (placeholder.isEmpty()) null else ({ Text(placeholder) }),
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text, imeAction = if (search) ImeAction.Search else if (onDone != null) ImeAction.Done else ImeAction.Default),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }, onDone = { onDone?.invoke(); focus.clearFocus() }), // Search și Gata închid tastatura
@@ -392,8 +392,8 @@ internal fun GroupFields(
             }
             // q8j: categoria, sub rândul cu prețul; „Automat” = după nume
             FieldLabel(stringResource(R.string.f_category))
-            val auto = stringResource(R.string.cat_auto, stringResource(catName(Config.abCat(text("n"), "sub", null))))
-            Select("f_cat", listOf("" to auto) + Config.subCategories.map { it to stringResource(catName(it)) }, text("cat")) { put("cat", it) }
+            val auto = stringResource(R.string.cat_auto, ro.latimp.app.money.catName(Config.abCat(text("n"), "sub", null)))
+            Select("f_cat", listOf("" to auto) + Config.subCategories.map { it to ro.latimp.app.money.catName(it) }, text("cat")) { put("cat", it) }
             FieldLabel(stringResource(R.string.f_next_pay)); DateBox("f_d", text("d")) { put("d", it) }
             // q8a `subExtra`: moneda, nota de curs, proba
             FieldLabel(stringResource(R.string.f_currency))
@@ -504,11 +504,6 @@ private fun SaintFields(d: JsonObject, today: LocalDate, set: (JsonObject) -> Un
     val opts = listOf("" to stringResource(R.string.opt_pick_date)) + Config.onom.mapIndexed { i, o -> i.toString() to "${o.name}, ${shortDate(LocalDate.of(today.year, o.month + 1, o.day), loc)}" }
     Select("f_on", opts, "") { k -> k.toIntOrNull()?.let { Actions.onomPick(d, it, today) }?.let(set) }
     NoteText(stringResource(R.string.note_onom))
-}
-
-private fun catName(k: String): Int = when (k) {
-    "str" -> R.string.cat_str; "muz" -> R.string.cat_muz; "clo" -> R.string.cat_clo; "tel" -> R.string.cat_tel
-    "spo" -> R.string.cat_spo; "joc" -> R.string.cat_joc; "pre" -> R.string.cat_pre; else -> R.string.cat_alt
 }
 
 /** `svcBox` din q8a: primii 6 furnizori ai grupului (abonamente sau facturi), apoi „Toate (N)”. Doar la termen nou, ca pe site. */

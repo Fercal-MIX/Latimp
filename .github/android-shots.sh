@@ -207,7 +207,7 @@ adb shell input keyevent 4
 # 9. 2d: banii. Meniul Agendei -> Abonamente, cardurile Control, foaia de prognoză, blocul Banii mei și ecranul cu bule
 fmt() { node -e 'console.log(String(process.argv[1]).replace(/\B(?=(\d{3})+(?!\d))/g,"."))' "$1"; } # `money()` din aplicație: separator de mii „.”, fără zecimale
 # totalul așteptat „Pe lună, în total”: abonamentele pe lună (anualele /12) plus facturile cu sumă, citite strict din fișierul de pe disc
-tot=$(disk | node -e 'let t=0;for(const x of JSON.parse(require("fs").readFileSync(0,"utf8")).items){const p=Number(x.p);if(!(p>0))continue;if(x.g==="sub")t+=x.c==="y"?p/12:p;else if(x.g==="fac")t+=p}console.log(Math.round(t))')
+tot=$(disk | node -e 'let t=0;for(const x of JSON.parse(require("fs").readFileSync(0,"utf8")).items){if(x.ex)continue;const p=Number(x.p);if(!(p>0))continue;if(x.g==="sub")t+=x.c==="y"?p/12:p;else if(x.g==="fac")t+=p}console.log(Math.round(t))')
 echo "Total lunar așteptat: $tot"
 [ "$tot" -gt 0 ]
 adb shell cmd uimode night no

@@ -90,20 +90,12 @@ object Config {
         return (if (over != null && (t in TIP_FORCED || base == null)) over else base)?.takeIf { it.isNotEmpty() }
     }
 
-    private class Cat(val key: String, val label: String, val re: Regex?)
-    private val abc: List<Cat> by lazy {
-        (defaults["abc"] as JsonArray).map { e -> val a = e as JsonArray
-            Cat((a[0] as JsonPrimitive).content, (a[1] as JsonPrimitive).content, (a[2] as? JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.let { java.util.regex.Pattern.compile(it.content, java.util.regex.Pattern.CASE_INSENSITIVE or java.util.regex.Pattern.UNICODE_CASE).toRegex() }) }
-    }
+    private val abcKeys: List<String> by lazy { (defaults["abc"] as JsonArray).map { ((it as JsonArray)[0] as JsonPrimitive).content } }
 
     /** Cheile categoriilor de abonament dintre care alege formularul (`ABC` fără „fac”, ca în `f_cat` din q8j), în ordinea site-ului. */
-    val subCategories: List<String> by lazy { abc.map { it.key }.filter { it != "fac" } }
+    val subCategories: List<String> by lazy { abcKeys.filter { it != "fac" } }
 
-    /** `abCatOf` din q8j: [g] = grupul, [cat] = categoria aleasă (contează dacă e una cunoscută, alta decât „fac”), altfel prima regulă care se potrivește cu [n], altfel „alt”. */
-    fun abCat(n: String?, g: String?, cat: String?): String {
-        if (g == "fac") return "fac"
-        if (!cat.isNullOrEmpty() && cat != "fac" && abc.any { it.key == cat }) return cat
-        val name = n ?: ""
-        return abc.firstOrNull { it.re?.containsMatchIn(name) == true }?.key ?: "alt"
-    }
+    /** `abCatOf` din q8j, într-un singur loc: aceeași regulă ca la „Banii mei” ([Money.catOf]), pentru „Automat (X)” din formular. */
+    fun abCat(n: String?, g: String?, cat: String?): String =
+        Money.catOf(kotlinx.serialization.json.buildJsonObject { n?.let { put("n", JsonPrimitive(it)) }; g?.let { put("g", JsonPrimitive(it)) }; cat?.let { put("cat", JsonPrimitive(it)) } })
 }

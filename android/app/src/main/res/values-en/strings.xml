@@ -268,14 +268,6 @@
     <string name="note_trial">I\'ll remind you 2 days and 1 day before, so you can decide whether to keep it or cancel.</string>
     <string name="f_category">Category</string>
     <string name="cat_auto">Automatic (%1$s)</string>
-    <string name="cat_str">Streaming</string>
-    <string name="cat_muz">Music and books</string>
-    <string name="cat_clo">Cloud and apps</string>
-    <string name="cat_tel">Phone and internet</string>
-    <string name="cat_spo">Sports and health</string>
-    <string name="cat_joc">Games</string>
-    <string name="cat_pre">News</string>
-    <string name="cat_alt">Other</string>
     <string name="svc_pick">Or pick from the list</string>
     <string name="svc_all">All (%1$d)</string>
     <string name="svc_fill_sub">Fill in the price and payment date</string>
@@ -410,6 +402,7 @@
     <string name="ab_cat_alt">Other</string>
     <string name="ab_cat_est">Estimates</string>
     <string name="ab_sub_all">What it costs you each month, by category</string>
+    <string name="ab_sub_pay">What you pay each month, by category</string>
     <string name="ab_sub_cat_one">1 payment · %1$d%% of total</string>
     <string name="ab_sub_cat_many">%1$d payments · %2$d%% of total</string>
     <string name="ab_n_one">1 payment</string>

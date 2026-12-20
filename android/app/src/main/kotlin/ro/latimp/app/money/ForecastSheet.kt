@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,7 +66,8 @@ fun ForecastSheet(state: JsonObject, today: LocalDate, onDismiss: () -> Unit) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(4.dp)) {
-            months.forEach { Text(monthAbbr(it.d, loc), Modifier.weight(1f), fontSize = 12.sp, color = cs.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1) }
+            // etichetele nu se taie la fonturi mari: o literă în plus iese în părți, peste vecine, în loc să dispară
+            months.forEach { Text(monthAbbr(it.d, loc), Modifier.weight(1f).wrapContentWidth(unbounded = true).testTag("fc_month"), fontSize = 12.sp, color = cs.onSurfaceVariant, textAlign = TextAlign.Center, softWrap = false) }
         }
         Column(Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(cs.surface).padding(14.dp).testTag("fc_set")) {
             Text(stringResource(R.string.fc_set, money(ceil(avg), loc)), fontWeight = FontWeight.W700)

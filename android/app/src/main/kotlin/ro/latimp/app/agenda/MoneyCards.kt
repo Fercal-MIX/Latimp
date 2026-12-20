@@ -116,7 +116,7 @@ fun BudgetCard(bud: JsonObject?, subsAndBills: Double, onSet: (key: String, raw:
             Column(Modifier.weight(1f)) { FieldLabel(stringResource(R.string.bud_inc)); BudgetField("bud_inc", shown(inc), enabled) { onSet("inc", it) } }
             Column(Modifier.weight(1f)) { FieldLabel(stringResource(R.string.bud_fun)); BudgetField("bud_fun", shown(fn), enabled) { onSet("fun", it) } }
         }
-        if (inc > 0) Ar(stringResource(R.string.bud_left), stringResource(R.string.price_lei, money(inc - subsAndBills, loc)), bold = true, valueColor = if (inc - subsAndBills < 0) cs.error else androidx.compose.ui.graphics.Color.Unspecified, tag = "bud_left")
+        if (inc > 0) Ar(stringResource(R.string.bud_left), stringResource(R.string.price_lei, money(inc - subsAndBills, loc)), bold = true, valueColor = if (inc - subsAndBills < 0) cs.tertiary else androidx.compose.ui.graphics.Color.Unspecified, tag = "bud_left")
         if (fn > 0) {
             Ar(stringResource(R.string.bud_weekend), stringResource(R.string.bud_about, money(fn / 4, loc)), bold = true)
             if (inc > 0 && inc - subsAndBills - fn < 0) Text(stringResource(R.string.bud_over), color = cs.error, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp).testTag("bud_warn"))
@@ -137,5 +137,5 @@ private fun BudgetField(tag: String, display: String, enabled: Boolean, onSet: (
         text = norm; last = norm
         if (norm != display) onSet(raw)
     }
-    TextBox(tag, text, { text = it }, decimal = true, onDone = ::commit, modifier = Modifier.onFocusChanged { if (had && !it.isFocused) commit(); had = it.isFocused })
+    TextBox(tag, text, { text = it }, decimal = true, enabled = enabled, onDone = ::commit, modifier = Modifier.onFocusChanged { if (had && !it.isFocused) commit(); had = it.isFocused })
 }
