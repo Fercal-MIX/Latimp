@@ -204,6 +204,76 @@ ui find "Abonament" >/dev/null; sleep 1
 adb exec-out screencap -p > blur.png
 adb shell input keyevent 4
 
+# 9. 2d: banii. Meniul Agendei -> Abonamente, cardurile Control, foaia de prognoză, blocul Banii mei și ecranul cu bule
+fmt() { node -e 'console.log(String(process.argv[1]).replace(/\B(?=(\d{3})+(?!\d))/g,"."))' "$1"; } # `money()` din aplicație: separator de mii „.”, fără zecimale
+# totalul așteptat „Pe lună, în total”: abonamentele pe lună (anualele /12) plus facturile cu sumă, citite strict din fișierul de pe disc
+tot=$(disk | node -e 'let t=0;for(const x of JSON.parse(require("fs").readFileSync(0,"utf8")).items){const p=Number(x.p);if(!(p>0))continue;if(x.g==="sub")t+=x.c==="y"?p/12:p;else if(x.g==="fac")t+=p}console.log(Math.round(t))')
+echo "Total lunar așteptat: $tot"
+[ "$tot" -gt 0 ]
+adb shell cmd uimode night no
+adb shell am force-stop ro.latimp.app
+adb shell am start -n ro.latimp.app/.MainActivity
+ui tap "Agendă" --last
+ui find "Ce vezi" >/dev/null; sleep 1
+ui tap '^Abonamente' --re
+ui find "Filtre · Abonamente" --has >/dev/null
+# 9a. „Pe lună, în total”: totalul din datele de pe disc și „Cam … pe an”
+ui find "Pe lună, în total" --scroll >/dev/null
+adb shell input swipe 540 1700 540 1300 300; sleep 1 # cardul urcă, ca în referință
+adb exec-out screencap -p > money.png
+ui card "Total" "^$(fmt "$tot") lei" >/dev/null
+ui find "Cam $(fmt $((tot * 12))) lei pe an" --has >/dev/null
+# 9b. „Bugetul lunii”: venitul 3000 și ieșirile 400; scrierea vine la „Gata” sau la pierderea focusului (se încearcă ambele), apoi se verifică pe disc
+ui find "Bugetul lunii" --scroll >/dev/null
+adb shell input swipe 540 1700 540 1300 300; sleep 1
+ui edit 1; adb shell input text 3000; adb shell input keyevent 66; sleep 1 # 66 = Enter = acțiunea „Gata” a tastaturii
+hidekb
+ui edit 2; adb shell input text 400; adb shell input keyevent 66; sleep 1 # mutarea focusului pe câmpul 2 scrie venitul și dacă „Gata” n-a prins
+hidekb
+ui edit 1 >/dev/null # pierderea focusului scrie ieșirile și dacă „Gata” n-a prins
+hidekb
+chk 's.bud && s.bud.inc===3000 && s.bud.fun===400'
+disk | node -e 'console.log("bud:",JSON.stringify(JSON.parse(require("fs").readFileSync(0,"utf8")).bud))'
+ui find "Rămân după abonamente și facturi" --has --scroll >/dev/null
+ui card "Rămân după abonamente și facturi" "^$(fmt $((3000 - tot))) lei" >/dev/null
+ui find "cam 100 lei" --has >/dev/null # ieșirile pe weekend: 400 / 4
+adb exec-out screencap -p > budget.png
+# 9c. „Următoarele 12 luni”: foaia se deschide, apoi se închide
+ui tap "Următoarele 12 luni" --scroll
+ui find "Plățile cunoscute" --has >/dev/null
+ui find "Pune deoparte cam" --has >/dev/null
+sleep 1
+adb exec-out screencap -p > forecast.png
+ui tap "Închide" --scroll
+sleep 1
+ui absent "Plățile cunoscute" --has
+# 9d. Fila Mai mult: blocul „Banii mei” (desc: „Banii mei: N lei pe lună”), apoi ecranul cu bule
+ui tap "Mai mult" --last
+ui find '^Banii mei: \d[\d.]* lei pe lună' --re >/dev/null; sleep 1
+adb exec-out screencap -p > more.png
+ui tap '^Banii mei: \d[\d.]* lei pe lună' --re
+ui find "Cât te costă pe lună, pe categorii" >/dev/null; sleep 3 # bulele se așază (numărătoarea și arcurile; animațiile sistemului sunt oprite)
+adb exec-out screencap -p > banii.png
+# Netflix e în „Streaming”: bula categoriei o deschide
+ui tap '^Streaming, \d[\d.]* lei pe lună' --re
+ui find "‹ Toate" >/dev/null; sleep 3
+adb exec-out screencap -p > banii-cat.png
+nflx=$(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="Netflix").p)')
+ui find "^Netflix[\s\S]*\b$(fmt "$nflx") lei" --re >/dev/null # rândul plății (un singur nod: nume, dată, sumă)
+# Înapoi: întâi iese din categorie (toate categoriile), apoi din Banii mei (blocul)
+adb shell input keyevent 4
+ui find "Cât te costă pe lună, pe categorii" >/dev/null
+ui absent "‹ Toate"
+adb shell input keyevent 4
+ui find '^Banii mei: \d[\d.]* lei pe lună' --re >/dev/null
+# 9e. „+” sub meniul Agendei deschis: Agenda, apoi a doua atingere a filei deschide meniul
+ui tap "Agendă" --last
+sleep 1
+ui tap "Agendă" --last
+ui find "Ce vezi" >/dev/null; sleep 1
+adb exec-out screencap -p > menu-plus.png
+adb shell input keyevent 4
+
 # 8. Poarta: ANR sau crash al LaTimp de la instalarea APK-ului Kotlin încoace pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)
 trap - ERR
 log=$(adb logcat -d -b main,crash,system)
