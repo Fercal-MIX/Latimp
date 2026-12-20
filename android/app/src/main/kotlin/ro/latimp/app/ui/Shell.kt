@@ -268,6 +268,7 @@ fun Shell(
     BackHandler(enabled = navOpen) { navOpen = false }
     // Banii mei: întâi iese din categorie, apoi din ecran, apoi (handlerul de mai sus) la Agendă, ca `Escape` din q8j
     BackHandler(enabled = tab == Tab.MORE && moneyOpen) { if (moneyCat.isNotEmpty()) moneyCat = "" else moneyOpen = false }
+    BackHandler(enabled = sheet != null) { sheet = null } // foaia de editare întâi (`!ov.on` din q8j); pe dispozitiv o închide și fereastra ei, aici doar asigură ordinea
     if (navOpen) BackdropEffect(menu = true)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(still) {
         if (still) return@pointerInput
