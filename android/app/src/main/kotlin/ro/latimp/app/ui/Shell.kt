@@ -146,6 +146,7 @@ fun Shell(
     var forecastOpen by remember { mutableStateOf(false) } // „Următoarele 12 luni”
     var moneyOpen by rememberSaveable { mutableStateOf(false) } // ecranul Banii mei, în fila Mai mult (`VIEW=="abst"`); stare de ecran, nu se scrie în `buzunar.v2`
     var moneyCat by rememberSaveable { mutableStateOf("") } // `ABOPEN`: categoria împărțită, "" = toate
+    LaunchedEffect(tab) { if (tab != Tab.MORE) { moneyOpen = false; moneyCat = "" } } // `tab()` (q2): la plecarea din Mai mult vederea revine la principală
     var carSheet by remember { mutableStateOf<String?>(null) } // foaia mașinii: "" = mașină nouă, altfel id-ul ei
     var navOpen by remember { mutableStateOf(false) } // meniul filei active, deschis
     // Foaia deschisă: ciorna (termenul nou sau copia celui editat) și dacă e editare. Doar cât se poate scrie.
@@ -258,6 +259,7 @@ fun Shell(
     fun tapTab(t: Tab) {
         if (navOpen) { navOpen = false; if (t != tab) tab = t }
         else if (t != tab) tab = t
+        else if (t == Tab.MORE) { moneyOpen = false; moneyCat = "" } // `tab()` (q2): atingerea filei Mai mult te întoarce la vederea principală
         else if (t == Tab.AGENDA) navOpen = true // shortcut: meniurile Timp liber și Mai mult vin la etapele 5 și 7; până atunci atingerea filei active nu face nimic
     }
     CompositionLocalProvider(LocalRl provides remember(rules) { Config.rl(rules) }, LocalBackdrop provides backdrop) {

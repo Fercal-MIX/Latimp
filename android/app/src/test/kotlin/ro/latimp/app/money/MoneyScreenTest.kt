@@ -10,6 +10,10 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
@@ -134,5 +138,37 @@ class MoneyScreenTest {
         rule.mainClock.advanceTimeBy(200) // o treime din 600 ms: cu numărătoarea ar fi pe la 140
         rule.onNodeWithTag("ab_total").assertTextEquals("60 lei") // fără numărătoare de 600 ms
         rule.onNodeWithTag("bubble_str:n1").assertExists() // plățile apar pe loc, nu cresc din bula categoriei
+    }
+
+    @Test fun leavingMoreOrRetappingResetsMoneyView() {
+        start(); openMoney()
+        rule.onNodeWithTag("bubble_str").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("tab_more").performClick(); rule.waitForIdle() // atingere pe fila activă
+        rule.onNodeWithTag("money_block").assertExists(); rule.onAllNodesWithTag("ab_title").assertCountEquals(0)
+        rule.onNodeWithTag("money_block").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("ab_title").assertTextEquals("Banii mei")
+        rule.onNodeWithTag("tab_agenda").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("tab_more").performClick(); rule.waitForIdle() // după „Adaugă un abonament” te întorci la bloc, nu la ecranul gol
+        rule.onNodeWithTag("money_block").assertExists(); rule.onAllNodesWithTag("ab_title").assertCountEquals(0)
+    }
+
+    @Test fun editSheetTakesBackBeforeCategory() {
+        start(); openMoney()
+        rule.onNodeWithTag("ab_row_str").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("ab_pay_n1").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("f_n").assertExists()
+        back(); rule.mainClock.advanceTimeBy(500)
+        rule.onAllNodesWithTag("f_n").assertCountEquals(0) // întâi se închide foaia
+        rule.onNodeWithTag("ab_title").assertTextEquals("Streaming") // categoria rămâne deschisă
+    }
+
+    @Test fun bubblesDescribedForTalkBackAndHiddenOnesAreNot() {
+        start(); openMoney()
+        rule.onNodeWithTag("bubble_str").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Streaming, 60 lei pe lună")))
+        rule.onNodeWithTag("bubble_str").assertHasClickAction()
+        rule.onNodeWithTag("bubble_str").performClick(); rule.waitForIdle()
+        rule.onAllNodesWithTag("bubble_str").assertCountEquals(0) // categoria deschisă s-a strâns în membrană: fără focus și fără atingere
+        rule.onNodeWithTag("bubble_str:n1").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Netflix, 40 lei pe lună")))
+        rule.onNodeWithTag("bubble_muz").assertHasClickAction() // celelalte categorii rămân bule mici pe margine
     }
 }
