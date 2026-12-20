@@ -267,8 +267,8 @@ ui absent "‹ Toate"
 adb shell input keyevent 4
 ui find '^Banii mei: \d[\d.]* lei pe lună' --re >/dev/null
 # 9e. „+” sub meniul Agendei deschis: Agenda, apoi a doua atingere a filei deschide meniul
-ui tap "Agendă" --last
-sleep 1
+adb shell am force-stop ro.latimp.app # pornire nouă: „+” e la vedere (după derulare se ascunde)
+adb shell am start -n ro.latimp.app/.MainActivity
 fab=$(ui find "Adaugă un termen") # centrul lui „+” cât meniul e închis
 ui tap "Agendă" --last
 ui find "Ce vezi" >/dev/null; sleep 1
