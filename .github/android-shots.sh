@@ -269,11 +269,12 @@ ui find '^Banii mei: \d[\d.]* lei pe lună' --re >/dev/null
 # 9e. „+” sub meniul Agendei deschis: Agenda, apoi a doua atingere a filei deschide meniul
 ui tap "Agendă" --last
 sleep 1
+fab=$(ui find "Adaugă un termen") # centrul lui „+” cât meniul e închis
 ui tap "Agendă" --last
 ui find "Ce vezi" >/dev/null; sleep 1
 adb exec-out screencap -p > menu-plus.png
-# „+” e acoperit de meniu: atingerea centrului lui cade în meniu/voal și nu deschide meniul de adăugare (nodul rămâne în arbore, deci nu se verifică cu `absent` pe el)
-ui tap "Adaugă un termen"; sleep 1
+# „+” e acoperit de meniu: atingerea locului lui cade în meniu/voal și nu deschide meniul de adăugare
+adb shell input tap $fab; sleep 1
 ui absent "Abonament" # opțiunile meniului „+” (exact: „Abonamente” din filtre e alt text)
 adb exec-out screencap -p > menu-plus-tap.png
 adb shell input keyevent 4
