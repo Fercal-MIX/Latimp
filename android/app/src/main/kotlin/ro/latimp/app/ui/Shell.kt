@@ -90,6 +90,11 @@ import ro.latimp.app.agenda.LocalRl
 import ro.latimp.core.Config
 import ro.latimp.core.Money
 import ro.latimp.app.money.ForecastSheet
+import ro.latimp.app.money.MoneyBlock
+import ro.latimp.app.money.MoneyScreen
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextAlign
 import ro.latimp.app.agenda.SearchSheet
 import ro.latimp.app.agenda.SnoozeSheet
 import ro.latimp.app.agenda.SolveSheet
@@ -139,6 +144,8 @@ fun Shell(
     var jumpId by remember { mutableStateOf<String?>(null) } // `jumpTo`: cererea de „du-mă la card”; [jumpSeq] o repetă și pentru același id
     var jumpSeq by remember { mutableIntStateOf(0) } // nu se salvează: la rotire n-are voie să repete saltul
     var forecastOpen by remember { mutableStateOf(false) } // „Următoarele 12 luni”
+    var moneyOpen by rememberSaveable { mutableStateOf(false) } // ecranul Banii mei, în fila Mai mult (`VIEW=="abst"`); stare de ecran, nu se scrie în `buzunar.v2`
+    var moneyCat by rememberSaveable { mutableStateOf("") } // `ABOPEN`: categoria împărțită, "" = toate
     var carSheet by remember { mutableStateOf<String?>(null) } // foaia mașinii: "" = mașină nouă, altfel id-ul ei
     var navOpen by remember { mutableStateOf(false) } // meniul filei active, deschis
     // Foaia deschisă: ciorna (termenul nou sau copia celui editat) și dacă e editare. Doar cât se poate scrie.
@@ -257,14 +264,26 @@ fun Shell(
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     BackHandler(enabled = navOpen) { navOpen = false }
+    // Banii mei: întâi iese din categorie, apoi din ecran, apoi (handlerul de mai sus) la Agendă, ca `Escape` din q8j
+    BackHandler(enabled = tab == Tab.MORE && moneyOpen) { if (moneyCat.isNotEmpty()) moneyCat = "" else moneyOpen = false }
     if (navOpen) BackdropEffect(menu = true)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(still) {
         if (still) return@pointerInput
         awaitPointerEventScope { while (true) { pointer = awaitPointerEvent(PointerEventPass.Initial).changes.lastOrNull()?.position } }
     }) {
         // Pagina se estompează sub foi și meniuri; „+”, bara cu meniul deschis și mesajele rămân limpezi, deasupra voalului.
-        Box(Modifier.fillMaxSize().testTag("page").backdropBlur(backdrop, still).nestedScroll(scroll), if (tab == Tab.AGENDA) Alignment.TopStart else Alignment.Center) {
+        Box(Modifier.fillMaxSize().testTag("page").backdropBlur(backdrop, still).nestedScroll(scroll), if (tab == Tab.FREE) Alignment.Center else Alignment.TopStart) {
             if (tab == Tab.AGENDA) CompositionLocalProvider(LocalNowMs provides clock) { AgendaScreen(state, today, canWrite, fadingId, fadeMs, flashId, navInset + BAR_RESERVE, statusTop + ISLAND_RESERVE, nav, ::act) }
+            else if (tab == Tab.MORE && moneyOpen) MoneyScreen(
+                state, moneyCat.ifEmpty { null }, { moneyCat = it.orEmpty() }, onEdit = { id -> if (canWrite) state.item(id)?.let { sheet = it to true } },
+                onAdd = { if (canWrite) { tab = Tab.AGENDA; sheet = ItemRules.draftNew("sub", null, today) to false } }, still = still,
+                onClose = { moneyOpen = false; moneyCat = "" }, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE,
+            )
+            else if (tab == Tab.MORE) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)) {
+                // shortcut: din Mai mult e aici doar blocul Banii mei; grupurile (Familie, Cont și date, Setări, Ajutor) și rândul „Banii mei” din meniul barei vin la etapa 7
+                MoneyBlock(Money.sum((state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()), { moneyOpen = true }, still)
+                Text(stringResource(tab.label), Modifier.fillMaxWidth().padding(top = 48.dp).testTag("tab_title"), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+            }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
         }
         val veil by animateFloatAsState(if (backdrop.menuOpen) 1f else 0f, if (still) snap() else tween(250), label = "veil")

@@ -1,0 +1,133 @@
+package ro.latimp.app.money
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertCountEquals
+import java.time.LocalDate
+import kotlinx.serialization.json.JsonObject
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import ro.latimp.app.data.AppState
+import ro.latimp.app.data.LegacyImport
+import ro.latimp.app.data.StateStore
+import ro.latimp.app.ui.LtTheme
+import ro.latimp.app.ui.Shell
+import ro.latimp.core.ItemRules
+import ro.latimp.core.LtState
+
+private val TODAY = LocalDate.of(2026, 12, 16)
+private const val ITEMS = """
+ {"id":"n1","g":"sub","t":"sub","n":"Netflix","p":40,"c":"m","d":"2026-12-21"},
+ {"id":"h1","g":"sub","t":"sub","n":"HBO Max","p":20,"c":"m","d":"2026-12-22"},
+ {"id":"s1","g":"sub","t":"sub","n":"Spotify","p":26,"c":"m","d":"2026-12-23"},
+ {"id":"f1","g":"fac","t":"cur","n":"Enel","p":230,"d":"2026-12-28"}"""
+private const val SEED = """{"items":[$ITEMS],"cars":[]}"""
+private const val NO_SUMS = """{"items":[{"id":"x1","g":"sub","t":"sub","n":"Fără sumă","p":"","c":"m","d":"2026-12-21"}],"cars":[]}"""
+
+/** „Banii mei” (q8j `abView` + q9v `moneyBlock`): blocul din Mai mult, ecranul cu bule și Înapoi. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "ro-w360dp-h2400dp")
+class MoneyScreenTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val folder = TemporaryFolder()
+    private lateinit var app: AppState
+
+    private fun start(seed: String = SEED) {
+        val store = StateStore(folder.root); store.save(LtState.parse(seed))
+        val li = LegacyImport(folder.root, store); li.apply(emptyMap())
+        app = AppState(store, li); app.load(TODAY)
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
+    }
+
+    private fun openMoney() { rule.onNodeWithTag("tab_more").performClick(); rule.onNodeWithTag("money_block").performClick(); rule.waitForIdle() }
+    private fun back() { rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
+
+    @Test fun moreTabShowsMoneyBlock() {
+        start()
+        rule.onNodeWithTag("tab_more").performClick()
+        rule.onNodeWithTag("money_block_total").assertTextEquals("316 lei") // 40 + 20 + 26 + 230
+        rule.onNodeWithTag("money_block").assertExists()
+    }
+
+    @Test fun moreTabBlockWithoutSums() {
+        start(NO_SUMS)
+        rule.onNodeWithTag("tab_more").performClick()
+        rule.onNodeWithTag("money_block_empty").assertExists()
+        rule.onAllNodesWithTag("money_block_total").assertCountEquals(0)
+    }
+
+    @Test fun bubbleTapOpensCategory() {
+        start(); openMoney()
+        rule.onNodeWithTag("ab_title").assertTextEquals("Banii mei")
+        rule.onNodeWithTag("bubble_str").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("ab_title").assertTextEquals("Streaming")
+        rule.onNodeWithTag("ab_subtitle").assertTextEquals("2 plăți · 19% din total") // 60 din 316
+        rule.onNodeWithTag("ab_total").assertTextEquals("60 lei")
+        rule.onNodeWithTag("ab_pay_n1").assertExists(); rule.onNodeWithTag("ab_pay_h1").assertExists()
+        rule.onNodeWithTag("bubble_str:n1").assertExists()
+    }
+
+    @Test fun singlePaymentCategoryOpens() {
+        start(); openMoney()
+        rule.onNodeWithTag("bubble_muz").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("ab_title").assertTextEquals("Muzică și cărți")
+        rule.onNodeWithTag("ab_subtitle").assertTextEquals("1 plată · 8% din total")
+        rule.onNodeWithTag("bubble_muz:s1").assertExists()
+    }
+
+    @Test fun paymentRowOpensEditSheet() {
+        start(); openMoney()
+        rule.onNodeWithTag("ab_row_str").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("ab_pay_n1").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("f_n").assertTextContains("Netflix")
+    }
+
+    @Test fun openCategoryVanishesReturnsToAll() {
+        start(); openMoney()
+        rule.onNodeWithTag("bubble_muz").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("ab_title").assertTextEquals("Muzică și cărți")
+        rule.runOnIdle { app.commit(ItemRules.remove(app.state.value, "s1").first) } // ultima plată a categoriei
+        rule.waitForIdle()
+        rule.onNodeWithTag("ab_title").assertTextEquals("Banii mei")
+        rule.onAllNodesWithTag("ab_row_muz").assertCountEquals(0)
+        rule.onNodeWithTag("ab_row_str").assertExists()
+    }
+
+    @Test fun backLeavesCategoryFirst() {
+        start(); openMoney()
+        rule.onNodeWithTag("bubble_str").performClick(); rule.waitForIdle()
+        back(); rule.onNodeWithTag("ab_title").assertTextEquals("Banii mei") // din categorie la toate
+        back(); rule.onAllNodesWithTag("ab_title").assertCountEquals(0); rule.onNodeWithTag("money_block").assertExists() // din Banii mei la Mai mult
+        rule.onNodeWithTag("tab_more").assertIsSelected()
+        back(); rule.onNodeWithTag("tab_agenda").assertIsSelected() // apoi comportamentul de până acum
+    }
+
+    @Test fun emptyStateAddsSubscription() {
+        start(NO_SUMS); openMoney()
+        rule.onNodeWithTag("ab_empty").assertExists()
+        rule.onNodeWithTag("ab_empty_add").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("tab_agenda").assertIsSelected()
+        rule.onNodeWithTag("f_n").assertExists() // foaia de abonament nou
+    }
+
+    @Test fun reduceMotionSnapsBubbles() {
+        start("""{"items":[$ITEMS],"cars":[],"ui":{"motion":"off"}}"""); openMoney()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("bubble_str").performClick()
+        rule.mainClock.advanceTimeBy(48)
+        rule.onNodeWithTag("ab_total").assertTextEquals("60 lei") // fără numărătoare de 600 ms
+        rule.onNodeWithTag("bubble_str:n1").assertExists() // plățile apar pe loc, nu cresc din bula categoriei
+    }
+}
