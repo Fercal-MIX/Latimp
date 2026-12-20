@@ -40,7 +40,7 @@ object Agenda {
     private fun str(x: JsonObject, k: String): String? = (x[k] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() }?.content
 
     // `+x` din JS pentru număr sau text numeric; restul 0 (la fel ca `||0` / `||12` din site)
-    private fun numOr0(e: JsonElement?): Double {
+    internal fun numOr0(e: JsonElement?): Double {
         val p = e as? JsonPrimitive ?: return 0.0
         if (p is JsonNull) return 0.0
         val v = if (p.isString) p.content.trim().let { if (it.isEmpty()) 0.0 else it.toDoubleOrNull() } else p.doubleOrNull
