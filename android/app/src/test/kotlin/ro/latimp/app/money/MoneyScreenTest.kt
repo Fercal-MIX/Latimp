@@ -128,7 +128,8 @@ class MoneyScreenTest {
         start("""{"items":[$ITEMS],"cars":[],"ui":{"motion":"off"}}"""); openMoney()
         rule.mainClock.autoAdvance = false
         rule.onNodeWithTag("bubble_str").performSemanticsAction(SemanticsActions.OnClick) // fără ceas automat, atingerea reală n-ar ajunge
-        repeat(12) { rule.mainClock.advanceTimeByFrame() }
+        rule.waitForIdle() // fără ceas automat, waitForIdle doar golește coada (notificările de stare), nu mișcă ceasul
+        repeat(4) { rule.mainClock.advanceTimeByFrame() }
         rule.onNodeWithTag("ab_title").assertTextEquals("Streaming")
         rule.mainClock.advanceTimeBy(200) // o treime din 600 ms: cu numărătoarea ar fi pe la 140
         rule.onNodeWithTag("ab_total").assertTextEquals("60 lei") // fără numărătoare de 600 ms
