@@ -219,7 +219,7 @@ ui tap '^Abonamente' --re
 ui find "Filtre · Abonamente" --has >/dev/null
 # 9a. „Pe lună, în total”: totalul din datele de pe disc și „Cam … pe an”
 ui find "Pe lună, în total" --scroll >/dev/null
-adb shell input swipe 540 1700 540 1300 300; sleep 1 # cardul urcă, ca în referință
+adb shell input swipe 540 1700 540 1300 300; sleep 1; adb shell input swipe 540 1700 540 1400 300; sleep 1 # cardul urcă, ca în referință
 adb exec-out screencap -p > money.png
 ui card "Total" "^$(fmt "$tot") lei" >/dev/null
 ui find "Cam $(fmt $((tot * 12))) lei pe an" --has >/dev/null
@@ -272,6 +272,10 @@ sleep 1
 ui tap "Agendă" --last
 ui find "Ce vezi" >/dev/null; sleep 1
 adb exec-out screencap -p > menu-plus.png
+# „+” e acoperit de meniu: atingerea centrului lui cade în meniu/voal și nu deschide meniul de adăugare (nodul rămâne în arbore, deci nu se verifică cu `absent` pe el)
+ui tap "Adaugă un termen"; sleep 1
+ui absent "Abonament" # opțiunile meniului „+” (exact: „Abonamente” din filtre e alt text)
+adb exec-out screencap -p > menu-plus-tap.png
 adb shell input keyevent 4
 
 # 8. Poarta: ANR sau crash al LaTimp de la instalarea APK-ului Kotlin încoace pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)

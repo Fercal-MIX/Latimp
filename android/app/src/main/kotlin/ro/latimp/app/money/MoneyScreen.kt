@@ -87,7 +87,7 @@ fun MoneyScreen(
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = top, bottom = bottom).fillMaxWidth()) {
         Text(
             "‹ " + stringResource(R.string.tab_more), Modifier.testTag("ab_close").clickable(role = Role.Button, onClick = onClose).defaultMinSize(minHeight = 48.dp).wrapContentHeight(Alignment.CenterVertically),
-            color = cs.primary, fontWeight = FontWeight.W700,
+            color = cs.onSurface, fontWeight = FontWeight.W700, // `.back` = --ac, care pe fila Mai mult e --tx
         )
         Text(if (c != null) catName(c.k) else stringResource(R.string.mny_title), Modifier.testTag("ab_title").semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
         Text(

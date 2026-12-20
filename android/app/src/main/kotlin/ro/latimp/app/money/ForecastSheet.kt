@@ -87,6 +87,6 @@ fun ForecastSheet(state: JsonObject, today: LocalDate, onDismiss: () -> Unit) {
             }
         }
         Text(stringResource(R.string.fc_note), Modifier.padding(start = 4.dp, top = 10.dp, bottom = 12.dp), color = cs.onSurfaceVariant, fontSize = 14.sp)
-        SheetButton(stringResource(R.string.cx_close), modifier = Modifier.testTag("fc_close"), onClick = onDismiss)
+        SheetButton(stringResource(R.string.cx_close), card = true, modifier = Modifier.testTag("fc_close"), onClick = onDismiss)
     }
 }

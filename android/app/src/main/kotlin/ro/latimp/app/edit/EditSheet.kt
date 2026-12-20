@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -122,10 +123,10 @@ private fun groupLabel(g: String): Int = when (g) {
 
 /** `.btn` din q1.html: plin cu accentul (principal), pe fundal (secundar) sau cu text roșu (ștergere). */
 @Composable
-internal fun SheetButton(label: String, primary: Boolean = false, danger: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun SheetButton(label: String, primary: Boolean = false, danger: Boolean = false, card: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(if (primary) c.primary else c.surface)
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(if (primary) c.primary else if (card) c.surfaceVariant else c.surface).then(if (card) Modifier.border(1.dp, c.outline, RoundedCornerShape(16.dp)) else Modifier) // card: `.btn.alt` (q1) = --card cu inel --ln
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = (if (primary) c.onPrimary else if (danger) c.error else c.onSurface).copy(alpha = if (enabled) 1f else 0.5f), fontWeight = FontWeight.W700) }

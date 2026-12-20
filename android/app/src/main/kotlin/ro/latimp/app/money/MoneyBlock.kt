@@ -69,7 +69,8 @@ fun MoneyBlock(s: Money.Sum, onOpen: () -> Unit, still: Boolean = false) {
             Cell(stringResource(R.string.money_subs), s.sub); Cell(stringResource(R.string.ab_cat_fac), s.fac); Cell(stringResource(R.string.ab_cat_est), s.est)
         }
         Row(Modifier.padding(top = 12.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), Arrangement.spacedBy(3.dp)) {
-            Seg(s.sub, cs.primary, 0, still); Seg(s.fac, lerp(cs.surfaceVariant, cs.primary, .55f), 1, still); Seg(s.est, lerp(cs.surfaceVariant, cs.primary, .25f), 2, still)
+            // pe fila Mai mult `--ac` e `--tx` (q1: body[data-tab=more]), deci segmentele sunt închise la culoare
+            Seg(s.sub, cs.onSurface, 0, still); Seg(s.fac, lerp(cs.surfaceVariant, cs.onSurface, .55f), 1, still); Seg(s.est, lerp(cs.surfaceVariant, cs.onSurface, .25f), 2, still)
         }
     }
 }
