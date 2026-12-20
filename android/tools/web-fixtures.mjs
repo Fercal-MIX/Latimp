@@ -66,10 +66,23 @@ const TODAY = "2026-12-16";
 // can() fără acces plătit: mT(x) cade pe maxT(), ca în aplicația fără memento personalizat.
 const normCSrc = grab(q3a, /^const normC=.*;$/m, "normC"), findCarSrc = grab(q3a, /^const findCar=.*;$/m, "findCar");
 const carsMigrateSrc = grab(q3a, /^function carsMigrate\(\)\{[\s\S]*?\n if\(ch&&S\.at\)save\(\)\}$/m, "carsMigrate");
+// Banii (2d): `abCatOf`/`abMo`/`abData` (q8j, apoi învelitoarea q9v cu „Estimări”), `moneySum` (q9v), partea de date din `moneyCard` (q3c; `can("monthly_total")` e scos:
+// utilizatorii văd cardurile Control sub lansarea gratuită), `budSet` (q5e), `fcData` (q8a) și `abPack` (q8j). Se evaluează în același `new Function` ca Agenda (aceleași TYN, ttl, td, addM).
+const q8jM = readFileSync(join(root, "src/parts/q8j.html"), "utf8"), q9vM = readFileSync(join(root, "src/parts/q9v.html"), "utf8");
+const mcI = q3c.indexOf("function moneyCard(){"), mcJ = q3c.indexOf(" return `<div class=\"card\"><strong>Pe lună", mcI);
+if (mcI < 0 || mcJ < 0) throw new Error("nu găsesc moneyCard în q3c.html");
+const mcRaw = q3c.slice(mcI, mcJ);
+const mcData = mcRaw.replace("function moneyCard(){", "function moneyData(){").replace('if(!can("monthly_total"))return"";', "") + " return{ms,by,mb,tot,ch}}";
+if (mcData.includes("can(")) throw new Error("moneyCard: can() rămas");
+const moneySrc = ["const render=()=>{};", grab(q8jM, /^const ABC=\[[\s\S]*?\]\];$/m, "ABC"), grab(q8jM, /^const ABN=.*;$/m, "ABN"), grab(q8jM, /^const abCatOf=.*;$/m, "abCatOf"), grab(q8jM, /^const abMo=.*;$/m, "abMo"),
+  grab(q8jM, /^function abData\(\)\{[\s\S]*?return l\}$/m, "abData q8j"), grab(q9vM, /^function moneySum\(\)\{[\s\S]*?est,t:sub\+fac\+est\}\}$/m, "moneySum"),
+  grab(q8jM, /^const ABCOL=.*;$/m, "ABCOL"), grab(q9vM, /^ABC\.push\(.*$/m, "ABC.push q9v"), grab(q9vM, /^\{const abD=abData;[\s\S]*?\n return l\}\}$/m, "abData q9v"),
+  grab(q8jM, /^function abPack\(rs,cx,cy,lim\)\{[\s\S]*?\n return p\}$/m, "abPack"), grab(q5eV, /^function budSet\(k,v\)\{.*\}$/m, "budSet"),
+  grab(q8a, /^function fcData\(\)\{[\s\S]*?return\{M,tot,avg\}\}$/m, "fcData"), mcData].join("\n");
 const ag = new Function(`let NOWMS=0;const Date=class extends globalThis.Date{static now(){return NOWMS}};let S,UC=0;const uid=()=>"u"+(++UC),save=()=>{};const ${dayMs};let TD=new Date(2026,11,16);const td=()=>new Date(TD);const can=()=>false;
 ${normCSrc}\n${findCarSrc}\n${carsMigrateSrc}
 ${q2Agenda.join("\n")}\n${lfc}\n${q3aAgenda.join("\n")}\n${q3cAgenda.join("\n")}\n${q8aTyn}\n${viewSrc}\n${urgSrc}
-return {setNow:v=>{NOWMS=v},urg,urgent,setS:v=>{S=v;UC=0},get S(){return S},roll,carsMigrate,maxT,sev,ttl,mon,okDate,left,stat,TYN,GN,...view}`)();
+${moneySrc}\nreturn {abCatOf,abMo,abData,moneySum,moneyData,fcData,abPack,budSet,setNow:v=>{NOWMS=v},urg,urgent,setS:v=>{S=v;UC=0},get S(){return S},roll,carsMigrate,maxT,sev,ttl,mon,okDate,left,stat,TYN,GN,...view}`)();
 // stat() dă HTML: scot tipul (kind/verb/n) din textul lui.
 const VERBS = ["se reînnoiește", "expiră", "scadentă", "de plătit", "programat", "are loc"];
 const parseStat = (h) => { const t = h.replace(/<[^>]+>/g, ""); let m;
@@ -482,3 +495,78 @@ writeFileSync(join(out, "car-cases.json"), JSON.stringify({
   dels: carDels.map(([state, id]) => ({ in: state, id, ...cw.del2(state, id) })),
   fis: fisStates.flatMap((state) => fisDays.map(([y, m, d]) => ({ in: state, today: `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`, ...cw.fis(state, y, m, d) }))),
 }));
+
+// Banii (2d): rezultatele funcțiilor de mai sus pe stări de test; `total` lipsește când site-ul ar scrie NaN sau ar concatena text (sumă lipsă sau scrisă ca text la un abonament).
+const mShift = (t, n) => shift(t, n);
+const mItems = (t) => [
+  { id: "a1", g: "sub", t: "sub", n: "Netflix", p: 40, c: "m", d: mShift(t, 5), ph: [{ d: mShift(t, -100), p: 35 }] },
+  { id: "a2", g: "sub", t: "sub", n: "HBO Max", p: 30, c: "m", d: mShift(t, 35), ad: 15, ph: [{ d: mShift(t, -10), p: 30 }] },
+  { id: "a3", g: "sub", t: "sub", n: "Spotify", p: 26, c: "m", d: mShift(t, 7), ph: [{ d: mShift(t, -400), p: 20 }] },
+  { id: "a4", g: "sub", t: "sub", n: "iCloud", p: 120, c: "y", d: mShift(t, -100), ph: [] },
+  { id: "a5", g: "sub", t: "sub", n: "Vodafone", p: 50, c: "m", d: "2026-01-31", ad: 31, ph: [{ d: "bad", p: 1 }] },
+  { id: "a6", g: "sub", t: "sub", n: "World Class", p: 200, c: "y", d: mShift(t, 60), ph: [{ d: mShift(t, -30), p: 150 }, { d: mShift(t, -3), p: 250 }] },
+  { id: "a7", g: "sub", t: "sub", n: "Foo", p: 10, c: "m", cat: "joc", d: mShift(t, 9) },
+  { id: "a8", g: "sub", t: "sub", n: "Netflix extra", p: 8, c: "m", cat: "fac", d: mShift(t, 12) },
+  { id: "a9", g: "sub", t: "sub", n: "Bar", p: 6, c: "m", cat: "nope", d: mShift(t, 13) },
+  { id: "b1", g: "sub", t: "sub", n: "Ascuns", p: 99, c: "m", d: mShift(t, 3), ex: 1 },
+  { id: "b2", g: "sub", t: "sub", n: "Disney EUR", p: 55.5, c: "m", cur: "EUR", d: mShift(t, 20) },
+  { id: "f1", g: "fac", t: "cur", n: "Enel", p: 230, d: mShift(t, 3) },
+  { id: "f2", g: "fac", t: "gaz", n: "", p: 80, d: mShift(t, -20), ad: 5 },
+  { id: "f3", g: "fac", t: "xf", n: "Salubritate", p: 25.5, d: mShift(t, 8) },
+  { id: "f4", g: "fac", t: "zzz", p: 12, d: mShift(t, 9) },
+  { id: "f5", g: "fac", t: "cur", n: "Zero", p: 0, d: mShift(t, 9) },
+  { id: "r1", g: "auto", t: "itp", n: "Dacia", p: 150, rep: 24, d: mShift(t, 40) },
+  { id: "r2", g: "auto", t: "rca", n: "Dacia", p: 900, rep: 12, d: mShift(t, -30) },
+  { id: "r3", g: "per", t: "ev", n: "Concert", p: 100, rep: 0, d: mShift(t, 14) },
+  { id: "r4", g: "fis", t: "imp", n: "", p: "150", rep: "12", d: mShift(t, 120) },
+  { id: "r5", g: "casa", t: "pad", n: "", p: 80, rep: 12, d: mShift(t, 200) },
+  { id: "r6", g: "doc", t: "pas", n: "Ana", d: mShift(t, 30) },
+];
+const mEdge = (t) => [
+  { id: "e1", g: "sub", t: "sub", n: "Gol", p: "", c: "m", d: mShift(t, 5) },
+  { id: "e2", g: "sub", t: "sub", n: "Text", p: "abc", c: "y", d: mShift(t, 5) },
+  { id: "e3", g: "sub", t: "sub", n: "Negativ", p: -5, c: "m", d: mShift(t, 5) },
+  { id: "e4", g: "sub", t: "sub", n: "Zero", p: 0, d: mShift(t, 5) },
+  { id: "e5", g: "sub", t: "sub", n: "Fara suma", d: mShift(t, 5) },
+  { id: "e6", g: "sub", t: "sub", n: "Netflix", p: "15", c: "m", d: mShift(t, 6) },
+  { id: "e7", g: "sub", t: "sub", n: "Euro", p: 10, c: "y", cur: "EUR", d: mShift(t, 7), ad: "5" },
+  { id: "e8", g: "fac", t: "cur", n: "Text", p: "abc", d: mShift(t, 5) },
+  { id: "e9", g: "fac", t: "gaz", p: -5, d: mShift(t, 5) },
+  { id: "ea", g: "fac", t: "apa", n: "Text bun", p: "40", d: mShift(t, 5) },
+  { id: "eb", g: "sub", t: "sub", n: "Data rea", p: 5, c: "m", d: "2026-02-30" },
+  { id: "ec", g: "sub", t: "sub", n: "Fara data", p: 5, c: "m" },
+  { id: "ed", g: "fac", t: "cur", n: "Data goala", p: 5, d: "" },
+  { id: "ee", g: "auto", t: "rca", n: "Rep text", p: 100, rep: "abc", d: mShift(t, 5) },
+  { id: "ef", g: "auto", t: "itp", n: "Rep negativ", p: 100, rep: -3, d: mShift(t, 5) },
+  { id: "eg", g: "auto", t: "itp", n: "Rep fractie", p: 100, rep: 0.5, d: mShift(t, 5) },
+  { id: "eh", g: "fis", t: "imp", n: "", p: 100, rep: 12, d: mShift(t, 5), ad: 31 },
+  { id: "ei", g: "sub", t: "sub", n: "ȘALĂ ămax", p: 7, c: "m", d: mShift(t, 5) },
+];
+const mCats = ["Netflix", "HBO Max", "max", "maxim", "ămax", "maxă", "Prime Video", "Spotify", "iCloud", "Microsoft 365", "Office", "Orange", "Telekom", "Sala", "SALĂ", "ȘALĂ", "Fitness", "Medlife", "PlayStation Plus", "Libertatea", "Ziarul", "Altceva", "NETFLIX", "RCS & RDS", "rcs", "upc", "365", "x365", "", "1password"];
+const moneyStates = [
+  ...["2026-12-16", "2028-02-29", "2026-01-31"].map((t) => ({ today: t, state: { items: mItems(t) } })),
+  ...["2026-12-16", "2028-02-29"].map((t) => ({ today: t, state: { items: [...mItems(t), ...mEdge(t)] } })),
+  { today: "2026-12-16", state: { items: mEdge("2026-12-16") } },
+  { today: "2026-12-16", state: { items: mCats.map((n, i) => ({ id: "n" + i, g: "sub", t: "sub", n, p: 10 + i, c: "m", d: mShift("2026-12-16", i) })) } },
+  { today: "2026-12-16", state: { items: [{ id: "s1", g: "sub", t: "sub", n: "Netflix", p: 40, c: "m", d: "2026-12-20" }] } },
+  { today: "2026-12-16", state: { items: [{ id: "s1", g: "fac", t: "cur", n: "Enel", p: 230, d: "2026-12-20" }] } },
+  { today: "2026-12-16", state: { items: [{ id: "s1", g: "fac", t: "cur", n: "Enel", p: 0, d: "2026-12-20" }, { id: "s2", g: "per", t: "prog", d: "2026-12-20" }] } },
+  { today: "2026-12-16", state: { items: [] } },
+];
+const mDate = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const moneyCases = moneyStates.map(({ today, state }) => {
+  ag.setTD(D0(today)); ag.setS(structuredClone(state)); const S = ag.S;
+  const md = ag.moneyData(), fc = ag.fcData();
+  const total = md === "" ? null : (typeof md.tot === "number" && Number.isFinite(md.tot) ? { subs: md.ms, bills: Object.entries(md.by), total: md.tot, changes: md.ch.map((o) => [o.x.id, o.l.p, o.x.p]) } : undefined);
+  return { today, state, catOf: S.items.map((x) => [x.id, ag.abCatOf(x)]), mo: S.items.map((x) => [x.id, ag.abMo(x)]),
+    cats: ag.abData().map((c) => ({ k: c.k, v: c.v, pays: c.s.map((s) => ({ id: s.id, name: s.n ?? "", v: s.v, y: s.y, d: s.d ?? "" })) })), sum: ag.moneySum(), total,
+    forecast: { tot: fc.tot, avg: fc.avg, months: fc.M.map((m) => ({ d: mDate(m.d), v: m.v, hv: m.v > fc.avg * 1.3, items: m.it.map(([x, v]) => [x.id, v]) })) } };
+});
+ag.setTD(D0("2026-12-16"));
+const budIn = [null, { inc: 5000, fun: 300, zz: 1 }, { fun: 100 }];
+const budRaws = ["", " ", "abc", "-5", "0", "0.4", "0.5", "1234.5", "99999999", "9999999", "9999999.4", "9999999.5", "1e3", "  250 ", "Infinity", ".5", "12abc"];
+const budCases = budIn.flatMap((bud) => ["inc", "fun"].flatMap((key) => budRaws.map((raw) => { ag.setS({ items: [], bud: structuredClone(bud) }); ag.budSet(key, raw); return { bud, key, raw, out: ag.S.bud }; })));
+const packIn = [[[], 150, 150, 120], [[50], 150, 150, 120], [[200], 150, 150, 120], [[60, 40], 150, 150, 120], [[80, 50, 50, 30, 20, 20, 10], 195, 195, 156], [[70, 65, 60, 55, 50, 45, 40, 35, 30, 25, 20, 15], 195, 195, 156],
+  [[30, 30, 30, 30, 30, 30, 30, 30], 150, 150, 120], [[100, 100, 100], 150, 150, 120], [[5, 90], 120, 160, 96], [[40, 40], 100, 100, 1000]];
+const packCases = packIn.map(([radii, cx, cy, lim]) => ({ radii, cx, cy, lim, out: ag.abPack(radii, cx, cy, lim) }));
+writeFileSync(join(out, "money-cases.json"), JSON.stringify({ tyn: ag.TYN, cases: moneyCases, bud: budCases, pack: packCases }));
