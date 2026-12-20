@@ -94,3 +94,9 @@ internal fun whenText(n: Int): String = when (n) {
     1 -> stringResource(R.string.when_tomorrow)
     else -> stringResource(R.string.when_days, n)
 }
+
+/** `MON[..].slice(0,3)` din `fcOpen` (q8a): luna în trei litere, în limba aplicației. */
+internal fun monthAbbr(d: LocalDate, l: Locale): String = pattern(l, "MMMM").format(d).take(3)
+
+/** `MONL[luna]+" "+anul` din `fcOpen`: „februarie 2027”, fără majusculă în română. */
+internal fun monthAndYear(d: LocalDate, l: Locale): String = pattern(l, "yMMMM").format(d)

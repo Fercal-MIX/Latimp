@@ -76,6 +76,7 @@ import ro.latimp.app.ui.menuContainer
 import ro.latimp.core.Actions
 import ro.latimp.core.Agenda
 import ro.latimp.core.Config
+import ro.latimp.core.Money
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -111,6 +112,7 @@ class AgendaNav(
     val onJumpDone: () -> Unit = {}, // cererea s-a consumat: la reintrarea pe filă nu se repetă
     val cmo: Int = 0, val cday: String = "", // `CMO` (luni față de azi) și `CDAY` (ziua aleasă, "" = niciuna) din calendar
     val onMonth: (Int, String) -> Unit = { _, _ -> }, val onAddOn: (String) -> Unit = {}, // schimbă luna și ziua deodată; `calAdd`: foaia nouă cu data aleasă
+    val onBudget: (String, String) -> Unit = { _, _ -> }, val onForecast: () -> Unit = {}, // „Bugetul lunii” (cheia și textul din câmp) și „Următoarele 12 luni”
     val onFlash: (String) -> Unit = {}, val onEditCar: (String?) -> Unit = {}, val onAddForCar: (String) -> Unit = {}, val onFisPack: () -> Unit = {}, val onClearEx: () -> Unit = {},
 )
 
@@ -184,7 +186,12 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
             }
         }
         AgendaToolbar(nav.fil, nav.calv, nav.onSearch, nav.onCalv, nav.onFilters)
-        // shortcut: cardurile de bani (`moneyCard`, `budCard`, `useCard`) de la Abonamente și Facturi vin în planul 2d
+        // `moneyCard()+budCard()` după bara de unelte, doar la Abonamente și Facturi (q3a:93)
+        // shortcut: `useCard` („Mai folosești …?”) lipsește: pe server `still_using` e oprit din panou; vine la etapa 6
+        if (nav.fil == "sub" || nav.fil == "fac") {
+            Money.total(raw, today)?.let { MoneyCard(it, nav.onForecast) }
+            BudgetCard(state["bud"] as? JsonObject, outgoing(raw), nav.onBudget, canWrite)
+        }
         if (saving > 0 && (nav.fil == "all" || nav.fil == "sub")) SavingsCard(saving, loc)
         when {
             nav.calv == "month" -> MonthView(a, today, maxT, nav.cmo, nav.cday, canWrite, fadeMs == 0, nav.onMonth, nav.onAddOn) { day ->

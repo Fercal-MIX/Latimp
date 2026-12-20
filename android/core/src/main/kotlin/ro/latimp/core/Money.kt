@@ -129,9 +129,12 @@ object Money {
         return JsonObject(m)
     }
 
+    /** Luna grea din `fcOpen` (q8a): cu o treime peste medie. */
+    fun heavy(v: Double, avg: Double) = v > avg * 1.3
+
     data class Month(val d: LocalDate, val v: Double, val items: List<Pair<JsonObject, Double>>)
 
-    /** `fcData`: plățile cunoscute pe următoarele 12 luni, totalul și media. Lunile grele sunt cele cu `v > avg * 1.3`. */
+    /** `fcData`: plățile cunoscute pe următoarele 12 luni, totalul și media. Lunile grele: [heavy]. */
     fun forecast(items: List<JsonObject>, today: LocalDate): Triple<List<Month>, Double, Double> {
         val m0 = today.withDayOfMonth(1)
         val vs = DoubleArray(12); val its = List(12) { mutableListOf<Pair<JsonObject, Double>>() }

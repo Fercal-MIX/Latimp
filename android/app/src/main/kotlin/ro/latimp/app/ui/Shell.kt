@@ -88,6 +88,8 @@ import ro.latimp.app.agenda.LEDGER_PAGE
 import ro.latimp.app.agenda.LocalNowMs
 import ro.latimp.app.agenda.LocalRl
 import ro.latimp.core.Config
+import ro.latimp.core.Money
+import ro.latimp.app.money.ForecastSheet
 import ro.latimp.app.agenda.SearchSheet
 import ro.latimp.app.agenda.SnoozeSheet
 import ro.latimp.app.agenda.SolveSheet
@@ -136,6 +138,7 @@ fun Shell(
     var searchOpen by remember { mutableStateOf(false) }
     var jumpId by remember { mutableStateOf<String?>(null) } // `jumpTo`: cererea de „du-mă la card”; [jumpSeq] o repetă și pentru același id
     var jumpSeq by remember { mutableIntStateOf(0) } // nu se salvează: la rotire n-are voie să repete saltul
+    var forecastOpen by remember { mutableStateOf(false) } // „Următoarele 12 luni”
     var carSheet by remember { mutableStateOf<String?>(null) } // foaia mașinii: "" = mașină nouă, altfel id-ul ei
     var navOpen by remember { mutableStateOf(false) } // meniul filei active, deschis
     // Foaia deschisă: ciorna (termenul nou sau copia celui editat) și dacă e editare. Doar cât se poate scrie.
@@ -230,6 +233,9 @@ fun Shell(
         // `calAdd` (q5e): `editItem()` (grupul filtrului activ; `draftNew` cade pe abonament la „Toate”) cu data zilei alese
         onAddOn = { d -> if (canWrite) sheet = ItemRules.draftNew(fil, null, today).with("d", JsonPrimitive(d)) to false },
         onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack, onClearEx = ::clearEx,
+        // `budSet` (q5e): scrie `bud` o singură dată, cu valoarea normalizată; câmpul cheamă doar la confirmare
+        onBudget = { k, raw -> if (canWrite) onUpdate { cur -> cur.with("bud", Money.budSet(cur["bud"] as? JsonObject, k, raw)) } },
+        onForecast = { forecastOpen = true },
     )
     val backdrop = rememberBackdrop()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -287,6 +293,7 @@ fun Shell(
         EditSheet(state, draft, editing, today, onSaved = { onCommit(it); note(if (editing) R.string.item_saved else R.string.item_added) }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
     }
+    if (forecastOpen) ForecastSheet(state, today) { forecastOpen = false }
     if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onDismiss = { searchOpen = false })
     carSheet?.takeIf { canWrite }?.let { cid -> CarSheet(state, cid.takeIf { it.isNotEmpty() }, onUpdate, onDone = { note(it) }, onDismiss = { carSheet = null }) }
     panel?.takeIf { canWrite }?.let { (p, id) ->

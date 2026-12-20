@@ -56,7 +56,7 @@ class MoneyTest {
         val want = f["months"]!!.jsonArray.map { it.jsonObject }; assertEquals(12, months.size)
         want.zip(months).forEach { (w, m) ->
             assertEquals("$t luna", LocalDate.parse(str(w["d"])), m.d); assertEquals("$t ${m.d}", dbl(w["v"]), m.v, eps)
-            assertEquals("$t ${m.d} grea", w["hv"]!!.jsonPrimitive.boolean, m.v > avg * 1.3)
+            assertEquals("$t ${m.d} grea", w["hv"]!!.jsonPrimitive.boolean, Money.heavy(m.v, avg))
             assertEquals("$t ${m.d} plăți", w["items"]!!.jsonArray.map { str(it.jsonArray[0]) }, m.items.map { str(it.first["id"]) })
             w["items"]!!.jsonArray.zip(m.items).forEach { (a, b) -> assertEquals(dbl(a.jsonArray[1]), b.second, eps) } } }
 

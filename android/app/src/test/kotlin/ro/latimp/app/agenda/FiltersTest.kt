@@ -136,7 +136,7 @@ class FiltersTest {
         rule.onNodeWithText("Economisești", substring = true).assertDoesNotExist()
         rule.onAllNodesWithTag("card_f1").assertCountEquals(0)
         cards().assertCountEquals(3)
-        rule.onNodeWithText("Pe lună, în total").assertDoesNotExist() // cardurile de bani vin în 2d
+        rule.onNodeWithText("Pe lună, în total").assertExists() // cardurile de bani de la Abonamente (MoneyCardsTest)
     }
 
     @Test fun savingsCardShowsMarkedSubscriptions() {
