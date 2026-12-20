@@ -262,7 +262,7 @@ nflx=$(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8
 ui find "^Netflix[\s\S]*\b$(fmt "$nflx") lei" --re >/dev/null # rândul plății (un singur nod: nume, dată, sumă)
 # Înapoi: întâi iese din categorie (toate categoriile), apoi din Banii mei (blocul)
 adb shell input keyevent 4
-ui find "Cât te costă pe lună, pe categorii" >/dev/null
+ui find "Cât plătești pe lună, pe categorii" >/dev/null # `abText` (q8j) îl pune înapoi după ce închizi categoria
 ui absent "‹ Toate"
 adb shell input keyevent 4
 ui find '^Banii mei: \d[\d.]* lei pe lună' --re >/dev/null
