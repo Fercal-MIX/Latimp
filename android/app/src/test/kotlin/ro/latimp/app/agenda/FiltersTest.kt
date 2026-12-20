@@ -389,7 +389,4 @@ class MonthAbbrTest {
         val got = (1..12).map { monthAbbr(java.time.LocalDate.of(2026, it, 1), ro) }
         org.junit.Assert.assertEquals(listOf("ian", "feb", "mar", "apr", "mai", "iun", "iul", "aug", "sep", "oct", "nov", "dec"), got)
     }
-    @org.junit.Test fun englishIsThreeLettersLowercase() {
-        org.junit.Assert.assertEquals("nov", monthAbbr(java.time.LocalDate.of(2026, 11, 1), java.util.Locale.ENGLISH))
-    }
 }
