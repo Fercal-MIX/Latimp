@@ -1,6 +1,7 @@
 package ro.latimp.app.remind
 
 import android.content.Intent
+import android.os.BadParcelableException
 import android.os.Looper
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -82,6 +83,14 @@ class NotificationTapTest {
         scenario.recreate(); settle(); noSheet() // și după oprirea procesului: intentul vechi vine cu starea salvată
         scenario.close()
         open(tap("aaa1111").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)); noSheet() // din Recente
+    }
+
+    // Ecranul e pornit și de alte aplicații: extra stricate nu au voie să-l închidă.
+    @Test fun malformedExtrasAreIgnored() {
+        open(tap(null))
+        val bad = object : Intent(ctx, MainActivity::class.java) { override fun getStringExtra(name: String?): String? = throw BadParcelableException("probă") }
+        scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, bad) }
+        settle(); noSheet(); rule.onNodeWithTag("tab_agenda").assertIsSelected()
     }
 
     // Permisiunea dată aplicației vechi rămâne a pachetului: la pornire nu se cere nimic.

@@ -278,6 +278,18 @@ class SyncStartTest {
         until("sesiunea preluată") { b.sync.info.value.status == SyncStatus.Saved }
     }
 
+    // Din fundal datele nu se reînnoiesc (ceasul telefonului poate fi greșit); ecranul deschis după aceea le reînnoiește și le scrie.
+    @Test fun onlyAScreenRollsDates() {
+        LegacyImport(dir, StateStore(dir)).apply(emptyMap())
+        StateStore(dir).save(agenda(JsonObject(euro("x") + ("d" to JsonPrimitive("2020-01-10")))))
+        val file = File(dir, "buzunar.v2.json"); val before = file.readText()
+        fun day(s: JsonObject) = items(s)["x"]!!["d"]!!.jsonPrimitive.content
+        assertTrue(background()); pump(200)
+        assertEquals("2020-01-10", day(core.app.state.value)); assertEquals(before, file.readText())
+        val vm = open(); until("pornit") { vm.loaded.value }
+        assertTrue(day(vm.app.state.value) > "2026"); assertEquals(day(vm.app.state.value), day(StateStore(dir).load()))
+    }
+
     @Test fun rotationKeepsSyncRunning() {
         serverMovedOn(); hold = true
         LegacyImport(dir, StateStore(dir)).apply(mapOf(legacyAuth(), legacyBase(before), "buzunar.v2" to local.toString()))
@@ -331,7 +343,7 @@ class SyncStartTest {
     @Test fun failedLoadIsNotReady() {
         LegacyImport(dir, StateStore(dir)).apply(emptyMap())
         StateStore(dir).save(agenda(JsonObject(item("x") + mapOf("auto" to JsonPrimitive(true), "rep" to JsonPrimitive(-2147483647), "d" to JsonPrimitive("2020-01-10"))))) // iese din calendar
-        fun attempt(): Result<Boolean> { var r: Result<Boolean>? = null; scope.launch { r = runCatching { core.ready() } }; until("ready") { r != null }; return r!! }
+        fun attempt(): Result<Boolean> { var r: Result<Boolean>? = null; scope.launch { r = runCatching { core.ready(screen = true) } }; until("ready") { r != null }; return r!! }
         assertTrue(attempt().isFailure); assertTrue(attempt().isFailure); assertNull(core.sync)
         StateStore(dir).save(agenda(item("x")))
         assertTrue(attempt().getOrThrow()); assertNotNull(core.sync)

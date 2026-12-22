@@ -8,8 +8,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Looper
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
 import java.io.File
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -40,12 +44,24 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowLog
+import org.robolectric.shadows.ShadowNotificationManager
 import ro.latimp.app.AppCore
 import ro.latimp.app.BuildConfig
 import ro.latimp.app.LatimpApp
+import ro.latimp.app.MainActivity
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
 import ro.latimp.core.LtState
+
+/** Sistemul refuză notificarea. */
+@Implements(NotificationManager::class)
+class FlakyNotifications : ShadowNotificationManager() {
+    @Implementation override fun notify(tag: String?, id: Int, notification: Notification?) { if (fail) throw IllegalStateException("probă"); super.notify(tag, id, notification) }
+    companion object { @Volatile var fail = false }
+}
 
 /** Memento-urile de pe telefon: alarma, receptorul, notificarea. Ceasul e [time]; un proces nou = [restart]. */
 @RunWith(RobolectricTestRunner::class)
@@ -66,6 +82,7 @@ class ReminderTest {
     @Before fun start() { TimeZone.setDefault(TimeZone.getTimeZone("Europe/Bucharest")); AppCore.clock = { time }; AppCore.supaUrl = "http://127.0.0.1:1" }
     @After fun stop() {
         scopes.forEach { it.cancel() }; core.scope.cancel(); TimeZone.setDefault(zone0)
+        FlakyNotifications.fail = false; AppCore.storeFor = { StateStore(it) }
         AppCore.clock = Instant::now; AppCore.supaUrl = BuildConfig.SB_URL; AppCore.readWeb = { LegacyImport.readWebStorage(it) }
     }
 
@@ -297,9 +314,129 @@ class ReminderTest {
     // Nici încărcarea stării nu reușește (proces nou).
     @Test fun failedLoadKeepsTheChain() {
         imported(state(item("aaa1111", "2027-03-20"))); core.go()
-        StateStore(dir).save(state(item("aaa1111", "2027-03-20"), Json.parseToJsonElement(broken).jsonObject))
+        AppCore.storeFor = { object : StateStore(it) { override fun load(): JsonObject = throw IOException("disc") } }
         time = at("2027-03-13T09:00"); assertTrue(restart().go())
         assertEquals("aaa1111", title(shown.single())); assertEquals(1, alarms.size)
+    }
+
+    // Citită din fundal, o stare stricată nu înseamnă „notificări oprite”: programul salvat sună, iar fișierul rămâne la loc pentru ecran.
+    @Test fun corruptStateInBackgroundKeepsThePlan() {
+        imported(state(item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-25"))); core.go()
+        val file = File(dir, "buzunar.v2.json"); file.writeText("{rupt")
+        time = at("2027-03-13T09:00"); restart().go()
+        assertEquals("aaa1111", title(shown.single())); assertEquals(1, alarms.size); assertEquals("{rupt", file.readText())
+    }
+
+    // Planificarea eșuează: programul salvat respectă pauza și nu amintește de proba unui abonament șters.
+    @Test fun fallbackRespectsPauseAndDeletedTrials() {
+        fun sub(id: String, n: String) = Json.parseToJsonElement("""{"id":"$id","g":"sub","n":"$n","p":1,"c":"m","d":"2027-03-14","tr":"2027-03-14"}""").jsonObject
+        imported(state(item("aaa1111", "2027-03-20"), sub("sters11", "Sters"), sub("ramas22", "Ramas"), nt = ""","d":7""")); core.go()
+        core.app.update { cur ->
+            JsonObject(cur + mapOf("np" to JsonPrimitive("2027-03-31"), "items" to JsonArray(cur["items"]!!.jsonArray.filter { it.jsonObject["id"]!!.jsonPrimitive.content != "sters11" } + Json.parseToJsonElement(broken))))
+        }
+        time = at("2027-03-13T09:00"); core.go()
+        assertEquals("doar proba rămasă, care nu ține de pauză", listOf("Proba gratuită se termină mâine. Rămâi sau anulezi?"), shown.map(::body)); assertEquals("Ramas", title(shown.single()))
+    }
+
+    // Ora schimbată în ziua memento-ului: cel nearătat se mută, cel arătat nu se repetă.
+    @Test fun hourChangedTheSameDay() {
+        imported(state(item("aaa1111", "2027-03-20"))); core.go()
+        fun hour(h: String) = core.app.update { JsonObject(it + ("nt" to JsonObject(it["nt"]!!.jsonObject + ("h" to JsonPrimitive(h))))) }
+        time = at("2027-03-13T08:00"); hour("12:00"); core.go(); alarmAt("2027-03-13T12:00")
+        time = at("2027-03-13T12:00"); core.go(); assertEquals(1, shown.size)
+        manager.cancelAll(); hour("18:00"); core.go(); time = at("2027-03-13T18:00"); core.go()
+        assertTrue(shown.isEmpty())
+    }
+
+    // O notificare care nu s-a putut afișa nu e socotită arătată și se reia curând.
+    @Test @Config(sdk = [35], qualifiers = "ro", shadows = [FlakyNotifications::class]) fun failedShowIsRetried() {
+        imported(state(item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-25"))); core.go()
+        time = at("2027-03-13T09:00"); FlakyNotifications.fail = true; core.go()
+        assertTrue(shown.isEmpty()); assertTrue("reluat în cel mult o oră", alarms.single().triggerAtMs <= at("2027-03-13T10:00").toEpochMilli())
+        FlakyNotifications.fail = false; time = Instant.ofEpochMilli(alarms.single().triggerAtMs); restart().go()
+        assertEquals("aaa1111", title(shown.single())); alarmAt("2027-03-18T09:00")
+    }
+
+    // Cererea de deschidere eșuează în receptor: aplicația nu cade, iar cererea vine la repornirea următoare.
+    @Test @Config(sdk = [35], qualifiers = "ro", shadows = [FlakyNotifications::class]) fun failedRequestDoesNotCrash() {
+        oldAppNotOpened(); oldAlarms(oldAlarm); FlakyNotifications.fail = true
+        val caught = mutableListOf<Throwable>(); val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> caught += e }
+        try { send(Intent.ACTION_MY_PACKAGE_REPLACED); runCatching { pump(200) }.onFailure { caught += it } } finally { Thread.setDefaultUncaughtExceptionHandler(before) }
+        assertEquals(emptyList<Throwable>(), caught); assertTrue(shown.isEmpty())
+        FlakyNotifications.fail = false; send(Intent.ACTION_BOOT_COMPLETED); until("cererea") { shown.size == 1 }
+    }
+
+    // Procesul oprit la mijloc (aici, o eroare care nu se prinde la încărcare): alarma care a sunat e consumată, deci trebuie să existe deja alta, apropiată.
+    @Test fun killedWhileLoadingLeavesANearAlarm() {
+        imported(state(item("aaa1111", "2027-03-20"))); core.go()
+        ctx.getSystemService(AlarmManager::class.java).cancel(alarms.single().operation!!)
+        AppCore.storeFor = { object : StateStore(it) { override fun load(): JsonObject = throw OutOfMemoryError("probă") } }
+        time = at("2027-03-13T09:00"); val c = restart(); var done = false
+        c.scope.launch { runCatching { c.scheduler.fire() }; done = true }; until("fire") { done }
+        assertTrue(alarms.single().triggerAtMs in time.toEpochMilli() + 1..time.plusSeconds(3600).toEpochMilli())
+    }
+
+    @Test fun corruptPlanIsLoggedWithoutItsContent() {
+        imported(state(item("aaa1111", "2027-03-20"))); core.go()
+        File(dir, "remind.json").writeText("""{"plan":"Dentist secret"""); ShadowLog.clear()
+        restart().go()
+        val l = ShadowLog.getLogsForTag("Scheduler"); assertEquals(1, l.size)
+        assertFalse(l.any { (it.msg + it.throwable?.message).contains("secret") }); alarmAt("2027-03-13T09:00")
+    }
+
+    // ---- fundalul nu scrie agenda ----
+
+    // Disc plin: o singură încercare și un singur mesaj la o schimbare, nu câte unul la 1,5 s.
+    @Test fun failedSaveIsNotRetriedByReminders() {
+        var fail = false
+        AppCore.storeFor = { object : StateStore(it) { override fun save(s: JsonObject) { if (fail) throw IOException("disc plin"); super.save(s) } } }
+        imported(state(item("aaa1111", "2027-03-20"))); core.go()
+        fail = true; add(core, item("bbb2222", "2027-03-18"))
+        repeat(10) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1)); pump(50) }
+        assertEquals(1, core.app.saveFailed.value); alarmAt("2027-03-11T09:00")
+    }
+
+    // Ceasul telefonului dat înainte, cu aplicația închisă: abonamentele nu se reînnoiesc, dar memento-urile urmează ziua de acum.
+    @Test fun backgroundNeverWritesTheAgenda() {
+        imported(state(Json.parseToJsonElement("""{"id":"net1111","g":"sub","n":"Netflix","p":40,"c":"m","d":"2027-03-20"}""").jsonObject)); core.go()
+        val file = File(dir, "buzunar.v2.json"); val before = file.readText(); val state = core.app.state.value
+        time = at("2027-06-01T10:00"); send(Intent.ACTION_TIME_CHANGED)
+        until("programul de iunie") { alarms.singleOrNull()?.triggerAtMs == at("2027-06-13T09:00").toEpochMilli() }
+        assertEquals(before, file.readText()); assertEquals(state, core.app.state.value)
+        time = at("2027-06-13T09:00"); core.go(); assertEquals("Termenul e în 7 zile, pe 20 iun.", body(shown.single()))
+        restart().go(); assertEquals(before, file.readText())
+    }
+
+    // ---- ecranul ----
+
+    // Editat și închis imediat: programul nu așteaptă cele 1,5 s, procesul poate să nu mai existe atunci.
+    @Test fun leavingTheAppSchedulesAtOnce() {
+        imported(state(item("aaa1111", "2027-03-20")))
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            until("pornit") { core.app.canWrite.value }
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); until("alarma") { alarms.size == 1 }; alarmAt("2027-03-13T09:00")
+            add(core, item("bbb2222", "2027-03-18")); screen.moveToState(Lifecycle.State.CREATED)
+            until("fără așteptare") { alarms.singleOrNull()?.triggerAtMs == at("2027-03-11T09:00").toEpochMilli() }
+        }
+    }
+
+    @Test fun comingBackRefreshesThePlan() {
+        imported(state(item("aaa1111", "2027-03-20")))
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            until("pornit") { core.app.canWrite.value }
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); until("alarma") { alarms.size == 1 }
+            screen.moveToState(Lifecycle.State.CREATED); pump(100)
+            time = at("2027-03-14T10:00"); screen.moveToState(Lifecycle.State.RESUMED)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); until("refăcut") { alarms.single().triggerAtMs > time.toEpochMilli() }
+        }
+    }
+
+    // Până la Android 11 alarma exactă nu cere permisiune; de la 12 ar arunca fără ea.
+    @Test @Config(sdk = [30, 31], qualifiers = "ro") fun alarmIsExactOnlyBelowAndroid12() {
+        imported(state(item("aaa1111", "2027-03-20"))); core.go(); alarmAt("2027-03-13T09:00")
+        val a = alarms.single(); assertTrue(a.isAllowWhileIdle)
+        assertEquals("sdk ${Build.VERSION.SDK_INT}", Build.VERSION.SDK_INT < 31, a.windowLengthMs == 0L)
     }
 
     @Test fun nothingScheduledWhileImportPending() {

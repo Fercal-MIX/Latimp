@@ -12,7 +12,7 @@ open class StateStore(dir: File) {
     fun exists(): Boolean = file.baseFile.exists()
 
     /** Fișier ilizibil: se mută lângă el sub `.corrupt-<ms>` (nu se șterge), iar agenda pornește goală. */
-    fun load(): JsonObject {
+    open fun load(): JsonObject {
         if (!exists()) return LtState.fresh()
         val o = LtState.parseOrNull(file.readFully().decodeToString())
         if (o != null) return LtState.migrate(o)

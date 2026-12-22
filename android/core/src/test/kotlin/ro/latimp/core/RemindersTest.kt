@@ -109,6 +109,32 @@ class RemindersTest {
         assertTrue(latePlan("2027-01-14") { true }.isEmpty())
     }
 
+    // Implicit ca pe site (oracolul); cu `quiet`, un termen amânat tace până la clipa aleasă, iar restul grupului rămâne corect.
+    @Test fun quietSilencesSnoozedItemsUntilTheirTime() {
+        fun st(snz: String) = LtState.migrate(Json.parseToJsonElement("""{"nt":{"d":7,"rep":true,"n":2,"i":5,"mr":false,"wk":true},"items":[
+            {"id":"aaa1111","g":"auto","t":"rca","n":"Dacia","d":"2027-02-15"$snz},{"id":"bbb2222","g":"per","t":"prog","n":"Dentist","d":"2027-02-15"}]}""").jsonObject)
+        fun plan(s: JsonObject, quiet: Boolean) = Reminders.plan(s, LocalDate.of(2027, 1, 10).atTime(10, 0).atZone(bucharest).toInstant(), bucharest, Config.rl(null), names, quiet = quiet)
+        fun day(r: Reminders.Reminder) = r.at.atZone(bucharest).toLocalDate().toString()
+        val awake = st(""); val asleep = st(""","snz":"2027-02-09T10:00:00.000Z"""")
+        assertEquals("fără amânare nu schimbă nimic", plan(awake, false), plan(awake, true))
+        val site = plan(asleep, false); val ours = plan(asleep, true)
+        assertEquals("pe site pregătirea și grupul de pe 8 sună", plan(awake, false), site.filterNot { it.tag.startsWith("lt-sz-") })
+        val prep = site.single { it.tag.startsWith("lt-rn-") }
+        assertTrue("pregătirea e înainte de clipa aleasă", day(prep) < "2027-02-09"); assertFalse(prep in ours)
+        val first = ours.single { day(it) == "2027-02-08" && it.items.isNotEmpty() }
+        assertEquals("Dentist", first.title); assertEquals("Termenul e în 7 zile, pe 15 feb.", first.body); assertEquals(listOf("bbb2222"), first.items.map { it.id })
+        assertEquals("rezumatul săptămânii numără tot", site.filter { it.tag.startsWith("lt-wk-") }, ours.filter { it.tag.startsWith("lt-wk-") })
+        assertEquals("2027-02-09", day(ours.single { it.tag.startsWith("lt-sz-") }))
+        assertEquals("după clipa aleasă, din nou împreună", site.single { day(it) == "2027-02-13" }, ours.single { day(it) == "2027-02-13" })
+    }
+
+    // Adăugat prea aproape și amânat: memento-ul de la următoarea oră tace și el.
+    @Test fun quietSilencesTheLateReminderToo() {
+        val st = LtState.migrate(Json.parseToJsonElement("""{"nt":{"mr":false},"items":[{"id":"bbb2222","g":"per","t":"prog","n":"Dentist","d":"2027-01-21","snz":"2027-01-18T10:00:00.000Z"}]}""").jsonObject)
+        fun tags(quiet: Boolean) = Reminders.plan(st, LocalDate.of(2027, 1, 15).atTime(10, 0).atZone(bucharest).toInstant(), bucharest, Config.rl(null), names, quiet = quiet).map { it.tag.startsWith("lt-sz-") }
+        assertEquals(listOf(false, true), tags(false)); assertEquals(listOf(true), tags(true))
+    }
+
     // Un memento ratat se arată cu zilele rămase în ziua aceea; „Expired on” e traducerea din i18n-en.js.
     @Test fun dueTextAfterTheDueDate() {
         val d = LocalDate.of(2027, 3, 20)

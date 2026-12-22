@@ -101,7 +101,7 @@ object Reminders {
      * `remPlan` final: cel mult 200 de memento-uri din următoarele 60 de zile, în ordinea orei; termenele cu aceeași oră se adună într-unul.
      * [shown] spune că un termen, cu data lui, a avut deja un memento pe acest telefon: atunci cel târziu ([Item.late]) nu mai vine, iar textul numără doar ce rămâne. Fără el, programul e al site-ului.
      */
-    fun plan(state: JsonObject, now: Instant, zone: ZoneId, rl: JsonObject, names: Map<String, String>, shown: (Item) -> Boolean = { false }): List<Reminder> {
+    fun plan(state: JsonObject, now: Instant, zone: ZoneId, rl: JsonObject, names: Map<String, String>, shown: (Item) -> Boolean = { false }, quiet: Boolean = false): List<Reminder> {
         val en = english(state); val nt = nt(state); val hour = hour(state)
         val today = now.atZone(zone).toLocalDate()
         val soon = now.plusSeconds(60); val end = now.plus(WINDOW_DAYS, ChronoUnit.DAYS)
