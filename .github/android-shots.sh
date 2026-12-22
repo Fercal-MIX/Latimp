@@ -90,7 +90,7 @@ missing Pasaport
 
 # 3. Capturile de zi și noapte
 adb shell cmd uimode night no
-adb shell am start -n ro.latimp.app/.MainActivity
+fresh # închide foaia de căutare rămasă de la 2b
 sleep 8
 adb exec-out screencap -p > zi.png
 adb shell cmd uimode night yes
