@@ -82,12 +82,14 @@ private fun EditSheetBody(
     val g = Draft.text(d, "g")
     val c = MaterialTheme.colorScheme
 
+    var saved by remember { mutableStateOf(false) } // o a doua atingere, prelucrată înainte să dispară foaia, ar adăuga termenul nou încă o dată
     fun save() {
+        if (saved) return
         var res: Saved? = null
         onUpdate { cur -> ItemRules.save(cur, Draft.grab(d, rate, draft), today, newId).also { res = it }.let { (it as? Saved.Ok)?.state } }
         when (val r = res) {
             null -> {}
-            is Saved.Ok -> { onSaved(); onDismiss() }
+            is Saved.Ok -> { saved = true; onSaved(); onDismiss() }
             is Saved.Err -> if (r.message.isEmpty()) onDismiss() /* elementul editat nu mai există */ else scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msgs[r.message] ?: r.message) }
         }
     }
