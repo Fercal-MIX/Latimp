@@ -10,7 +10,7 @@
 - `CloudSync` leagă `AppState` de server. Starea se schimbă doar pe firul principal; rețeaua și discul sesiunii stau pe `Dispatchers.IO`.
 - Sesiunea stă criptată cu o cheie din Android Keystore.
 
-**Tech Stack:** cel din 2d. **Fără biblioteci noi.** Abatere de la spec, care numea `supabase-kt`: cere `minSdk` 26 și aduce Ktor pentru câteva cereri HTTP; noi rămânem la `minSdk` 24.
+**Tech Stack:** cel din 2d. **Fără biblioteci noi.** Abatere de la spec, care numea `supabase-kt`: ar aduce Ktor și alte câteva biblioteci pentru vreo zece adrese HTTP; fără timp real și fără parole, un client mic e mai ușor de verificat.
 
 **Spec:** `docs/superpowers/specs/2026-12-16-kotlin-native-android-design.md`, etapa 3 și „Constrângeri”. Predecesor: `docs/superpowers/plans/2026-12-19-kotlin-etapa-2d-banii.md` (gata, `4b2f571`). Urmează 3b (memento-uri locale și FCM) și 3c (widget, PIN, „Partajează”).
 
