@@ -1,0 +1,57 @@
+package ro.latimp.core
+
+import kotlinx.serialization.json.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class SyncTest {
+    private val cases = Json.parseToJsonElement(javaClass.getResource("/web/sync-cases.json")!!.readText()).jsonArray.map { it.jsonObject }
+
+    private fun obj(e: JsonElement?) = e as? JsonObject
+    private fun JsonObject.o(k: String) = this[k]!!.jsonObject
+    private fun name(c: JsonObject) = c["name"]!!.jsonPrimitive.content
+    private fun base(b: JsonObject) = Sync.Base(b["rev"]!!.jsonPrimitive.long, obj(b["s"]))
+
+    @Test fun mergeMatchesWebOracle() = cases.forEach { c ->
+        assertEquals(name(c), c.o("merge"), Sync.merge(obj(c.o("base")["s"]), c.o("local"), c.o("remote")))
+        assertEquals(name(c), c.o("up"), Sync.up(c.o("local")))
+        assertEquals(name(c), c["sameBase"]!!.jsonPrimitive.boolean, Sync.same(c.o("local"), obj(c.o("base")["s"])))
+        assertEquals(name(c), c["sameRemote"]!!.jsonPrimitive.boolean, Sync.same(c.o("local"), c.o("remote")))
+    }
+
+    @Test fun pulledMatchesWebOracle() = cases.forEach { c ->
+        val got = Sync.pulled(c.o("local"), base(c.o("base")), c["rev"]!!.jsonPrimitive.long, c.o("remote"), c["now"]!!.jsonPrimitive.long)!!
+        val want = c.o("pulled")
+        assertEquals(name(c), want.o("state"), got.state)
+        assertEquals(name(c), base(want.o("base")), got.base)
+        assertEquals(name(c), want["push"]!!.jsonPrimitive.boolean, got.push)
+        assertNull(name(c), Sync.pulled(c.o("local"), base(c.o("base")), base(c.o("base")).rev, c.o("remote"), 1L))
+    }
+
+    @Test fun familyCodeNeverGoesUp() {
+        val s = JsonObject(LtState.fresh() + ("fam" to JsonPrimitive("COD")))
+        assertFalse("fam" in Sync.up(s))
+        cases.forEach { c -> assertFalse(name(c), "fam" in Sync.up(c.o("pulled").o("state"))) }
+    }
+
+    @Test fun keyOrderIsNotAChange() {
+        fun flip(e: JsonElement): JsonElement = when (e) {
+            is JsonObject -> JsonObject(e.entries.reversed().associate { it.key to flip(it.value) })
+            is JsonArray -> JsonArray(e.map(::flip))
+            else -> e
+        }
+        cases.forEach { c -> assertTrue(name(c), Sync.same(c.o("local"), flip(c.o("local")).jsonObject)) }
+        // serverul poate întoarce 12.0 pentru 12: aceeași valoare
+        fun p(s: String) = Json.parseToJsonElement(s).jsonObject
+        assertTrue(Sync.same(p("""{"items":[{"id":"a","p":12}]}"""), p("""{"items":[{"p":12.0,"id":"a"}]}""")))
+        assertFalse(Sync.same(p("""{"p":12}"""), p("""{"p":"12"}""")))
+        assertFalse(Sync.same(p("""{"p":null}"""), p("{}")))
+    }
+
+    @Test fun exampleItemsDoNotCount() {
+        cases.forEach { c ->
+            val want = c["real"]!!.jsonArray.map { it.jsonPrimitive.int }
+            assertEquals(name(c), want, listOf(c.o("local"), c.o("remote"), obj(c.o("base")["s"])).map(Sync::realCount))
+        }
+    }
+}

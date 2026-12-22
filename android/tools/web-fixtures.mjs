@@ -570,3 +570,62 @@ const packIn = [[[], 150, 150, 120], [[50], 150, 150, 120], [[200], 150, 150, 12
   [[30, 30, 30, 30, 30, 30, 30, 30], 150, 150, 120], [[100, 100, 100], 150, 150, 120], [[5, 90], 120, 160, 96], [[40, 40], 100, 100, 1000]];
 const packCases = packIn.map(([radii, cx, cy, lim]) => ({ radii, cx, cy, lim, out: ag.abPack(radii, cx, cy, lim) }));
 writeFileSync(join(out, "money-cases.json"), JSON.stringify({ tyn: ag.TYN, cases: moneyCases, bud: budCases, pack: packCases }));
+
+// Sincronizarea (3a): merge3, sbUp, sbCmp, realN și corpul real al lui sbPull din q7s.html; serverul, discul și ecranul sunt stubate.
+const q7s = readFileSync(join(root, "src/parts/q7s.html"), "utf8");
+const syncSrc = [...["sbBase", "sbKeep", "sbPlain", "sbJ", "SBPRIV", "SBLOC", "realN"].map((n) => grab(q7s, new RegExp(`^const ${n}=.*;$`, "m"), `${n} in q7s.html`)),
+  grab(q7s, /^function merge3\(b,l,r\)\{[\s\S]*? return o\}$/m, "merge3"), slice(q7s, "async function sbPull(){", "const sbPush=writer", "sbPull")].join("\n");
+const sy = new Function("fresh", "mig", `let S,BASE,ROW,NOWMS,SBQ=false,PUSH=false,STORED=false;const SY={},SBU={id:"u"},sbK=()=>"b",lsGet=()=>BASE,lsSet=(k,v)=>{BASE=v};
+const Date={now:()=>NOWMS},store=()=>{STORED=true},theme=()=>{},uiApply=()=>{},soft=()=>{},sbPush=()=>{PUSH=true};
+const SB={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:ROW,error:null})})})})};
+${syncSrc}
+const pulled=async(local,base,rev,remote,now)=>{S=structuredClone(local);BASE=structuredClone(base);ROW={state:structuredClone(remote),rev};NOWMS=now;PUSH=STORED=false;SY.ok=undefined;
+  await sbPull();if(SY.ok===false)throw new Error("sbPull a eșuat");return STORED?{state:sbPlain(S),base:BASE,push:PUSH}:null};
+return {merge3,sbUp,sbCmp,realN,pulled};`)(fresh, mig);
+
+const it = (id, o) => ({ id, g: "sub", t: "sub", n: id, p: 10, c: "m", d: "2026-12-20", ...o });
+const A = it("a"), B = it("b"), C = it("c"), car = (id, n) => ({ id, n });
+const acct = { p: "email", e: "ana@example.com", n: "", at: 1, v: true };
+const syncBase = mig({ items: [A, B], cars: [car("k1", "Dacia")], tl: ["x"], acct, at: 100 });
+const loc = (o) => ({ ...structuredClone(syncBase), at: 200, ...o });
+const rem = (o) => { const s = structuredClone(syncBase); delete s.fam; return { ...s, at: 150, ...o }; };
+const syncCases = [
+  ["fără bază", null, loc({ items: [A] }), rem({ items: [B] })],
+  ["fără bază, telefon gol", null, mig({ acct }), rem({})],
+  ["adăugat aici", syncBase, loc({ items: [A, B, C] }), rem({})],
+  ["adăugat dincolo", syncBase, loc({}), rem({ items: [A, B, C] })],
+  ["adăugat în ambele", syncBase, loc({ items: [A, B, C] }), rem({ items: [A, B, it("d")] })],
+  ["editat aici, șters dincolo", syncBase, loc({ items: [it("a", { p: 11 }), B] }), rem({ items: [B] })],
+  ["șters aici, editat dincolo", syncBase, loc({ items: [B] }), rem({ items: [it("a", { p: 12 }), B] })],
+  ["șters aici, neatins dincolo", syncBase, loc({ items: [B] }), rem({})],
+  ["șters dincolo, neatins aici", syncBase, loc({}), rem({ items: [B] })],
+  ["același termen editat în ambele", syncBase, loc({ items: [it("a", { p: 11 }), B] }), rem({ items: [it("a", { p: 12 }), B] })],
+  ["mașini", syncBase, loc({ cars: [car("k1", "Dacia Logan"), car("k2", "Ford")] }), rem({ cars: [car("k1", "Dacia"), car("k3", "VW")] })],
+  ["listă goală aici", syncBase, loc({ items: [] }), rem({ items: [A, B, C] })],
+  ["listă fără id, schimbată aici", syncBase, loc({ tl: ["x", "y"] }), rem({})],
+  ["listă fără id, schimbată dincolo", syncBase, loc({}), rem({ tl: ["z"] })],
+  ["listă fără id, schimbată în ambele", syncBase, loc({ tl: ["y"] }), rem({ tl: ["z"] })],
+  ["element fără id în listă", syncBase, loc({ items: [A, B, { n: "fără id" }] }), rem({ items: [A, B, C] })],
+  ["cheie necunoscută doar pe server", syncBase, loc({ items: [A, B, C] }), rem({ xyz: { k: [1, 2] } })],
+  ["cheie necunoscută ștearsă aici", { ...syncBase, xyz: 1 }, loc({}), rem({ xyz: 1 })],
+  ["null față de lipsă", syncBase, loc({ ref: null }), rem({ nou: null })],
+  ["fam și acct diferite", syncBase, loc({ fam: "COD-LOCAL", items: [A] }), rem({ fam: "COD-STRAIN", acct: { ...acct, e: "alt@example.com" } })],
+  ["fam și acct, telefon fără schimbări", syncBase, loc({ fam: "COD-LOCAL" }), rem({ fam: "COD-STRAIN", acct: { ...acct, e: "alt@example.com" }, items: [A] })],
+  ["fără cont pe telefon", syncBase, loc({ acct: null }), rem({})],
+  ["doar ora și verificarea diferă", syncBase, loc({ at: 999, nl: 5 }), rem({ items: [A, B, C] })],
+  ["nt și ui incomplete", syncBase, loc({}), rem({ nt: { d: 3 }, ui: { fs: "l" } })],
+  ["nt și ui incomplete, cu schimbări", syncBase, loc({ items: [A] }), rem({ nt: { d: 3 }, ui: null })],
+  ["server gol", syncBase, loc({ items: [A, B, C] }), {}],
+  ["exemple", syncBase, loc({ items: [it("e", { ex: 1 }), it("f", { ex: 0 }), C] }), rem({ items: [it("g", { ex: true })] })],
+];
+const syncOut = [];
+for (const [name, s, local, remote] of syncCases) {
+  const base = s ? { rev: 3, s } : { rev: 0, s: null };
+  syncOut.push({ name, base, local, remote, rev: 4, now: 1000,
+    merge: sy.merge3(structuredClone(s), structuredClone(local), structuredClone(remote)), up: sy.sbUp(local),
+    sameBase: sy.sbCmp(local) === sy.sbCmp(s), sameRemote: sy.sbCmp(local) === sy.sbCmp(remote), real: [sy.realN(local), sy.realN(remote), sy.realN(s)],
+    pulled: await sy.pulled(local, base, 4, remote, 1000) });
+}
+const sameRev = await sy.pulled(syncCases[2][2], { rev: 3, s: syncBase }, 3, syncCases[2][3], 1000);
+if (sameRev !== null) throw new Error("sbPull: rev neschimbat trebuia să nu atingă starea");
+writeFileSync(join(out, "sync-cases.json"), JSON.stringify(syncOut));
