@@ -24,11 +24,11 @@ import ro.latimp.core.LtState
 class MainViewModelTest {
     private val server = FakeServer().apply { reply = { 200 to """[{"key":"fx","value":{"EUR":5.5}},{"key":"content","value":{"rules":{"near":9}}}]""" } }
     @get:Rule val rule = run {
-        MainActivity.storeFor = { dir -> StateStore(dir).also { it.save(LtState.parse("""{"at":1,"items":[{"id":"e","g":"sub","n":"Euro","cu":"EUR","pa":10,"p":1,"c":"m","d":"2099-01-10"}]}""")) } }
-        MainViewModel.supaUrl = server.url
+        AppCore.storeFor = { dir -> StateStore(dir).also { it.save(LtState.parse("""{"at":1,"items":[{"id":"e","g":"sub","n":"Euro","cu":"EUR","pa":10,"p":1,"c":"m","d":"2099-01-10"}]}""")) } }
+        AppCore.supaUrl = server.url
         createAndroidComposeRule<MainActivity>()
     }
-    @After fun reset() { MainActivity.storeFor = { StateStore(it) }; MainViewModel.supaUrl = BuildConfig.SB_URL; server.close() }
+    @After fun reset() { AppCore.storeFor = { StateStore(it) }; AppCore.supaUrl = BuildConfig.SB_URL; server.close() }
 
     // Fără cont: setările vin de pe server, cursul nou recalculează prețul în lei, agenda nu pleacă nicăieri.
     @Test fun configFromServerReachesAgenda() {

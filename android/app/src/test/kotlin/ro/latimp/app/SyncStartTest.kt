@@ -1,12 +1,20 @@
 package ro.latimp.app
 
 import android.os.Looper
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.test.core.app.ActivityScenario
 import java.io.File
 import java.time.Duration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -19,6 +27,8 @@ import kotlinx.serialization.json.long
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -39,14 +49,17 @@ import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
 import ro.latimp.core.LtState
 
-/** Pornirea întreagă (`MainViewModel`) cu un cont: ce aduce aplicația veche, prima sincronizare și cursul valutar. */
+/** Pornirea întreagă (`AppCore` și `MainViewModel`), din ecran sau din fundal: ce aduce aplicația veche, prima sincronizare și cursul valutar. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SyncStartTest {
     private val server = FakeServer()
     private val key = aesKey()
     private val owner = ViewModelStore()
-    private val dir: File get() = RuntimeEnvironment.getApplication().filesDir
+    private val ctx get() = RuntimeEnvironment.getApplication()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) // al procesului
+    private val core by lazy { AppCore(ctx, scope).also { it.visible = true } }
+    private val dir: File get() = ctx.filesDir
     private val baseFile get() = File(dir, "sync-base.json")
     private val dump get() = File(dir, "legacy-localstorage.json")
 
@@ -57,12 +70,16 @@ class SyncStartTest {
     /** Agenda se citește abia după ce cursul a ajuns pe telefon. */
     @Volatile private var fxFirst = false
     @Volatile private var fxServed = false
+    /** Răspunsul cu agenda așteaptă. */
+    @Volatile private var hold = false
+    private var reads = 0
 
     private fun answer(r: Req): Pair<Int, String> = when {
         r.path.startsWith("/rest/v1/app_config") -> (fx?.let { 200 to """[{"key":"fx","value":$it}]""" } ?: (503 to "")).also { fxServed = fx != null }
         !r.path.startsWith("/rest/v1/user_state") -> 404 to ""
         stateDown -> 503 to ""
         r.method == "GET" -> {
+            while (hold) Thread.sleep(5)
             if (fxFirst) { while (!fxServed) Thread.sleep(5); Thread.sleep(300) }
             200 to synchronized(this) { """[{"state":$cloud,"rev":$rev}]""" }
         }
@@ -72,10 +89,20 @@ class SyncStartTest {
         }
     }
 
-    @Before fun start() { allowPatch(); MainViewModel.supaUrl = server.url; MainViewModel.sessionKey = { key }; server.reply = ::answer }
-    @After fun stop() { owner.clear(); MainViewModel.supaUrl = BuildConfig.SB_URL; MainViewModel.sessionKey = ::keystoreKey; server.close() }
+    @Before fun start() { allowPatch(); AppCore.supaUrl = server.url; AppCore.sessionKey = { key }; server.reply = ::answer }
+    @After fun stop() {
+        hold = false; owner.clear(); scope.cancel(); server.close()
+        AppCore.supaUrl = BuildConfig.SB_URL; AppCore.sessionKey = ::keystoreKey; AppCore.readWeb = { LegacyImport.readWebStorage(it) }
+    }
 
-    private fun open() = ViewModelProvider(owner, viewModelFactory { initializer { MainViewModel(RuntimeEnvironment.getApplication(), StateStore(dir)) } })[MainViewModel::class.java]
+    private fun open(o: ViewModelStore = owner) = ViewModelProvider(o, viewModelFactory { initializer { MainViewModel(ctx, core) } })[MainViewModel::class.java]
+    /** Pornirea din fundal: alarmă sau FCM, fără ecran. */
+    private fun background(): Boolean { var r: Boolean? = null; scope.launch { r = core.ready() }; until("ready") { r != null }; return r!! }
+    /** Există date ale aplicației vechi; citirea din WebView e înlocuită cu [data] (`null` = eșuată). */
+    private fun oldApp(data: () -> Map<String, String>?) {
+        File(ctx.applicationInfo.dataDir, "app_webview").mkdirs()
+        AppCore.readWeb = { reads++; yield(); data() }
+    }
     private fun until(what: String, c: () -> Boolean) {
         val end = System.nanoTime() + 8_000_000_000
         while (true) {
@@ -191,5 +218,94 @@ class SyncStartTest {
         val vm = open()
         until("cursul") { vm.loaded.value && price(vm.items()["z"]) == 55.0 }
         assertEquals(SyncStatus.Failed, vm.sync.info.value.status)
+    }
+
+    // ---- o singură stare pe proces ----
+
+    @Test fun twoViewModelsShareOneState() {
+        StateStore(dir).save(agenda(item("x")))
+        val other = ViewModelStore()
+        val a = open(); val b = open(other)
+        until("pornite") { a.loaded.value && b.loaded.value }
+        a.app.update { JsonObject(it + ("items" to JsonArray(listOf(item("nou"))))) }
+        assertEquals(setOf("nou"), b.items().keys); assertSame(a.sync, b.sync)
+        other.clear()
+    }
+
+    @Test fun readyRunsImportOnce() {
+        oldApp { mapOf("buzunar.v2" to agenda(item("x")).toString()) }
+        val got = mutableListOf<Boolean>()
+        repeat(3) { scope.launch { got += core.ready(screen = true) } } // al doilea și al treilea vin cât primul citește
+        until("gata") { got.size == 3 }
+        assertEquals(listOf(true, true, true), got); assertTrue(background())
+        assertEquals(1, reads); assertEquals(setOf("x"), items(core.app.state.value).keys)
+    }
+
+    // Actualizată peste aplicația veche și pornită întâi de o alarmă: nimic citit, scris sau trimis; ecranul preia apoi ca de obicei.
+    @Test fun backgroundStartDoesNotImport() {
+        serverMovedOn()
+        oldApp { mapOf(legacyAuth(), legacyBase(before), "buzunar.v2" to local.toString()) }
+        val files = dir.list()!!.toSet()
+        assertFalse(background())
+        pump(200)
+        assertEquals(0, reads); assertNull(core.sync); assertFalse(core.app.canWrite.value)
+        assertEquals(files, dir.list()!!.toSet()); assertEquals(0, server.requests.size)
+        checkMerged(open()); assertEquals(1, reads)
+    }
+
+    @Test fun backgroundStartLoadsWithoutSyncing() {
+        LegacyImport(dir, StateStore(dir)).apply(mapOf(legacyAuth(), legacyBase(before), "buzunar.v2" to local.toString()))
+        serverMovedOn()
+        assertTrue(background())
+        pump(200)
+        assertEquals(setOf("x", "y", "loc"), items(core.app.state.value).keys); assertEquals(0, server.requests.size)
+        checkMerged(open())
+    }
+
+    // O preluare eșuată nu blochează pornirea și nu ține aplicația doar-citire până la oprirea procesului.
+    @Test fun nextScreenRetriesFailedImport() {
+        var ok = false
+        oldApp { if (ok) mapOf(legacyAuth(), "buzunar.v2" to agenda(item("x")).toString()) else null }
+        val a = open(); until("pornit") { a.loaded.value }
+        assertFalse(a.app.canWrite.value); assertFalse(background()); assertEquals(1, reads)
+        owner.clear(); ok = true
+        val b = open(); until("reluat") { b.loaded.value }
+        assertTrue(b.app.canWrite.value); assertEquals(setOf("x"), b.items().keys)
+        until("sesiunea preluată") { b.sync.info.value.status == SyncStatus.Saved }
+    }
+
+    @Test fun rotationKeepsSyncRunning() {
+        serverMovedOn(); hold = true
+        LegacyImport(dir, StateStore(dir)).apply(mapOf(legacyAuth(), legacyBase(before), "buzunar.v2" to local.toString()))
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            val core = (ctx as LatimpApp).core
+            until("cererea") { stateCalls() == listOf("GET") }
+            val sync = core.sync
+            screen.recreate()
+            assertSame(sync, core.sync); assertTrue(core.visible)
+            hold = false
+            until("trimis") { savedRev() == 7L }
+            assertEquals(listOf("GET", "PATCH"), stateCalls().take(2)); assertEquals(setOf("x", "srv", "loc"), items(cloud).keys)
+            screen.moveToState(Lifecycle.State.CREATED); assertFalse(core.visible)
+        }
+    }
+
+    @Test fun syncFinishesAfterScreenCloses() {
+        serverMovedOn(); hold = true
+        LegacyImport(dir, StateStore(dir)).apply(mapOf(legacyAuth(), legacyBase(before), "buzunar.v2" to local.toString()))
+        val vm = open(); until("cererea") { stateCalls() == listOf("GET") }
+        owner.clear(); core.visible = false; hold = false
+        checkMerged(vm)
+    }
+
+    @Test fun failedSyncIsNotRetriedWithoutScreen() {
+        euroSetup(); stateDown = true
+        val vm = open(); until("eșec") { vm.loaded.value && vm.sync.info.value.status == SyncStatus.Failed }
+        core.visible = false
+        val before = stateCalls().size
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(10)); pump(200)
+        assertEquals(before, stateCalls().size)
+        core.visible = true; stateDown = false; vm.onResume()
+        until("reluat") { vm.sync.info.value.status == SyncStatus.Saved }
     }
 }

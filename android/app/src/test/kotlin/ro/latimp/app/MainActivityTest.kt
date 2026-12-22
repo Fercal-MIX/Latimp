@@ -30,12 +30,12 @@ private class FlakyStore(dir: File) : StateStore(dir) {
 @Config(sdk = [35])
 class MainActivityTest {
     private val store by lazy { FlakyStore(RuntimeEnvironment.getApplication().filesDir) }
-    @get:Rule val rule = run { MainActivity.storeFor = { _ -> store }; MainViewModel.supaUrl = "http://127.0.0.1:1"; createAndroidComposeRule<MainActivity>() }
-    @After fun reset() { MainActivity.storeFor = { StateStore(it) }; MainViewModel.supaUrl = BuildConfig.SB_URL }
+    @get:Rule val rule = run { AppCore.storeFor = { _ -> store }; AppCore.supaUrl = "http://127.0.0.1:1"; createAndroidComposeRule<MainActivity>() }
+    @After fun reset() { AppCore.storeFor = { StateStore(it) }; AppCore.supaUrl = BuildConfig.SB_URL }
 
     private fun vm() = ViewModelProvider(rule.activity)[MainViewModel::class.java]
 
-    // Două copii ale ecranului ar însemna două sincronizări peste aceleași fișiere.
+    // Două copii ale ecranului ar însemna două conectări în lucru peste aceeași sesiune.
     @Test fun onlyOneMainScreen() {
         val a = rule.activity
         assertEquals(ActivityInfo.LAUNCH_SINGLE_TASK, a.packageManager.getActivityInfo(a.componentName, 0).launchMode)
