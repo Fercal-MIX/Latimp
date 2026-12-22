@@ -78,7 +78,7 @@ class FiltersTest {
         store.save(LtState.parse(seed)); saves = 0
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         app = AppState(store, li); app.load(TODAY); saves = 0
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) } }
     }
 
     private fun disk(): JsonObject = StateStore(folder.root).load()

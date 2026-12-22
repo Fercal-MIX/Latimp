@@ -63,7 +63,7 @@ class CardActionsTest {
         store.save(LtState.parse(SEED)); saves = 0
         val li = LegacyImport(folder.root, store); if (canWrite) li.apply(emptyMap())
         app = AppState(store, li); app.load(TODAY)
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, canWrite, 0, onUpdate = { f -> app.update(f) }, clock = { now }) { app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, canWrite, 0, onUpdate = { f -> app.update(f) }, clock = { now }) } }
     }
 
     private fun item(id: String) = app.state.value["items"]!!.jsonArray.map { it.jsonObject }.first { it["id"]!!.jsonPrimitive.content == id }

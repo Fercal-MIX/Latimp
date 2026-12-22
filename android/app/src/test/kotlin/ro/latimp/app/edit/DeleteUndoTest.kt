@@ -57,7 +57,7 @@ class DeleteUndoTest {
         store = Flaky(folder.root); store.save(LtState.parse(seed))
         val li = LegacyImport(folder.root, store); li.apply(emptyMap()) // preluarea terminată: se poate scrie
         app = AppState(store, li); app.load(TODAY)
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); val f by app.saveFailed.collectAsState(); Shell(s, TODAY, true, f) { app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); val f by app.saveFailed.collectAsState(); Shell(s, TODAY, true, f, onUpdate = { app.update(it) }) } }
     }
 
     /** Mesajele simple (aici, eșecul scrierii) apar în insula de sus, nu într-un Snackbar; doar „Anulează” rămâne Snackbar. */
@@ -79,7 +79,7 @@ class DeleteUndoTest {
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         app = AppState(store, li); app.load(TODAY)
         val drawn = app.state.value
-        rule.setContent { LtTheme { Shell(drawn, TODAY, true, 0, onUpdate = { app.update(it) }) { app.commit(it) } } }
+        rule.setContent { LtTheme { Shell(drawn, TODAY, true, 0, onUpdate = { app.update(it) }) } }
     }
     private fun arriveFromAccount() = rule.runOnIdle {
         val s = app.state.value

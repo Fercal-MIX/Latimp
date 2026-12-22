@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
                     val failed by vm.app.saveFailed.collectAsState()
                     val rules by vm.config.rules.collectAsState()
                     val fx by vm.config.fx.collectAsState()
-                    Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = rules, fx = fx, syncEvents = vm.sync.events) { vm.app.commit(it) }
+                    Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = rules, fx = fx, syncEvents = vm.sync.events)
                 }
             }
         }

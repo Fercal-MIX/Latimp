@@ -76,7 +76,7 @@ class IslandTest {
     private fun show(json: String, manual: Boolean = false) {
         if (manual) rule.mainClock.autoAdvance = false
         cur = mutableStateOf(LtState.parse(json))
-        rule.setContent { LtTheme { androidx.compose.runtime.CompositionLocalProvider(LocalIslandBlinkHook provides true) { Shell(cur.value, TODAY, true, fails.intValue, onUpdate = { f -> f(cur.value)?.also { cur.value = it } }, clock = { now }) { cur.value = it } } } }
+        rule.setContent { LtTheme { androidx.compose.runtime.CompositionLocalProvider(LocalIslandBlinkHook provides true) { Shell(cur.value, TODAY, true, fails.intValue, onUpdate = { f -> f(cur.value)?.also { cur.value = it } }, clock = { now }) } } }
     }
     private val island get() = rule.onNodeWithTag("island")
     /** Cu ceasul oprit, o scriere de stare dintr-un temporizator ajunge în desen abia după ce bucla principală se golește și mai trece un cadru: de aceea două cadre în plus (48 ms). */

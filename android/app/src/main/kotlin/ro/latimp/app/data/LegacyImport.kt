@@ -19,9 +19,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import ro.latimp.app.cloud.BaseStore
 import ro.latimp.app.cloud.Session
 import ro.latimp.app.cloud.SessionStore
 import ro.latimp.core.LtState
+import ro.latimp.core.Sync
 
 /** Preluarea `localStorage` al aplicației Capacitor (origine `https://localhost`); datele din WebView nu se șterg. */
 class LegacyImport(private val dir: File, private val store: StateStore, private val sessions: SessionStore? = null) {
@@ -46,10 +48,29 @@ class LegacyImport(private val dir: File, private val store: StateStore, private
 
     private fun readDump() = Json.parseToJsonElement(dump.readFully().decodeToString()) as JsonObject
 
-    private fun writeDump(o: JsonObject) {
-        val out = dump.startWrite()
-        try { out.write(Json.encodeToString(JsonObject.serializer(), o).encodeToByteArray()); dump.finishWrite(out) } catch (e: Exception) { dump.failWrite(out); throw e }
+    private fun writeDump(o: JsonObject) = dump.save(Json.encodeToString(JsonObject.serializer(), o).encodeToByteArray())
+
+    /**
+     * Baza de sincronizare a aplicației vechi (`latimp.sbase:<uid>`) trece în [bases], pentru utilizatorul conectat, și iese din copie. Se cheamă înaintea primei sincronizări:
+     * fără bază, termenele vechi de aici ar suprascrie ce s-a schimbat în cont și ar readuce ce s-a șters. O bază existentă nu e înlocuită.
+     * Aruncă dacă baza există, dar nu se poate citi sau scrie acum: copia rămâne, iar sincronizarea nu are voie să pornească.
+     */
+    fun moveBase(uid: String, bases: BaseStore) {
+        if (!dump.baseFile.isFile) return
+        val text = dump.readFully().decodeToString()
+        val o = runCatching { Json.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return
+        val keys = o.keys.filter { it.startsWith(SBASE) }
+        if (keys.isEmpty()) return
+        // după o deconectare baza veche nu mai e valabilă; una stricată nu conta nici în aplicația veche
+        if (sessions?.wasCleared() != true && !bases.exists()) (o[SBASE + uid] as? JsonPrimitive)?.contentOrNull?.let(::oldBase)?.let { bases.save(uid, it) }
+        runCatching { writeDump(JsonObject(o - keys.toSet())) } // rămasă în copie, baza veche tot nu o înlocuiește pe cea scrisă
     }
+
+    private fun oldBase(raw: String): Sync.Base? = runCatching {
+        val b = Json.parseToJsonElement(raw) as JsonObject
+        // cu implicitele completate, ca starea de pe telefon: o cheie nouă nu e o schimbare făcută aici
+        Sync.Base((b["rev"] as JsonPrimitive).content.toLong(), Sync.up(LtState.migrate(b["s"] as JsonObject)))
+    }.getOrNull()?.takeIf { it.rev > 0 }
 
     /** Sesiunea site-ului trece în [sessions] și iese din copie; dacă salvarea criptată eșuează, copia rămâne pentru pornirea următoare. */
     private fun moveSession() {
@@ -76,6 +97,7 @@ class LegacyImport(private val dir: File, private val store: StateStore, private
     companion object {
         private const val PAGE = "https://localhost/legacy/blank.html"
         private const val AUTH = "latimp.auth"
+        private const val SBASE = "latimp.sbase:"
 
         /** Citește `localStorage` dintr-un WebView invizibil; `null` la eroare sau după 5 secunde. Se apelează pe firul principal. */
         @SuppressLint("SetJavaScriptEnabled")

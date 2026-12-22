@@ -56,7 +56,7 @@ class MoneyCardsTest {
         store.save(LtState.parse(seed)); saves = 0
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         app = AppState(store, li); app.load(TODAY); saves = 0
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, canWrite, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, canWrite, 0, onUpdate = { f -> app.update(f) }) } }
     }
 
     private fun filter(g: String) { rule.onNodeWithTag("tb_filters").performClick(); rule.onNodeWithTag("nav_f_$g").performClick(); rule.waitForIdle() }

@@ -49,21 +49,21 @@ import ro.latimp.core.Saved
 /**
  * Foaia „Termen nou” / „Editează” (`drawItem` din q3b, suprascris în q3c, q8a, q8b, q8i, q8j), fără ce intră la etapele următoare.
  * [draft] e obiectul `cur`; [editing] ascunde grupurile ca pe site. „Salvează” trece prin `ItemRules.save`: la `Err` apare mesajul site-ului și foaia rămâne,
- * la `Ok` se cheamă [onSaved] cu starea nouă, apoi [onDismiss]. „Șterge” apare doar la editare și doar dacă [onDelete] există (Task 4).
+ * la `Ok` starea nouă se scrie prin [onUpdate] (calculată pe starea din acel moment, nu pe cea desenată), apoi [onSaved] și [onDismiss]. „Șterge” apare doar la editare și doar dacă [onDelete] există (Task 4).
  */
 @Composable
 fun EditSheet(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
-    onSaved: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit,
-    newId: () -> String = { ItemRules.uid() }, fx: JsonObject? = null,
+    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit,
+    newId: () -> String = { ItemRules.uid() }, fx: JsonObject? = null, onSaved: () -> Unit = {},
     onCarField: (ref: JsonElement?, k: String, v: String) -> Unit = { _, _, _ -> }, // `k.fr=v;save()` / `k.eu=v;save()` (q8a): se scrie pe mașină imediat, nu la „Salvează”
-) = key(draft) { EditSheetBody(state, draft, editing, today, onSaved, onDelete, onDismiss, newId, fx, onCarField) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
+) = key(draft) { EditSheetBody(state, draft, editing, today, onUpdate, onDelete, onDismiss, newId, fx, onSaved, onCarField) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSheetBody(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
-    onSaved: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onCarField: (JsonElement?, String, String) -> Unit,
+    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onSaved: () -> Unit, onCarField: (JsonElement?, String, String) -> Unit,
 ) {
     val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
     var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
@@ -83,8 +83,11 @@ private fun EditSheetBody(
     val c = MaterialTheme.colorScheme
 
     fun save() {
-        when (val r = ItemRules.save(state, Draft.grab(d, rate, draft), today, newId)) {
-            is Saved.Ok -> { onSaved(r.state); onDismiss() }
+        var res: Saved? = null
+        onUpdate { cur -> ItemRules.save(cur, Draft.grab(d, rate, draft), today, newId).also { res = it }.let { (it as? Saved.Ok)?.state } }
+        when (val r = res) {
+            null -> {}
+            is Saved.Ok -> { onSaved(); onDismiss() }
             is Saved.Err -> if (r.message.isEmpty()) onDismiss() /* elementul editat nu mai există */ else scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msgs[r.message] ?: r.message) }
         }
     }

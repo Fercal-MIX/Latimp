@@ -5,7 +5,6 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import androidx.core.util.AtomicFile
 import java.io.File
-import java.io.IOException
 import java.security.KeyStore
 import java.security.UnrecoverableKeyException
 import javax.crypto.AEADBadTagException
@@ -21,6 +20,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import ro.latimp.app.data.save
 
 /** [exp] în secunde, ca `expires_at` de la Supabase. */
 data class Session(val access: String, val refresh: String, val exp: Long, val userId: String, val email: String) {
@@ -82,11 +82,7 @@ class SessionStore(path: File, private val dropKey: () -> Unit = {}, private val
             dropKey()
             encryptor()
         }
-        val bytes = c.iv + c.doFinal(s.toJson().toString().encodeToByteArray())
-        val out = file.startWrite()
-        try { out.write(bytes); out.fd.sync(); file.finishWrite(out) } catch (e: Exception) { file.failWrite(out); throw e }
-        // finishWrite doar notează în jurnal o redenumire eșuată
-        if (!file.readFully().contentEquals(bytes)) throw IOException("session not saved")
+        file.save(c.iv + c.doFinal(s.toJson().toString().encodeToByteArray()))
     }
 
     // fără IV dat de noi: Keystore cere unul generat de el, nou la fiecare scriere

@@ -54,7 +54,7 @@ class MoneyScreenTest {
         val store = StateStore(folder.root); store.save(LtState.parse(seed))
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         app = AppState(store, li); app.load(TODAY)
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) } }
     }
 
     private fun openMoney() { rule.onNodeWithTag("tab_more").performClick(); rule.onNodeWithTag("money_block").performClick(); rule.waitForIdle() }
@@ -104,7 +104,7 @@ class MoneyScreenTest {
         start(); openMoney()
         rule.onNodeWithTag("bubble_muz").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("ab_title").assertTextEquals("Muzică și cărți")
-        rule.runOnIdle { app.commit(ItemRules.remove(app.state.value, "s1").first) } // ultima plată a categoriei
+        rule.runOnIdle { app.update { ItemRules.remove(it, "s1").first } } // ultima plată a categoriei
         rule.waitForIdle()
         rule.onNodeWithTag("ab_title").assertTextEquals("Banii mei")
         rule.onAllNodesWithTag("ab_row_muz").assertCountEquals(0)

@@ -50,7 +50,7 @@ class EditSheetExtrasTest {
 
     private fun show(draft: JsonObject, st: JsonObject = state(), editing: Boolean = false, fx: JsonObject? = null): Out {
         val o = Out(); var n = 0
-        rule.setContent { LtTheme { EditSheet(st, draft, editing, TODAY, { o.saved = it }, null, {}, newId = { "u${++n}" }, fx = fx) } }
+        rule.setContent { LtTheme { EditSheet(st, draft, editing, TODAY, { f -> f(st)?.also { o.saved = it } }, null, {}, newId = { "u${++n}" }, fx = fx) } }
         return o
     }
 

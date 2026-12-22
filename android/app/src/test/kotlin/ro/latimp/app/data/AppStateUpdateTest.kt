@@ -114,7 +114,7 @@ class AppStateUpdateTest {
         val (app, _) = start(); var saved = 0; app.onSaved = { saved++ }
         app.update { null }; assertEquals(0, saved)
         app.update { renewState(it, "a") }; assertEquals(1, saved)
-        app.commit(LtState.migrate(LtState.parse("""{"items":[{"id":"n1","g":"sub","c":"m","d":"2026-12-20"}]}"""))); assertEquals(2, saved)
+        app.update { LtState.migrate(LtState.parse("""{"items":[{"id":"n1","g":"sub","c":"m","d":"2026-12-20"}]}""")) }; assertEquals(2, saved)
         app.onResume(today); assertEquals(2, saved)
         app.onResume(today.plusDays(9)); assertEquals(3, saved) // `roll` a schimbat ceva și s-a salvat
     }

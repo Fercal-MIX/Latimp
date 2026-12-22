@@ -38,7 +38,7 @@ class MainActivityTest {
     @Test fun failedWriteSurvivesActivityRecreate() {
         rule.waitUntil(5000) { vm().loaded.value }
         val s = vm().app.state.value
-        vm().app.commit(JsonObject(s + ("items" to JsonArray(listOf(JsonObject(mapOf("id" to JsonPrimitive("n1"), "n" to JsonPrimitive("Netflix"))))))))
+        vm().app.update { JsonObject(s + ("items" to JsonArray(listOf(JsonObject(mapOf("id" to JsonPrimitive("n1"), "n" to JsonPrimitive("Netflix"))))))) }
         assertEquals(1, vm().app.saveFailed.value)
         rule.activityRule.scenario.recreate()
         val items = vm().app.state.value["items"] as JsonArray

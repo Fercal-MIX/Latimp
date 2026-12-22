@@ -119,12 +119,11 @@ enum class Tab(val label: Int, val tag: String) {
 @Composable
 fun Shell(
     state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFailed: Int = 0,
-    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject? = { null }, // `AppState.update`: acțiunile cu o atingere primesc starea curentă din memorie
+    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject? = { null }, // `AppState.update`: orice scriere pleacă de la starea curentă din memorie, nu de la cea desenată
     clock: () -> Long = System::currentTimeMillis, // ceasul gărzii de atingere dublă, al foilor și al etichetei „Amânat” (injectabil în teste)
     rules: JsonObject? = null, // `content.rules` din panou, peste implicitele site-ului
     fx: JsonObject? = null, // cursul valutar din panou, pentru linia valutară din foaia de editare
     syncEvents: Flow<CloudSync.Event> = emptyFlow(), // mesajele sincronizării, în insulă
-    onCommit: (JsonObject) -> Unit = {},
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă
     val scope = rememberCoroutineScope()
@@ -181,18 +180,18 @@ fun Shell(
         scope.launch {
             fadingId = id
             if (fadeMs > 0) delay(fadeMs.toLong())
-            val (gone, removed) = ItemRules.remove(latest, id)
+            var out: Pair<Int, JsonObject>? = null
+            onUpdate { cur -> val (gone, r) = ItemRules.remove(cur, id); out = r; gone.takeIf { r != null } }
             fadingId = null
-            if (removed == null) return@launch
+            val removed = out ?: return@launch
             val r = try {
                 undoOpen++
-                onCommit(gone)
                 note(R.string.item_deleted) // `delItem` (q3b:68) întâi „Șters”, apoi bara „Anulează” (q8h)
                 snack.currentSnackbarData?.dismiss()
                 withTimeoutOrNull(UNDO_MS) { snack.showSnackbar(deletedMsg, undoLbl, duration = SnackbarDuration.Indefinite) }
             } finally { undoOpen-- }
             if (r == SnackbarResult.ActionPerformed) {
-                onCommit(ItemRules.restore(latest, removed.first, removed.second))
+                onUpdate { cur -> ItemRules.restore(cur, removed.first, removed.second).takeIf { it !== cur } }
                 note(R.string.restored)
             }
         }
@@ -327,7 +326,7 @@ fun Shell(
         )
     }
     sheet?.takeIf { canWrite }?.let { (draft, editing) ->
-        EditSheet(state, draft, editing, today, onSaved = { onCommit(it); note(if (editing) R.string.item_saved else R.string.item_added) }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
+        EditSheet(state, draft, editing, today, onUpdate, onSaved = { note(if (editing) R.string.item_saved else R.string.item_added) }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
     }
     if (forecastOpen) ForecastSheet(state, today) { forecastOpen = false }

@@ -33,18 +33,12 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
     /** Ultima scriere a eșuat: pe disc e o stare mai veche decât cea din memorie. */
     val unsaved: Boolean get() = dirty
 
-    /** Chemat după fiecare salvare (`commit`, `update`, reînnoirea din [onResume]), nu și după [adopt]. */
+    /** Chemat după fiecare salvare ([update], reînnoirea din [onResume]), nu și după [adopt]. */
     var onSaved: (() -> Unit)? = null
 
-    /** Ca `save()` din q2.html: `at` = momentul scrierii. Starea din memorie se schimbă întâi, deci o eroare de disc nu o pierde. */
-    fun commit(newState: JsonObject) {
-        check(_canWrite.value) { "preluarea datelor vechi nu s-a terminat" }
-        persist(newState)
-    }
-
     /**
-     * Acțiunile cu o atingere: `f` primește starea curentă din memorie (nu o copie din compoziție), deci o schimbare făcută între două atingeri nu se pierde.
-     * `null` = fără schimbare și fără scriere. Aceeași cale de scriere ca `commit` (memoria întâi, `at`, dirty/saveFailed). Se apelează de pe firul principal.
+     * Orice schimbare făcută de utilizator: `f` primește starea curentă din memorie (nu o copie din compoziție), deci nu se pierde ce s-a schimbat între timp (altă atingere, [adopt]).
+     * Ca `save()` din q2.html: `at` = momentul scrierii, memoria întâi, deci o eroare de disc nu pierde nimic. `null` = fără schimbare și fără scriere. Se apelează de pe firul principal.
      */
     fun update(f: (JsonObject) -> JsonObject?): JsonObject? {
         check(_canWrite.value) { "preluarea datelor vechi nu s-a terminat" }

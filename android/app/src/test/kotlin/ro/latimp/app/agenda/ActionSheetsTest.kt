@@ -55,7 +55,6 @@ class ActionSheetsTest {
     private lateinit var app: AppState
     private var saves = 0
     private var updates = 0
-    private var commits = 0
     private val zone = ZoneId.systemDefault()
     private var now = NOW.atZone(zone).toInstant().toEpochMilli()
 
@@ -65,7 +64,7 @@ class ActionSheetsTest {
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         app = AppState(store, li); app.load(TODAY)
         val fx = LtState.parse("""{"at":"2026-12-15","src":"BCE","EUR":5}""")
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> updates++; app.update(f) }, clock = { now }, fx = fx) { commits++; app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> updates++; app.update(f) }, clock = { now }, fx = fx) } }
     }
 
     private fun item(id: String) = app.state.value["items"]!!.jsonArray.map { it.jsonObject }.first { it["id"]!!.jsonPrimitive.content == id }
@@ -90,7 +89,7 @@ class ActionSheetsTest {
         val x = item("d1")
         assertEquals(opts()[1].until, x["snz"]!!.jsonPrimitive.content)
         assertEquals("1", x["snc"]!!.jsonPrimitive.content)
-        assertEquals(1, updates); assertEquals(0, commits); assertEquals(1, saves)
+        assertEquals(1, updates); assertEquals(1, saves)
         text("Amână Dentist").assertDoesNotExist() // foaia s-a închis
         rule.onNode(androidx.compose.ui.test.hasText("Îți amintesc: mâine, 09:00") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("island")), useUnmergedTree = true).assertExists() // mesajul simplu apare în insula de sus
     }
@@ -119,7 +118,7 @@ class ActionSheetsTest {
         assertEquals(listOf(0, 1), chk("r1")); text("Pregătire pentru reînnoire: 67%").assertExists()
         rule.onNodeWithTag("rz_chk_0").performClick()
         assertEquals(listOf(1), chk("r1"))
-        assertEquals(3, updates); assertEquals(3, saves); assertEquals(0, commits)
+        assertEquals(3, updates); assertEquals(3, saves)
         assertEquals(listOf(1), (StateStore(folder.root).load()["items"]!!.jsonArray.map { it.jsonObject }.first { it["id"]!!.jsonPrimitive.content == "r1" }["chk"]!!.jsonArray).map { it.jsonPrimitive.content.toInt() })
     }
 

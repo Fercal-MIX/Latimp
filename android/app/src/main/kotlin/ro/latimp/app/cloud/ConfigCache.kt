@@ -16,6 +16,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
+import ro.latimp.app.data.save
 
 /** Setările din panou (`cfgLoad`, `cntLoad`, `fxLoad` pe site), cu copie pe disc; pornește din copia preluată din aplicația veche. Constructorul citește de pe disc. */
 class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long = System::currentTimeMillis) {
@@ -58,10 +59,7 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
     }.getOrNull()
 
     /** O scriere eșuată lasă copia veche; valorile noi rămân în memorie. */
-    private fun write() { runCatching {
-        val out = file.startWrite()
-        try { out.write(JsonObject(rows).toString().encodeToByteArray()); file.finishWrite(out) } catch (e: Exception) { file.failWrite(out); throw e }
-    } }
+    private fun write() { runCatching { file.save(JsonObject(rows).toString().encodeToByteArray()) } }
 
     private companion object { const val FRESH_MS = 5 * 60_000L }
 }

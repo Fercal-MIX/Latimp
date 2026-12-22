@@ -59,7 +59,7 @@ class SearchTest {
         val store = StateStore(folder.root); store.save(LtState.parse(SEED))
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         val app = AppState(store, li); app.load(TODAY)
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) } }
     }
     private fun open() { rule.onNodeWithTag("tb_search").performClick(); rule.waitForIdle() }
     private fun type(q: String) { rule.onNodeWithTag("sr_q").performTextReplacement(q); rule.waitForIdle() }
@@ -133,7 +133,7 @@ class SearchTest {
         val store = StateStore(folder.root); store.save(LtState.parse("""{"items":[$many],"cars":[]}"""))
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         val app = AppState(store, li); app.load(TODAY)
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) } }
         rule.onNodeWithTag("card_m10").assertIsNotDisplayed()
         open(); type("abon 10")
         rule.onNodeWithTag("sr_m10").performClick(); rule.waitForIdle()
@@ -149,7 +149,7 @@ class SearchTest {
         val store = StateStore(folder.root); store.save(LtState.parse("""{"items":[$many],"cars":[]}"""))
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         val app = AppState(store, li); app.load(TODAY)
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) } }
         open(); type("abon 10")
         rule.onNodeWithTag("sr_m10").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("card_m10").assertIsDisplayed()

@@ -66,7 +66,7 @@ class CardTagsTest {
         app = AppState(store, li); app.load(TODAY)
         rule.setContent { LtTheme {
             val s by app.state.collectAsState()
-            val shell = @androidx.compose.runtime.Composable { Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }, clock = { NOW }, rules = rules) { app.commit(it) } }
+            val shell = @androidx.compose.runtime.Composable { Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }, clock = { NOW }, rules = rules) }
             if (uri == null) shell() else CompositionLocalProvider(LocalUriHandler provides uri) { shell() }
         } }
     }

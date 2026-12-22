@@ -13,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import ro.latimp.app.cloud.CloudSync
 import ro.latimp.app.cloud.ConfigCache
@@ -43,8 +42,9 @@ class MainViewModel(private val ctx: Application, store: StateStore) : ViewModel
 
     private val network = ctx.getSystemService(ConnectivityManager::class.java)
     private val online = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(n: Network) { viewModelScope.launch { wake() } }
+        override fun onAvailable(n: Network) { viewModelScope.launch { if (known) known = false else wake() } }
     }
+    private var known = false // rețeaua de la pornire se anunță imediat după înregistrare: `wake` tocmai a rulat
 
     init {
         // O eroare la preluare nu blochează pornirea: se sare peste ea la această pornire (fără scrieri: „+” rămâne dezactivat).
@@ -56,13 +56,12 @@ class MainViewModel(private val ctx: Application, store: StateStore) : ViewModel
             }
             _today.value = LocalDate.now()
             app.load(_today.value)
-            sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), viewModelScope, System::currentTimeMillis)
+            sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), viewModelScope, System::currentTimeMillis, moveBase = import::moveBase)
             _loaded.value = true
             wake()
-            runCatching { network?.registerDefaultNetworkCallback(online) }
-            // `fxApply` (q8a): la pornire și la fiecare curs nou, prețul în lei al abonamentelor în valută
-            combine(config.fx, config.rules) { fx, rules -> fx to Config.rl(rules) }.collect { (fx, rl) ->
-                if (app.canWrite.value) app.update { cur -> Actions.fxApply(cur, fx, rl).takeIf { it !== cur } }
+            runCatching {
+                known = network?.activeNetwork != null
+                network?.registerDefaultNetworkCallback(online)
             }
         }
     }
@@ -72,7 +71,12 @@ class MainViewModel(private val ctx: Application, store: StateStore) : ViewModel
     /** La pornire, la revenirea în prim-plan și la revenirea rețelei. */
     private fun wake() {
         sync.kick()
-        viewModelScope.launch { config.refresh() }
+        viewModelScope.launch {
+            config.refresh()
+            // `fxApply` (q8a) abia după sincronizare (reușită sau nu): altfel prețurile recalculate ar părea editate aici și ar acoperi ce s-a schimbat în cont
+            sync.idle()
+            if (app.canWrite.value) app.update { cur -> Actions.fxApply(cur, config.fx.value, Config.rl(config.rules.value)).takeIf { it !== cur } }
+        }
     }
 
     // La fiecare revenire în prim-plan ziua de azi și reînnoirea datelor se recalculează (aplicația poate rămâne deschisă peste noapte),

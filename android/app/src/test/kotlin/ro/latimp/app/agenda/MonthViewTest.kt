@@ -59,7 +59,7 @@ class MonthViewTest {
         store = StateStore(folder.root); store.save(LtState.parse(SEED))
         val li = LegacyImport(folder.root, store); li.apply(emptyMap())
         val app = AppState(store, li); app.load(TODAY)
-        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) { app.commit(it) } } }
+        rule.setContent { LtTheme { val s by app.state.collectAsState(); Shell(s, TODAY, true, 0, onUpdate = { f -> app.update(f) }) } }
         tap("tb_month")
     }
     private fun tap(tag: String) { rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle() }

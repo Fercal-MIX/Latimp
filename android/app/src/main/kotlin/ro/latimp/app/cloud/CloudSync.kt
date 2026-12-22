@@ -1,7 +1,6 @@
 package ro.latimp.app.cloud
 
 import android.os.Build
-import androidx.core.util.AtomicFile
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -13,13 +12,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -44,8 +42,9 @@ data class SyncInfo(val status: SyncStatus, val at: Long)
  * Ordinea la scriere: întâi starea, apoi baza. Oprirea între ele repetă unirea (același rezultat); invers, termenele venite din cont ar părea șterse aici.
  */
 class CloudSync(
-    private val app: AppState, private val supa: Supa, private val baseFile: File, private val scope: CoroutineScope, private val now: () -> Long,
+    private val app: AppState, private val supa: Supa, baseFile: File, private val scope: CoroutineScope, private val now: () -> Long,
     private val pause: suspend (Long) -> Unit = { delay(it) }, // injectabil în teste
+    private val moveBase: (uid: String, BaseStore) -> Unit = { _, _ -> }, // baza aplicației vechi, `LegacyImport.moveBase`; rulează înaintea primei citiri a bazei
 ) {
     /** [Saving] apare doar când trimiterea durează; o urmează [Saved] sau [Ended] (fără mesaj). [Busy] = serverul cere o pauză. */
     enum class Event { Saving, Saved, Ended, Busy }
@@ -62,10 +61,11 @@ class CloudSync(
 
     private var timer: Job? = null
     private var retry: Job? = null
-    private var running = false
+    private val running = MutableStateFlow(false)
     private var kicked = false // cereri venite cât rulează o sincronizare
     private var saved = false
 
+    private val bases = BaseStore(baseFile)
     private var base: Pair<String, Sync.Base>? = null // al cui e și ce conține
     private var baseUnsaved = false
     private val disk = Mutex() // scrierile bazei, în ordine
@@ -78,12 +78,15 @@ class CloudSync(
     /** La pornire, la revenirea în prim-plan și la revenirea rețelei: aduce ce e nou și trimite ce a rămas netrimis. */
     fun kick() = run(pull = true)
 
+    /** Așteaptă să se termine sincronizarea pornită, reușită sau nu; fără una în lucru întoarce imediat. */
+    suspend fun idle() { running.first { !it } }
+
     /** Rândul din cont (`rev`, agenda); `null` dacă nu există. Aruncă [SupaError] dacă nu se poate citi. */
     suspend fun remote(): Pair<Long, JsonObject>? {
         val uid = supa.session.value?.userId ?: throw SupaError(401, null)
         val rows = supa.rest("GET", "user_state?user_id=eq.$uid&select=state,rev", null, null) as? JsonArray ?: throw SupaError(200, null)
         val row = rows.firstOrNull() as? JsonObject ?: return null
-        return (rev(rows) ?: throw SupaError(200, null)) to (row["state"] as? JsonObject ?: JsonObject(emptyMap()))
+        return (rev(rows) ?: throw SupaError(200, null)) to (row["state"] as? JsonObject ?: throw SupaError(200, null)) // un rând fără agendă nu e o agendă goală
     }
 
     /** `sbKeep`, pentru utilizatorul conectat. */
@@ -126,14 +129,19 @@ class CloudSync(
 
     private fun run(pull: Boolean) {
         val uid = userId() ?: return
-        if (running) { if (pull) kicked = true else saved = true; return }
-        running = true
+        if (running.value) { if (pull) kicked = true else saved = true; return }
+        running.value = true
         scope.launch {
-            var ok = false
-            try { sync(uid, pull); ok = true } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(uid, e) } finally { running = false }
-            val again = kicked && !ok; val push = saved // o sincronizare reușită a citit deja ce cerea `kick`
-            kicked = false; saved = false
-            if (again) run(pull = true) else if (push) schedule()
+            var pullNow = pull
+            do { // un `kick` din timpul cererii citește din nou: răspunsul ei poate fi vechi
+                kicked = false
+                try { sync(uid, pullNow) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(uid, e) }
+                pullNow = true
+            } while (kicked && userId() == uid)
+            running.value = false
+            val push = saved
+            saved = false
+            if (kicked) kick() else if (push) schedule() // `kicked` aici: s-a schimbat contul
         }
     }
 
@@ -218,15 +226,10 @@ class CloudSync(
 
     private suspend fun base(uid: String): Sync.Base {
         base?.let { if (it.first == uid) return it.second }
-        val read = withContext(Dispatchers.IO) { readBase(uid) }
+        val read = withContext(Dispatchers.IO) { moveBase(uid, bases); bases.load(uid) } // o eroare de disc oprește sincronizarea: unirea fără baza care există ar pierde date
         base?.let { if (it.first == uid) return it.second } // pusă între timp de [keepBase]
         return (read ?: Sync.Base(0, null)).also { base = uid to it }
     }
-
-    private fun readBase(uid: String): Sync.Base? = runCatching {
-        val o = Json.parseToJsonElement(AtomicFile(baseFile).readFully().decodeToString()) as JsonObject
-        if ((o["uid"] as JsonPrimitive).content != uid) null else Sync.Base((o["rev"] as JsonPrimitive).content.toLong(), o["s"] as? JsonObject)
-    }.getOrNull()
 
     private fun keep(uid: String, b: Sync.Base) {
         base = uid to Sync.Base(b.rev, b.s?.let(Sync::up))
@@ -240,16 +243,8 @@ class CloudSync(
     private fun writeBase() {
         baseUnsaved = false
         val b = base
-        scope.launch { disk.withLock { withContext(Dispatchers.IO) {
-            val file = AtomicFile(baseFile)
-            if (b == null) { file.delete(); return@withContext }
-            // o scriere eșuată lasă baza veche: unirea se repetă la pornirea următoare
-            runCatching {
-                val bytes = buildJsonObject { put("uid", b.first); put("rev", b.second.rev); put("s", b.second.s ?: JsonNull) }.toString().encodeToByteArray()
-                val out = file.startWrite()
-                try { out.write(bytes); file.finishWrite(out) } catch (e: Exception) { file.failWrite(out); throw e }
-            }
-        } } }
+        // o scriere eșuată lasă baza veche: unirea se repetă la pornirea următoare
+        scope.launch { disk.withLock { withContext(Dispatchers.IO) { runCatching { if (b == null) bases.delete() else bases.save(b.first, b.second) } } } }
     }
 
     private companion object {

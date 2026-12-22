@@ -21,8 +21,6 @@ open class StateStore(dir: File) {
         return LtState.fresh()
     }
 
-    open fun save(s: JsonObject) {
-        val out = file.startWrite()
-        try { out.write(LtState.encode(s).encodeToByteArray()); file.finishWrite(out) } catch (e: Exception) { file.failWrite(out); throw e }
-    }
+    /** Aruncă dacă starea nu a ajuns pe disc. */
+    open fun save(s: JsonObject) = file.save(LtState.encode(s).encodeToByteArray())
 }

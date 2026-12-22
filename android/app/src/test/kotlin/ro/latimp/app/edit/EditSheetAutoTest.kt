@@ -53,7 +53,7 @@ class EditSheetAutoTest {
     private fun show(draft: JsonObject, st: JsonObject = state(), editing: Boolean = false): Out {
         val o = Out(); var n = 0
         rule.setContent {
-            LtTheme { EditSheet(st, draft, editing, TODAY, { o.saved = it }, null, {}, newId = { "u${++n}" }, onCarField = { ref, k, v -> o.car += Triple((ref as? JsonPrimitive)?.content ?: "", k, v) }) }
+            LtTheme { EditSheet(st, draft, editing, TODAY, { f -> f(st)?.also { o.saved = it } }, null, {}, newId = { "u${++n}" }, onCarField = { ref, k, v -> o.car += Triple((ref as? JsonPrimitive)?.content ?: "", k, v) }) }
         }
         return o
     }

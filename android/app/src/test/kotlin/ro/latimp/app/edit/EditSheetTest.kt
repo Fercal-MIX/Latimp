@@ -48,7 +48,7 @@ class EditSheetTest {
 
     private fun show(draft: JsonObject, st: JsonObject = state(), editing: Boolean = false, onDelete: (() -> Unit)? = null): Out {
         val o = Out(); var n = 0
-        rule.setContent { LtTheme { EditSheet(st, draft, editing, TODAY, { o.saved = it }, onDelete, { o.dismissed = true }, newId = { "u${++n}" }) } }
+        rule.setContent { LtTheme { EditSheet(st, draft, editing, TODAY, { f -> f(st)?.also { o.saved = it } }, onDelete, { o.dismissed = true }, newId = { "u${++n}" }) } }
         return o
     }
 
@@ -156,7 +156,7 @@ class EditSheetTest {
         val st = state(items = """[{"id":"a","g":"sub","t":"sub","n":"Unu","p":1,"c":"m","d":"2026-12-23"},{"id":"b","g":"sub","t":"sub","n":"Doi","p":2,"c":"m","d":"2026-12-24"}]""")
         val dr = mutableStateOf(ItemRules.draftEdit(st, "a")!!)
         val o = Out()
-        rule.setContent { LtTheme { EditSheet(st, dr.value, true, TODAY, { o.saved = it }, null, { o.dismissed = true }) } }
+        rule.setContent { LtTheme { EditSheet(st, dr.value, true, TODAY, { f -> f(st)?.also { o.saved = it } }, null, { o.dismissed = true }) } }
         rule.runOnIdle { dr.value = ItemRules.draftEdit(st, "b")!! }
         rule.onNodeWithTag("f_n").performScrollTo().assertTextContains("Doi")
         tap("Salvează")

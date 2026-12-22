@@ -55,7 +55,7 @@ class StateStoreTest {
     @Test fun saveBlockedWhileImportPending() {
         val st = StateStore(tmp); val app = AppState(st, LegacyImport(tmp, st)); app.load(D)
         org.junit.Assert.assertFalse(app.canWrite.value)
-        org.junit.Assert.assertThrows(IllegalStateException::class.java) { app.commit(LtState.parse("""{"items":[{"id":"a"}]}""")) }
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) { app.update { LtState.parse("""{"items":[{"id":"a"}]}""") } }
         org.junit.Assert.assertFalse(st.exists())
     }
 
@@ -79,7 +79,7 @@ class StateStoreTest {
         listOf<Exception>(java.io.IOException("disc plin"), SecurityException("refuzat")).forEach { err ->
             val st = Flaky(tmp, err); LegacyImport(tmp, st).apply(emptyMap())
             val app = AppState(st, LegacyImport(tmp, st)); app.load(D)
-            app.commit(LtState.parse("""{"items":[{"id":"a"}]}"""))
+            app.update { LtState.parse("""{"items":[{"id":"a"}]}""") }
             assertEquals(1, app.saveFailed.value); assertEquals(listOf("a"), items(app.state.value)) // în memorie, cu mesaj
             st.fail = false; app.onResume(D)
             assertEquals(1, st.saves); assertEquals(1, app.saveFailed.value) // reîncercat, a reușit
@@ -90,15 +90,15 @@ class StateStoreTest {
     @Test fun failedCommitRetriedByNextCommit() {
         val st = Flaky(tmp, java.io.IOException("disc plin")); LegacyImport(tmp, st).apply(emptyMap())
         val app = AppState(st, LegacyImport(tmp, st)); app.load(D)
-        app.commit(LtState.parse("""{"items":[{"id":"a"}]}""")); st.fail = false
-        app.commit(LtState.parse("""{"items":[{"id":"a"},{"id":"b"}]}"""))
+        app.update { LtState.parse("""{"items":[{"id":"a"}]}""") }; st.fail = false
+        app.update { LtState.parse("""{"items":[{"id":"a"},{"id":"b"}]}""") }
         assertEquals(1, st.saves); assertEquals(1, app.saveFailed.value)
     }
 
     @Test fun commitSavesWithAtAfterImport() {
         val st = StateStore(tmp); LegacyImport(tmp, st).apply(emptyMap())
         val app = AppState(st, LegacyImport(tmp, st)); app.load(D)
-        app.commit(LtState.parse("""{"items":[{"id":"a"}]}"""))
+        app.update { LtState.parse("""{"items":[{"id":"a"}]}""") }
         org.junit.Assert.assertTrue(StateStore(tmp).load()["at"]!!.jsonPrimitive.content.toLong() > 0)
         assertEquals(listOf("a"), items(app.state.value))
     }
@@ -106,7 +106,7 @@ class StateStoreTest {
     @Test fun resumeRollsInMemoryState() {
         val st = StateStore(tmp); LegacyImport(tmp, st).apply(emptyMap())
         val lossy = Lossy(tmp); val app = AppState(lossy, LegacyImport(tmp, lossy)); app.load(D)
-        app.commit(LtState.parse("""{"items":[{"id":"n1","g":"sub","c":"m","d":"2026-12-20"}]}""")) // pe disc nu ajunge nimic
+        app.update { LtState.parse("""{"items":[{"id":"n1","g":"sub","c":"m","d":"2026-12-20"}]}""") } // pe disc nu ajunge nimic
         app.onResume(D.plusDays(9))
         assertEquals(listOf("n1"), items(app.state.value))
         assertEquals("2027-01-20", app.state.value["items"]!!.jsonArray[0].jsonObject["d"]!!.jsonPrimitive.content)
@@ -116,7 +116,7 @@ class StateStoreTest {
         val st = StateStore(tmp); LegacyImport(tmp, st).apply(emptyMap())
         val lossy = Lossy(tmp); val app = AppState(lossy, LegacyImport(tmp, lossy)); app.load(D)
         val one = LtState.parse("""{"items":[{"id":"n1","g":"sub","c":"m","d":"2026-12-20"}]}""")
-        app.commit(kotlinx.serialization.json.JsonObject(LtState.fresh() + ("items" to one["items"]!!))); assertEquals(1, lossy.saves)
+        app.update { kotlinx.serialization.json.JsonObject(LtState.fresh() + ("items" to one["items"]!!)) }; assertEquals(1, lossy.saves)
         app.onResume(D); assertEquals(1, lossy.saves)
         app.onResume(D.plusDays(9)); assertEquals(2, lossy.saves)
     }
