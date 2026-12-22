@@ -115,6 +115,8 @@ class ReminderTest {
     private val oldAlarm = """{"id":1,"title":"Dentist","body":"Termenul e mâine","schedule":{"at":"2027-03-12T07:00:00.000Z","allowWhileIdle":true},"extra":{"tag":"lt-1~abc1234","it":"abc1234"}}"""
 
     private fun alarmAt(s: String, zone: String = "Europe/Bucharest") { assertEquals(listOf(at(s, zone)), alarms.map { Instant.ofEpochMilli(it.triggerAtMs) }) }
+    /** Alarma adevărată, nu cea de siguranță de la începutul lucrului. */
+    private fun untilAlarm(what: String, s: String, zone: String = "Europe/Bucharest") = until(what) { alarms.singleOrNull()?.triggerAtMs == at(s, zone).toEpochMilli() }
     private fun title(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
     private fun body(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
     private fun add(c: AppCore, x: JsonObject) = c.app.update { JsonObject(it + ("items" to JsonArray(it["items"]!!.jsonArray + x))) }
@@ -130,7 +132,7 @@ class ReminderTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); pump(100)
         add(core, item("ccc3333", "2027-03-18"))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1400)); pump(100); alarmAt("2027-03-13T09:00")
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200)); until("alarma nouă") { alarms.singleOrNull()?.triggerAtMs == at("2027-03-11T09:00").toEpochMilli() }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200)); untilAlarm("alarma nouă", "2027-03-11T09:00")
     }
 
     @Test fun firesDueAndArmsNext() {
@@ -143,7 +145,7 @@ class ReminderTest {
         assertEquals(n, shadowOf(manager).getNotification(Notifier.idOf("lt-${at("2027-03-13T09:00").toEpochMilli()}~aaa1111~p")))
         assertEquals("Memento-uri", manager.getNotificationChannel(n.channelId).name.toString())
         assertTrue(shadowOf(n.contentIntent).flags and PendingIntent.FLAG_IMMUTABLE != 0)
-        until("următoarea") { alarms.size == 1 }; core.go(); alarmAt("2027-03-18T09:00"); assertEquals(1, shown.size)
+        core.go(); alarmAt("2027-03-18T09:00"); assertEquals(1, shown.size)
     }
 
     // `nid` din q9n, calculat cu node pentru aceste etichete.
@@ -209,7 +211,7 @@ class ReminderTest {
         imported(state()); core.go()
         core.app.adopt(state(item("aaa1111", "2027-03-20")))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
-        until("alarma") { alarms.singleOrNull()?.triggerAtMs == at("2027-03-13T09:00").toEpochMilli() }
+        untilAlarm("alarma", "2027-03-13T09:00")
     }
 
     @Test fun pausedSchedulesNothing() {
@@ -271,7 +273,7 @@ class ReminderTest {
         imported(state(item("aaa1111", "2027-03-20"))); core.go()
         fun lost() = ctx.getSystemService(AlarmManager::class.java).cancel(alarms.single().operation!!)
         for (a in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED)) {
-            lost(); assertTrue(alarms.isEmpty()); send(a); until(a) { alarms.size == 1 }; alarmAt("2027-03-13T09:00")
+            lost(); assertTrue(alarms.isEmpty()); send(a); untilAlarm(a, "2027-03-13T09:00")
         }
         TimeZone.setDefault(TimeZone.getTimeZone("America/New_York")); send(Intent.ACTION_TIMEZONE_CHANGED)
         until("ora locală") { alarms.single().triggerAtMs == at("2027-03-13T09:00", "America/New_York").toEpochMilli() }
@@ -402,7 +404,7 @@ class ReminderTest {
         imported(state(Json.parseToJsonElement("""{"id":"net1111","g":"sub","n":"Netflix","p":40,"c":"m","d":"2027-03-20"}""").jsonObject)); core.go()
         val file = File(dir, "buzunar.v2.json"); val before = file.readText(); val state = core.app.state.value
         time = at("2027-06-01T10:00"); send(Intent.ACTION_TIME_CHANGED)
-        until("programul de iunie") { alarms.singleOrNull()?.triggerAtMs == at("2027-06-13T09:00").toEpochMilli() }
+        untilAlarm("programul de iunie", "2027-06-13T09:00")
         assertEquals(before, file.readText()); assertEquals(state, core.app.state.value)
         time = at("2027-06-13T09:00"); core.go(); assertEquals("Termenul e în 7 zile, pe 20 iun.", body(shown.single()))
         restart().go(); assertEquals(before, file.readText())
@@ -416,7 +418,7 @@ class ReminderTest {
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             until("alarma") { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200)); alarms.singleOrNull()?.triggerAtMs == at("2027-03-13T09:00").toEpochMilli() }
             add(core, item("bbb2222", "2027-03-18")); screen.moveToState(Lifecycle.State.CREATED)
-            until("fără așteptare") { alarms.singleOrNull()?.triggerAtMs == at("2027-03-11T09:00").toEpochMilli() }
+            untilAlarm("fără așteptare", "2027-03-11T09:00")
         }
     }
 
@@ -473,6 +475,6 @@ class ReminderTest {
         send(Intent.ACTION_MY_PACKAGE_REPLACED); until("cererea") { shown.size == 1 }
         core.scope.launch { core.ready(screen = true) }
         until("preluat") { core.app.canWrite.value && shown.isEmpty() }
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); until("alarma") { alarms.size == 1 }; alarmAt("2027-03-13T09:00")
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); untilAlarm("alarma", "2027-03-13T09:00")
     }
 }

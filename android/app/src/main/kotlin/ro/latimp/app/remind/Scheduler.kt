@@ -59,6 +59,9 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         wait = core.scope.launch { delay(1500); core.scope.launch { fire() } } // separat: o cerere nouă nu oprește la mijloc o refacere începută
     }
 
+    /** La ieșirea din aplicație: ce aștepta cele 1,5 s se face acum, fiindcă procesul poate fi oprit imediat (glisat din Recente). */
+    fun finishWaiting() { if (wait?.isActive == true) { wait?.cancel(); core.scope.launch { fire() } } }
+
     /**
      * Arată ce a ajuns la termen în ultimele 24 de ore (o dată), reface programul și pune alarma următoare. Nicio eroare nu lasă telefonul fără alarmă.
      * Agenda doar o citește: rulează și fără ecran, când ora telefonului poate fi greșită. `false` = preluarea din aplicația veche nu s-a făcut: nu s-a atins nimic.

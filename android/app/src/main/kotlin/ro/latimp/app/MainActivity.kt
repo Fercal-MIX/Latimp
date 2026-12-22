@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() { super.onStart(); core.screens++ }
 
-    override fun onStop() { core.screens--; super.onStop() }
+    override fun onStop() { core.screens--; core.scheduler.finishWaiting(); super.onStop() }
 
     override fun onResume() { super.onResume(); vm.onResume() }
 
