@@ -1,5 +1,6 @@
 package ro.latimp.app
 
+import android.content.pm.ActivityInfo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
@@ -33,6 +34,12 @@ class MainActivityTest {
     @After fun reset() { MainActivity.storeFor = { StateStore(it) }; MainViewModel.supaUrl = BuildConfig.SB_URL }
 
     private fun vm() = ViewModelProvider(rule.activity)[MainViewModel::class.java]
+
+    // Două copii ale ecranului ar însemna două sincronizări peste aceleași fișiere.
+    @Test fun onlyOneMainScreen() {
+        val a = rule.activity
+        assertEquals(ActivityInfo.LAUNCH_SINGLE_TASK, a.packageManager.getActivityInfo(a.componentName, 0).launchMode)
+    }
 
     // O scriere eșuată trăiește doar în memorie + marcajul „dirty”: rotirea/schimbarea temei recreează activitatea și nu are voie să le piardă.
     @Test fun failedWriteSurvivesActivityRecreate() {

@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -472,6 +473,7 @@ class AccountTest {
         start(agenda("a")); toCode(); enterCode(); until("citirea") { calls("user_state").size == 1 }
         var p = start(sameUi = true) // ecranul refăcut de Android redeschide foaia
         until("pasul de încheiere") { p.flow.step == Step.Resume && p.flow.busy == null }; p.sync.kick(); settle()
+        rule.onNodeWithText("Codul pentru $EMAIL a fost acceptat, dar conectarea nu s-a încheiat. Dacă te conectezi, agenda de pe telefon se salvează în cont. Dacă ai deja una doar în cont, o aducem pe telefon.").assertExists()
         assertEquals(0, writes().size); assertNull(p.state["acct"] as? JsonObject)
         back(); checkCancelled(p, agenda("a"))
         // și cu un cont expirat, a cărui bază e încă pe telefon; întâi fără rețea
@@ -487,6 +489,21 @@ class AccountTest {
         rev = 5; cloud = agenda("srv"); val p = start(agenda(), session())
         tap("acc_open"); until("pasul de încheiere") { p.flow.step == Step.Resume && p.flow.busy == null }; settle(); assertEquals(emptySet<String>(), ids(p.state))
         tap("acc_resume"); signedIn(); assertEquals(setOf("srv"), ids(p.state))
+    }
+
+    // Serverul a închis sesiunea între cod și sfârșit: foaia revine la adresă, nu rămâne pe o atingere care nu mai poate reuși.
+    @Test fun refusedSessionReturnsToTheAddress() {
+        refuse = ::gone; val p = start(agenda("a"), session())
+        tap("acc_open"); error("Conectarea a expirat. Conectează-te din nou."); assertEquals(Step.Start, p.flow.step)
+        assertNull(p.supa.session.value); assertNull(p.state["acct"] as? JsonObject)
+    }
+
+    @Test fun sessionClosedDuringChoiceDoesNotSignIn() {
+        rev = 5; cloud = agenda("srv")
+        val p = start(agenda("a")); toCode(); enterCode(); chooser()
+        runBlocking { p.supa.forget() }
+        tap("acc_use_phone"); error("Conectarea a expirat. Conectează-te din nou."); assertEquals(Step.Start, p.flow.step)
+        assertNull(p.state["acct"] as? JsonObject); assertEquals(setOf("a"), ids(p.state)); assertEquals(0, writes().size); assertFalse(baseFile.exists())
     }
 
     // O ștergere cerută fără rețea și abandonată: contul s-a sincronizat mai târziu, deci există.
