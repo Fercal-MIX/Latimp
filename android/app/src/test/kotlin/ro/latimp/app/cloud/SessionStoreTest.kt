@@ -1,6 +1,8 @@
 package ro.latimp.app.cloud
 
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import java.io.File
+import java.security.UnrecoverableKeyException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
@@ -61,5 +63,23 @@ class SessionStoreTest {
         File(file, "x").mkdirs()
         val k = aesKey()
         assertTrue(runCatching { SessionStore(file) { k }.save(s) }.isFailure)
+    }
+
+    @Test fun deadKeyIsReplacedOnSave() {
+        val k = aesKey()
+        for (failure in listOf(UnrecoverableKeyException(), KeyPermanentlyInvalidatedException())) {
+            var dead = true
+            val store = SessionStore(file, { if (dead) throw failure else k }, { dead = false })
+            assertNull(store.load())
+            store.save(s)
+            assertEquals(s, store.load())
+        }
+    }
+
+    // O altă eroare nu atinge cheia.
+    @Test fun passingFailureKeepsKey() {
+        var dropped = false
+        val store = SessionStore(file, { error("keystore") }, { dropped = true })
+        assertTrue(runCatching { store.save(s) }.isFailure); assertFalse(dropped)
     }
 }

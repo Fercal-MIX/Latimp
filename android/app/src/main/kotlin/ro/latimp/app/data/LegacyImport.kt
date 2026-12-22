@@ -57,8 +57,8 @@ class LegacyImport(private val dir: File, private val store: StateStore, private
         val o = runCatching { readDump() }.getOrNull() ?: return
         val raw = (o[AUTH] as? JsonPrimitive)?.contentOrNull ?: return
         val s = runCatching { Session.from(Json.parseToJsonElement(raw) as JsonObject) }.getOrNull() ?: return
-        // o sesiune deja salvată e mai nouă decât copia
-        if (sessions.load() == null && runCatching { sessions.save(s) }.isFailure) return
+        // o sesiune deja salvată e mai nouă decât copia, iar după o deconectare copia nu mai reconectează
+        if (!sessions.wasCleared() && sessions.load() == null && runCatching { sessions.save(s) }.isFailure) return
         writeDump(JsonObject(o - AUTH))
     }
 

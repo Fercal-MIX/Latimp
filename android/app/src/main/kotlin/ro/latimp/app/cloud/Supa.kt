@@ -3,7 +3,6 @@ package ro.latimp.app.cloud
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +27,6 @@ class Supa(private val url: String, private val key: String, private val store: 
     private val state = MutableStateFlow(store.load())
     val session: StateFlow<Session?> = state
     private val lock = Mutex() // orice schimbare a sesiunii
-    internal var setMethod: (HttpURLConnection, String) -> Unit = { c, m -> c.requestMethod = m }
 
     // shortcut: cererea de cod pleacă fără token CAPTCHA, ca pe site când verificarea nu merge;
     // înainte de a porni CAPTCHA în Supabase, aplicația are nevoie de widget (după lansare, ramura captcha-diag).
@@ -46,7 +44,7 @@ class Supa(private val url: String, private val key: String, private val store: 
     }
 
     /** Ca `signOut` de pe site: [localOnly] închide pe server doar sesiunea aceasta, altfel toate. Local se deconectează și dacă serverul nu răspunde. */
-    suspend fun signOut(localOnly: Boolean): Unit = io {
+    suspend fun signOut(localOnly: Boolean): Unit = withContext(NonCancellable + Dispatchers.IO) { // și dacă ecranul dispare între timp
         if (state.value != null) {
             try { authorized("POST", "/auth/v1/logout?scope=${if (localOnly) "local" else "global"}", null, AUTH_VERSION) } catch (_: SupaError) { }
         }
@@ -68,8 +66,9 @@ class Supa(private val url: String, private val key: String, private val store: 
     private fun toSession(r: JsonElement) = (r as? JsonObject)?.let { Session.from(it, now() / 1000) } ?: throw SupaError(200, null)
 
     private fun set(s: Session?) {
-        // Keystore stricat: sesiunea rămâne doar în memorie, iar la pornirea următoare aplicația e deconectată.
-        try { store.save(s) } catch (_: Exception) { }
+        // shortcut: dacă salvarea eșuează, fișierul vechi (token rotit sau alt cont) se șterge, sesiunea rămâne doar în memorie
+        // și la pornirea următoare aplicația e deconectată; dacă se întâmplă des pe telefoane, se reîncearcă salvarea.
+        try { store.save(s) } catch (_: Exception) { runCatching { store.save(null) } }
         state.value = s
     }
 
@@ -108,7 +107,7 @@ class Supa(private val url: String, private val key: String, private val store: 
             c.connectTimeout = 15_000
             c.readTimeout = 30_000
             c.instanceFollowRedirects = false // antetele cu token nu pleacă în altă parte
-            setMethod(c, method)
+            c.requestMethod = method
             c.setRequestProperty("apikey", key)
             c.setRequestProperty("Authorization", "Bearer $token")
             headers.forEach(c::setRequestProperty)
@@ -124,11 +123,9 @@ class Supa(private val url: String, private val key: String, private val store: 
             return if (text.isBlank()) JsonNull else Json.parseToJsonElement(text)
         } catch (e: SupaError) {
             throw e
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // mesajul excepției poate conține corpul răspunsului sau antetul cu token
-            throw SupaError(status, null)
+        } catch (e: Exception) {
+            // mesajul excepției poate conține corpul răspunsului sau antetul cu token; corp pierdut la un 2xx = fără rețea
+            throw SupaError(if (e is IOException && status in 200..299) 0 else status, null)
         }
     }
 

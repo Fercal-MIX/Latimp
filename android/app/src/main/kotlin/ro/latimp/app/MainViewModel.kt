@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.cloud.SessionStore
+import ro.latimp.app.cloud.dropKeystoreKey
 import ro.latimp.app.cloud.keystoreKey
 import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
@@ -20,7 +21,7 @@ import ro.latimp.app.data.StateStore
 
 /** Ține starea peste recrearea activității (rotire, temă, limbă): o scriere eșuată rămâne în memorie și se reîncearcă, preluarea nu pornește de două ori. */
 class MainViewModel(private val ctx: Application, store: StateStore) : ViewModel() {
-    private val import = LegacyImport(ctx.filesDir, store, SessionStore(File(ctx.filesDir, "session.bin"), ::keystoreKey))
+    private val import = LegacyImport(ctx.filesDir, store, SessionStore(File(ctx.filesDir, "session.bin"), ::keystoreKey, ::dropKeystoreKey))
     val app = AppState(store, import)
     private val _loaded = MutableStateFlow(false)
     private val _today = MutableStateFlow(LocalDate.now())
