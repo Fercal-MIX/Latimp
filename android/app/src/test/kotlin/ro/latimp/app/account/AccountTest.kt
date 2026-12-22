@@ -386,11 +386,11 @@ class AccountTest {
     // Aplicația a fost oprită cât aștepta răspunsul la ștergere.
     @Test fun deleteInterruptedByKillCanBeFinishedHere() {
         var p = start(agenda("a", more = signedInMore), session()); val hold = CountDownLatch(1)
-        refuse = { if (it.path.contains("delete-account")) hold.await(5, TimeUnit.SECONDS); gone(it) }
+        refuse = { if (it.path.contains("delete-account")) { hold.await(30, TimeUnit.SECONDS); 0 to "" } else gone(it) } // aplicația oprită nu mai primește răspunsul
         tap("acc_open"); tap("acc_del"); tapAgain("acc_del"); until("cererea") { calls("delete-account").size == 1 }
-        p = start(); hold.countDown(); p.sync.kick(); until("sesiunea refuzată") { p.supa.session.value == null }; settle()
+        p = start(); p.sync.kick(); until("sesiunea refuzată") { p.supa.session.value == null }; settle()
         rule.onNodeWithText("Conectarea a expirat. Conectează-te din nou.").assertExists()
-        tap("acc_open"); error(UNSURE); tap("acc_out"); tapAgain("acc_out"); until("deconectat") { p.flow.step == null }; checkLeft(p, cleaned = true)
+        tap("acc_open"); error(UNSURE); tap("acc_out"); tapAgain("acc_out"); until("deconectat") { p.flow.step == null }; checkLeft(p, cleaned = true); hold.countDown()
     }
 
     // Prima încercare găsește sesiunea deja refuzată: nu s-a șters nimic, deci nu se spune că da.
