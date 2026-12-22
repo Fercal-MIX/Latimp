@@ -91,9 +91,10 @@ object AgendaView {
         items.filter { !Agenda.isEx(it) && Agenda.okDate(text(it, "d")) && Agenda.left(text(it, "d")!!, today) >= 0 }
             .sortedBy { Agenda.left(text(it, "d")!!, today) }.take(n)
 
-    /** `new Date(s)` pentru datele pe care le scrie aplicația: ISO cu fus, sau doar ziua (miezul nopții UTC). */
+    /** `new Date(s)` pentru datele pe care le scrie aplicația: ISO cu fus, sau doar ziua (miezul nopții UTC). `null` și pentru o dată care nu încape în milisecunde. */
     internal fun jsInstant(s: String): Instant? =
-        runCatching { Instant.parse(s) }.getOrNull() ?: runCatching { LocalDate.parse(s).atStartOfDay().toInstant(ZoneOffset.UTC) }.getOrNull()
+        (runCatching { Instant.parse(s) }.getOrNull() ?: runCatching { LocalDate.parse(s).atStartOfDay().toInstant(ZoneOffset.UTC) }.getOrNull())
+            ?.takeIf { runCatching { it.toEpochMilli() }.isSuccess }
 
     /** Clipa până la care e amânat termenul (`x.snz`); `null` fără amânare sau dacă e stricată. */
     internal fun snoozeEnd(x: JsonObject): Instant? = text(x, "snz")?.let(::jsInstant)

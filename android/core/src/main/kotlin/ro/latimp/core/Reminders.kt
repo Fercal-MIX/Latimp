@@ -78,7 +78,8 @@ object Reminders {
     }
 
     /** `remAt`: cu [k] zile înainte de [due], la ora memento-urilor; o oră sărită la schimbarea orei trece mai târziu, ca în JS. */
-    fun at(state: JsonObject, due: LocalDate, k: Int, zone: ZoneId): Instant = due.minusDays(k.toLong()).atTime(hour(state)).atZone(zone).toInstant()
+    fun at(state: JsonObject, due: LocalDate, k: Int, zone: ZoneId): Instant = at(due, k, hour(state), zone)
+    private fun at(due: LocalDate, k: Int, hour: LocalTime, zone: ZoneId): Instant = due.minusDays(k.toLong()).atTime(hour).atZone(zone).toInstant()
 
     /** „Termenul e…”: [n] zile rămase, [more] = câte alte termene. */
     private fun dueText(n: Int, due: LocalDate, more: Int, en: Boolean, enDate: Boolean = en): String {
@@ -122,7 +123,7 @@ object Reminders {
         for ((x, due) in dated) {
             var missed = false; var ahead = false
             for (k in days(state, x, rl).first) {
-                val t = at(state, due, k, zone)
+                val t = at(due, k, hour, zone)
                 if (t <= soon) { if (k > 0) missed = true } else if (t <= end && t >= resume) { if (k > 0) ahead = true; by.getOrPut(t) { mutableListOf() } += Entry(x, due, k, false) }
             }
             if (missed && !ahead) {
@@ -141,10 +142,10 @@ object Reminders {
         if (on(nt, "wk")) out += weekly(dated, today.atTime(hour).atZone(zone).toLocalDateTime().let { it.plusDays((8L - it.dayOfWeek.value) % 7) }, zone, en, names) { fits(it) && it >= resume }
 
         // probele și buletinul vechi (q8a); ca pe site, nu țin cont de pauză
-        for (x in all) if (text(x, "g") == "sub") date(x, "tr")?.let { tr -> for (k in listOf(2, 1)) at(state, tr, k, zone).takeIf(::fits)?.let {
+        for (x in all) if (text(x, "g") == "sub") date(x, "tr")?.let { tr -> for (k in listOf(2, 1)) at(tr, k, hour, zone).takeIf(::fits)?.let {
             out += Reminder(it, (text(x, "n")?.ifEmpty { null } ?: "LaTimp").take(120), if (en) "Free trial ends ${if (k == 1) "tomorrow" else "in 2 days"}. Keep it or cancel?" else "Proba gratuită se termină ${if (k == 1) "mâine" else "în 2 zile"}. Rămâi sau anulezi?", "lt-tr-${id(x)}-$k")
         } }
-        for (x in all) if (text(x, "g") == "doc" && text(x, "t") == "ci" && on(x, "old")) for (k in listOf(180, 30)) at(state, OLD_ID_END, k, zone).takeIf(::fits)?.let {
+        for (x in all) if (text(x, "g") == "doc" && text(x, "t") == "ci" && on(x, "old")) for (k in listOf(180, 30)) at(OLD_ID_END, k, hour, zone).takeIf(::fits)?.let {
             out += Reminder(it, if (en) "Old ID card" else "Buletin vechi", if (en) "Old ID cards without a chip stop being valid on 3 August 2031. Book an appointment for the electronic ID card." else "Buletinele vechi, fără cip, nu mai sunt valabile din 3 august 2031. Programează-te pentru cartea electronică.", "lt-ci-${id(x)}-$k")
         }
 
@@ -163,7 +164,7 @@ object Reminders {
         }
 
         // reînnoirea planului anual (q8e)
-        (state["sub"] as? JsonObject)?.takeIf { on(it, "auto") && text(it, "pl") == "y" }?.let { date(it, "ren") }?.let { ren -> at(state, ren, 14, zone).takeIf(::fits)?.let {
+        (state["sub"] as? JsonObject)?.takeIf { on(it, "auto") && text(it, "pl") == "y" }?.let { date(it, "ren") }?.let { ren -> at(ren, 14, hour, zone).takeIf(::fits)?.let {
             out += Reminder(it, "LaTimp Control", if (en) "Your yearly plan renews on ${short(ren, true)}. You can cancel it any time in More." else "Abonamentul anual se reînnoiește pe ${short(ren, false)}. Îl poți anula oricând din Mai mult.", "lt-ren-${it.toEpochMilli()}")
         } }
 
@@ -174,7 +175,7 @@ object Reminders {
                 out += Reminder(it, title(x), if (en) "You asked to be reminded now." else "Ai cerut să-ți amintim acum.", "lt-sz-${it.toEpochMilli()}${ref(x)}", items = item)
             }
             // Diferență voită: site-ul scade 24 de ore × zile, deci pregătirea venea cu o zi mai devreme peste schimbarea orei de primăvară (sau se pierdea, la un termen adăugat în ajun).
-            Config.guide(text(x, "t"), rl)?.let { at(state, due, it.lead, zone) }?.takeIf { fits(it) && it >= resume }?.let {
+            Config.guide(text(x, "t"), rl)?.let { at(due, it.lead, hour, zone) }?.takeIf { fits(it) && it >= resume }?.let {
                 out += Reminder(it, title(x), if (en) "Time to get ready: see what you need in LaTimp." else "E momentul să te pregătești: vezi în LaTimp ce îți trebuie.", "lt-rn-${it.toEpochMilli()}${ref(x)}", items = item)
             }
         }
@@ -222,14 +223,15 @@ object Reminders {
      * Textul e mereu în română, ca pe site, fiindcă `nh` ajunge și acolo, unde se traduce la afișare. Cu ecranul blocat nu se apelează (site-ul iese la început; PIN-ul vine în 3c).
      */
     fun banner(state: JsonObject, now: Instant, zone: ZoneId, rl: JsonObject, names: Map<String, String>): Pair<JsonObject, Banner?> {
-        val today = now.atZone(zone).toLocalDate(); val ms = now.toEpochMilli()
+        val today = now.atZone(zone).toLocalDate(); val ms = now.toEpochMilli(); val hour = hour(state)
         val checked = JsonObject(state + ("nl" to JsonPrimitive(ms)))
         if (paused(state, today)) return checked to null
         if (!on(state, "onb")) return state to null
         val from = maxOf(Agenda.numOr0(state["nl"]).toLong(), ms - 3 * 86_400_000L)
-        val due = items(state).filter { !Agenda.isEx(it) }.flatMap { x ->
+        // Diferență voită: site-ul arată și numără aici și termenele „fără memento”; la noi, mut înseamnă mut peste tot.
+        val due = items(state).filter { !Agenda.isEx(it) && !on(it, "mu") }.flatMap { x ->
             val d = date(x) ?: return@flatMap emptyList<Pair<JsonObject, LocalDate>>()
-            days(state, x, rl).first.filter { at(state, d, it, zone).toEpochMilli() in from + 1..ms }.map { x to d }
+            days(state, x, rl).first.filter { at(d, it, hour, zone).toEpochMilli() in from + 1..ms }.map { x to d }
         }.sortedBy { it.second }
         val (x, d) = due.firstOrNull() ?: return checked to null
         val more = due.distinctBy { id(it.first) }.size - 1
