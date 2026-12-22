@@ -633,3 +633,93 @@ for (const [name, s, local, remote] of syncCases) {
 const sameRev = await sy.pulled(syncCases[2][2], { rev: 3, s: syncBase }, 3, syncCases[2][3], 1000);
 if (sameRev !== null) throw new Error("sbPull: rev neschimbat trebuia să nu atingă starea");
 writeFileSync(join(out, "sync-cases.json"), JSON.stringify(syncOut));
+
+// Memento-urile (3b): lanțul final `remPlan` (q7p, apoi învelitorile din q7x, q8a, q8b, q8c, q8e, q9w), `remDays` (q5c + q8a), `remAt`, `ntSet`, `pauseSet` și `remCheck` (q5c + q5f).
+// can() e deschis (lansarea gratuită); SB=null, deci memento-urile probei Control (q8e, `PAYS()`) nu apar. Doar interfață, stubate: DOM-ul bannerului și animația lui (q8i).
+const [q7p, q7x, q8c, q8e] = ["q7p", "q7x", "q8c", "q8e"].map((n) => readFileSync(join(root, `src/parts/${n}.html`), "utf8"));
+const remSrc = [...["LOC", "td", "plus", "FMTC", "nice"].map((n) => grab(src, new RegExp(`^const ${n}=.*;$`, "m"), `${n} in q2.html`)), ...q2Agenda, lfc, ...q3aAgenda.slice(0, 4), ...q3cAgenda.slice(0, 5), q8aTyn,
+  slice(q5c, "const HM=", ",EMRE", "HM q5c") + ";", grab(q5c, /^const ntH=.*;$/m, "ntH"), slice(q5c, "let RCUT=false;", "const dayW=", "remDays+remAt q5c"), slice(q5c, "function ntSet(k,v){", "/* ora memento-ului", "ntSet q5c"), slice(q5c, "function remCheck(){", "function pushBanner(", "remCheck q5c"),
+  "function pushBanner(t,b){BAN=[t,b]}", slice(q5f, "const pb0=pushBanner;", "function nhAgo(", "istoric+pauză q5f"),
+  slice(q7p, "function remPlan(){", "const remSync=", "remPlan q7p"), slice(q7x, "function wkPlan(){", "/* documente atașate", "wkPlan q7x"), a8Rules, grab(q8a, /^const MONL=.*;$/m, "MONL"), slice(q8a, "{const rd1=remDays;", "/* ---- prognoza", "remDays+remPlan q8a"),
+  grab(q8a, /^function fcData\(\)\{[\s\S]*?return\{M,tot,avg\}\}$/m, "fcData"), grab(q8b, /^const remTagX=.*;$/m, "remTagX"), grab(q8b, /^const actCode=.*;$/m, "actCode"), slice(q8b, "{const rp2=remPlan;", "/* memento de test", "remPlan q8b"),
+  grab(q8c, /^const MR_ON=.*;$/m, "MR_ON"), slice(q8c, "function mrPlan(){", "{const nv4=", "mrPlan q8c"), slice(q8e, "{const rp4=remPlan;", "</script>", "remPlan reînnoire q8e"),
+  grab(q8e, /^const PAYS=.*;$/m, "PAYS"), grab(q8e, /^const ACX=.*;$/m, "ACX"), slice(q8e, "{const rp5=remPlan;", "/* retragerea", "remPlan probă q8e"), w9Guide, grab(q9wU, /^const snzOn=.*;$/m, "snzOn"), slice(q9w, "{const rpS=remPlan;", "/* pe card", "remPlan q9w")].join("\n");
+// O învelitoare nouă pe site trebuie să ajungă și aici: numărul reatribuirilor e verificat.
+for (const [fn, n] of [["remPlan", 7], ["remDays", 1], ["remCheck", 1]]) {
+  const all = readFileSync(join(root, "src/build.sh"), "utf8").match(/^cat .*$/m)[0].match(/q\w+(?=\.html)/g).map((p) => readFileSync(join(root, `src/parts/${p}.html`), "utf8")).join("\n");
+  const re = new RegExp(`\\b${fn}=function`, "g"), a = all.match(re)?.length, b = remSrc.match(re)?.length;
+  if (a !== n || b !== n) throw new Error(`${fn}: ${a} învelitori pe site, ${b} în oracol, așteptam ${n}`);
+}
+const remEnv = (zone) => { process.env.TZ = zone; return new Function("mig", `const RealDate=globalThis.Date;let NOW=0;const Date=class extends RealDate{constructor(...a){if(a.length)super(...a);else super(NOW)}static now(){return NOW}};
+const ${dayMs},WEB=true,SB=null,SBU=null,can=()=>true,gateGo=()=>false,render=()=>{},toast=()=>{},store=()=>{},save=()=>{SAVED=true},$=()=>null;let S,CNT=null,BAN=null,SAVED=false;
+${remSrc}
+const j=v=>JSON.parse(JSON.stringify(v)),set=(st,now,rules)=>{S=mig(structuredClone(st));NOW=+new RealDate(now);CNT=rules?{rules}:null;SAVED=false;BAN=null};
+return {TYN,GUIDE0,plan:(st,now,rules)=>{set(st,now,rules);return remPlan().map(r=>[r.at,r.title,r.body,r.tag])},
+days:(st,x,rules)=>{set(st,0,rules);return[remDays(x),RCUT]},at:(st,ds,k)=>{set(st,0);return remAt(ds,k).toISOString()},
+nt:(nt,k,v)=>{set({nt},0);S.nt=structuredClone(nt);ntSet(k,v);return SAVED?j(S.nt):null},
+paused:(st,now)=>{set(st,now);return pauseOn()},pause:(st,until,now)=>{set(st,now);pauseSet(until===null?0:until);return SAVED?S.np:null},
+banner:(st,now,rules)=>{set(st,now,rules);remCheck();return{nl:S.nl,nh:j(S.nh),ban:BAN}},
+parity:(st,now)=>{set(st,now);return{title:S.items.map(x=>String(ttl(x)??"")),snoozed:S.items.map(snzOn),lead:S.items.map(x=>guideOf(x)?.lead??null),months:fcData().M.map(m=>[fmt(m.d),m.v])}}}`)(mig); };
+const remCases = [], remNt = (o = {}) => ({ d: 7, h: "09:00", rep: false, n: 3, i: 7, day: false, wk: false, ...o });
+const addRem = (name, zone, now, state, rules = null) => { const e = remEnv(zone); remCases.push({ name, zone, now: new Date(now).toISOString(), state, rules, plan: e.plan(state, now, rules) }); };
+const remIt = (id, g, t, n, d, o = {}) => ({ id, g, t, n, d, ...o });
+// toate grupurile, tipurile cu memento din timp și cu ghid, amânări, probe, buletin vechi, date stricate; `t` = ziua lui `now`
+const remItems = (t) => [
+  remIt("su00001", "sub", "sub", "Netflix", shift(t, 8), { p: 40, c: "m" }), remIt("su00002", "sub", "sub", "iCloud", shift(t, 40), { p: 1200.4, c: "y", tr: shift(t, 3) }), remIt("su00003", "sub", "sub", "Proba mâine", shift(t, 30), { p: 9, c: "m", tr: shift(t, 1) }),
+  remIt("su00004", "sub", "sub", "Proba fără memento", shift(t, 9), { tr: shift(t, 5), mu: true }), remIt("su00005", "sub", "sub", "Proba rea", shift(t, 90), { tr: "2027-02-30" }), remIt("su00006", "sub", "sub", "x".repeat(130), shift(t, 12), { p: 5, c: "m" }),
+  remIt("fa00001", "fac", "cur", "Enel", shift(t, 8), { p: 230 }), remIt("fa00002", "fac", "gaz", "", shift(t, 3), { p: "80" }), remIt("fa00003", "fac", "xf", "Salubritate", shift(t, 7)), remIt("fa00004", "fac", "cur", "Trecut", shift(t, -2)),
+  remIt("au00001", "auto", "rca", "Dacia", shift(t, 45), { rep: 12, p: 900 }), remIt("au00002", "auto", "itp", "Dacia", shift(t, 20)), remIt("au00003", "auto", "alt", "", shift(t, 25), { rd: "3" }), remIt("au00004", "auto", "rov", "Dacia", shift(t, 10), { rd: 0 }),
+  remIt("do00001", "doc", "ci", "Ana", shift(t, 64), { old: true }), remIt("do00002", "doc", "pas", "", shift(t, 100)), remIt("do00003", "doc", "cb", "BT", shift(t, 33), { mu: true }),
+  remIt("ca00001", "casa", "cen", "Apartament", shift(t, 24)), remIt("ca00002", "casa", "xc", "", shift(t, 9)), remIt("sa00001", "san", "den", "Ana", shift(t, 1)), remIt("fi00001", "fis", "du", "", shift(t, 35), { rep: 12, p: 100 }),
+  remIt("pe00001", "per", "zi", "Ana", shift(t, 8), { auto: true, rep: 12 }), remIt("pe00002", "per", "prog", "", shift(t, 0)), remIt("pe00003", "per", "zzz", "", shift(t, 14)), remIt("pe00004", "per", "ev", "Concert", shift(t, 61), { rd: 300 }),
+  remIt("sz00001", "fac", "net", "Digi", shift(t, 4), { snz: shift(t, 1) + "T15:00:00.000Z" }), remIt("sz00002", "per", "prog", "Amânare trecută", shift(t, 4), { snz: shift(t, -1) + "T15:00:00.000Z" }), remIt("sz00003", "per", "prog", "Pe zi", shift(t, 6), { snz: shift(t, 2) }), remIt("sz00004", "per", "prog", "Stricat", shift(t, 6), { snz: "mâine" }), remIt("sz00005", "per", "prog", "Mut", shift(t, 6), { snz: shift(t, 1) + "T12:00:00.000Z", mu: true }),
+  remIt("ex00001", "fac", "cur", "Exemplu", shift(t, 8), { ex: 1 }), remIt("ba00001", "fac", "cur", "Fără dată", ""), remIt("ba00002", "fac", "cur", "Dată rea", "2027-02-30"), { id: "ba00003", g: "fac", t: "cur" },
+];
+// fără tipuri cu ghid: pentru schimbarea orei, unde diferențele voite de la site au cazurile lor
+const remPlain = (t) => [remIt("p000001", "fac", "cur", "Enel", shift(t, 7)), remIt("p000002", "per", "prog", "Dentist", shift(t, 2)), remIt("p000003", "sub", "sub", "HBO", shift(t, 9), { p: 30, c: "m", tr: shift(t, 4) }), remIt("p000004", "san", "den", "", shift(t, 13)), remIt("p000005", "auto", "ulei", "Dacia", shift(t, 21)), remIt("p000006", "casa", "xc", "Coș", shift(t, 38), { rep: 12, p: 1500 })];
+const remZones = ["Europe/Bucharest", "UTC", "America/New_York"], D16 = "2026-12-16", N16 = D16 + "T10:00:00";
+const remNts = { "implicit": {}, "fără memento din timp": { smart: false }, "repetare": { rep: true }, "repetare și ziua termenului": { rep: true, n: 4, i: 2, day: true }, "repetare care nu încape": { rep: true, n: 10, i: 60 }, "repetare stricată": { rep: 1, n: "x", i: null }, "în ziua termenului": { d: 0, day: true }, "30 de zile, text": { d: "30" }, "zile stricate": { d: "abc" }, "zile uriașe": { d: 1e9 },
+  "rezumat săptămânal": { wk: true }, "fără recapitulare": { mr: false }, "ora 07:30": { h: "07:30", wk: true }, "ora 23:45": { h: "23:45", wk: true, day: true }, "ora stricată": { h: "25:00", wk: true }, "test": { test: "2026-12-16T09:00:00.000Z" }, "test prea aproape": { test: "2026-12-16T08:00:20.000Z" }, "test stricat": { test: "azi" } };
+for (const [k, o] of Object.entries(remNts)) for (const zone of k == "implicit" || k == "rezumat săptămânal" ? remZones : [remZones[0]]) for (const lang of k == "implicit" || k == "rezumat săptămânal" || k == "test" ? ["ro", "en"] : ["ro"]) addRem(`${k}, ${lang}, ${zone}`, zone, k.startsWith("test") ? "2026-12-16T08:00:00Z" : N16, { lang, nt: remNt(o), items: remItems(D16) });
+addRem("nt lipsă", remZones[0], N16, { items: remItems(D16) }); addRem("stare goală", remZones[0], N16, {}); addRem("limbă necunoscută", remZones[0], N16, { lang: "fr", nt: remNt(), items: remPlain(D16) });
+for (const np of [shift(D16, -1), D16, shift(D16, 3), shift(D16, 90), "2027-02-30", 5]) addRem(`pauză ${np}`, remZones[0], N16, { np, nt: remNt({ wk: true }), items: remItems(D16) });
+for (const [k, r] of Object.entries({ "alte zile din timp": { early: { rca: 40, cen: "14", cur: 9, rov: 0, itp: "x" } }, "early listă": { early: [1] }, "early null": { early: null } })) addRem(`reguli: ${k}`, remZones[0], N16, { nt: remNt(), items: remItems(D16) }, r);
+for (const [k, sub] of Object.entries({ "anual": { auto: true, pl: "y", ren: "2027-01-20" }, "lunar": { auto: true, pl: "m", ren: "2027-01-20" }, "oprit": { auto: false, pl: "y", ren: "2027-01-20" }, "dată rea": { auto: true, pl: "y", ren: "x" }, "prea aproape": { auto: true, pl: "y", ren: "2026-12-30" } })) for (const lang of k == "anual" ? ["ro", "en"] : ["ro"]) addRem(`Control ${k}, ${lang}`, remZones[0], N16, { lang, sub, nt: remNt(), items: remPlain(D16) });
+// peste 200: probele nu se grupează, deci 120 de abonamente dau 240 de memento-uri
+addRem("peste 200", remZones[0], N16, { nt: remNt(), items: Array.from({ length: 120 }, (_, i) => remIt("t" + i, "sub", "sub", "S" + i, shift(D16, 70), { tr: shift(D16, 3 + (i * 7) % 50) })) });
+// termen adăugat prea aproape: programul refăcut de mai multe ori, singur și împreună cu alt termen la aceeași oră
+for (const now of ["2027-01-10T10:00:00", "2027-01-13T08:58:00", "2027-01-13T08:59:30", "2027-01-13T10:00:00", "2027-01-19T10:00:00", "2027-01-20T08:00:00", "2027-01-20T10:00:00"]) for (const day of [false, true])
+  addRem(`prea aproape ${now}${day ? ", și în ziua termenului" : ""}`, remZones[0], now, { nt: remNt({ day }), items: [remIt("la00001", "fac", "cur", "Enel", "2027-01-20"), remIt("la00002", "per", "prog", "Dentist", "2027-01-21"), remIt("la00003", "san", "den", "Ana", "2027-01-27")] });
+// schimbarea orei: în jurul ambelor schimbări, cu ore obișnuite, în golul de primăvară (03:30, New York 02:30) și în ora repetată toamna
+for (const zone of remZones) for (const [d, h] of [["2027-03-13", "02:30"], ["2027-03-22", "09:00"], ["2027-03-27", "03:30"], ["2027-03-28", "03:30"], ["2027-10-25", "09:00"], ["2027-10-30", "03:30"], ["2027-10-31", "03:30"], ["2027-11-06", "01:30"]]) for (const at of ["T01:00:00", "T10:00:00"])
+  addRem(`ora schimbată ${d}${at} ${h} ${zone}`, zone, d + at, { nt: remNt({ h, day: true, wk: true, mr: h == "09:00" }), items: remPlain(d) });
+// numele lunilor, în ambele limbi, și buletinul vechi (3 august 2031)
+for (let m = 1; m <= 12; m++) for (const lang of ["ro", "en"]) { const t = `2027-${String(m).padStart(2, "0")}-12`; addRem(`luna ${m}, ${lang}`, remZones[0], t + "T10:00:00", { lang, nt: remNt(), items: [remIt("lu00001", "sub", "sub", "HBO", t, { p: 1234.5, c: "m" }), remIt("lu00002", "per", "prog", "Dentist", shift(t, 10))] }); }
+for (const now of ["2031-02-01T10:00:00", "2031-06-25T10:00:00"]) for (const lang of ["ro", "en"]) addRem(`buletin vechi ${now}, ${lang}`, remZones[0], now, { lang, nt: remNt(), items: [remIt("ci00001", "doc", "ci", "Ana", "2032-01-01", { old: true }), remIt("ci00002", "doc", "ci", "Mut", "", { old: true, mu: true }), remIt("ci00003", "doc", "ci", "Ion", "", { old: true })] });
+// Diferențe voite de la site (aritmetica cu DAY milisecunde): aici stă rezultatul site-ului, RemindersTest spune ce dă aplicația.
+const remOne = (g, t, n, d, h, o = {}, s = {}) => ({ nt: remNt({ h, mr: false, smart: false, ...o }), items: [remIt("abc1234", g, t, n, d)], ...s });
+const remB = remZones[0];
+addRem("DST pauză primăvara 00:30", remB, "2027-03-25T10:00:00", remOne("fac", "cur", "Enel", "2027-04-05", "00:30", { wk: true }, { np: "2027-03-28" }));
+addRem("DST pauză primăvara 09:00", remB, "2027-03-25T10:00:00", remOne("fac", "cur", "Enel", "2027-04-05", "09:00", { wk: true }, { np: "2027-03-28" }));
+addRem("DST pauză toamna 23:30", remB, "2027-10-28T10:00:00", remOne("fac", "cur", "Enel", "2027-11-07", "23:30", {}, { np: "2027-10-31" }));
+addRem("DST pregătire RCA", remB, "2027-03-01T10:00:00", remOne("auto", "rca", "Dacia", "2027-04-10", "09:00", { d: 0 }));
+addRem("DST pregătire RCA adăugat în ajun", remB, "2027-03-19T10:00:00", remOne("auto", "rca", "Dacia", "2027-04-10", "09:00", { d: 0 }));
+addRem("DST săptămâna cu luni 29 martie", remB, "2027-03-20T10:00:00", remOne("fac", "cur", "Enel", "2027-03-29", "09:00", { d: 0, wk: true }));
+// pregătirea reînnoirii, pentru toate tipurile cu ghid și fiecare termen din preajma ambelor schimbări: ziua în care o pune site-ul
+const eB = remEnv(remB), remLeads = Object.fromEntries(Object.entries(eB.GUIDE0).map(([t, gd]) => [t, { lead: gd.lead, days: [["2027-03-22", 90], ["2027-10-25", 90]].map(([from, n]) => Array.from({ length: n }, (_, i) => {
+  const due = shift(from, i), l = eB.plan({ nt: remNt({ d: 0, smart: false, mr: false }), items: [remIt("abc1234", "doc", t, "", due)] }, shift(due, -gd.lead - 5) + "T10:00:00").filter((r) => r[3].startsWith("lt-rn-"));
+  if (l.length !== 1) throw new Error("pregătire " + t + " " + due); const d = new Date(l[0][0]); if (d.getHours() !== 9) throw new Error("ora " + l[0][0]); return [due, mDate(d)]; })).flat() }]));
+const rdItems = [null, {}, { t: "rca" }, { t: "rca", rd: 10 }, { t: "rca", rd: "" }, { t: "rca", rd: null }, { t: "rca", rd: "abc" }, { t: "rca", rd: "40" }, { t: "cur", rd: -3 }, { t: "cur", rd: 400 }, { t: "cur", rd: 2.5 }, { t: "ci" }, { t: "pad" }];
+const rdNts = [{}, { d: 30 }, { d: 45 }, { d: "" }, { d: -4 }, { d: 6.5 }, { smart: false }, { smart: null }, { rep: true }, { rep: true, n: 1, i: 0 }, { rep: true, n: 99, i: 1, d: 60 }, { rep: true, n: "4", i: "10", d: 35 }, { day: true }, { d: 0, day: true, rep: true }, { rep: true, n: 2.5, i: 3.5 }];
+const remDaysOut = rdNts.flatMap((o) => rdItems.map((item) => ({ nt: remNt(o), item, out: eB.days({ nt: remNt(o) }, item) })));
+const remAtOut = remZones.flatMap((zone) => { const e = remEnv(zone); return ["2027-03-14", "2027-03-28", "2027-03-29", "2027-10-31", "2027-11-07", "2028-02-29"].flatMap((due) => ["00:00", "01:30", "02:30", "03:30", "09:00", "23:55", "bad"].flatMap((h) => [0, 1, 365].map((k) => ({ zone, due, h, k, out: e.at({ nt: remNt({ h }) }, due, k) })))); });
+process.env.TZ = remB;
+const remSetOut = [{}, { rep: true, day: true, wk: true, zz: 1 }].flatMap((o) => [["rep", ""], ["day", ""], ["wk", ""], ...["0", "7", "7.5", "-3", "999", "", "abc", " 12 "].map((v) => ["d", v]), ...["08:05", "24:00", "9:00", "", "23:59"].map((v) => ["h", v]), ...["2", "1", "10", "11", "", "x", "3.4"].flatMap((v) => [["n", v], ["i", v]]), ["i", "61"], ["zz", "1"], ["smart", "1"]].map(([k, v]) => ({ nt: remNt(o), k, v, out: eB.nt(remNt(o), k, v) })));
+const remPauseOut = ["", "2026-12-20", "2026-12-16", "2026-12-15", "2026-02-30", null].flatMap((np) => [N16, "2026-12-16T00:00:00", "2026-12-20T23:59:00", "2026-12-21T00:00:00"].map((now) => ({ np, today: now.slice(0, 10), paused: eB.paused({ np }, now), set: [null, "2026-12-15", "2026-12-16", "2026-12-20", "2026-12-21", "2027-06-01"].map((u) => [u, eB.pause({ np }, u, now)]) })));
+const ban = (o = {}) => ({ onb: true, nt: remNt({ day: true }), items: remItems(D16), ...o }), nowMs = +new Date(N16), nh60 = Array.from({ length: 60 }, (_, i) => ({ t: "T" + i, b: "B" + i, ts: i }));
+const banIn = [[ban()], [ban({ lang: "en" })], [ban({ onb: false })], [ban({ onb: false, np: "2026-12-20" })], [ban({ np: "2026-12-16" })], [ban({ np: "2026-12-15" })], [ban({ items: [] })], [ban({ nh: nh60 })], [ban({ nh: "x" })], [ban({ nl: nowMs })], [ban({ nl: nowMs - 3600e3 })], [ban({ nl: nowMs - 3600e3 - 1 })], [ban({ nl: "x" })], [ban({ nt: remNt({ smart: false }) })],
+  ...[["2026-12-14", 1], ["2026-12-16", 0], ["2026-12-17", 1], ["2026-12-23", 7]].map(([d, k]) => [ban({ nt: remNt({ d: k, day: true }), items: [remIt("b1", "fac", "cur", "Enel", d)] })]), [ban({ items: [remIt("b1", "fac", "cur", "Enel", "2026-12-23"), remIt("b2", "sub", "sub", "y".repeat(100), "2026-12-22")] })], [ban({ items: [remIt("b1", "fac", "cur", "Mut", "2026-12-23", { mu: true })] })],
+  [ban({ items: [remIt("b1", "fac", "cur", "Enel", "2027-03-28")], nt: remNt({ d: 0, h: "03:30" }) }), "2027-03-28T04:29:00"], [ban({ items: [remIt("b1", "fac", "cur", "Enel", "2027-03-28")], nt: remNt({ d: 0, h: "03:30" }) }), "2027-03-28T04:30:00"], [ban({ items: [remIt("b1", "auto", "rca", "Dacia", "2027-01-25")] }), N16, { early: { rca: 40 } }]];
+const remBanOut = banIn.map(([state, now = N16, rules = null]) => ({ state, now: new Date(now).toISOString(), rules, out: eB.banner(state, now, rules) }));
+const remParity = remZones.flatMap((zone) => { const e = remEnv(zone); return [N16, "2027-03-28T10:00:00", "2028-02-29T23:30:00"].map((now) => { const items = remItems(now.slice(0, 10)); return { zone, now: new Date(now).toISOString(), items, ...e.parity({ items }, now) }; }); });
+writeFileSync(join(out, "reminder-cases.json"), JSON.stringify({ tyn: eB.TYN, plan: remCases, leads: remLeads, days: remDaysOut, at: remAtOut, set: remSetOut, pause: remPauseOut, banner: remBanOut, parity: remParity }));
