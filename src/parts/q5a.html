@@ -34,7 +34,7 @@ function more(){
  (okUrl(CFG.f.terms)?ext("Termeni și condiții",CFG.f.terms,""):lnk("Termeni și condiții","legal('terms')"))+(okUrl(CFG.f.priv)?ext("Politica de confidențialitate",CFG.f.priv,""):lnk("Politica de confidențialitate","legal('priv')"))+lnk("Politica de rambursare","legal('refund')")+lnk("Politica privind cookie-urile","legal('cookies')")+lnk("Ștergerea datelor","legal('del')")+
  `</div>`+
  `<div class="gt">Date</div><div class="grp"><button class="it dg" onclick="wipe()"><b>${RST?"Apasă din nou ca să ștergi tot":"Șterge toate datele"}</b></button></div>
- <div class="mu" style="text-align:center;margin:20px 0">LaTimp, versiune ${window.LT_WEB?"de test":"prototip"} ${VER}<br>${S.items.filter(x=>!x.ex).length} termene în agendă</div>`}
+ <div class="mu" style="text-align:center;margin:20px 0">LaTimp, ${window.LT_WEB?"versiunea":"versiune prototip"} ${VER}<br>${S.items.filter(x=>!x.ex).length} termene în agendă</div>`}
 async function wipe(){
  if(!RST){RST=true;render();setTimeout(()=>{RST=false;if(TAB=="more")render()},4000);return}
  RST=false;
