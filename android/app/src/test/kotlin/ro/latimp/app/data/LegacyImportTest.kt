@@ -15,6 +15,9 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import ro.latimp.app.cloud.Session
+import ro.latimp.app.cloud.SessionStore
+import ro.latimp.app.cloud.aesKey
 import ro.latimp.core.LtState
 
 @RunWith(RobolectricTestRunner::class)
@@ -79,5 +82,34 @@ class LegacyImportTest {
         val li = LegacyImport(tmp, StateStore(tmp))
         runBlocking { li.run(web) { null } }
         assertTrue(li.needed())
+    }
+
+    private val auth = """{"access_token":"acc","refresh_token":"ref","expires_at":1234,"user":{"id":"u1","email":"a@b.ro"}}"""
+    private fun dumpText() = File(tmp, "legacy-localstorage.json").readText()
+
+    // Și la cine a preluat deja datele cu o versiune mai veche (marcajul există, sesiunea e încă în copie).
+    @Test fun legacySessionMovesAndLeavesNoCopy() {
+        LegacyImport(tmp, StateStore(tmp)).apply(mapOf("latimp.auth" to auth, "latimp.proba" to "1"))
+        val k = aesKey(); val sessions = SessionStore(File(tmp, "session.bin")) { k }
+        runBlocking { LegacyImport(tmp, StateStore(tmp), sessions).run(File(tmp, "app_webview")) { null } }
+        assertEquals(Session("acc", "ref", 1234, "u1", "a@b.ro"), sessions.load())
+        assertFalse(dumpText().contains("latimp.auth")); assertFalse(dumpText().contains("ref\""))
+        assertEquals("1", Json.parseToJsonElement(dumpText()).jsonObject["latimp.proba"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun failedSessionSaveKeepsLegacyCopy() {
+        LegacyImport(tmp, StateStore(tmp)).apply(mapOf("latimp.auth" to auth))
+        val sessions = SessionStore(File(tmp, "session.bin")) { error("keystore") }
+        runBlocking { LegacyImport(tmp, StateStore(tmp), sessions).run(File(tmp, "app_webview")) { null } }
+        assertTrue(dumpText().contains("latimp.auth"))
+    }
+
+    // Copia rămasă (scriere întreruptă) nu suprascrie o sesiune mai nouă.
+    @Test fun leftoverCopyDoesNotReplaceNewerSession() {
+        LegacyImport(tmp, StateStore(tmp)).apply(mapOf("latimp.auth" to auth))
+        val k = aesKey(); val sessions = SessionStore(File(tmp, "session.bin")) { k }
+        val newer = Session("acc2", "ref2", 9999, "u1", "a@b.ro"); sessions.save(newer)
+        runBlocking { LegacyImport(tmp, StateStore(tmp), sessions).run(File(tmp, "app_webview")) { null } }
+        assertEquals(newer, sessions.load()); assertFalse(dumpText().contains("latimp.auth"))
     }
 }
