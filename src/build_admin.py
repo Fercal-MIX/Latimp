@@ -45,8 +45,9 @@ LOGIN_HTML = """<div id="login" role="dialog" aria-modal="true" aria-labelledby=
 <div id="lg_4" hidden><label for="lg_t2">Codul din aplicația de autentificare</label><input id="lg_t2" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"><button class="go" id="lg_t2ok">Confirmă</button></div>
 <div class="e" id="lg_err" role="alert"></div></div></div>
 """
-must('<header><h1>LaTimp Admin</h1><p id="sub">Panou privat · conectat la baza de date latimp (Supabase)</p></header>',
-     LOGIN_HTML + '<header><h1>LaTimp Admin</h1><p id="sub">Panou privat · conectat la baza de date latimp (Supabase)</p><div id="who" hidden><span id="who_e"></span><a href="./">Deschide aplicația</a><button id="who_out">Ieși</button></div></header>')
+must('<header>', LOGIN_HTML + '<header>')
+must('<p id="sub">Panou privat · conectat la baza de date latimp (Supabase)</p></div>',
+     '<p id="sub">Panou privat · conectat la baza de date latimp (Supabase)</p><div id="who" hidden><span id="who_e"></span><a href="./">Deschide aplicația</a><button id="who_out">Ieși</button></div></div>')
 
 # 3. legătura web: conectare, poarta admin_call, descărcări din browser
 WEB_JS = r"""<script>
@@ -179,14 +180,13 @@ async function loadAct(){try{const a=await fn('admin.activation()');const P=(x,y
 
 # 8. Monetizare → plăți pregătite: proba fără card, retragerile din contract, mulțumirea pentru primii utilizatori
 must('<label class="f" for="p_trial">Zile de probă</label>', '<label class="f" for="p_trial" title="Proba nu cere card și nu devine plătită singură: la final accesul se oprește, iar utilizatorul alege dacă plătește.">Zile de probă (fără card)</label>')
-must('  <button class="b" id="monSave">Salvează monetizarea și prețurile</button>\n</section>',
- '  <button class="b" id="monSave">Salvează monetizarea și prețurile</button>\n'
- '  <div class="card" style="margin-top:18px"><h3>Proba gratuită</h3><p class="mut">Pornește doar când „Abonamentul Control” e activ, aplicația nu mai e gratuită pentru toți și „Zile de probă” e peste 0. O singură probă pe cont, fără card. La final accesul se oprește singur; nu se plătește nimic automat. Utilizatorul primește un memento cu 2 zile înainte și în ultima zi.</p></div>\n'
+must('  <div class="savebar"><button class="b" id="monSave">Salvează monetizarea și prețurile</button></div>\n</section>',
+ '  <div class="card"><h3>Proba gratuită</h3><p class="mut">Pornește doar când „Abonamentul Control” e activ, aplicația nu mai e gratuită pentru toți și „Zile de probă” e peste 0. O singură probă pe cont, fără card. La final accesul se oprește singur; nu se plătește nimic automat. Utilizatorul primește un memento cu 2 zile înainte și în ultima zi.</p></div>\n'
  '  <div class="card"><h3>Retrageri din contract</h3><p class="mut">Cereri făcute din aplicație pentru plățile pe web din ultimele 14 zile. Rambursarea o faci din procesatorul de plăți, în cel mult 14 zile de la cerere; aici notezi starea. Cererea apare și în Rapoarte, unde îi poți răspunde.</p><div id="pay_wd"><div class="empty">Se încarcă…</div></div></div>\n'
  '  <div class="card"><h3>Mulțumire pentru primii utilizatori</h3><p class="mut">Când pornești plățile, cei care au cont de dinainte primesc Control gratuit câteva luni, fără cod și fără card. Se acordă o singură dată pe cont; cine are deja acces primește lunile în plus.</p>'
  '<div class="grid2"><div><label class="f" for="fd_m">Luni gratuite</label><select id="fd_m"><option value="1">1 lună</option><option value="3" selected>3 luni</option><option value="6">6 luni</option><option value="12">12 luni</option></select></div><div><label class="f" for="fd_b">Conturi create înainte de</label><input type="text" id="fd_b" placeholder="AAAA-LL-ZZ (gol = acum)"></div></div>'
  '<div class="row" style="margin-top:8px"><button class="b g sm" id="fd_prev" type="button">Câte conturi sunt?</button><button class="b sm" id="fd_go" type="button">Acordă mulțumirea</button></div><p class="mut" id="fd_out"></p></div>\n'
- '</section>')
+ '  <div class="savebar"><button class="b" id="monSave">Salvează monetizarea și prețurile</button></div>\n</section>')
 must("lansari:loadLaunch,", "lansari:loadLaunch,monetizare:loadPay,")
 must("async function loadAct(){", """
 const WDS=['cerută','aprobată','rambursată','respinsă'];

@@ -76,6 +76,17 @@ async def main():
                     await tabgo(p,tb);await p.wait_for_timeout(250)
             ov=await p.evaluate("document.documentElement.scrollWidth-innerWidth")
             chk(f"{w}: no horizontal overflow",ov<=0,ov)
+            # semnul „?”: fiecare opțiune are explicație, se deschide și se închide
+            miss=await p.evaluate("[...document.querySelectorAll('main .sw .tg[id],main label.f[for]')].filter(x=>x.matches('label')?!x.parentNode.querySelector('.hq'):!x.closest('.sw').querySelector('.hq')).map(x=>x.id||x.htmlFor)")
+            chk(f"{w}: every option has help",not miss,miss)
+            await tabgo(p,"monetizare");q=p.locator(".hq[data-help=m_free]");await q.click()
+            chk(f"{w}: help opens","Oprit" in await p.inner_text(".hp") and not await p.evaluate("document.getElementById('m_free').checked!==true"))
+            await q.click();chk(f"{w}: help closes",await p.locator(".hp").count()==0)
+            # căutarea duce la setare, iar Înapoi revine la secțiunea dinainte
+            await p.keyboard.press("Control+k");await p.fill("#pal_q","mentenanta");await p.keyboard.press("Enter");await p.wait_for_timeout(300)
+            chk(f"{w}: search jumps to setting",await p.evaluate("location.hash")=="#configurare",await p.evaluate("location.hash"))
+            await p.go_back();await p.wait_for_timeout(200)
+            chk(f"{w}: back returns",await p.evaluate("document.getElementById('monetizare').classList.contains('on')"))
             if w==390: await p.screenshot(path=SC+"adm_390.png")
             chk(f"{w}: no page errors",not e,e);await c.close()
         # reguli pentru termene în Conținut
@@ -113,6 +124,7 @@ async def main():
         chk("reload after server lock: PIN asked",await p.evaluate("document.getElementById('lock').classList.contains('on')"))
         await p.fill("#lk_pin","1234");await p.click("#lk_go");await p.wait_for_timeout(800)
         # ieșire
+        await p.click("#secb") if await p.locator("#secb").is_visible() else None
         await p.click("#who_out");await p.wait_for_timeout(1200)
         chk("sign out returns to login",await p.evaluate("document.getElementById('login').classList.contains('on')"))
         chk("no page errors (PIN)",not e,e);await c.close()
