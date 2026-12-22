@@ -7,27 +7,32 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.util.AtomicFile
 import androidx.webkit.WebViewAssetLoader
 import java.io.File
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import ro.latimp.app.cloud.Session
+import ro.latimp.app.cloud.SessionStore
 import ro.latimp.core.LtState
 
 /** Preluarea `localStorage` al aplicației Capacitor (origine `https://localhost`); datele din WebView nu se șterg. */
-class LegacyImport(private val dir: File, private val store: StateStore) {
-    private val dump = File(dir, "legacy-localstorage.json")
+class LegacyImport(private val dir: File, private val store: StateStore, private val sessions: SessionStore? = null) {
+    private val dump = AtomicFile(File(dir, "legacy-localstorage.json"))
     private val done = File(dir, "legacy-import.done")
 
     fun needed(): Boolean = !done.exists()
 
     /** Copia salvată a unei chei `localStorage` (din `legacy-localstorage.json`) ca obiect JSON; `null` dacă lipsește sau nu se poate citi. */
     fun cachedObject(key: String): JsonObject? = runCatching {
-        ((Json.parseToJsonElement(dump.readText()) as JsonObject)[key] as? JsonPrimitive)?.contentOrNull?.let { Json.parseToJsonElement(it) as? JsonObject }
+        (readDump()[key] as? JsonPrimitive)?.contentOrNull?.let { Json.parseToJsonElement(it) as? JsonObject }
     }.getOrNull()
 
     /**
@@ -36,12 +41,31 @@ class LegacyImport(private val dir: File, private val store: StateStore) {
      */
     suspend fun run(webDir: File, read: suspend () -> Map<String, String>?) {
         if (needed()) apply(if (webDir.exists()) read() else emptyMap())
+        withContext(Dispatchers.IO) { moveSession() } // și la cine a preluat datele cu o versiune mai veche
+    }
+
+    private fun readDump() = Json.parseToJsonElement(dump.readFully().decodeToString()) as JsonObject
+
+    private fun writeDump(o: JsonObject) {
+        val out = dump.startWrite()
+        try { out.write(Json.encodeToString(JsonObject.serializer(), o).encodeToByteArray()); dump.finishWrite(out) } catch (e: Exception) { dump.failWrite(out); throw e }
+    }
+
+    /** Sesiunea site-ului trece în [sessions] și iese din copie; dacă salvarea criptată eșuează, copia rămâne pentru pornirea următoare. */
+    private fun moveSession() {
+        if (sessions == null) return
+        val o = runCatching { readDump() }.getOrNull() ?: return
+        val raw = (o[AUTH] as? JsonPrimitive)?.contentOrNull ?: return
+        val s = runCatching { Session.from(Json.parseToJsonElement(raw) as JsonObject) }.getOrNull() ?: return
+        // o sesiune deja salvată e mai nouă decât copia
+        if (sessions.load() == null && runCatching { sessions.save(s) }.isFailure) return
+        writeDump(JsonObject(o - AUTH))
     }
 
     /** Reluabilă: marcajul se scrie ultimul, iar starea Kotlin existentă nu e suprascrisă niciodată. `null` = citire eșuată: nu scrie nimic, se reîncearcă la pornirea următoare. */
     fun apply(dump: Map<String, String>?) {
         if (dump == null) return
-        if (dump.isNotEmpty()) this.dump.writeText(Json.encodeToString(JsonObject.serializer(), JsonObject(dump.mapValues { JsonPrimitive(it.value) })))
+        if (dump.isNotEmpty()) writeDump(JsonObject(dump.mapValues { JsonPrimitive(it.value) }))
         val s = dump[LtState.KEY]
         // valoare ilizibilă: fără fișier de stare (ar masca datele); copia din legacy-localstorage.json rămâne
         val o = s?.let { LtState.parseOrNull(it) }
@@ -51,6 +75,7 @@ class LegacyImport(private val dir: File, private val store: StateStore) {
 
     companion object {
         private const val PAGE = "https://localhost/legacy/blank.html"
+        private const val AUTH = "latimp.auth"
 
         /** Citește `localStorage` dintr-un WebView invizibil; `null` la eroare sau după 5 secunde. Se apelează pe firul principal. */
         @SuppressLint("SetJavaScriptEnabled")

@@ -19,18 +19,23 @@ android {
         targetSdk = 36
         versionCode = (findProperty("vc") as String?)?.toInt() ?: 1
         versionName = "2.0.0-dev"
+        // Adresa și cheia publicabilă, ca în src/build_web.sh. -PsbUrl=http://10.0.2.2:… (serverul fals de pe mașina din CI) e singurul caz cu trafic necriptat.
+        val sbUrl = findProperty("sbUrl") as String? ?: "https://jzcwmucmxxedvwbtzrvp.supabase.co"
+        buildConfigField("String", "SB_URL", "\"$sbUrl\"")
+        buildConfigField("String", "SB_KEY", "\"sb_publishable_qZDRrfEWVRhr9xeDBmME9A_y_7wIg5k\"")
+        manifestPlaceholders["usesCleartext"] = sbUrl.startsWith("http://10.0.2.2:")
     }
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true // android.util.Log.w en AppState.persist în teste JUnit simple
         // android-all pentru Robolectric, tot din oglinda Google (Maven Central dă 429)
-        unitTests.all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/") }
+        unitTests.all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/"); it.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED") } // SupaTest pune PATCH prin reflecție
     }
 }
 

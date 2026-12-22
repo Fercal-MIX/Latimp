@@ -1,11 +1,12 @@
 package ro.latimp.app.cloud
 
-import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.InetSocketAddress
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.util.Collections
-import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -39,20 +40,26 @@ class SupaTest {
     @get:Rule val folder = TemporaryFolder()
     private val requests = Collections.synchronizedList(mutableListOf<Req>())
     private var reply: (Req) -> Pair<Int, String> = { 200 to "{}" }
-    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-        executor = Executors.newCachedThreadPool()
-        createContext("/") { x ->
-            val r = Req(x.requestMethod, x.requestURI.toString(), x.requestHeaders.entries.associate { it.key.lowercase() to it.value.first() }, x.requestBody.readBytes().decodeToString())
-            requests.add(r)
-            val (status, body) = reply(r)
-            val bytes = body.encodeToByteArray()
-            x.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
-            if (bytes.isNotEmpty()) x.responseBody.write(bytes)
-            x.close()
-        }
-        start()
+    // Server HTTP minimal pe ServerSocket: com.sun.net.httpserver nu e vizibil la compilarea testelor Android.
+    private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).also { s ->
+        thread(isDaemon = true) { while (!s.isClosed) { val x = runCatching { s.accept() }.getOrNull() ?: break; thread(isDaemon = true) { x.use(::serve) } } }
     }
-    private val url get() = "http://127.0.0.1:${server.address.port}"
+
+    private fun serve(x: Socket) {
+        val input = x.getInputStream().buffered()
+        fun line() = buildString { while (true) { val b = input.read(); if (b < 0 || b == '\n'.code) break; if (b != '\r'.code) append(b.toChar()) } }
+        val (method, path) = line().split(" ").also { if (it.size < 2) return }
+        val headers = generateSequence { line().ifEmpty { null } }.associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
+        val body = ByteArray(headers["content-length"]?.toInt() ?: 0)
+        var read = 0
+        while (read < body.size) read += input.read(body, read, body.size - read).also { if (it < 0) return }
+        val r = Req(method, path, headers, body.decodeToString())
+        requests.add(r)
+        val (status, text) = reply(r)
+        val bytes = text.encodeToByteArray()
+        x.getOutputStream().apply { write("HTTP/1.1 $status x\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
+    }
+    private val url get() = "http://127.0.0.1:${server.localPort}"
     private val key = aesKey()
     private val store by lazy { SessionStore(File(folder.root, "session.bin")) { key } }
     private val now = 1_000_000_000_000L
@@ -67,7 +74,7 @@ class SupaTest {
     private fun obj(s: String) = Json.parseToJsonElement(s) as JsonObject
     private fun failure(block: suspend () -> Unit): SupaError = try { runBlocking { block() }; fail("fără eroare"); error("") } catch (e: SupaError) { e }
 
-    @After fun stop() = server.stop(0)
+    @After fun stop() = server.close()
 
     @Test fun sendCodeAndVerifyMatchSupabaseContract() {
         reply = { if (it.path == "/auth/v1/verify") 200 to tokens("acc", "ref") else 200 to "{}" }
@@ -91,7 +98,7 @@ class SupaTest {
     }
 
     @Test fun restRpcAndFunctionUseSessionToken() {
-        reply = { if (it.method == "PATCH") 200 to """[{"rev":2}]""" else 204 to "" }
+        reply = { if (it.method == "PATCH") 200 to """[{"rev":2}]""" else 200 to "" }
         val s = supa(fresh).apply { allowPatch() }
         runBlocking {
             s.rest("PATCH", "user_state?user_id=eq.u1&select=rev", obj("""{"a":1}"""), "return=representation")
