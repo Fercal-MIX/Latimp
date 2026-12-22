@@ -257,6 +257,19 @@ fun Shell(
     fun jumpTo(id: String) { fil = "all"; setCalv("list"); tab = Tab.AGENDA; jumpId = id; jumpSeq++ }
     // `ltiGo` (q9i:137), „Deschide” din insulă: doar trece pe Agendă și duce la card, fără să schimbe filtrul sau vederea; cardul care nu e desenat nu face nimic.
     fun openFromIsland(id: String) { tab = Tab.AGENDA; jumpId = id; jumpSeq++ }
+    // Atingerea unei notificări (`localNotificationActionPerformed`, q9n): termenul în editare, peste Agendă; dacă nu mai există, doar Agenda.
+    // O foaie în care se poate scrie rămâne deschisă, cu ce e în ea; cererea așteaptă închiderea ei.
+    val writing = sheet != null || carSheet != null || account?.step != null
+    LaunchedEffect(openItem, writing) {
+        if (openItem == null) return@LaunchedEffect
+        val open = (sheet?.first?.get("id") as? JsonPrimitive)?.content == openItem // chiar termenul cerut
+        if (writing && !open) return@LaunchedEffect
+        if (!open) {
+            tab = Tab.AGENDA; navOpen = false; searchOpen = false; forecastOpen = false; panel = null
+            if (canWrite) latest.item(openItem)?.let { sheet = it to true }
+        }
+        onItemOpened()
+    }
     val nav = AgendaNav(
         fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true }, onJumpDone = { jumpId = null },
         onCalv = ::setCalv, cmo = cmo, cday = cday, onMonth = { m, d -> cmo = m; cday = d },

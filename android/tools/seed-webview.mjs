@@ -20,7 +20,7 @@ const state = {
     { id: "a9", g: "per", t: "prog", n: "Buletin", d: d(200) },
     { id: "a10", g: "per", t: "prog", n: "Pasaport", d: d(210) },
   ],
-  nt: { d: 7, h: "09:00", ask: "x" },
+  nt: { d: 7, h: "09:00", ask: "x", push: true },
   acct: { p: "email", e: "ana@test.ro", n: "", at: Date.now() - 86400000, v: true },
   fam: { code: "PROBA-COD-FAMILIE", who: "Ana" }, // nu are voie să ajungă pe server
   at: Date.now() - 60000,
@@ -30,7 +30,7 @@ const remote = { ...synced, items: synced.items.filter((i) => i.id !== "a10").ma
 const auth = { access_token: "at-proba-veche", refresh_token: "rt-proba-semanat", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) - 3600, user: { id: "u-ana", email: "ana@test.ro" } };
 const seeded = await fetch(`${fake}/_seed`, { method: "POST", body: JSON.stringify({ rev: 5, state: remote, refresh: auth.refresh_token }) });
 if (!seeded.ok) { console.error("serverul fals nu a primit rândul"); process.exit(1); }
-const entries = { "buzunar.v2": state, "latimp.auth": auth, "latimp.sbase:u-ana": { rev: 4, s: synced }, "latimp.proba": 1 };
+const entries = { "buzunar.v2": state, "latimp.auth": auth, "latimp.sbase:u-ana": { rev: 4, s: synced }, "latimp.proba": 1, "latimp.ln": 1 }; // latimp.ln: notificările pornite pe acest telefon
 const expr = `${Object.entries(entries).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))})`).join(";")}; localStorage.getItem("buzunar.v2")`;
 
 let target;

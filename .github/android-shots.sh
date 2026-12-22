@@ -55,6 +55,11 @@ cat import.json
 grep -q Netflix import.json
 # cheile care nu țin de agendă ajung și ele în copia de siguranță
 adb shell run-as ro.latimp.app cat files/legacy-localstorage.json | grep -q latimp.proba
+# 3b: notificările pornite în aplicația veche rămân pornite, fără nicio apăsare: o singură alarmă a memento-urilor
+adb shell dumpsys alarm > alarm.tmp
+grep -A6 'ro.latimp.app.REMIND' alarm.tmp | head -20
+adb shell run-as ro.latimp.app cat files/remind.json | node -e 'const b=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log("program:",b.zone,b.plan.length,"primul",b.plan[0].at,b.plan[0].title);process.exit(b.plan.length?0:1)'
+grep -q 'ro.latimp.app.REMIND' alarm.tmp; rm alarm.tmp
 
 # 2b. 3a, preluarea contului: tokenul expirat se reîmprospătează o singură dată, baza veche se preia,
 # schimbarea din cont rămâne, iar termenul șters din cont rămâne șters (server, disc, ecran)
