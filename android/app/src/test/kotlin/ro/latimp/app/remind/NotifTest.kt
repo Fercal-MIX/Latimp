@@ -75,7 +75,7 @@ private const val DENTIST = """{"id":"den1111","g":"per","t":"prog","n":"Dentist
 
 /** Ecranul Notificări, bannerul, întrebarea după primul termen și linia „Memento” din formular, prin [Shell], cu [Notifier] adevărat. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ro-w360dp-h2800dp")
+@Config(sdk = [35], qualifiers = "ro-w360dp-h3600dp") // tot ecranul încape: `performScrollTo` ar duce butonul de jos sub bara plutitoare
 class NotifTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val folder = TemporaryFolder()
@@ -110,6 +110,7 @@ class NotifTest {
     private fun nt(k: String) = (app.state.value["nt"]!!.jsonObject[k] as? JsonPrimitive)?.content
     private fun history() = app.state.value["nh"]!!.jsonArray.map { it.jsonObject }
     private fun back() { rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle(50) }
+    @Suppress("DEPRECATION")
     private fun answer(ok: Boolean) {
         rule.activityRule.scenario.onActivity { a ->
             val r = shadowOf(a).lastRequestedPermission
@@ -209,7 +210,7 @@ class NotifTest {
     }
 
     // Istoricul rămâne în română, ca pe site; ecranul îl arată în limba telefonului.
-    @Test @Config(sdk = [35], qualifiers = "en-w360dp-h2800dp") fun bannerAndHistoryAreEnglish() {
+    @Test @Config(sdk = [35], qualifiers = "en-w360dp-h3600dp") fun bannerAndHistoryAreEnglish() {
         val ms = time.toEpochMilli()
         start(items = """{"id":"cur1111","g":"fac","t":"cur","n":"Enel","d":"2026-12-23"}""", more = ""","nl":${ms - 86_400_000},"nh":[{"t":"Dentist","b":"Termenul e azi. Și încă 2 termene.","ts":$ms},{"t":"Altul","b":"A expirat pe 1 dec.","ts":$ms}]""")
         tag("banner").assertTextContains("Electricity · Enel").assertTextContains("Due in 7 days, on 23 Dec.")
@@ -234,7 +235,7 @@ class NotifTest {
         start(on = false); open()
         tap("ntf_phone_on"); answer(false)
         assertEquals("false", nt("push")); assertFalse(notifier.here)
-        text("Notificările sunt blocate pentru LaTimp. Le pornești din setările telefonului.").assertExists()
+        rule.onNode(hasText("Notificările sunt blocate pentru LaTimp. Le pornești din setările telefonului.") and hasAnyAncestor(hasTestTag("ntf_screen")), useUnmergedTree = true).assertExists()
         tap("ntf_phone_settings")
         val i = shadowOf(ctx).nextStartedActivity
         assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, i.action); assertEquals(ctx.packageName, i.getStringExtra(Settings.EXTRA_APP_PACKAGE))
@@ -245,7 +246,7 @@ class NotifTest {
     }
 
     // Până la Android 12 nu există cerere de permisiune: dacă sunt oprite din setări, doar setările ajută.
-    @Test @Config(sdk = [30], qualifiers = "ro-w360dp-h2800dp") fun olderAndroidTurnsOnWithoutAsking() {
+    @Test @Config(sdk = [30], qualifiers = "ro-w360dp-h3600dp") fun olderAndroidTurnsOnWithoutAsking() {
         start(on = false); open(); manager.setNotificationsEnabled(false)
         tap("ntf_phone_on"); assertFalse(notifier.here); tag("ntf_phone_settings").assertExists()
         manager.setNotificationsEnabled(true); comeBack(); assertEquals(PushState.On, notifier.state())
@@ -332,10 +333,10 @@ class NotifTest {
         val ms = time.toEpochMilli()
         start(nt = ""","rep":true,"n":10,"i":1,"d":9,"day":true""", more = ""","acct":{"p":"email","e":"un.nume.destul.de.lung@exemplu.test.ro"},"nh":[{"t":"Asigurare locuință · apartamentul din oraș","b":"Termenul e în 7 zile, pe 23 dec. Și încă 12 termene.","ts":$ms}]""", mail = true, font = font); open()
     }
-    @Test fun everyTargetIs48dp() {
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun everyTargetIs48dp() {
         full(1f)
         val small = rule.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("ntf_screen"))).fetchSemanticsNodes().filter { n -> with(n.layoutInfo.density) { n.size.height.toDp() < 47.9.dp || n.size.width.toDp() < 47.9.dp } }
-        assertTrue(small.joinToString { "${it.config} ${it.size}" }, small.isEmpty())
+        assertTrue(small.joinToString { "${it.config.getOrNull(SemanticsProperties.TestTag)} ${it.size}" }, small.isEmpty())
     }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun largeFontKeepsTextWhole() {
         full(1.3f)
