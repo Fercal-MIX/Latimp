@@ -1,7 +1,8 @@
-// Scrie starea de test în localStorage-ul aplicației Capacitor prin DevTools: node seed-webview.mjs <port>
+// Scrie starea de test în localStorage-ul aplicației Capacitor prin DevTools: node seed-webview.mjs <port> <adresa serverului fals>
 // Cere `adb forward tcp:<port> localabstract:webview_devtools_remote_<pid>` făcut înainte.
-const port = process.argv[2];
-if (!port) { console.error("usage: seed-webview.mjs <port>"); process.exit(2); }
+// Contul din aplicația veche: `latimp.auth` cu token expirat și baza de sincronizare; serverul fals primește rândul schimbat „în altă parte”.
+const [port, fake] = process.argv.slice(2);
+if (!port || !fake) { console.error("usage: seed-webview.mjs <port> <fake-url>"); process.exit(2); }
 // Aceleași date ca android/docs/ref/refshots.py (date relative la azi), plus „Vaccin” (expirat), ca Agenda să se compare cu referința.
 const d = (n) => { const t = new Date(); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
 const state = {
@@ -15,10 +16,22 @@ const state = {
     { id: "a7", g: "auto", t: "rca", n: "Dacia", d: d(60), rep: 12 },
     // Singurul termen expirat care rămâne expirat: abonamentele (iCloud) și termenele automate se rostogolesc la preluare, deci doar acesta aprinde „!” roșu pe insulă (2c, proba insulei).
     { id: "a8", g: "per", t: "prog", n: "Vaccin", d: d(-3) },
+    // Pentru cont, departe în viitor ca să nu atingă pașii de dinainte: primul e redenumit în cont, al doilea șters din cont.
+    { id: "a9", g: "per", t: "prog", n: "Buletin", d: d(200) },
+    { id: "a10", g: "per", t: "prog", n: "Pasaport", d: d(210) },
   ],
   nt: { d: 7, h: "09:00", ask: "x" },
+  acct: { p: "email", e: "ana@test.ro", n: "", at: Date.now() - 86400000, v: true },
+  fam: { code: "PROBA-COD-FAMILIE", who: "Ana" }, // nu are voie să ajungă pe server
+  at: Date.now() - 60000,
 };
-const expr = `localStorage.setItem("buzunar.v2", ${JSON.stringify(JSON.stringify(state))}); localStorage.setItem("latimp.proba", "1"); localStorage.getItem("buzunar.v2")`;
+const { fam, ...synced } = state; // `sbUp`: ce ținea site-ul drept ultima versiune sincronizată
+const remote = { ...synced, items: synced.items.filter((i) => i.id !== "a10").map((i) => (i.id === "a9" ? { ...i, n: "Buletin nou" } : i)) };
+const auth = { access_token: "at-proba-veche", refresh_token: "rt-proba-semanat", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) - 3600, user: { id: "u-ana", email: "ana@test.ro" } };
+const seeded = await fetch(`${fake}/_seed`, { method: "POST", body: JSON.stringify({ rev: 5, state: remote, refresh: auth.refresh_token }) });
+if (!seeded.ok) { console.error("serverul fals nu a primit rândul"); process.exit(1); }
+const entries = { "buzunar.v2": state, "latimp.auth": auth, "latimp.sbase:u-ana": { rev: 4, s: synced }, "latimp.proba": 1 };
+const expr = `${Object.entries(entries).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))})`).join(";")}; localStorage.getItem("buzunar.v2")`;
 
 let target;
 for (let i = 0; i < 60 && !target; i++) { // pagina Capacitor poate apărea târziu

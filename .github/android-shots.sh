@@ -3,19 +3,42 @@
 set -e
 kotlin_apk=$(ls "$PWD"/app-debug.apk 2>/dev/null || ls "$PWD"/*.apk | grep -v latimp.apk | head -1)
 
+# Nicio rulare pe emulator nu vorbește cu producția: APK-ul are serverul fals (-PsbUrl) și nu are adresa reală,
+# iar aplicația veche (care o are) rulează doar fără rețea.
+FAKE_PORT=8799; FAKE=http://127.0.0.1:$FAKE_PORT
+unzip -p "$kotlin_apk" '*.dex' | grep -aq "http://10.0.2.2:$FAKE_PORT" || { echo "APK-ul nu e compilat pentru serverul fals"; exit 1; }
+if unzip -p "$kotlin_apk" | grep -aq 'jzcwmucmxxedvwbtzrvp'; then echo "APK-ul are adresa de producție"; exit 1; fi
+node android/tools/fake-supabase.mjs $FAKE_PORT & fake_pid=$!
+trap 'kill $fake_pid' EXIT
+trap 'adb exec-out screencap -p > fail.png; adb logcat -d -t 80 | tail -80; curl -s $FAKE/_log' ERR # diagnostic la eșec
+for i in $(seq 20); do curl -sf $FAKE/_log >/dev/null && break; sleep 0.5; done
+net() { adb shell svc wifi $1; adb shell svc data $1; }
+online() { net enable; for i in $(seq 30); do adb shell dumpsys connectivity | grep -qE 'Active default network: [0-9]+' && return 0; sleep 1; done; echo "rețeaua nu a revenit"; return 1; }
+disk() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json; }
+# chk <expresie JS cu `s` = starea de pe disc și `f(n)` = elementul cu numele n>: așteaptă până la 10 s, apoi cade
+js='const s=JSON.parse(require("fs").readFileSync(0,"utf8"));const f=n=>s.items.find(x=>x.n===n);process.exit((eval(process.argv[1]))?0:1)'
+chk() { for i in $(seq 10); do disk | node -e "$js" "$1" && return 0; sleep 1; done; echo "VERIFICARE PICATĂ: $1"; disk; return 1; }
+# rchk: la fel, pe rândul de pe serverul fals (`s` = agenda din rând, `rev` = versiunea)
+rchk() { for i in $(seq 15); do curl -s $FAKE/_row | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8"));const s=r.state,rev=r.rev;const f=n=>s.items.find(x=>x.n===n);process.exit((eval(process.argv[1]))?0:1)' "$1" && return 0; sleep 1; done; echo "VERIFICARE PE SERVER PICATĂ: $1"; curl -s $FAKE/_row; return 1; }
+# lchk: la fel, pe jurnalul cererilor (`l` = [{m,p,s,t,fam}])
+lchk() { for i in $(seq 10); do curl -s $FAKE/_log | node -e 'const l=JSON.parse(require("fs").readFileSync(0,"utf8"));process.exit((eval(process.argv[1]))?0:1)' "$1" && return 0; sleep 1; done; echo "VERIFICARE ÎN JURNAL PICATĂ: $1"; curl -s $FAKE/_log; return 1; }
+refreshed_once='l.filter(x=>x.p==="/auth/v1/token").length===1 && l.filter(x=>x.p==="/auth/v1/token"&&x.s===200).length===1'
+
 # 1. Aplicația Capacitor de test (debuggable, aceeași cheie), cu date semănate în localStorage
 gh release download ota-latest -p latimp.apk -R "$GITHUB_REPOSITORY" --clobber
 # Amprenta cheii de semnare a ambelor APK-uri (diagnostic: actualizarea cere aceeași cheie)
 for a in latimp.apk "$kotlin_apk"; do [ -f "$a" ] && "$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs "$a" | grep 'SHA-256'; done || true
+net disable
 adb install latimp.apk
 adb shell am start -n ro.latimp.app/.MainActivity
 for i in $(seq 60); do pid=$(adb shell pidof ro.latimp.app | tr -d '\r') && [ -n "$pid" ] && break; sleep 1; done
 adb forward tcp:9222 localabstract:webview_devtools_remote_$pid
 # DevTools a expirat o dată: până la 3 încercări
-for t in 1 2 3; do node android/tools/seed-webview.mjs 9222 && break; [ $t = 3 ] && exit 1; sleep 5; done
+for t in 1 2 3; do node android/tools/seed-webview.mjs 9222 $FAKE && break; [ $t = 3 ] && exit 1; sleep 5; done
 sleep 3 # lasă WebView-ul să scrie pe disc înainte de oprire
 adb shell am force-stop ro.latimp.app
 adb forward --remove tcp:9222
+online # aplicația veche e oprită; de aici doar APK-ul cu serverul fals
 
 # 2. Aplicația Kotlin peste ea (actualizare), preia datele la prima pornire
 adb install -r "$kotlin_apk"
@@ -29,6 +52,34 @@ cat import.json
 grep -q Netflix import.json
 # cheile care nu țin de agendă ajung și ele în copia de siguranță
 adb shell run-as ro.latimp.app cat files/legacy-localstorage.json | grep -q latimp.proba
+
+# 2b. 3a, preluarea contului: tokenul expirat se reîmprospătează o singură dată, baza veche se preia,
+# schimbarea din cont rămâne, iar termenul șters din cont rămâne șters (server, disc, ecran)
+ui() { node android/tools/ui.mjs "$@"; }
+rchk 'rev>5 && f("Buletin nou") && !f("Buletin") && !f("Pasaport") && f("Netflix") && !("fam" in s)'
+chk 'f("Buletin nou") && !f("Buletin") && !f("Pasaport") && s.acct.e==="ana@test.ro" && s.fam.code==="PROBA-COD-FAMILIE"'
+lchk "$refreshed_once"
+adb shell run-as ro.latimp.app cat files/legacy-localstorage.json > legacy.tmp
+grep -q latimp.proba legacy.tmp
+if grep -qE 'refresh_token|rt-proba|latimp\.sbase' legacy.tmp; then echo "copia veche mai are sesiunea sau baza"; exit 1; fi
+# prima folosire reală a Android Keystore: sesiunea e pe disc, fără token și fără adresă în clar
+adb exec-out run-as ro.latimp.app cat files/session.bin > session.tmp
+[ "$(stat -c %s session.tmp)" -gt 28 ]
+curl -s $FAKE/_tokens | node -e 'const fs=require("fs");const b=fs.readFileSync("session.tmp","latin1");const t=JSON.parse(fs.readFileSync(0,"utf8"));const bad=[...t,"ana@test.ro","access_token"].filter(x=>b.includes(x));console.log("tokenuri cunoscute:",t.length,"găsite în clar în session.bin:",bad.length);process.exit(t.length>=3&&!bad.length?0:1)'
+rm legacy.tmp session.tmp
+# după oprire și repornire aplicația e tot conectată, fără altă reîmprospătare
+gets=$(curl -s $FAKE/_log | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).filter(x=>x.m==="GET"&&x.p==="/rest/v1/user_state"&&x.s===200).length)')
+adb shell am force-stop ro.latimp.app
+adb shell am start -n ro.latimp.app/.MainActivity
+ui tap "Mai mult" --last
+ui find "e-mail · ana@test.ro" --has --scroll >/dev/null
+ui find "Copie salvată în cont" --has --scroll >/dev/null
+lchk "l.filter(x=>x.m==='GET'&&x.p==='/rest/v1/user_state'&&x.s===200).length>$gets"
+lchk "$refreshed_once"
+adb shell am force-stop ro.latimp.app
+adb shell am start -n ro.latimp.app/.MainActivity
+ui find "Buletin nou" --has --scroll >/dev/null; sleep 1
+ui absent "Pasaport" --has
 
 # 3. Capturile de zi și noapte
 adb shell cmd uimode night no
@@ -55,8 +106,6 @@ adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 adb shell settings put global hide_error_dialogs 1 # ANR-ul lansatorului („Quickstep isn't responding”) acoperea aplicația
-trap 'adb exec-out screencap -p > fail.png; adb logcat -d -t 80 | tail -80' ERR # diagnostic la eșec
-ui() { node android/tools/ui.mjs "$@"; }
 hidekb() { adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4 || true; } # tastatura moale acoperă câmpurile și blochează derularea foii
 # exact un abonament „Proba” de 9 lei în fișierul de pe disc
 has_proba() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json | node -e 'const i=JSON.parse(require("fs").readFileSync(0,"utf8")).items.filter(x=>x.n==="Proba");process.exit(i.length===1&&i[0].g==="sub"&&i[0].p===9?0:1)'; }
@@ -94,9 +143,6 @@ sleep 7 # după fereastra de 5 s: o ștergere rămasă în urmă ar fi pe disc p
 has_proba
 
 # 6. 2b2: acțiunile cardului, fiecare verificată strict pe disc (buzunar.v2.json)
-disk() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json; }
-# chk <expresie JS cu `s` = starea și `f(n)` = elementul cu numele n>: așteaptă până la 10 s, apoi cade
-chk() { for i in $(seq 10); do disk | node -e 'const s=JSON.parse(require("fs").readFileSync(0,"utf8"));const f=n=>s.items.find(x=>x.n===n);process.exit((eval(process.argv[1]))?0:1)' "$1" && return 0; sleep 1; done; echo "VERIFICARE PICATĂ: $1"; disk; return 1; }
 adb shell cmd uimode night no
 adb shell am force-stop ro.latimp.app
 adb shell am start -n ro.latimp.app/.MainActivity
@@ -133,7 +179,7 @@ ui find "Calculează data ITP" --scroll >/dev/null; sleep 1
 adb exec-out screencap -p > itp.png
 adb shell am force-stop ro.latimp.app
 adb shell am start -n ro.latimp.app/.MainActivity
-# 6e. Netflix: Detalii = foaia de editare (details.png), moneda EUR, preț 12: cu, pa și p (curs implicit EUR = 5, fără curs salvat în probă)
+# 6e. Netflix: Detalii = foaia de editare (details.png), moneda EUR, preț 12: cu, pa și p (EUR = 5 din app_config al serverului fals)
 ui tapin "Netflix" "Detalii" --last
 ui find "Nume" >/dev/null; sleep 1
 adb exec-out screencap -p > details.png
@@ -278,6 +324,120 @@ adb shell input tap $fab; sleep 1
 ui absent "Abonament" # opțiunile meniului „+” (exact: „Abonamente” din filtre e alt text)
 adb exec-out screencap -p > menu-plus-tap.png
 adb shell input keyevent 4
+
+# 10. 3a: contul și sincronizarea cu serverul fals
+fresh() { adb shell am force-stop ro.latimp.app; adb shell am start -n ro.latimp.app/.MainActivity; }
+shot() { sleep 1; adb exec-out screencap -p > $1.png; }
+add() { # add <nume>: abonament de 3 lei din „+”
+  ui tap "Adaugă un termen"; ui tap "Abonament"; ui find "Nume" >/dev/null; sleep 1
+  ui edit 1; adb shell input text $1; hidekb
+  ui edit 2 --scroll; adb shell input text 3; hidekb
+  ui tap "Salvează" --scroll
+  chk "f('$1')"
+}
+onscreen() { fresh; ui find "$1" --has --scroll >/dev/null; }
+# 10a. Trimitere: termenul nou ajunge în rândul din cont, fără `fam`
+adb shell cmd uimode night no
+fresh
+add Trimis
+rchk 'f("Trimis") && !("fam" in s)'
+chk 's.fam.code==="PROBA-COD-FAMILIE"'
+# 10b. Aducere și unire: un termen „din alt telefon”, apoi revenirea în prim-plan
+adb shell input keyevent 3; sleep 1
+curl -sf -X POST $FAKE/_edit -d "{\"add\":[{\"id\":\"t1\",\"g\":\"per\",\"t\":\"prog\",\"n\":\"DinTelefon\",\"d\":\"$(date -d '+2 days' +%F)\"}]}" >/dev/null
+adb shell am start -n ro.latimp.app/.MainActivity
+chk 'f("DinTelefon") && f("Trimis")'
+rchk 'f("DinTelefon") && f("Trimis") && !("fam" in s)'
+onscreen DinTelefon
+onscreen Trimis
+# 10c. Server căzut (503): termenul rămâne pe disc; după revenire ajunge în cont
+curl -sf -X POST $FAKE/_down -d '{"down":true}' >/dev/null
+fresh
+add Cadere
+lchk 'l.some(x=>x.p==="/rest/v1/user_state"&&x.s===503)'
+rchk '!f("Cadere")'
+ui tap "Mai mult" --last
+ui find "Nu am putut salva copia" --has --scroll >/dev/null
+curl -sf -X POST $FAKE/_down -d '{"down":false}' >/dev/null
+adb shell input keyevent 3; sleep 1
+adb shell am start -n ro.latimp.app/.MainActivity
+rchk 'f("Cadere")'
+chk 'f("Cadere")'
+# 10d. Fără rețea de tot (wifi și date oprite), apoi revenire fără să atingem aplicația: o trezește NetworkCallback
+fresh
+ui find "Adaugă un termen" >/dev/null; sleep 3 # sincronizarea de la pornire se termină cu rețea
+net disable
+add Avion
+t0=$(date +%s) # prima încercare eșuată e chiar acum; reîncercarea cu pauză ar veni la 60 s după ea
+sleep 4
+rchk '!f("Avion")'
+online
+rchk 'f("Avion")'
+took=$(($(date +%s) - t0))
+echo "Fără rețea -> în cont după $took s (reîncercarea cu pauză vine la 60 s)"
+[ $took -lt 55 ]
+# 10e. Blocul cu cont, foaia contului, deconectare
+fresh
+ui tap "Mai mult" --last
+ui find "Gestionează" --scroll >/dev/null
+ui find "Copie salvată în cont" --has --scroll >/dev/null
+adb shell input swipe 540 1700 540 1100 300; sleep 1
+shot account-block
+ui tap "Gestionează" --scroll
+ui find "Contul tău" >/dev/null
+shot account-me
+ui tap "Deconectează-te" --scroll; sleep 1
+ui tap "Apasă din nou ca să te deconectezi" --scroll
+chk '!s.acct && f("Avion")'
+lchk 'l.some(x=>x.p==="/auth/v1/logout")'
+ui find "Creează un cont sau conectează-te" --has --scroll >/dev/null
+shot account-block-out
+# cât e deconectat, agenda se schimbă în ambele părți
+fresh
+add DoarAici
+curl -sf -X POST $FAKE/_edit -d "{\"add\":[{\"id\":\"t2\",\"g\":\"per\",\"t\":\"prog\",\"n\":\"DoarInCont\",\"d\":\"$(date -d '+1 days' +%F)\"}]}" >/dev/null
+writes='l.filter(x=>x.p==="/rest/v1/user_state"&&x.m!=="GET").length'
+before=$(curl -s $FAKE/_log | node -e 'const l=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log(eval(process.argv[1]))' "$writes")
+# 10f. Conectare cu codul
+ui tap "Mai mult" --last
+ui tap "Creează un cont sau conectează-te" --has --scroll
+ui find "Cont LaTimp" >/dev/null
+shot account-start
+ui edit 1; adb shell input text ana@test.ro; hidekb
+ui tap "Am cel puțin 16 ani" --has --scroll
+ui tap "Trimite e-mailul" --scroll
+ui find "Verifică e-mailul" >/dev/null; sleep 1; hidekb
+shot account-code
+ui edit 1; adb shell input text 12345678; hidekb
+ui tap "Conectează-te" --scroll
+ui find "Ai deja o agendă în cont" >/dev/null
+shot account-choose
+# 10g. Proces oprit între cod și alegere: foaia reluată ajunge tot la alegere, fără să fi trimis nimic
+adb shell am force-stop ro.latimp.app
+lchk "$writes===$before"
+adb shell am start -n ro.latimp.app/.MainActivity
+ui tap "Mai mult" --last
+ui tap "Creează un cont sau conectează-te" --has --scroll
+ui find "Ai deja o agendă în cont" >/dev/null; sleep 3
+lchk "$writes===$before"
+chk '!s.acct && f("DoarAici") && !f("DoarInCont")'
+rchk '!f("DoarAici")'
+ui tap "Folosește agenda din cont" --scroll
+chk 's.acct.e==="ana@test.ro" && f("DoarInCont") && !f("DoarAici")'
+rchk 'f("DoarInCont") && !f("DoarAici") && !("fam" in s)'
+onscreen DoarInCont
+ui absent "DoarAici" --has
+# 10h. Foaia contului pe temă întunecată
+adb shell cmd uimode night yes
+fresh
+ui tap "Mai mult" --last
+ui tap "Gestionează" --scroll
+ui find "Contul tău" >/dev/null
+shot account-dark
+adb shell cmd uimode night no
+# în tot drumul: o singură reîmprospătare și niciun `fam` în vreo cerere
+lchk "$refreshed_once"
+lchk 'l.every(x=>!x.fam)'
 
 # 8. Poarta: ANR sau crash al LaTimp de la instalarea APK-ului Kotlin încoace pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)
 trap - ERR
