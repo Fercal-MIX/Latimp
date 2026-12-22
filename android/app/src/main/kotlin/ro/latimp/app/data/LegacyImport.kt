@@ -53,7 +53,7 @@ class LegacyImport(private val dir: File, private val store: StateStore, private
 
     /** Sesiunea site-ului trece în [sessions] și iese din copie; dacă salvarea criptată eșuează, copia rămâne pentru pornirea următoare. */
     private fun moveSession() {
-        if (sessions == null) return
+        val sessions = sessions ?: return
         val o = runCatching { readDump() }.getOrNull() ?: return
         val raw = (o[AUTH] as? JsonPrimitive)?.contentOrNull ?: return
         val s = runCatching { Session.from(Json.parseToJsonElement(raw) as JsonObject) }.getOrNull() ?: return
