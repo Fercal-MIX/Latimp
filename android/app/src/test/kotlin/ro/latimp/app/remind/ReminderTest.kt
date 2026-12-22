@@ -251,7 +251,7 @@ class ReminderTest {
 
     @Test fun rebootAndTimeChangeReschedule() {
         imported(state(item("aaa1111", "2027-03-20"))); core.go()
-        fun lost() = ctx.getSystemService(AlarmManager::class.java).cancel(alarms.single().operation)
+        fun lost() = ctx.getSystemService(AlarmManager::class.java).cancel(alarms.single().operation!!)
         for (a in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED)) {
             lost(); assertTrue(alarms.isEmpty()); send(a); until(a) { alarms.size == 1 }; alarmAt("2027-03-13T09:00")
         }
