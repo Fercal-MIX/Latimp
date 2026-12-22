@@ -1,11 +1,13 @@
 package ro.latimp.app.remind
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -24,7 +26,7 @@ import ro.latimp.core.Reminders
 
 enum class PushState { On, Off, Denied }
 
-/** Notificările de pe acest telefon (q9n): dacă sunt pornite, dacă au voie să apară și cum arată. Nu cere niciodată permisiunea. */
+/** Notificările de pe acest telefon (q9n): dacă sunt pornite, dacă au voie să apară și cum arată. Nu cere niciodată permisiunea: o cere ecranul ([rememberPhoneSwitch]). */
 class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
     private val manager get() = ctx.getSystemService(NotificationManager::class.java)
     private val prefs by lazy { ctx.getSharedPreferences("remind", Context.MODE_PRIVATE) }
@@ -43,6 +45,9 @@ class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
     /** Android le lasă să apară: permisiunea (Android 13+), comutatorul aplicației și canalul. */
     val allowed: Boolean get() = manager.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 || manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
 
+    /** Permisiunea de la Android 13; înainte de el nu există. */
+    val granted: Boolean get() = Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
     /** `pushState`; [PushState.Denied] = pornite, dar blocate din setările telefonului. */
     fun state(): PushState = if (!wanted) PushState.Off else if (allowed) PushState.On else PushState.Denied
 
@@ -52,6 +57,9 @@ class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
     fun texts(): Context = ctx.createConfigurationContext(Configuration(ctx.resources.configuration).apply { setLocale(Locale.forLanguageTag(if (english) "en" else "ro")) })
 
     fun show(r: Reminders.Reminder) = post(idOf(r.tag), texts(), r.title, r.body, Reminders.itemId(r.tag), r.at)
+
+    /** „Trimite o notificare de test”: cea dinainte dispare întâi, altfel a doua ar veni fără sunet. */
+    fun test() { manager.cancel(TEST_ID); texts().let { post(TEST_ID, it, it.getString(R.string.ntf_test_title), it.getString(R.string.ntf_test_body), null, null) } }
 
     /** După actualizarea de la aplicația veche, cât timp preluarea așteaptă un ecran: alarmele ei nu mai sună, deci cerem o dată deschiderea. Limba e a telefonului, cea aleasă nu se știe încă. */
     fun askToOpen() {
@@ -95,6 +103,7 @@ class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
         const val ITEM = "item"
         const val CHANNEL = "reminders"
         internal const val ASK_ID = 0 // `idOf` începe de la 1
+        private const val TEST_ID = -1
         private const val HERE = "ln"
         private const val ASKED = "asked"
 

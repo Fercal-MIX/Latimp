@@ -56,7 +56,7 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
     }
 
     private fun rules() = rows["content"]?.get("rules") as? JsonObject
-    private fun mail() = false // de scris
+    private fun mail() = (rows["app"]?.get("mail_rem") as? JsonObject)?.get("on") == JsonPrimitive(true)
 
     private fun read(): Map<String, JsonObject>? = runCatching {
         (Json.parseToJsonElement(file.readFully().decodeToString()) as JsonObject).mapValues { it.value as JsonObject }

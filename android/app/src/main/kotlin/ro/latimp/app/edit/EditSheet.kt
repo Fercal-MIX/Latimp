@@ -56,14 +56,15 @@ fun EditSheet(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
     onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit,
     newId: () -> String = { ItemRules.uid() }, fx: JsonObject? = null, onSaved: () -> Unit = {},
+    reminder: @Composable (JsonObject) -> Unit = {}, // `chLine` (q8b): linia „Memento: …” a ciornei
     onCarField: (ref: JsonElement?, k: String, v: String) -> Unit = { _, _, _ -> }, // `k.fr=v;save()` / `k.eu=v;save()` (q8a): se scrie pe mașină imediat, nu la „Salvează”
-) = key(draft) { EditSheetBody(state, draft, editing, today, onUpdate, onDelete, onDismiss, newId, fx, onSaved, onCarField) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
+) = key(draft) { EditSheetBody(state, draft, editing, today, onUpdate, onDelete, onDismiss, newId, fx, onSaved, reminder, onCarField) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSheetBody(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
-    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onSaved: () -> Unit, onCarField: (JsonElement?, String, String) -> Unit,
+    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onSaved: () -> Unit, reminder: @Composable (JsonObject) -> Unit, onCarField: (JsonElement?, String, String) -> Unit,
 ) {
     val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
     var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
@@ -110,6 +111,7 @@ private fun EditSheetBody(
                 // shortcut: memento propriu (f_rd), km, cost, pași, istoric și atașamente sunt în spatele can()/fHid() (q3c:75-77, q5f:33, q5e:64, q3c:230); etapa 6
                 OfficialLinks(d, endPad = 0.dp, minHeight = 48.dp)  // `offLinks(cur)` după nota: linkurile oficiale ale tipului, în browser
                 if (Draft.showsMute(d)) CheckRow("f_mu", stringResource(R.string.f_mute), Draft.flag(d, "mu")) { set(Draft.with(d, "mu" to JsonPrimitive(it))) }
+                if (!Draft.flag(d, "ex") && !Draft.flag(d, "mu")) reminder(d)
                 Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SheetButton(stringResource(R.string.btn_save), primary = true, onClick = ::save)
                     SheetButton(stringResource(R.string.btn_cancel), onClick = onDismiss)

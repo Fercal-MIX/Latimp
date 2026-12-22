@@ -68,7 +68,7 @@ fun AccountSheet(flow: AccountFlow) {
 private fun Start(flow: AccountFlow) {
     val uri = LocalUriHandler.current
     val label = stringResource(R.string.acc_email)
-    Head(R.string.acc_title, stringResource(R.string.acc_why))
+    Head(R.string.acc_title, stringResource(flow.why))
     // shortcut: fără „Continuă cu Google” (q7x:82-85), ascuns azi și pe site: `auth.google` e oprit în app_config; se adaugă înainte de a-l porni
     FieldLabel(label)
     TextBox("acc_email", flow.email, { flow.email = it }, max = 254, enabled = flow.busy == null, keyboard = KeyboardType.Email, onDone = { flow.send() },

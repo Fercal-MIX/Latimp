@@ -50,8 +50,8 @@ object Reminders {
     private fun date(x: JsonObject, k: String = "d"): LocalDate? = text(x, k)?.takeIf { Agenda.okDate(it) }?.let(Agenda::pd)
     private fun english(state: JsonObject) = text(state, "lang") == "en"
     private fun short(d: LocalDate, en: Boolean) = "${d.dayOfMonth} ${(if (en) SHORT_EN else SHORT_RO)[d.monthValue - 1]}"
-    /** `ntH`. */
-    private fun hour(state: JsonObject): LocalTime = LocalTime.parse(text(nt(state), "h")?.takeIf { HM.matches(it) } ?: "09:00")
+    /** `ntH`: ora memento-urilor; una stricată devine 09:00. */
+    fun hour(state: JsonObject): LocalTime = LocalTime.parse(text(nt(state), "h")?.takeIf { HM.matches(it) } ?: "09:00")
     /** `Math.max(min,Math.min(max,Math.round(v)||or))`. */
     private fun clamp(v: Double, or: Int, min: Int, max: Int): Int =
         ItemRules.round(v).let { if (it.isNaN() || it == 0.0) or.toDouble() else it }.coerceIn(min.toDouble(), max.toDouble()).toInt()

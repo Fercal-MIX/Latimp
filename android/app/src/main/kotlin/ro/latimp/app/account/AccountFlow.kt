@@ -3,6 +3,7 @@ package ro.latimp.app.account
 import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
@@ -59,6 +60,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     var email by mutableStateOf("")
     var code by mutableStateOf("")
     var age by mutableStateOf(false)
+    var why by mutableIntStateOf(R.string.acc_why); private set
     var line by mutableStateOf<Msg?>(null); private set
     /** Cererea în lucru, ca text pentru butonul principal; cât timp există, nicio altă atingere nu trimite nimic. */
     var busy by mutableStateOf<Int?>(null); private set
@@ -94,8 +96,10 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     /** Un cont a cărui sesiune nu mai e valabilă: se poate doar deconecta sau conecta din nou. */
     val expired: Boolean get() = acct() != null && !sync.signedIn
 
-    fun open() {
+    /** [why]: de ce e nevoie de cont, când foaia vine din altă parte (`needAcct`). */
+    fun open(@StringRes why: Int = R.string.acc_why) {
         if (!app.canWrite.value) return
+        this.why = why
         val acct = acct()
         line = null; confirm = null; code = ""
         age = truthy(app.state.value["age16"])

@@ -55,6 +55,9 @@ private fun pattern(l: Locale, skeleton: String) = DateTimeFormatter.ofPattern(D
 /** `nice`: ziua și luna scurtă, ca „17 dec.”. */
 internal fun shortDate(d: LocalDate, l: Locale): String = pattern(l, "dMMM").format(d)
 
+/** `dt` (q5c): ziua săptămânii și data, ca „sâm., 2 ian.”. */
+internal fun weekDate(d: LocalDate, l: Locale): String = pattern(l, "EEEdMMM").format(d)
+
 /** `mlab`: luna cu majusculă, plus anul dacă diferă de cel curent. */
 internal fun monthLabel(d: LocalDate, today: LocalDate, l: Locale): String {
     val m = pattern(l, "MMMM").format(d).replaceFirstChar { it.titlecase(l) }

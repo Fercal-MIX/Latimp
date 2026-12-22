@@ -46,11 +46,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
@@ -236,10 +238,10 @@ internal fun NoteText(text: String) =
 
 /** Pastila `.chips button` din q1.html: neselectată pe fundalul foii, selectată plină cu accentul. */
 @Composable
-internal fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
+internal fun Pill(label: String, on: Boolean, tag: String? = null, minHeight: Dp = 44.dp, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
-        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(if (on) c.primary else c.surface)
+        Modifier.heightIn(min = minHeight).clip(RoundedCornerShape(50)).background(if (on) c.primary else c.surface).then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .semantics { selected = on }.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = if (on) c.onPrimary else c.onSurface, fontSize = 15.sp, fontWeight = if (on) FontWeight.W700 else FontWeight.W400) }
@@ -276,18 +278,19 @@ internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, pla
     )
 }
 
-/** Cutia cu valoare din care se alege (în loc de `<select>`). */
+/** Cutia cu valoare din care se alege (în loc de `<select>`). [label]: numele câmpului pentru TalkBack, când eticheta de deasupra nu e destul. */
 @Composable
-internal fun Select(tag: String, options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
+internal fun Select(tag: String, options: List<Pair<String, String>>, value: String, label: String? = null, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
+    val shown = (options.firstOrNull { it.first == value } ?: options.first()).second
     Box {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline, shape)
-                .clickable(role = Role.DropdownList) { open = true }.padding(horizontal = 14.dp).testTag(tag),
+                .clickable(role = Role.DropdownList) { open = true }.then(if (label != null) Modifier.semantics { contentDescription = "$label, $shown" } else Modifier).padding(horizontal = 14.dp).testTag(tag),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text((options.firstOrNull { it.first == value } ?: options.first()).second, Modifier.weight(1f))
+            Text(shown, Modifier.weight(1f))
             Text("▾")
         }
         DropdownMenu(open, { open = false }) {
@@ -299,12 +302,12 @@ internal fun Select(tag: String, options: List<Pair<String, String>>, value: Str
 /** Data `AAAA-LL-ZZ`, aleasă cu `DatePickerDialog`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DateBox(tag: String, value: String, onPick: (String) -> Unit) {
+internal fun DateBox(tag: String, value: String, label: String? = null, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline, shape)
-            .clickable(role = Role.Button) { open = true }.padding(horizontal = 14.dp).testTag(tag),
+            .clickable(role = Role.Button) { open = true }.then(if (label != null) Modifier.semantics { contentDescription = "$label $value" } else Modifier).padding(horizontal = 14.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (value.isEmpty()) Text(stringResource(R.string.date_placeholder), color = MaterialTheme.colorScheme.onSurfaceVariant) else Text(value)

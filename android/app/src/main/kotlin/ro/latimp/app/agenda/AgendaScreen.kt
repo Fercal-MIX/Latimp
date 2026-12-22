@@ -465,13 +465,14 @@ private var SemanticsPropertyReceiver.cardFlash by CardFlash
 /** Loc pentru „⋯” (48 dp, la 8 dp de margine) în dreapta ultimelor rânduri ale cardului. */
 private val MORE_RESERVE = 40.dp
 
-/** Etichetele q9w „Pregătește” și q8a (proba, valuta, buletin vechi, fără memento), în ordinea site-ului: cele adăugate mai târziu stau în față. */
+/** Etichetele q9w „Pregătește” și q8a (proba, valuta, buletin vechi, fără memento) și q8b (memento doar în aplicație), în ordinea site-ului: cele adăugate mai târziu stau în față. */
 @Composable
 private fun CardTags(x: JsonObject, d: LocalDate, today: LocalDate, g: String?) {
     val cs = MaterialTheme.colorScheme
     val rl = LocalRl.current
     val ex = Agenda.isEx(x)
     if (!ex) Config.guide(x.s("t"), rl)?.let { gd -> val n = Agenda.left(x.date!!, today); if (n in 0..gd.lead) Tag(stringResource(R.string.tag_get_ready), false, cs.tertiary) }
+    if (!ex && !truthy(x["mu"]) && Agenda.left(x.date!!, today) in 0..LocalInAppDays.current) Tag(stringResource(R.string.tag_app_only), false, cs.tertiary)
     if (g == "sub") {
         x.s("tr")?.takeIf { Agenda.okDate(it) }?.let { tr ->
             val n = Agenda.left(tr, today)

@@ -98,6 +98,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -139,10 +140,10 @@ private val OK_RE = Regex("(salvat|șters|adăugat|activat|copiat|trimis|gata|ac
 internal fun kind(m: String): Kind = if (ER_RE.containsMatchIn(m)) Kind.ER else if (OK_RE.containsMatchIn(m)) Kind.OK else Kind.INF
 
 /** Textul resursei în română: `kind` cunoaște doar formulările site-ului, deci și aplicația în engleză clasifică după textul românesc. */
-internal fun roText(ctx: Context, @StringRes id: Int, vararg args: Any): String {
-    val c = Configuration(ctx.resources.configuration).apply { setLocale(Locale("ro")) }
-    return ctx.createConfigurationContext(c).getString(id, *args)
-}
+internal fun roText(ctx: Context, @StringRes id: Int, vararg args: Any): String = roContext(ctx).getString(id, *args)
+
+/** Resursele în română, oricare ar fi limba telefonului. */
+internal fun roContext(ctx: Context): Context = ctx.createConfigurationContext(Configuration(ctx.resources.configuration).apply { setLocale(Locale("ro")) })
 
 internal data class IslandMsg(val kind: Kind, val text: String)
 
@@ -328,13 +329,14 @@ private fun night(ms: Long): Boolean = Instant.ofEpochMilli(ms).atZone(ZoneId.sy
  * Insula vie de sus (q9i): pastila neagră, mereu deasupra, cu fața, alertele și mesajele aplicației.
  * Liniștită: doar fața (clipește, privește spre deget, doarme între 23 și 7 după [clock]). Cu termene urgente: „!” roșu sau galben; atingerea desface panoul cu lista lor.
  * [compact]: o foaie e deschisă sau tastatura e sus (pastila rămâne un punct). [simple]: modul simplu ascunde fața și pastila liniștită. [still]: `reduceMotion`.
- * shortcut: panoul nu arată rândul „Memento: … Schimbă” (nu există încă ecranul memento-urilor) și nici minivacanța (`brLine`); rândul Memento vine cu etapa 5 (memento-uri), minivacanța cu etapa 7 (Timp liber).
+ * [reminder]: `remSum`, în rândul „Memento: … Schimbă” al panoului (`alerts`, q3a); [onReminder] duce la Notificări.
+ * shortcut: panoul nu arată minivacanța (`brLine`); vine cu etapa 7 (Timp liber).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Island(
     msgs: IslandMessages, urgent: List<JsonObject>, today: LocalDate, top: Dp, simple: Boolean, still: Boolean, large: Boolean, compact: Boolean, canWrite: Boolean,
-    clock: () -> Long, pointer: () -> Offset?, haptic: (String) -> Unit, onDone: (JsonObject) -> Unit, onOpen: (String) -> Unit,
+    clock: () -> Long, pointer: () -> Offset?, haptic: (String) -> Unit, onDone: (JsonObject) -> Unit, onOpen: (String) -> Unit, reminder: String, onReminder: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var bigOpen by remember { mutableStateOf(false) }
@@ -436,7 +438,7 @@ internal fun Island(
             ) {
                 Box(Modifier.graphicsLayer { alpha = show.value; translationY = (1f - show.value) * 6.dp.toPx() }) {
                     when (shape) {
-                        Form.BIG -> BigPanel(urgent, today, red, large, canWrite, faceOn, mood, blink, animated, pointer, onDone = { close(); onDone(it) }, onOpen = { close(); onOpen(it) })
+                        Form.BIG -> BigPanel(urgent, today, red, large, canWrite, faceOn, mood, blink, animated, pointer, onDone = { close(); onDone(it) }, onOpen = { close(); onOpen(it) }, reminder, onReminder = { close(); onReminder() })
                         else -> Pill(shape, msg, red, large, faceOn, mood, blink, animated, still, pointer)
                     }
                 }
@@ -469,7 +471,7 @@ private fun Pill(shape: Form, msg: IslandMsg?, red: Boolean, large: Boolean, fac
 @Composable
 private fun BigPanel(
     urgent: List<JsonObject>, today: LocalDate, red: Boolean, large: Boolean, canWrite: Boolean, faceOn: Boolean, mood: Mood, blink: Boolean, animated: Boolean, pointer: () -> Offset?,
-    onDone: (JsonObject) -> Unit, onOpen: (String) -> Unit,
+    onDone: (JsonObject) -> Unit, onOpen: (String) -> Unit, reminder: String, onReminder: () -> Unit,
 ) {
     val w = min(278, LocalConfiguration.current.screenWidthDp - 118).dp
     val first = urgent.first()
@@ -496,7 +498,13 @@ private fun BigPanel(
                 }
             }
             if (urgent.size > 4) Text(stringResource(R.string.isl_more, urgent.size - 4), Modifier.padding(top = 8.dp), color = MUTED, fontSize = 13.sp)
-            Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Text(stringResource(R.string.rem_line) + " " + reminder.removeSuffix(".") + ".", Modifier.weight(1f), color = MUTED, fontSize = 13.sp, lineHeight = 18.sp)
+                Box(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button, onClick = onReminder).testTag("island_reminder"), Alignment.Center) {
+                    Text(stringResource(R.string.rem_change), color = CREAM, fontSize = 13.sp, fontWeight = FontWeight.W700, textDecoration = TextDecoration.Underline)
+                }
+            }
+            Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(8.dp)) {
                 if (canDone) IslandButton("island_done", stringResource(doneButton(g).label), true, canWrite, Modifier.weight(1f)) { onDone(first) }
                 IslandButton("island_open", stringResource(R.string.isl_open), false, true, Modifier.weight(1f)) { onOpen(id) }
             }
