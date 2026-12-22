@@ -99,7 +99,7 @@ object Reminders {
 
     /**
      * `remPlan` final: cel mult 200 de memento-uri din următoarele 60 de zile, în ordinea orei; termenele cu aceeași oră se adună într-unul.
-     * [shown] spune că un termen, cu data lui, a avut deja un memento pe acest telefon: atunci cel târziu ([Item.late]) nu mai vine, iar textul numără doar ce rămâne. Fără el, programul e al site-ului.
+     * [shown] spune că un termen, cu data lui, a avut deja un memento pe acest telefon: atunci cel târziu ([Item.late]) nu mai vine, iar textul numără doar ce rămâne. [quiet]: un termen amânat tace până la clipa aleasă (pe site sună și memento-urile lui obișnuite de până atunci). Fără ele, programul e al site-ului.
      */
     fun plan(state: JsonObject, now: Instant, zone: ZoneId, rl: JsonObject, names: Map<String, String>, shown: (Item) -> Boolean = { false }, quiet: Boolean = false): List<Reminder> {
         val en = english(state); val nt = nt(state); val hour = hour(state)
@@ -112,6 +112,7 @@ object Reminders {
         val all = items(state).filter { !Agenda.isEx(it) && !on(it, "mu") }
         val dated = all.mapNotNull { x -> date(x)?.let { x to it } }
         val out = mutableListOf<Reminder>()
+        fun asleep(x: JsonObject, t: Instant) = quiet && AgendaView.snoozed(x, t)
 
         // memento-ul de test (q8b): întâiul la aceeași oră, fără limita de 60 de zile
         text(nt, "test")?.let { AgendaView.jsInstant(it) }?.takeIf { it > now.plusSeconds(30) }?.let {
@@ -124,14 +125,14 @@ object Reminders {
             var missed = false; var ahead = false
             for (k in days(state, x, rl).first) {
                 val t = at(due, k, hour, zone)
-                if (t <= soon) { if (k > 0) missed = true } else if (t <= end && t >= resume) { if (k > 0) ahead = true; by.getOrPut(t) { mutableListOf() } += Entry(x, due, k, false) }
+                if (t <= soon) { if (k > 0) missed = true } else if (t <= end && t >= resume) { if (k > 0) ahead = true; if (!asleep(x, t)) by.getOrPut(t) { mutableListOf() } += Entry(x, due, k, false) }
             }
             if (missed && !ahead) {
                 // prin ora locală, ca pe site: o oră sărită azi rămâne mutată și mâine
                 var s = today.atTime(hour).atZone(zone)
                 if (s.toInstant() <= soon) s = s.toLocalDateTime().plusDays(1).atZone(zone)
                 val t = s.toInstant(); val k = ChronoUnit.DAYS.between(s.toLocalDate(), due).toInt()
-                if (k >= 0 && t <= end && t >= resume && by[t].orEmpty().none { it.x === x } && !shown(Item(id(x), due.toString(), true))) by.getOrPut(t) { mutableListOf() } += Entry(x, due, k, true)
+                if (k >= 0 && t <= end && t >= resume && by[t].orEmpty().none { it.x === x } && !asleep(x, t) && !shown(Item(id(x), due.toString(), true))) by.getOrPut(t) { mutableListOf() } += Entry(x, due, k, true)
             }
         }
         by.forEach { (t, l0) ->
@@ -175,7 +176,7 @@ object Reminders {
                 out += Reminder(it, title(x), if (en) "You asked to be reminded now." else "Ai cerut să-ți amintim acum.", "lt-sz-${it.toEpochMilli()}${ref(x)}", items = item)
             }
             // Diferență voită: site-ul scade 24 de ore × zile, deci pregătirea venea cu o zi mai devreme peste schimbarea orei de primăvară (sau se pierdea, la un termen adăugat în ajun).
-            Config.guide(text(x, "t"), rl)?.let { at(due, it.lead, hour, zone) }?.takeIf { fits(it) && it >= resume }?.let {
+            Config.guide(text(x, "t"), rl)?.let { at(due, it.lead, hour, zone) }?.takeIf { fits(it) && it >= resume && !asleep(x, it) }?.let {
                 out += Reminder(it, title(x), if (en) "Time to get ready: see what you need in LaTimp." else "E momentul să te pregătești: vezi în LaTimp ce îți trebuie.", "lt-rn-${it.toEpochMilli()}${ref(x)}", items = item)
             }
         }
