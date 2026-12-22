@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -111,5 +112,21 @@ class LegacyImportTest {
         val newer = Session("acc2", "ref2", 9999, "u1", "a@b.ro"); sessions.save(newer)
         runBlocking { LegacyImport(tmp, StateStore(tmp), sessions).run(File(tmp, "app_webview")) { null } }
         assertEquals(newer, sessions.load()); assertFalse(dumpText().contains("latimp.auth"))
+    }
+
+    @Test fun unverifiedSessionSaveKeepsLegacyCopy() {
+        LegacyImport(tmp, StateStore(tmp)).apply(mapOf("latimp.auth" to auth))
+        File(tmp, "session.bin/x").mkdirs()
+        val k = aesKey(); val sessions = SessionStore(File(tmp, "session.bin")) { k }
+        runBlocking { LegacyImport(tmp, StateStore(tmp), sessions).run(File(tmp, "app_webview")) { null } }
+        assertTrue(dumpText().contains("latimp.auth"))
+    }
+
+    @Test fun leftoverCopyDoesNotSignBackInAfterSignOut() {
+        LegacyImport(tmp, StateStore(tmp)).apply(mapOf("latimp.auth" to auth))
+        val k = aesKey(); val sessions = SessionStore(File(tmp, "session.bin")) { k }
+        sessions.save(Session("acc2", "ref2", 9999, "u1", "a@b.ro")); sessions.save(null)
+        runBlocking { LegacyImport(tmp, StateStore(tmp), sessions).run(File(tmp, "app_webview")) { null } }
+        assertNull(sessions.load()); assertFalse(dumpText().contains("latimp.auth"))
     }
 }

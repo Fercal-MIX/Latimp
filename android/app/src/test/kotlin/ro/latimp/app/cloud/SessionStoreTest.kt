@@ -3,6 +3,7 @@ package ro.latimp.app.cloud
 import java.io.File
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -46,5 +47,19 @@ class SessionStoreTest {
 
     @Test fun toStringHasNoTokens() {
         assertFalse(s.toString().contains("secret"))
+    }
+
+    // Keystore ocupat: cheia se obține, dar Cipher.init eșuează. Sesiunea nu se pierde.
+    @Test fun passingCipherFailureKeepsFile() {
+        val k = aesKey(); SessionStore(file) { k }.save(s)
+        assertNull(SessionStore(file) { SecretKeySpec(ByteArray(5), "AES") }.load())
+        assertEquals(s, SessionStore(file) { k }.load())
+    }
+
+    // AtomicFile.finishWrite doar notează în jurnal o redenumire eșuată.
+    @Test fun saveThatDidNotLandThrows() {
+        File(file, "x").mkdirs()
+        val k = aesKey()
+        assertTrue(runCatching { SessionStore(file) { k }.save(s) }.isFailure)
     }
 }

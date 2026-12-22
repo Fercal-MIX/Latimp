@@ -7,8 +7,13 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.Collections
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -28,12 +33,12 @@ private class Req(val method: String, val path: String, val headers: Map<String,
     fun header(n: String) = headers[n.lowercase()]
 }
 
-/** HttpURLConnection din JDK nu cunoaște PATCH (cel din Android da): testele pun metoda direct în câmp. */
-internal fun Supa.allowPatch() {
-    setMethod = { c, m ->
-        if (m != "PATCH") c.requestMethod = m
-        else HttpURLConnection::class.java.getDeclaredField("method").apply { isAccessible = true }.set(c, m)
-    }
+/** HttpURLConnection din JDK nu cunoaște PATCH (cel din Android da): testele îl pun în lista statică, în locul lui TRACE. */
+internal fun allowPatch() {
+    @Suppress("UNCHECKED_CAST")
+    val methods = HttpURLConnection::class.java.getDeclaredField("methods").apply { isAccessible = true }.get(null) as Array<String>
+    val i = methods.indexOf("TRACE")
+    if (i >= 0) methods[i] = "PATCH"
 }
 
 class SupaTest {
@@ -41,6 +46,7 @@ class SupaTest {
     private val requests = Collections.synchronizedList(mutableListOf<Req>())
     private var reply: (Req) -> Pair<Int, String> = { 200 to "{}" }
     // Server HTTP minimal pe ServerSocket: com.sun.net.httpserver nu e vizibil la compilarea testelor Android.
+    private var raw: String? = null
     private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).also { s ->
         thread(isDaemon = true) { while (!s.isClosed) { val x = runCatching { s.accept() }.getOrNull() ?: break; thread(isDaemon = true) { x.use(::serve) } } }
     }
@@ -55,6 +61,7 @@ class SupaTest {
         while (read < body.size) read += input.read(body, read, body.size - read).also { if (it < 0) return }
         val r = Req(method, path, headers, body.decodeToString())
         requests.add(r)
+        raw?.let { x.getOutputStream().apply { write(it.toByteArray()); flush() }; return }
         val (status, text) = reply(r)
         val bytes = text.encodeToByteArray()
         x.getOutputStream().apply { write("HTTP/1.1 $status x\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
@@ -99,7 +106,8 @@ class SupaTest {
 
     @Test fun restRpcAndFunctionUseSessionToken() {
         reply = { if (it.method == "PATCH") 200 to """[{"rev":2}]""" else 200 to "" }
-        val s = supa(fresh).apply { allowPatch() }
+        allowPatch()
+        val s = supa(fresh)
         runBlocking {
             s.rest("PATCH", "user_state?user_id=eq.u1&select=rev", obj("""{"a":1}"""), "return=representation")
             assertEquals(JsonNull, s.rpc("f", obj("""{"x":1}""")))
@@ -200,5 +208,56 @@ class SupaTest {
             assertEquals("Bearer good-access", requests.single().header("Authorization"))
             assertNull(s.session.value); assertNull(store.load())
         }
+    }
+
+    // Keystore stricat la refresh sau la conectarea cu alt cont: pe disc nu rămâne tokenul vechi.
+    @Test fun failedSaveLeavesNoStaleSessionOnDisk() {
+        var broken = false
+        val flaky = SessionStore(File(folder.root, "session.bin")) { if (broken) error("keystore") else key }
+        flaky.save(expired)
+        val s = Supa(url, "pub-key", flaky) { now }
+        broken = true
+        reply = { if (it.path.startsWith("/auth/")) 200 to tokens("new-access", "new-refresh") else 200 to "[]" }
+        runBlocking { s.rest("GET", "t", null, null) }
+        assertEquals("new-access", s.session.value!!.access)
+        broken = false
+        assertNull(flaky.load())
+    }
+
+    @Test fun serverExpiryUsesPhoneClock() {
+        reply = { 200 to """{"access_token":"a","refresh_token":"r","expires_in":3600,"expires_at":5,"user":{"id":"u1","email":"a@b.ro"}}""" }
+        assertEquals(now / 1000 + 3600, runBlocking { supa().verify("a@b.ro", "123456") }.exp)
+        reply = { 200 to """{"access_token":"a","refresh_token":"r","expires_at":5,"user":{"id":"u1"}}""" }
+        assertEquals(5, runBlocking { supa().verify("a@b.ro", "123456") }.exp)
+    }
+
+    @Test fun connectionLostInBodyIsNoNetwork() {
+        raw = "HTTP/1.1 200 x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n10\r\n{\"a"
+        assertEquals(0, failure { supa(fresh).rest("GET", "t", null, null) }.status)
+    }
+
+    @Test fun redirectsAreNotFollowed() {
+        raw = "HTTP/1.1 302 x\r\nLocation: $url/elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        assertEquals(302, failure { supa(fresh).rest("GET", "t", null, null) }.status)
+        assertEquals(1, requests.size)
+    }
+
+    @Test fun cancellationDuringRefreshKeepsRotatedToken() {
+        reply = { if (it.path.startsWith("/auth/")) { Thread.sleep(300); 200 to tokens("new-access", "new-refresh") } else 200 to "[]" }
+        val s = supa(expired)
+        runBlocking {
+            val job = launch(Dispatchers.Default) { s.rest("GET", "t", null, null) }
+            while (requests.isEmpty()) delay(10)
+            job.cancelAndJoin()
+        }
+        assertEquals("new-refresh", store.load()!!.refresh)
+        assertEquals("new-refresh", s.session.value!!.refresh)
+    }
+
+    @Test fun cancelledSignOutStillSignsOut() {
+        reply = { Thread.sleep(200); 200 to "" }
+        val s = supa(fresh)
+        runBlocking { launch(start = CoroutineStart.UNDISPATCHED) { s.signOut(false) }.cancelAndJoin() }
+        assertNull(s.session.value); assertNull(store.load())
     }
 }
