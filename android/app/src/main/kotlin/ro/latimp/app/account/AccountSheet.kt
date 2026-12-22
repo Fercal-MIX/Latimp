@@ -71,6 +71,7 @@ private fun Start(flow: AccountFlow) {
     val uri = LocalUriHandler.current
     val label = stringResource(R.string.acc_email)
     Head(R.string.acc_title, stringResource(R.string.acc_why))
+    // shortcut: fără „Continuă cu Google” (q7x:82-85), ascuns azi și pe site: `auth.google` e oprit în app_config; se adaugă înainte de a-l porni
     FieldLabel(label)
     TextBox("acc_email", flow.email, { flow.email = it }, max = 254, enabled = flow.busy == null, keyboard = KeyboardType.Email, onDone = { flow.send() },
         modifier = Modifier.semantics { contentDescription = label; contentType = ContentType.EmailAddress })
@@ -85,6 +86,7 @@ private fun Start(flow: AccountFlow) {
     Line(flow)
     Primary(flow, "acc_send", R.string.acc_send) { flow.send() }
     Alt(stringResource(R.string.btn_cancel), "acc_cancel", onClick = flow::close)
+    if (flow.expired) SignOut(flow)
     NoteText(stringResource(R.string.acc_no_password))
 }
 
@@ -96,8 +98,8 @@ private fun Code(flow: AccountFlow) {
     val label = stringResource(R.string.acc_code)
     Head(R.string.acc_code_title, stringResource(R.string.acc_code_body, flow.email))
     FieldLabel(label)
-    TextBox("acc_code", flow.code, { t -> flow.code = t.filter { it in '0'..'9' }.take(10) }, "12345678", enabled = flow.busy == null, keyboard = KeyboardType.Number, onDone = flow::verify,
-        modifier = Modifier.focusRequester(focus).semantics { contentDescription = label })
+    TextBox("acc_code", flow.code, { t -> flow.code = t.filter { it in '0'..'9' }.take(10) }, "123456", enabled = flow.busy == null, keyboard = KeyboardType.Number, onDone = flow::verify,
+        modifier = Modifier.focusRequester(focus).semantics { contentDescription = label; contentType = ContentType.SmsOtpCode })
     Line(flow)
     Primary(flow, "acc_verify", R.string.acc_sign_in, flow::verify)
     Alt(stringResource(R.string.acc_resend), "acc_resend", flow.busy == null) { flow.send(again = true) }
@@ -112,7 +114,7 @@ private fun Me(flow: AccountFlow) {
     NoteText(stringResource(R.string.acc_me_body))
     Line(flow)
     Alt(stringResource(R.string.cx_close), "acc_close", onClick = flow::close)
-    Alt(stringResource(if (flow.confirm == AccountFlow.Confirm.Out) R.string.acc_out_again else R.string.acc_out), "acc_out", free, danger = true, onClick = flow::signOut)
+    SignOut(flow)
     Alt(stringResource(if (flow.confirm == AccountFlow.Confirm.Delete) R.string.acc_del_again else R.string.acc_del), "acc_del", free, danger = true, onClick = flow::delete)
     NoteText(stringResource(R.string.acc_del_note))
 }
@@ -133,11 +135,15 @@ private fun Head(title: Int, body: String?) {
     if (body != null) Text(body, Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** `#ac_err`. */
+@Composable
+private fun SignOut(flow: AccountFlow) =
+    Alt(stringResource(if (flow.confirm == AccountFlow.Confirm.Out) R.string.acc_out_again else R.string.acc_out), "acc_out", flow.busy == null, danger = true, onClick = flow::signOut)
+
+/** `#ac_err`, și pentru mesajele care nu sunt erori. */
 @Composable
 private fun Line(flow: AccountFlow) {
     val e = flow.line ?: return
-    Text(stringResource(e.id, e.n), Modifier.padding(start = 2.dp, top = 10.dp).semantics { liveRegion = LiveRegionMode.Assertive }.testTag("acc_line"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp, fontWeight = FontWeight.W700)
+    Text(stringResource(e.id, e.n), Modifier.padding(start = 2.dp, top = 10.dp).semantics { liveRegion = if (e.bad) LiveRegionMode.Assertive else LiveRegionMode.Polite }.testTag("acc_line"), color = if (e.bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.W700)
 }
 
 @Composable

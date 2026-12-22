@@ -488,6 +488,7 @@
     <string name="acc_del_store">Ai un abonament activ. Anulează-l întâi din magazin, apoi șterge contul.</string>
     <string name="acc_del_web">Ai un abonament activ. Anulează întâi reînnoirea din foaia Control, apoi șterge contul.</string>
     <string name="acc_del_failed">Nu am putut șterge contul. Încearcă din nou.</string>
-    <string name="acc_del_offline">Nu am putut șterge contul. Verifică internetul.</string>
+    <string name="acc_del_offline">Nu am primit confirmarea ștergerii. Verifică internetul și încearcă din nou.</string>
+    <string name="acc_del_unsure">Ai cerut ștergerea contului, dar confirmarea nu a ajuns. Contul e probabil șters. Apasă „Deconectează-te” ca să închei și pe acest telefon. Dacă te conectezi din nou, agenda se salvează iar într-un cont.</string>
     <string name="acc_deleted">Contul a fost șters. Agenda rămâne doar pe acest telefon.</string>
 </resources>

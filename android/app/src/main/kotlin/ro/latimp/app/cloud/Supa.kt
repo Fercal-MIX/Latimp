@@ -51,6 +51,9 @@ class Supa(private val url: String, private val key: String, private val store: 
         lock.withLock { set(null) }
     }
 
+    /** După ștergerea contului: serverul a închis deja sesiunile, deci aici doar se uită, fără rețea. */
+    suspend fun forget(): Unit = withContext(NonCancellable + Dispatchers.IO) { lock.withLock { set(null) } }
+
     /** [path] e relativ la `/rest/v1/`, cu parametrii deja codați. */
     suspend fun rest(method: String, path: String, body: JsonElement?, prefer: String?): JsonElement =
         io { authorized(method, "/rest/v1/$path", body, prefer?.let { mapOf("Prefer" to it) }.orEmpty()) }

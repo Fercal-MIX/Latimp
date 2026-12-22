@@ -92,13 +92,17 @@ class CloudSync(
     /** Există deja o versiune sincronizată de pe acest telefon cu utilizatorul conectat? Aruncă dacă nu se poate citi acum. */
     suspend fun hasBase(): Boolean = supa.session.value?.let { base(it.userId).rev != 0L } ?: false
 
-    /** `sbKeep`, pentru utilizatorul conectat. */
-    fun keepBase(b: Sync.Base) { supa.session.value?.let { keep(it.userId, b) } }
+    /** Sesiunea e a contului din agendă și încă valabilă. */
+    val signedIn: Boolean get() = session() != null
+
+    /** `sbKeep`, pentru utilizatorul conectat acum; ora copiei și eșecurile erau ale celui dinainte. */
+    fun keepBase(b: Sync.Base) { supa.session.value?.let { reset(); keep(it.userId, b); publish() } }
+
+    private fun reset() { retry?.cancel(); outcome = SyncStatus.Checking; syncedAt = 0; failures = 0 }
 
     /** La deconectare: uită baza și încercările programate. */
     fun clear() {
-        timer?.cancel(); retry?.cancel()
-        outcome = SyncStatus.Checking; syncedAt = 0; failures = 0
+        timer?.cancel(); reset()
         base = null
         writeBase()
         publish()

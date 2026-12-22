@@ -64,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -336,7 +337,15 @@ fun Shell(
         EditSheet(state, draft, editing, today, onUpdate, onSaved = { note(if (editing) R.string.item_saved else R.string.item_added) }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
     }
-    if (account != null) AccountSheet(account)
+    if (account != null) {
+        // Foaia deschisă se redeschide după ce Android a oprit aplicația (de exemplu cât utilizatorul citește codul în e-mail).
+        var accountOpen by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(account) {
+            if (accountOpen && account.step == null) account.open()
+            snapshotFlow { account.step != null }.collect { accountOpen = it }
+        }
+        AccountSheet(account)
+    }
     if (forecastOpen) ForecastSheet(state, today) { forecastOpen = false }
     if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onDismiss = { searchOpen = false })
     carSheet?.takeIf { canWrite }?.let { cid -> CarSheet(state, cid.takeIf { it.isNotEmpty() }, onUpdate, onDone = { note(it) }, onDismiss = { carSheet = null }) }
