@@ -1,6 +1,7 @@
 package ro.latimp.app
 
 import android.app.Application
+import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import androidx.lifecycle.ViewModel
@@ -59,7 +60,7 @@ class MainViewModel(private val ctx: Application, store: StateStore) : ViewModel
             _today.value = LocalDate.now()
             app.load(_today.value)
             sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), viewModelScope, System::currentTimeMillis, moveBase = import::moveBase)
-            account = AccountFlow(app, supa, sync, viewModelScope, System::currentTimeMillis)
+            account = AccountFlow(app, supa, sync, viewModelScope, ctx.getSharedPreferences("account", Context.MODE_PRIVATE), System::currentTimeMillis)
             _loaded.value = true
             wake()
             runCatching {

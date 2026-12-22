@@ -82,7 +82,7 @@ private fun Start(flow: AccountFlow) {
                 fontSize = 13.sp, fontWeight = FontWeight.W700, textDecoration = TextDecoration.Underline)
         }
     }
-    ErrorLine(flow)
+    Line(flow)
     Primary(flow, "acc_send", R.string.acc_send) { flow.send() }
     Alt(stringResource(R.string.btn_cancel), "acc_cancel", onClick = flow::close)
     NoteText(stringResource(R.string.acc_no_password))
@@ -98,7 +98,7 @@ private fun Code(flow: AccountFlow) {
     FieldLabel(label)
     TextBox("acc_code", flow.code, { t -> flow.code = t.filter { it in '0'..'9' }.take(10) }, "12345678", enabled = flow.busy == null, keyboard = KeyboardType.Number, onDone = flow::verify,
         modifier = Modifier.focusRequester(focus).semantics { contentDescription = label })
-    ErrorLine(flow)
+    Line(flow)
     Primary(flow, "acc_verify", R.string.acc_sign_in, flow::verify)
     Alt(stringResource(R.string.acc_resend), "acc_resend", flow.busy == null) { flow.send(again = true) }
     Alt(stringResource(R.string.acc_other), "acc_other", flow.busy == null, onClick = flow::back)
@@ -110,7 +110,7 @@ private fun Me(flow: AccountFlow) {
     Head(R.string.acc_me_title, null)
     Texts(stringResource(R.string.acc_me_with), flow.email, Modifier.padding(top = 12.dp).fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 14.dp))
     NoteText(stringResource(R.string.acc_me_body))
-    ErrorLine(flow)
+    Line(flow)
     Alt(stringResource(R.string.cx_close), "acc_close", onClick = flow::close)
     Alt(stringResource(if (flow.confirm == AccountFlow.Confirm.Out) R.string.acc_out_again else R.string.acc_out), "acc_out", free, danger = true, onClick = flow::signOut)
     Alt(stringResource(if (flow.confirm == AccountFlow.Confirm.Delete) R.string.acc_del_again else R.string.acc_del), "acc_del", free, danger = true, onClick = flow::delete)
@@ -135,9 +135,9 @@ private fun Head(title: Int, body: String?) {
 
 /** `#ac_err`. */
 @Composable
-private fun ErrorLine(flow: AccountFlow) {
-    val e = flow.error ?: return
-    Text(stringResource(e.id, e.n), Modifier.padding(start = 2.dp, top = 10.dp).semantics { liveRegion = LiveRegionMode.Assertive }.testTag("acc_error"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp, fontWeight = FontWeight.W700)
+private fun Line(flow: AccountFlow) {
+    val e = flow.line ?: return
+    Text(stringResource(e.id, e.n), Modifier.padding(start = 2.dp, top = 10.dp).semantics { liveRegion = LiveRegionMode.Assertive }.testTag("acc_line"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp, fontWeight = FontWeight.W700)
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package ro.latimp.app.account
 
+import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,14 +47,14 @@ data class Msg(@StringRes val id: Int, val n: Int = 0)
  * Regula de siguranță: `acct` se scrie în agendă abia la sfârșitul conectării, iar [CloudSync] nu face nimic fără el. De la cod până la alegere (și dacă aplicația
  * e oprită între timp) există deci o sesiune fără `acct`: nu pleacă și nu se suprascrie nimic, iar [open] continuă conectarea de unde a rămas.
  */
-class AccountFlow(private val app: AppState, private val supa: Supa, private val sync: CloudSync, private val scope: CoroutineScope, private val now: () -> Long) {
+class AccountFlow(private val app: AppState, private val supa: Supa, private val sync: CloudSync, private val scope: CoroutineScope, private val prefs: SharedPreferences, private val now: () -> Long) {
     enum class Confirm { Out, Delete }
 
     var step by mutableStateOf<Step?>(null); private set // `null` = foaia e închisă
     var email by mutableStateOf("")
     var code by mutableStateOf("")
     var age by mutableStateOf(false)
-    var error by mutableStateOf<Msg?>(null); private set
+    var line by mutableStateOf<Msg?>(null); private set
     /** Cererea în lucru, ca text pentru butonul principal; cât timp există, nicio altă atingere nu trimite nimic. */
     var busy by mutableStateOf<Int?>(null); private set
     /** Prima atingere pe „Deconectează-te” sau „Șterge contul”. */
@@ -76,7 +77,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     fun open() {
         if (!app.canWrite.value) return
         val acct = acct()
-        error = null; confirm = null; code = ""
+        line = null; confirm = null; code = ""
         age = truthy(app.state.value["age16"])
         email = (acct?.mail() ?: supa.session.value?.email).orEmpty()
         step = if (acct != null && sync.info.value.status != SyncStatus.Expired) Step.Me else Step.Start
@@ -84,7 +85,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     }
 
     /** „Altă adresă”. */
-    fun back() { error = null; step = Step.Start }
+    fun back() { line = null; step = Step.Start }
 
     /** Închisă înainte de sfârșitul conectării (și fără o cerere în lucru), foaia o anulează: sesiunea se încheie, agenda și contul expirat rămân cum erau. */
     fun close() {
@@ -222,7 +223,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
 
     private fun confirmed(c: Confirm): Boolean {
         if (busy != null) return false
-        error = null
+        line = null
         return (confirm == c).also { confirm = c }
     }
 
@@ -238,11 +239,11 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     private fun restore() { before?.let(::setAcct); before = null }
 
     /** Eroarea apare în foaie; dacă foaia a fost închisă între timp, în insulă. */
-    private fun fail(@StringRes id: Int, n: Int = 0) { if (step == null) said.trySend(id) else error = Msg(id, n) }
+    private fun fail(@StringRes id: Int, n: Int = 0) { if (step == null) said.trySend(id) else line = Msg(id, n) }
 
     private fun run(@StringRes label: Int, block: suspend () -> Unit) {
         if (busy != null) return
-        busy = label; error = null
+        busy = label; line = null
         scope.launch { try { block() } finally { busy = null } }
     }
 

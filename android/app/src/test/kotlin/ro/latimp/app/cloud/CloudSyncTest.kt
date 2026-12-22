@@ -127,6 +127,13 @@ class CloudSyncTest {
         settle(); assertEquals(listOf("GET", "POST"), calls())
     }
 
+    // Alt cont pe același telefon: ora copiei și eșecurile celui vechi nu se arată la cel nou.
+    @Test fun newBaseForgetsOldCopyTime() = phone(agenda("a")) {
+        sync.kick(); until("salvat") { sync.info.value.status == SyncStatus.Saved }
+        sync.keepBase(Sync.Base(0, null))
+        assertEquals(SyncInfo(SyncStatus.Checking, 0), sync.info.value)
+    }
+
     @Test fun pushUsesRevAndKeepsBase() {
         val a = agenda("a"); writeBase(5, a); rev = 5; cloud = a
         phone(a) {

@@ -1,6 +1,8 @@
 package ro.latimp.app.account
 
+import android.content.Context
 import android.os.Looper
+import androidx.activity.ComponentDialog
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -46,8 +49,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import ro.latimp.app.cloud.CloudSync
 import ro.latimp.app.cloud.FakeServer
 import ro.latimp.app.cloud.Req
@@ -66,6 +71,8 @@ import ro.latimp.core.LtState
 private val TODAY = LocalDate.of(2026, 12, 22)
 private const val EMAIL = "ana@b.ro"
 private const val CODE = "12345678"
+private const val UNCONFIRMED = "Nu am primit confirmarea ștergerii. Verifică internetul și încearcă din nou."
+private const val UNSURE = "Ai cerut ștergerea contului, dar confirmarea nu a ajuns. Contul e probabil șters. Apasă „Deconectează-te” ca să închei și pe acest telefon. Dacă te conectezi din nou, agenda se salvează iar într-un cont."
 
 /** Contul, prin ecranul Mai mult, cu un server local în locul celui adevărat. */
 @RunWith(RobolectricTestRunner::class)
@@ -113,23 +120,26 @@ class AccountTest {
         val supa = Supa(server.url, "pub-key", SessionStore(File(folder.root, "session.bin")) { key }) { time }
         // salvările cer trimiterea imediat; mesajul „Se salvează…” și reîncercările nu vin
         val sync = CloudSync(app, supa, baseFile, scope, { time }, { if (it != 1_200L) awaitCancellation() })
-        val flow = AccountFlow(app, supa, sync, scope) { time }
+        val flow = AccountFlow(app, supa, sync, scope, prefs) { time }
         val state get() = app.state.value
     }
     private var phone by mutableStateOf<Phone?>(null)
     private var shown = false
+    private var ui by mutableStateOf(0)
+    private val restore by lazy { StateRestorationTester(rule) }
+    private val prefs get() = RuntimeEnvironment.getApplication().getSharedPreferences("account", Context.MODE_PRIVATE)
 
-    /** Aplicația pornită cu [local] pe disc, pe fila Mai mult; fără [local] = repornire cu ce a rămas pe disc. */
-    private fun start(local: JsonObject? = null, session: Session? = null): Phone {
+    /** Aplicația pornită cu [local] pe disc, pe fila Mai mult; fără [local] = repornire cu ce a rămas pe disc; [sameUi] = Android a oprit procesul și reface ecranul. */
+    private fun start(local: JsonObject? = null, session: Session? = null, sameUi: Boolean = false): Phone {
         phone?.scope?.cancel()
         if (local != null) { StateStore(folder.root).save(local); if (session != null) SessionStore(File(folder.root, "session.bin")) { key }.save(session) }
-        val p = Phone(); phone = p
-        if (!shown) rule.setContent {
-            LtTheme { phone?.let { x -> key(x) { val s by x.app.state.collectAsState(); Shell(s, TODAY, onUpdate = x.app::update, clock = { time }, account = x.flow) } } }
+        val p = Phone(); phone = p; if (!sameUi) ui++
+        if (!shown) restore.setContent {
+            LtTheme { phone?.let { x -> key(ui) { val s by x.app.state.collectAsState(); Shell(s, TODAY, onUpdate = x.app::update, clock = { time }, account = x.flow) } } }
         }
         shown = true
         settle(50)
-        rule.onNodeWithTag("tab_more").performClick()
+        if (!sameUi) rule.onNodeWithTag("tab_more").performClick()
         return p
     }
     private fun idle() { shadowOf(Looper.getMainLooper()).idle(); rule.waitForIdle() }
@@ -137,7 +147,7 @@ class AccountTest {
         val end = System.nanoTime() + 8_000_000_000
         while (true) {
             idle(); if (c()) return
-            if (System.nanoTime() > end) throw AssertionError("așteptat: $what; pas ${phone?.flow?.step}, eroare ${phone?.flow?.error}, cereri ${server.requests.map { it.method + " " + it.path }}")
+            if (System.nanoTime() > end) throw AssertionError("așteptat: $what; pas ${phone?.flow?.step}, mesaj ${phone?.flow?.line}, cereri ${server.requests.map { it.method + " " + it.path }}")
             Thread.sleep(5)
         }
     }
@@ -145,7 +155,11 @@ class AccountTest {
     private fun settle(ms: Long = 200) { val end = System.nanoTime() + ms * 1_000_000; while (System.nanoTime() < end) { idle(); Thread.sleep(5) } }
     private fun tap(tag: String) { rule.onNodeWithTag(tag).performClick(); idle() }
     private fun type(tag: String, t: String) { rule.onNodeWithTag(tag).performTextReplacement(t); idle() }
-    private fun error(t: String) { until("eroarea „$t”") { phone!!.flow.error != null && phone!!.flow.busy == null }; rule.onNodeWithTag("acc_error").assertTextEquals(t) }
+    /** A doua atingere a unei confirmări, după fereastra gărzii de atingere dublă. */
+    private fun tapAgain(tag: String) { time += 700; tap(tag) }
+    private fun back() { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed(); until("foaia închisă") { phone!!.flow.step == null } }
+    /** Mesajul din foaie, eroare sau nu. */
+    private fun error(t: String) { until("mesajul din foaie „$t”") { phone!!.flow.line != null && phone!!.flow.busy == null }; rule.onNodeWithTag("acc_line").assertTextEquals(t) }
     private fun message(t: String) = until("mesajul „$t”") { rule.onAllNodes(hasText(t) and hasAnyAncestor(hasTestTag("island")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     private fun toCode() { tap("acc_open"); type("acc_email", EMAIL); if (!phone!!.flow.age) tap("acc_age"); tap("acc_send"); until("foaia cu codul") { phone!!.flow.step == Step.Code } }
     private fun enterCode(code: String = CODE) { type("acc_code", code); tap("acc_verify") }
@@ -166,7 +180,7 @@ class AccountTest {
         assertEquals(EMAIL, body(calls("otp").single()).text("email")) // adresa normalizată
         assertEquals("$time", disk().text("age16"))
         p.flow.close(); time += 61_000
-        tap("acc_open"); rule.onNodeWithTag("acc_age").assertIsOn()
+        tap("acc_open"); tap("acc_other"); rule.onNodeWithTag("acc_age").assertIsOn()
         type("acc_email", EMAIL); tap("acc_send"); until("a doua cerere") { calls("otp").size == 2 }
         assertEquals("${time - 61_000}", disk().text("age16")) // data primei confirmări rămâne
     }
@@ -188,7 +202,7 @@ class AccountTest {
         tap("acc_other"); tap("acc_send"); error("Poți cere alt e-mail peste 15 secunde.") // și de pe foaia cu adresa, care o păstrează
         assertEquals(1, calls("otp").size)
         time += 14_500; tap("acc_send"); until("a doua") { calls("otp").size == 2 && phone!!.flow.step == Step.Code && phone!!.flow.busy == null }
-        time += 60_000; tap("acc_resend"); message("Am trimis un e-mail nou"); assertEquals(3, calls("otp").size)
+        time += 60_000; tap("acc_resend"); error("Am trimis un e-mail nou"); assertEquals(3, calls("otp").size)
     }
 
     @Test fun codeSignsInAndAdoptsCloudAgenda() {
@@ -199,7 +213,8 @@ class AccountTest {
         enterCode("1234 5678"); signedIn(); message("Ești conectat. Agenda din cont a fost adusă.")
         until("trimis") { p.sync.info.value.at != 0L && rev == 6L } // pleacă doar vârsta confirmată aici
         for (s in listOf(p.state, disk(), cloud)) { assertEquals(setOf("srv", "srv2"), ids(s)); assertEquals("$time", s.text("age16")) }
-        assertEquals("COD-SECRET", p.state.text("fam")); assertFalse(server.requests.any { it.body.contains("COD-SECRET") })
+        assertEquals(JsonNull, p.state["fam"]) // codul familiei era al altui cont sau al niciunuia, ca pe site
+        assertFalse(server.requests.any { it.body.contains("COD-SECRET") })
         assertEquals("""{"p":"email","e":"$EMAIL","n":"","at":$time,"v":true}""", p.state["acct"].toString())
         rule.onNodeWithText("e-mail · $EMAIL").assertExists(); rule.onNodeWithText("Copie salvată în cont, acum").assertExists()
     }
@@ -246,7 +261,7 @@ class AccountTest {
         for (before in listOf(agenda("a"), agenda("a", more = mapOf(acct)))) {
             time += 60_000; server.requests.clear()
             val p = start(before); toCode(); enterCode(); chooser()
-            p.flow.close(); until("anulat") { p.supa.session.value == null && p.flow.busy == null }
+            back(); until("anulat") { p.supa.session.value == null && p.flow.busy == null }
             assertNull(p.flow.step); assertTrue(calls("logout").single().path.endsWith("scope=local"))
             p.sync.kick(); settle(); assertEquals(0, writes().size); assertEquals(5L, rev)
             for (s in listOf(p.state, disk())) { assertEquals(setOf("a"), ids(s)); assertEquals(before["acct"], s["acct"]) }
@@ -280,7 +295,7 @@ class AccountTest {
         val p = start(agenda("a", more = mapOf(acct)), session()); until("conectat") { p.sync.info.value.at == 0L && p.supa.session.value != null }
         tap("acc_open"); rule.onNodeWithText("Contul tău").assertExists(); rule.onNodeWithText(EMAIL).assertExists()
         tap("acc_out"); settle(); assertEquals(0, calls("logout").size)
-        rule.onNodeWithTag("acc_out").assertTextEquals("Apasă din nou ca să te deconectezi"); tap("acc_out")
+        rule.onNodeWithTag("acc_out").assertTextEquals("Apasă din nou ca să te deconectezi"); tapAgain("acc_out")
         message("Te-ai deconectat. Agenda rămâne pe acest telefon.")
         assertNull(p.supa.session.value); assertNull(p.flow.step); assertTrue(calls("logout").single().path.endsWith("scope=global"))
         for (s in listOf(p.state, disk())) { assertEquals(setOf("a"), ids(s)); assertEquals(JsonNull, s["acct"]) }
@@ -298,9 +313,9 @@ class AccountTest {
         for ((r, text) in listOf(
             (409 to """{"error":"active_subscription"}""") to "Ai un abonament activ. Anulează-l întâi din magazin, apoi șterge contul.",
             (409 to """{"error":"active_subscription_web"}""") to "Ai un abonament activ. Anulează întâi reînnoirea din foaia Control, apoi șterge contul.",
-            (500 to "") to "Nu am putut șterge contul. Încearcă din nou.", (0 to "") to "Nu am putut șterge contul. Verifică internetul.",
-        )) { refuse = { if (it.path.contains("delete-account")) r else null }; tap("acc_del"); error(text); assertEquals(acct.second, p.state["acct"]) }
-        refuse = { null }; tap("acc_del"); message("Contul a fost șters. Agenda rămâne doar pe acest telefon.")
+            (500 to "") to "Nu am putut șterge contul. Încearcă din nou.", (0 to "") to UNCONFIRMED,
+        )) { refuse = { if (it.path.contains("delete-account")) r else null }; tapAgain("acc_del"); error(text); assertEquals(acct.second, p.state["acct"]) }
+        refuse = { null }; tapAgain("acc_del"); message("Contul a fost șters. Agenda rămâne doar pe acest telefon.")
         assertNull(p.supa.session.value); assertNull(p.flow.step)
         for (s in listOf(p.state, disk())) {
             assertEquals(setOf("a"), ids(s)); for (k in listOf("acct", "fam", "inv")) assertEquals(k, JsonNull, s[k])
@@ -329,5 +344,134 @@ class AccountTest {
         hold = CountDownLatch(1); type("acc_code", CODE)
         p.flow.verify(); p.flow.verify(); idle(); rule.onNodeWithTag("acc_verify").assertTextEquals("Se verifică…"); tap("acc_verify"); settle()
         assertEquals(1, calls("verify").size); hold.countDown(); signedIn(); settle(); assertEquals(1, calls("verify").size)
+    }
+
+    // ---- runda 1 de la verificare ----
+
+    private val signedInMore = mapOf(acct, "fam" to JsonPrimitive("COD"), "stats" to JsonPrimitive(true))
+    private fun checkLeft(p: Phone, cleaned: Boolean) {
+        assertNull(p.supa.session.value); assertNull(p.flow.step)
+        for (s in listOf(p.state, disk())) { assertEquals(setOf("a"), ids(s)); assertEquals(JsonNull, s["acct"]); assertEquals(if (cleaned) JsonNull else JsonPrimitive("COD"), s["fam"]) }
+        until("baza uitată") { !baseFile.exists() }
+        p.app.update { it.plusItem("b") }; p.sync.kick(); settle(); assertEquals(0, writes().size)
+    }
+    private fun gone(r: Req): Pair<Int, String>? = when { // contul nu mai există pe server
+        r.path.contains("delete-account") -> 401 to """{"error":"unauthorized"}"""
+        r.path.contains("grant_type=refresh_token") -> 400 to """{"error_code":"refresh_token_not_found"}"""
+        r.path.contains("user_state") -> 401 to ""
+        else -> null
+    }
+
+    @Test fun expiredAccountCanBeSignedOut() {
+        val a = agenda("a", more = signedInMore); baseFile.writeText("""{"uid":"u1","rev":5,"s":$a}""")
+        val p = start(a)
+        tap("acc_open"); rule.onNodeWithTag("acc_out").assertTextEquals("Deconectează-te"); tap("acc_out")
+        rule.onNodeWithTag("acc_out").assertTextEquals("Apasă din nou ca să te deconectezi"); tapAgain("acc_out")
+        message("Te-ai deconectat. Agenda rămâne pe acest telefon."); checkLeft(p, cleaned = false)
+        rule.onNodeWithText("Creează un cont sau conectează-te").assertExists()
+        tap("acc_open"); rule.onNodeWithTag("acc_out").assertDoesNotExist() // fără cont nu are ce deconecta
+    }
+
+    // Contul s-a șters pe server, dar răspunsul s-a pierdut.
+    @Test fun lostDeleteAnswerCanBeFinishedHere() {
+        val p = start(agenda("a", more = signedInMore), session())
+        refuse = { if (it.path.contains("delete-account")) 0 to "" else null }
+        tap("acc_open"); tap("acc_del"); tapAgain("acc_del"); error(UNCONFIRMED); assertEquals(acct.second, p.state["acct"])
+        refuse = ::gone; tapAgain("acc_del"); until("sesiunea refuzată") { p.supa.session.value == null }; error(UNSURE)
+        assertEquals(Step.Start, p.flow.step); assertEquals(acct.second, p.state["acct"])
+        tap("acc_out"); tapAgain("acc_out"); message("Te-ai deconectat. Agenda rămâne pe acest telefon."); checkLeft(p, cleaned = true)
+        assertEquals(0, calls("otp").size)
+    }
+
+    // Aplicația a fost oprită cât aștepta răspunsul la ștergere.
+    @Test fun deleteInterruptedByKillCanBeFinishedHere() {
+        var p = start(agenda("a", more = signedInMore), session()); val hold = CountDownLatch(1)
+        refuse = { if (it.path.contains("delete-account")) hold.await(5, TimeUnit.SECONDS); gone(it) }
+        tap("acc_open"); tap("acc_del"); tapAgain("acc_del"); until("cererea") { calls("delete-account").size == 1 }
+        p = start(); hold.countDown(); p.sync.kick(); until("sesiunea refuzată") { p.supa.session.value == null }; settle()
+        rule.onNodeWithText("Conectarea a expirat. Conectează-te din nou.").assertExists()
+        tap("acc_open"); error(UNSURE); tap("acc_out"); tapAgain("acc_out"); until("deconectat") { p.flow.step == null }; checkLeft(p, cleaned = true)
+    }
+
+    // Prima încercare găsește sesiunea deja refuzată: nu s-a șters nimic, deci nu se spune că da.
+    @Test fun deleteWithRevokedSessionAsksToSignIn() {
+        val p = start(agenda("a", more = signedInMore), session()); refuse = ::gone
+        tap("acc_open"); tap("acc_del"); tapAgain("acc_del"); until("sesiunea refuzată") { p.supa.session.value == null }
+        error("Conectarea a expirat. Conectează-te din nou."); assertEquals(Step.Start, p.flow.step)
+        back(); tap("acc_open"); assertNull(p.flow.line)
+    }
+
+    @Test fun fastDoubleTapDoesNotConfirm() {
+        start(agenda("a", more = signedInMore), session()); tap("acc_open")
+        for (tag in listOf("acc_del", "acc_out")) { tap(tag); time += 200; tap(tag); time += 200; tap(tag) }
+        settle(); assertEquals(0, server.requests.size)
+        time += 700; tap("acc_out"); until("deconectat") { calls("logout").size == 1 }
+    }
+
+    // Conectat cu alt cont decât cel expirat: întreabă, iar codul familiei celuilalt cont nu rămâne lângă agenda acestuia.
+    @Test fun differentAccountAsksAndDropsFamilyCode() {
+        val old = Json.parseToJsonElement("""{"p":"email","e":"vechi@b.ro","n":"","at":1,"v":true}"""); rev = 5; cloud = agenda("srv")
+        val a = agenda("a", more = mapOf("acct" to old, "fam" to JsonPrimitive("COD"))); baseFile.writeText("""{"uid":"u0","rev":9,"s":$a}""")
+        val p = start(a); toCode(); enterCode(); chooser(); p.sync.kick(); settle(); assertEquals(0, writes().size)
+        assertTrue(baseFile.readText().contains("u0"))
+        tap("acc_use_cloud"); signedIn(); until("baza nouă") { baseFile.readText().contains("\"u1\"") }
+        for (s in listOf(p.state, disk())) { assertEquals(setOf("srv"), ids(s)); assertEquals(JsonNull, s["fam"]) }
+    }
+
+    @Test fun sameAccountKeepsFamilyCode() {
+        rev = 5; cloud = agenda("srv")
+        val p = start(agenda("a", more = mapOf(acct, "fam" to JsonPrimitive("COD")))); toCode(); enterCode(); chooser()
+        tap("acc_use_cloud"); signedIn(); assertEquals("COD", p.state.text("fam")); settle(); assertFalse(server.requests.any { it.body.contains("COD") })
+    }
+
+    @Test fun closingWhileSendingDoesNotReopen() {
+        val p = start(agenda("a")); val hold = CountDownLatch(1); refuse = { hold.await(5, TimeUnit.SECONDS); null }
+        tap("acc_open"); type("acc_email", EMAIL); tap("acc_age"); tap("acc_send"); back(); hold.countDown()
+        until("trimis") { p.flow.busy == null }; settle(); assertNull(p.flow.step)
+        tap("acc_open"); assertEquals(Step.Code, p.flow.step); assertEquals(EMAIL, p.flow.email); assertEquals(1, calls("otp").size) // codul trimis e încă bun
+    }
+
+    @Test fun closingWhileVerifyingLeavesSignInUnfinished() {
+        rev = 5; cloud = agenda("srv")
+        val p = start(agenda("a")); toCode()
+        for (path in listOf("verify", "user_state")) { // întâi la verificarea codului, apoi la citirea agendei
+            val hold = CountDownLatch(1); refuse = { if (it.path.contains(path)) hold.await(5, TimeUnit.SECONDS); null }
+            if (path == "verify") enterCode() else tap("acc_open")
+            until("cererea") { calls(path).size == 1 }; back(); hold.countDown()
+            until("gata") { p.flow.busy == null }; p.sync.kick(); settle()
+            assertNull(p.flow.step); assertEquals(JsonNull, p.state["acct"]); assertEquals(0, writes().size); assertEquals(setOf("a"), ids(p.state))
+        }
+        refuse = { null }; tap("acc_open"); chooser(); assertEquals(1, calls("verify").size)
+    }
+
+    // Android oprește aplicația cât utilizatorul citește e-mailul; pe disc rămân doar adresa și ora trimiterii.
+    @Test fun codeStepSurvivesProcessDeath() {
+        start(agenda("a")); toCode(); time += 20_000
+        assertEquals(setOf<Any?>(EMAIL, time - 20_000), prefs.all.values.toSet())
+        var p = start(sameUi = true); until("foaia cu codul") { p.flow.step == Step.Code }
+        assertEquals(EMAIL, p.flow.email); tap("acc_resend"); error("Poți cere alt e-mail peste 40 secunde.")
+        enterCode(); signedIn(); assertEquals(1, calls("otp").size); assertTrue(prefs.all.isEmpty())
+    }
+
+    @Test fun oldCodeIsForgotten() {
+        start(agenda("a")); toCode(); time += 3_600_000
+        val p = start(); assertNull(p.flow.step); tap("acc_open"); assertEquals(Step.Start, p.flow.step)
+    }
+
+    @Test fun choiceSurvivesActivityRecreation() {
+        rev = 5; cloud = agenda("srv")
+        val p = start(agenda("a")); toCode(); enterCode(); chooser()
+        restore.emulateSavedInstanceStateRestore(); settle()
+        assertEquals(Step.Choose(1, 1), p.flow.step); assertEquals("u1", p.supa.session.value?.userId); assertEquals(0, calls("logout").size)
+        tap("acc_use_phone"); signedIn(); until("trimis") { rev == 6L }; assertEquals(setOf("a"), ids(cloud))
+    }
+
+    @Test fun signOutDuringPushDropsAnswer() {
+        val a = agenda("a", more = mapOf(acct)); rev = 5; cloud = a; baseFile.writeText("""{"uid":"u1","rev":5,"s":$a}""")
+        val p = start(a, session()); val hold = CountDownLatch(1); refuse = { if (it.method == "PATCH") hold.await(5, TimeUnit.SECONDS); null }
+        p.app.update { it.plusItem("b") }; until("trimiterea") { writes().size == 1 }
+        tap("acc_open"); tap("acc_out"); tapAgain("acc_out"); until("deconectat") { p.supa.session.value == null && p.flow.busy == null }
+        hold.countDown(); until("primit") { rev == 6L }; settle()
+        assertFalse(baseFile.exists()); assertEquals(setOf("a", "b"), ids(disk())); assertEquals(JsonNull, disk()["acct"])
     }
 }
