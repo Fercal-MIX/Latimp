@@ -207,25 +207,30 @@ class CloudSyncTest {
     }
 
     @Test fun failedPushBacksOff() {
-        val a = agenda("a"); writeBase(5, a); rev = 5; cloud = a
-        for (error in listOf(503 to "", 413 to """{"code":"PT413"}""")) { val gate = CountDownLatch(1); phone(a, basePath = slowBase(gate)) {
-            server.requests.clear(); refuse = { error }
-            app.update { it.plusItem("b") }; fire(SAVE)
-            for ((i, wait) in listOf(1, 2, 4, 5, 5).withIndex()) {
-                until("pauza $wait") { pauses.map { it.ms } == listOf(wait * MIN) }
-                assertEquals(i + 1, calls().size); assertEquals(SyncStatus.Failed, sync.info.value.status)
-                if (i < 4) fire(wait * MIN)
+        val a = agenda("a")
+        for (error in listOf(503 to "", 413 to """{"code":"PT413"}""")) {
+            // abia după ce telefonul dinainte s-a oprit de tot: `phone` așteaptă scrierile lui, iar una târzie ar pune baza veche la loc
+            writeBase(5, a); rev = 5; cloud = a
+            val gate = CountDownLatch(1)
+            phone(a, basePath = slowBase(gate)) {
+                server.requests.clear(); refuse = { error }
+                app.update { it.plusItem("b") }; fire(SAVE)
+                for ((i, wait) in listOf(1, 2, 4, 5, 5).withIndex()) {
+                    until("pauza $wait") { pauses.map { it.ms } == listOf(wait * MIN) }
+                    assertEquals(i + 1, calls().size); assertEquals(SyncStatus.Failed, sync.info.value.status)
+                    if (i < 4) fire(wait * MIN)
+                }
+                assertEquals(setOf("a", "b"), ids(StateStore(folder.root).load())) // rămâne pe telefon
+                app.update { it.plusItem("c") }; fire(SAVE); until("salvare nouă") { calls().size == 6 } // nu așteaptă cele 5 minute
+                until("eșec") { pauses.map { it.ms } == listOf(5 * MIN) }
+                refuse = { null }; fire(5 * MIN); until("salvat") { sync.info.value.status == SyncStatus.Saved }
+                assertEquals("la $error", setOf("a", "b", "c"), ids(cloud)); until("fără pauze rămase") { pauses.isEmpty() }
+                until("baza pe drum") { File(baseFile.path + ".new").exists() }; assertEquals(5L, savedRev()) // „salvat” vine înaintea bazei de pe disc
+                refuse = { error }; app.update { it.plusItem("d") }; fire(SAVE); until("de la capăt") { pauses.map { it.ms } == listOf(MIN) }
+                gate.countDown()
             }
-            assertEquals(setOf("a", "b"), ids(StateStore(folder.root).load())) // rămâne pe telefon
-            app.update { it.plusItem("c") }; fire(SAVE); until("salvare nouă") { calls().size == 6 } // nu așteaptă cele 5 minute
-            until("eșec") { pauses.map { it.ms } == listOf(5 * MIN) }
-            refuse = { null }; fire(5 * MIN); until("salvat") { sync.info.value.status == SyncStatus.Saved }
-            assertEquals("la $error", setOf("a", "b", "c"), ids(cloud)); until("fără pauze rămase") { pauses.isEmpty() }
-            until("baza pe drum") { File(baseFile.path + ".new").exists() }; assertEquals(5L, savedRev()) // „salvat” vine înaintea bazei de pe disc
-            refuse = { error }; app.update { it.plusItem("d") }; fire(SAVE); until("de la capăt") { pauses.map { it.ms } == listOf(MIN) }
-            refuse = { null }; synchronized(this@CloudSyncTest) { rev = 5; cloud = a }; writeBase(5, a)
-            gate.countDown()
-        } }
+            assertEquals(6L, savedRev())
+        }
     }
 
     // Fără rețea la pornire: agenda nu e „verificată” și citirea se reia, și la revenirea rețelei.
