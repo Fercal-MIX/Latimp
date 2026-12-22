@@ -124,6 +124,7 @@ import ro.latimp.core.Agenda
 /** Cât stă la vedere un mesaj obișnuit și unul de eroare (`ltiMsg`, q9i). */
 private const val MSG_MS = 3200L
 private const val ERR_MS = 5200L
+private const val DONE_MS = 2200L // `ltiDone`
 
 /** Cât de sus începe conținutul: pastila (`body{padding-top: 46px + bara de stare}`, q9i). */
 internal val ISLAND_RESERVE = 46.dp
@@ -149,7 +150,7 @@ internal data class IslandMsg(val kind: Kind, val text: String)
  * Mesajele aplicației în pastilă (`msg`/`next`, q9i): unul odată, cu rând de așteptare.
  * O eroare nu e acoperită de un mesaj obișnuit (acela așteaptă la rând); același text reînnoiește doar timpul.
  * Atingerea fixează mesajul (rămâne până la a doua atingere), glisarea în sus îl închide.
- * shortcut: numărătoarea „Sunt multe cereri” (`ltiWait`) și „Se salvează…” (`ltiBusy`) vin cu sincronizarea, la etapa 3 (cont și sincronizare); [Kind.BUSY] și [Kind.WAIT] se desenează deja.
+ * shortcut: „Sunt multe cereri acum…” e un mesaj obișnuit, fără numărătoarea inversă din `ltiWait`; se adaugă dacă utilizatorii întreabă cât mai durează.
  */
 internal class IslandMessages(private val scope: CoroutineScope, private val haptic: (String) -> Unit = {}) {
     var cur by mutableStateOf<IslandMsg?>(null); private set
@@ -165,6 +166,12 @@ internal class IslandMessages(private val scope: CoroutineScope, private val hap
         pinned = false // pe site un mesaj nou rămâne „fixat” fără semn, deci nu mai dispare niciodată; aici fixarea ține doar de mesajul pe care s-a atins
         if (k == Kind.OK) haptic("ok") else if (k == Kind.ER) haptic("er") // `hap` doar la reușită și la eroare
         arm(ms)
+    }
+
+    /** `ltiDone`: încheie „Se salvează…” (arătat cu `ms` 0, deci fără sfârșit propriu), cu [text] sau fără mesaj. */
+    fun done(text: String?) {
+        queue.removeAll { it.first == Kind.BUSY }
+        if (text != null) show(text, Kind.OK, DONE_MS) else if (cur?.kind == Kind.BUSY) dismiss()
     }
 
     private fun arm(ms: Long) { timer?.cancel(); timer = if (ms > 0) scope.launch { delay(ms); next() } else null }

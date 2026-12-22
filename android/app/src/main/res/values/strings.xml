@@ -420,4 +420,6 @@
     <string name="ab_empty_add">Adaugă un abonament</string>
     <string name="ab_note">Anualele sunt împărțite la 12. Sumele în euro sunt transformate în lei la cursul din aplicație. Categoria unui abonament o schimbi din formularul lui.</string>
     <string name="ab_note2">Aceeași factură apare și în Agendă, la data la care trebuie plătită. Aici vezi doar cât te costă pe lună.</string>
+    <string name="sync_saving">Se salvează…</string>
+    <string name="sync_busy">Sunt multe cereri acum. Salvăm automat peste un minut.</string>
 </resources>

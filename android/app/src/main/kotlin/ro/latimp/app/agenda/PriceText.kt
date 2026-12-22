@@ -15,7 +15,7 @@ private fun num(e: kotlinx.serialization.json.JsonElement?): Double = (e as? Jso
 /** `String(n)` din JS: 8 → „8”, 8.5 → „8.5”. */
 private fun plain(d: Double) = if (d == Math.floor(d) && Math.abs(d) < 1e15) d.toLong().toString() else d.toString()
 
-/** `fxLine` din q8a: „3 EUR ≈ 15 lei (curs BCE din 16 dec). Prețul în lei se actualizează după curs.”; `null` pentru lei sau fără `pa`. [fx] = `latimp.fx` din copia salvată. */
+/** `fxLine` din q8a: „3 EUR ≈ 15 lei (curs BCE din 16 dec). Prețul în lei se actualizează după curs.”; `null` pentru lei sau fără `pa`. [fx] = cursul din `ConfigCache`. */
 @Composable
 internal fun fxLine(x: JsonObject, fx: JsonObject?): String? {
     val loc = appLocale(); val cu = x.str("cu"); val pa = num(x["pa"])

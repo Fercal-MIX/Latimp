@@ -47,6 +47,8 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -68,6 +70,7 @@ import androidx.compose.ui.res.stringResource
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.R
+import ro.latimp.app.cloud.CloudSync
 import ro.latimp.app.agenda.AgendaScreen
 import ro.latimp.app.agenda.Btn
 import ro.latimp.app.agenda.TapGuard
@@ -118,8 +121,9 @@ fun Shell(
     state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFailed: Int = 0,
     onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject? = { null }, // `AppState.update`: acțiunile cu o atingere primesc starea curentă din memorie
     clock: () -> Long = System::currentTimeMillis, // ceasul gărzii de atingere dublă, al foilor și al etichetei „Amânat” (injectabil în teste)
-    rules: JsonObject? = null, // `rules` din copia salvată `latimp.cnt`, peste implicitele site-ului
-    fx: JsonObject? = null, // cursul valutar din copia salvată (`latimp.fx`), pentru linia valutară din foaia de editare
+    rules: JsonObject? = null, // `content.rules` din panou, peste implicitele site-ului
+    fx: JsonObject? = null, // cursul valutar din panou, pentru linia valutară din foaia de editare
+    syncEvents: Flow<CloudSync.Event> = emptyFlow(), // mesajele sincronizării, în insulă
     onCommit: (JsonObject) -> Unit = {},
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă
@@ -133,6 +137,16 @@ fun Shell(
     var undoOpen by remember { mutableIntStateOf(0) } // ferestre de anulare deschise (ștergeri suprapuse)
     var failShown by remember { mutableIntStateOf(0) }
     LaunchedEffect(saveFailed, undoOpen) { if (saveFailed > failShown && undoOpen == 0) { failShown = saveFailed; note(R.string.save_failed) } }
+    LaunchedEffect(syncEvents) {
+        syncEvents.collect { e ->
+            when (e) {
+                CloudSync.Event.Saving -> island.show(ctx.getString(R.string.sync_saving), Kind.BUSY, 0)
+                CloudSync.Event.Saved -> island.done(ctx.getString(R.string.item_saved))
+                CloudSync.Event.Ended -> island.done(null)
+                CloudSync.Event.Busy -> island.show(ctx.getString(R.string.sync_busy), Kind.WAIT)
+            }
+        }
+    }
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
     // Starea vederii (`FIL`, `CALV`, `LIM` din site): a ecranului, nu a datelor; se păstrează la rotire, nu se scrie în `buzunar.v2`.
     var fil by rememberSaveable { mutableStateOf("all") }

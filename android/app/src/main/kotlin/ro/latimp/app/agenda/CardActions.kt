@@ -77,7 +77,7 @@ internal fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.t
 
 internal fun JsonObject.with(k: String, v: JsonElement) = JsonObject(this + (k to v))
 
-/** `RL()` al site-ului: implicitele cu copia salvată (`latimp.cnt` → `rules`) deasupra; pusă de `Shell`. shortcut: regulile nu se descarcă de pe server (etapa 3). */
+/** `RL()` al site-ului: implicitele cu `content.rules` din panou deasupra; pusă de `Shell`. */
 internal val LocalRl = androidx.compose.runtime.staticCompositionLocalOf { ro.latimp.core.Config.rl(null) }
 
 /** Deschide un link; fără aplicație care să-l poată deschide (profil de serviciu, fără browser) nu face nimic, ca un link mort pe site. */

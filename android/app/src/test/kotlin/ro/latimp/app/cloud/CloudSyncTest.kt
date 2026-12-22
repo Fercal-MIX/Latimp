@@ -256,6 +256,7 @@ class CloudSyncTest {
             sync.kick(); until("inserat") { savedRev() == 1L }
             synchronized(this@CloudSyncTest) { rev = 2; cloud = agenda("a", "srv") }
             sync.kick(); until("adus") { savedRev() == 2L }
+            assertFalse(baseFile.readText().contains("COD-SECRET"))
             app.update { it.plusItem("b") }; fire(SAVE); until("trimis") { savedRev() == 3L }
             assertEquals("COD-SECRET", app.state.value["fam"]!!.jsonPrimitive.content) // rămâne pe telefon
             assertFalse(server.requests.any { it.body.contains("COD-SECRET") || it.body.contains("\"fam\"") })

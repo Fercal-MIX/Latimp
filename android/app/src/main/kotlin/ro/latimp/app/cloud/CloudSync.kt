@@ -1,0 +1,263 @@
+package ro.latimp.app.cloud
+
+import android.os.Build
+import androidx.core.util.AtomicFile
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import ro.latimp.app.BuildConfig
+import ro.latimp.app.data.AppState
+import ro.latimp.core.Sync
+
+/** [Connecting] = înainte de prima verificare; [Expired] = există cont, dar sesiunea lui nu mai e valabilă. */
+enum class SyncStatus { None, Connecting, Checking, Saved, Failed, Expired }
+
+/** [at]: ultima copie reușită (ms), 0 = niciuna de la pornire. */
+data class SyncInfo(val status: SyncStatus, val at: Long)
+
+/**
+ * `sbPull`/`sbPush` din q7s: agenda din [app] și rândul din `user_state`, după numărul de versiune al serverului (`rev`), nu după ceas.
+ * Totul rulează pe firul lui [scope] (cel principal, ca [AppState]); rețeaua și discul bazei stau pe `Dispatchers.IO`. O singură sincronizare odată.
+ *
+ * Ordinea la scriere: întâi starea, apoi baza. Oprirea între ele repetă unirea (același rezultat); invers, termenele venite din cont ar părea șterse aici.
+ */
+class CloudSync(
+    private val app: AppState, private val supa: Supa, private val baseFile: File, private val scope: CoroutineScope, private val now: () -> Long,
+    private val pause: suspend (Long) -> Unit = { delay(it) }, // injectabil în teste
+) {
+    /** [Saving] apare doar când trimiterea durează; o urmează [Saved] sau [Ended] (fără mesaj). [Busy] = serverul cere o pauză. */
+    enum class Event { Saving, Saved, Ended, Busy }
+
+    private val _info = MutableStateFlow(SyncInfo(SyncStatus.Connecting, 0))
+    val info: StateFlow<SyncInfo> get() = _info
+    private val _events = MutableSharedFlow<Event>(extraBufferCapacity = 16)
+    val events: SharedFlow<Event> get() = _events
+
+    private var outcome = SyncStatus.Checking
+    private var syncedAt = 0L
+    private var failures = 0
+    private var busyAt: Long? = null
+
+    private var timer: Job? = null
+    private var retry: Job? = null
+    private var running = false
+    private var kicked = false // cereri venite cât rulează o sincronizare
+    private var saved = false
+
+    private var base: Pair<String, Sync.Base>? = null // al cui e și ce conține
+    private var baseUnsaved = false
+    private val disk = Mutex() // scrierile bazei, în ordine
+
+    init {
+        app.onSaved = { flushBase(); schedule() }
+        scope.launch { combine(app.state, supa.session) { _, _ -> }.collect { publish() } }
+    }
+
+    /** La pornire, la revenirea în prim-plan și la revenirea rețelei: aduce ce e nou și trimite ce a rămas netrimis. */
+    fun kick() = run(pull = true)
+
+    /** Rândul din cont (`rev`, agenda); `null` dacă nu există. Aruncă [SupaError] dacă nu se poate citi. */
+    suspend fun remote(): Pair<Long, JsonObject>? {
+        val uid = supa.session.value?.userId ?: throw SupaError(401, null)
+        val rows = supa.rest("GET", "user_state?user_id=eq.$uid&select=state,rev", null, null) as? JsonArray ?: throw SupaError(200, null)
+        val row = rows.firstOrNull() as? JsonObject ?: return null
+        return (rev(rows) ?: throw SupaError(200, null)) to (row["state"] as? JsonObject ?: JsonObject(emptyMap()))
+    }
+
+    /** `sbKeep`, pentru utilizatorul conectat. */
+    fun keepBase(b: Sync.Base) { supa.session.value?.let { keep(it.userId, b) } }
+
+    /** La deconectare: uită baza și încercările programate. */
+    fun clear() {
+        timer?.cancel(); retry?.cancel()
+        outcome = SyncStatus.Checking; syncedAt = 0; failures = 0
+        base = null
+        writeBase()
+        publish()
+    }
+
+    /** Sesiunea contului din agendă. Altă adresă decât `acct.e` = alt cont: agenda nu pleacă acolo. */
+    private fun session(): Session? {
+        val acct = app.state.value["acct"] as? JsonObject ?: return null
+        val e = (acct["e"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        return supa.session.value?.takeIf { e.isEmpty() || it.email.isEmpty() || it.email.equals(e, ignoreCase = true) }
+    }
+
+    private fun userId() = session()?.userId?.takeIf { app.canWrite.value }
+
+    /** Contul s-a schimbat cât timp se aștepta: răspunsul nu mai privește agenda de acum. */
+    private fun ensure(uid: String) { if (userId() != uid) throw SupaError(401, null) }
+
+    private fun publish() {
+        _info.value = when {
+            app.state.value["acct"] !is JsonObject -> SyncInfo(SyncStatus.None, 0)
+            session() == null -> SyncInfo(SyncStatus.Expired, 0)
+            else -> SyncInfo(outcome, syncedAt)
+        }
+    }
+
+    /** `writer(…, 1200)`: la 1,2 s după ultima salvare; o salvare din timpul unei trimiteri cere încă una după ea. */
+    private fun schedule() {
+        timer?.cancel()
+        timer = scope.launch { pause(SAVE_MS); run(pull = false) }
+    }
+
+    private fun run(pull: Boolean) {
+        val uid = userId() ?: return
+        if (running) { if (pull) kicked = true else saved = true; return }
+        running = true
+        scope.launch {
+            var ok = false
+            try { sync(uid, pull); ok = true } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(uid, e) } finally { running = false }
+            val again = kicked && !ok; val push = saved // o sincronizare reușită a citit deja ce cerea `kick`
+            kicked = false; saved = false
+            if (again) run(pull = true) else if (push) schedule()
+        }
+    }
+
+    private suspend fun sync(uid: String, pull: Boolean) {
+        val b = base(uid)
+        var fetch = pull || b.rev == 0L || (failures > 0 && Sync.same(app.state.value, b.s)) // o citire eșuată se reia
+        repeat(ROUNDS) {
+            if ((fetch && !pull(uid)) || push(uid)) {
+                if (syncedAt == 0L) syncedAt = now()
+                outcome = SyncStatus.Saved; failures = 0; retry?.cancel()
+                return publish()
+            }
+            fetch = true
+        }
+        throw SupaError(409, null) // versiunea e refuzată mereu: pauză, nu buclă
+    }
+
+    /** `true` = e ceva de trimis. Unirea pornește de la starea din momentul răspunsului. */
+    private suspend fun pull(uid: String): Boolean {
+        val row = remote()
+        val b = base(uid)
+        ensure(uid)
+        if (row == null) { if (b.rev != 0L) keep(uid, Sync.Base(0, null)); return true }
+        val local = app.state.value
+        val p = Sync.pulled(local, b, row.first, row.second, now()) ?: return !Sync.same(local, b.s)
+        app.adopt(p.state)
+        keep(uid, p.base)
+        syncedAt = now()
+        return p.push
+    }
+
+    /** `false` = între timp serverul a primit altă versiune, deci întâi se citește. */
+    private suspend fun push(uid: String): Boolean {
+        val b = base(uid)
+        ensure(uid)
+        val sent = Sync.up(app.state.value)
+        if ((sent["at"] as? JsonPrimitive)?.doubleOrNull.let { it == null || it == 0.0 }) return true // agendă nesalvată niciodată
+        if (b.rev != 0L && Sync.same(sent, b.s)) return true
+        val body = buildJsonObject {
+            if (b.rev == 0L) put("user_id", uid)
+            put("state", sent); put("schema_ver", 2); put("device", DEVICE)
+        }
+        var shown = false
+        val slow = scope.launch { pause(SLOW_MS); shown = true; _events.tryEmit(Event.Saving) }
+        var rev: Long? = null
+        try {
+            rev = rev(
+                if (b.rev == 0L) supa.rest("POST", "user_state?select=rev", body, RETURN)
+                else supa.rest("PATCH", "user_state?user_id=eq.$uid&rev=eq.${b.rev}&select=rev", body, RETURN),
+            )
+        } catch (e: SupaError) {
+            if (b.rev != 0L || e.code != "23505") throw e // 23505: alt telefon a făcut rândul
+        } finally {
+            slow.cancel()
+            if (shown) _events.tryEmit(if (rev != null) Event.Saved else Event.Ended)
+        }
+        ensure(uid)
+        if (rev == null) return false
+        keep(uid, Sync.Base(rev, sent))
+        syncedAt = now()
+        return true
+    }
+
+    private fun failed(uid: String, e: Exception) {
+        if (userId() != uid) return
+        outcome = SyncStatus.Failed
+        publish()
+        // agenda rămâne pe telefon; pauze de 1, 2, 4, apoi 5 minute
+        val wait = (MINUTE shl failures.coerceAtMost(3)).coerceAtMost(5 * MINUTE)
+        failures++
+        retry?.cancel()
+        retry = scope.launch { pause(wait); run(pull = false) }
+        if (e is SupaError && (e.status == 429 || e.code == "PT429") && busyAt?.let { now() - it < MINUTE } != true) {
+            busyAt = now()
+            _events.tryEmit(Event.Busy)
+        }
+    }
+
+    private fun rev(rows: Any?): Long? = (((rows as? JsonArray)?.firstOrNull() as? JsonObject)?.get("rev") as? JsonPrimitive)?.longOrNull
+
+    // ---- baza: ultima versiune sincronizată, a cui e ea ----
+
+    private suspend fun base(uid: String): Sync.Base {
+        base?.let { if (it.first == uid) return it.second }
+        val read = withContext(Dispatchers.IO) { readBase(uid) }
+        base?.let { if (it.first == uid) return it.second } // pusă între timp de [keepBase]
+        return (read ?: Sync.Base(0, null)).also { base = uid to it }
+    }
+
+    private fun readBase(uid: String): Sync.Base? = runCatching {
+        val o = Json.parseToJsonElement(AtomicFile(baseFile).readFully().decodeToString()) as JsonObject
+        if ((o["uid"] as JsonPrimitive).content != uid) null else Sync.Base((o["rev"] as JsonPrimitive).content.toLong(), o["s"] as? JsonObject)
+    }.getOrNull()
+
+    private fun keep(uid: String, b: Sync.Base) {
+        base = uid to Sync.Base(b.rev, b.s?.let(Sync::up))
+        baseUnsaved = true
+        flushBase()
+    }
+
+    /** Baza așteaptă starea: cu o stare mai veche pe disc (scriere eșuată), la repornire diferența ar părea o schimbare făcută aici. */
+    private fun flushBase() { if (baseUnsaved && !app.unsaved) writeBase() }
+
+    private fun writeBase() {
+        baseUnsaved = false
+        val b = base
+        scope.launch { disk.withLock { withContext(Dispatchers.IO) {
+            val file = AtomicFile(baseFile)
+            if (b == null) { file.delete(); return@withContext }
+            // o scriere eșuată lasă baza veche: unirea se repetă la pornirea următoare
+            runCatching {
+                val bytes = buildJsonObject { put("uid", b.first); put("rev", b.second.rev); put("s", b.second.s ?: JsonNull) }.toString().encodeToByteArray()
+                val out = file.startWrite()
+                try { out.write(bytes); file.finishWrite(out) } catch (e: Exception) { file.failWrite(out); throw e }
+            }
+        } } }
+    }
+
+    private companion object {
+        const val SAVE_MS = 1_200L
+        const val SLOW_MS = 700L
+        const val MINUTE = 60_000L
+        const val ROUNDS = 3
+        const val RETURN = "return=representation"
+        val DEVICE = "LaTimp ${BuildConfig.VERSION_NAME}, Android ${Build.VERSION.RELEASE}, ${Build.MODEL}".take(80)
+    }
+}

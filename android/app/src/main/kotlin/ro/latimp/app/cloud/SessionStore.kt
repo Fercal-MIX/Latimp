@@ -52,6 +52,9 @@ class SessionStore(path: File, private val dropKey: () -> Unit = {}, private val
     /** A fost vreodată ștearsă sesiunea (deconectare)? Atunci o copie veche nu mai are voie să reconecteze. */
     fun wasCleared(): Boolean = cleared.exists()
 
+    /** Există o sesiune pe disc, chiar dacă [load] nu o poate citi acum? */
+    fun exists(): Boolean = file.baseFile.isFile
+
     /** `null` = deconectat. Un eșec trecător (Keystore ocupat) păstrează fișierul; se șterge doar conținutul care sigur nu se poate citi. */
     fun load(): Session? {
         val bytes = runCatching { file.readFully() }.getOrNull() ?: return null

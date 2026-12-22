@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /**
  * `RL()` și `fxRate` din `src/parts/q8a.html`. Valorile implicite (`RULES0`, ghidurile din q9w) sunt generate din site
  * de `android/tools/web-fixtures.mjs` în `web/actions-defaults.json`, nu copiate de mână.
- * shortcut: nu se descarcă regulile sau cursul de pe server (legătura cu serverul vine la etapa 3); contează doar copia salvată.
+ * Regulile și cursul de pe server vin ca parametri (`ConfigCache` din aplicație).
  */
 object Config {
     private val defaults: JsonObject by lazy {

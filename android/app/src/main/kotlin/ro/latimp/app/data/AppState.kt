@@ -30,6 +30,11 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
     val saveFailed: StateFlow<Int> get() = _saveFailed
     private val _saveFailed = MutableStateFlow(0)
     private var dirty = false
+    /** Ultima scriere a eșuat: pe disc e o stare mai veche decât cea din memorie. */
+    val unsaved: Boolean get() = dirty
+
+    /** Chemat după fiecare salvare (`commit`, `update`, reînnoirea din [onResume]), nu și după [adopt]. */
+    var onSaved: (() -> Unit)? = null
 
     /** Ca `save()` din q2.html: `at` = momentul scrierii. Starea din memorie se schimbă întâi, deci o eroare de disc nu o pierde. */
     fun commit(newState: JsonObject) {
@@ -48,6 +53,12 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
         return _state.value
     }
 
+    /** Ca `store()` de pe site, pentru starea venită din cont: se scrie așa cum e, fără să schimbe `at` și fără [onSaved]. */
+    fun adopt(s: JsonObject) {
+        check(_canWrite.value) { "preluarea datelor vechi nu s-a terminat" }
+        write(s)
+    }
+
     /** `if(ch&&S.at)save()` din q3a.html: se scrie doar dacă `roll` a schimbat ceva și starea a mai fost salvată (nu o stare nouă, goală); sau dacă o scriere anterioară a eșuat. */
     fun onResume(today: LocalDate) {
         val cur = _state.value
@@ -58,7 +69,11 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
     }
 
     private fun persist(s: JsonObject) {
-        val n = JsonObject(s + ("at" to JsonPrimitive(System.currentTimeMillis())))
+        write(JsonObject(s + ("at" to JsonPrimitive(System.currentTimeMillis()))))
+        onSaved?.invoke()
+    }
+
+    private fun write(n: JsonObject) {
         _state.value = n
         try { store.save(n); dirty = false } catch (e: Exception) { Log.w(TAG, "save failed", e); dirty = true; _saveFailed.value++ } // orice eroare de scriere (disc plin, SecurityException): fără blocare, cu mesaj și reîncercare
     }
