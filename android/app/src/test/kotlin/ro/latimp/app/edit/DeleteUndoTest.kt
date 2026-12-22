@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,6 +28,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import ro.latimp.app.agenda.CarSheet
 import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
@@ -117,6 +119,37 @@ class DeleteUndoTest {
         rule.mainClock.advanceTimeBy(1000)
         assertEquals(before, disk())
         rule.onNodeWithTag("card_a2").assertExists()
+    }
+
+    /** Două atingeri prelucrate înainte de redesenare: a doua găsește încă foaia deschisă. */
+    private fun doubleTap(label: String) {
+        val click = rule.onNodeWithText(label).performScrollTo().fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        rule.runOnIdle { click(); click() }
+        rule.waitForIdle()
+    }
+    private fun names(k: String) = app.state.value[k]!!.jsonArray.map { it.jsonObject["n"]!!.jsonPrimitive.content }
+
+    @Test fun doubleTapOnSaveAddsOneItem() {
+        start()
+        rule.onNodeWithContentDescription("Adaugă un termen").performClick()
+        rule.onNodeWithTag("add_sub").performClick()
+        rule.onNodeWithTag("f_n").performScrollTo().performTextReplacement("Disney")
+        doubleTap("Salvează") // fără preț: mesaj, foaia rămâne
+        assertEquals(3, names("items").size)
+        rule.onNodeWithTag("f_p").performScrollTo().performTextReplacement("30") // greșeala nu blochează încercarea următoare
+        doubleTap("Salvează")
+        assertEquals(listOf("Netflix", "Spotify", "Cloud", "Disney"), names("items"))
+        assertEquals(4, ids(disk()).size)
+    }
+
+    @Test fun doubleTapOnNewCarAddsOneCar() {
+        store = Flaky(folder.root); val li = LegacyImport(folder.root, store); li.apply(emptyMap())
+        app = AppState(store, li); app.load(TODAY)
+        val drawn = app.state.value
+        rule.setContent { LtTheme { CarSheet(drawn, null, { app.update(it) }, {}, {}) } }
+        rule.onNodeWithTag("car_name").performTextReplacement("Dacia")
+        doubleTap("Salvează")
+        assertEquals(listOf("Dacia"), names("cars"))
     }
 
     @Test fun undoRestoresSamePosition() {
