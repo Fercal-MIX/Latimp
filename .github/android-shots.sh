@@ -549,9 +549,9 @@ shot prime
 night prime-night "Vrei să-ți amintim la timp?"
 chk 's.nt.ask!==""'
 ui tap "Da, trimite-mi notificări"
-ui find "Allow" >/dev/null
+ui find '^A(llow|LLOW)$' --re >/dev/null # emulatorul îl scrie cu majuscule
 shot permission
-ui tap "Allow"
+ui tap '^A(llow|LLOW)$' --re
 chk 's.nt.push===true'
 
 # 8. Poarta: ANR sau crash al LaTimp de la instalarea APK-ului Kotlin încoace pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)
