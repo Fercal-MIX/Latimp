@@ -17,9 +17,11 @@ window.__rpc={am_i_admin:async(a,s)=>!!(s&&s.user&&/admin/.test(s.user.email)),
   return {};}};
 """
 async def tabgo(p,t):
-    # 1.41: pe ecrane înguste secțiunile sunt în lista deschisă de butonul „Secțiuni”
-    if await p.locator("#secb").is_visible(): await p.click("#secb")
-    await p.click(f"#tabs button[data-t={t}]")
+    # panoul: meniul pe grupuri; pe telefon grupul se deschide din bara de jos, pe computer din coloana din stânga
+    hub=await p.evaluate("t=>{const b=document.querySelector('#tabs button[data-t='+t+']');const g=b&&b.closest('[data-h]');return g?g.dataset.h:''}",t)
+    if await p.locator("#bbar").is_visible(): await p.click(f"#bbar [data-hub={hub}]")
+    elif not await p.locator(f"#tabs button[data-t={t}]").is_visible(): await p.click(f"#tabs-l [data-hh={hub}]")
+    if await p.locator(f"#tabs button[data-t={t}]").is_visible(): await p.click(f"#tabs button[data-t={t}]")
 
 async def mk(b,sess=None,pin=False,w=390,dark=False):
     c=await b.new_context(viewport={"width":w,"height":850},color_scheme="dark" if dark else "light")

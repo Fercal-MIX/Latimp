@@ -13,39 +13,78 @@
    COLOUR and TYPE: LaTimp brand, forest green + terracotta accent on warm paper; Manrope.
    LAYOUT: sticky tab row, one column of panels, stacks on a phone. */
 :root{color-scheme:light dark;
---bg:light-dark(#f4f2ea,#12150f);--card:light-dark(#fffefa,#1b1f16);--ink:light-dark(#1b1f16,#eceadf);
---mut:light-dark(#5d6357,#a3a898);--line:light-dark(#dcd8c9,#2e3427);--g:light-dark(#11523a,#58b48a);
---g2:light-dark(#1c7752,#3f9a70);--a:light-dark(#b03d0b,#f29a6e);--soft:light-dark(#e6efe9,#1d2b23);--warn:light-dark(#fbeee6,#3a2219)}
+--bg:light-dark(#f6f0e5,#15140f);--card:light-dark(#fffcf6,#1f1d17);--ink:light-dark(#1f2219,#efe8da);
+--mut:light-dark(#5c584a,#aaa494);--line:light-dark(#e7ddcb,#332f26);--g:light-dark(#1d5c43,#6cc29a);
+--g2:light-dark(#2c7a58,#469d74);--a:light-dark(#a3461a,#f0a173);--onA:light-dark(#fff,#2a1406);--soft:light-dark(#e8efe6,#1d2a22);--warn:light-dark(#fbeee3,#3a2419);
+--nav:light-dark(#173f2f,#0e1a14);--navink:#efe6d6;--navact:#f4ddbd;--navactink:#173f2f;--sh:0 1px 2px #3b28140d,0 6px 18px -10px #3b281426}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
-header{background:#11523a;color:#f4f2ea;padding:22px max(5vw,16px) 18px}
-header h1{margin:0;font-size:clamp(26px,5vw,36px);line-height:1.05;font-weight:800}
-header p{margin:4px 0 0;opacity:.85;font-size:14px}
-/* meniul: pe telefon și ecrane înguste o bară cu secțiunea curentă și butonul „Secțiuni”; pe computer o coloană în stânga, pe grupuri */
-nav{position:sticky;top:0;z-index:5;background:#11523a;color:#f4f2ea;padding:0 max(5vw,16px) 10px}
-.nbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
-.nbar b{font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#secb{flex:none;display:inline-flex;align-items:center;gap:8px;background:#f4f2ea;color:#11523a;border:0;border-radius:999px;padding:9px 16px;font:700 14px Manrope,sans-serif;min-height:44px;cursor:pointer}
-#secb svg{transition:transform .2s}nav.open #secb svg{transform:rotate(180deg)}
-#tabs-l{display:none;padding:6px 0 4px;max-height:calc(100vh - 140px);overflow-y:auto;overscroll-behavior:contain}
-nav.open #tabs-l{display:grid;gap:14px}
-.ng{display:flex;flex-wrap:wrap;gap:6px}
-.ngh{flex-basis:100%;font:800 11px/1.2 Manrope,sans-serif;letter-spacing:.07em;text-transform:uppercase;opacity:.7;margin:2px 0 0}
-#tabs-l button{background:transparent;color:#f4f2ea;border:1px solid #ffffff40;border-radius:999px;padding:9px 15px;font:600 14px Manrope,sans-serif;min-height:44px;cursor:pointer}
-#tabs-l button[aria-current=page]{background:#f4f2ea;color:#11523a;border-color:#f4f2ea}
+header{color:var(--ink);padding:18px max(4vw,14px) 2px;max-width:980px;margin:0 auto}
+header h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding-top:12px}
+header p{margin:3px 0 0;color:var(--mut);font-size:13px}
+/* meniul: pe telefon o bară sus (secțiunea, căutare, ajutor) și o bară jos (Rezumat, Utilizatori, Rapoarte, Secțiuni); pe computer o coloană în stânga */
+nav{position:sticky;top:0;z-index:5;background:var(--nav);color:var(--navink);padding:0 max(4vw,14px)}
+.nbar{display:flex;align-items:center;gap:6px;min-height:52px}
+.nbar b{flex:1;font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:12px;border:0;background:transparent;color:inherit;cursor:pointer;font:800 18px Manrope,sans-serif}
+.ib:hover{background:color-mix(in srgb,var(--navink) 12%,transparent)}
+.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.brand{display:none}
+#tabs-l{display:none}
+nav.open #tabs-l{display:grid;gap:14px;position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 150px);overflow-y:auto;overscroll-behavior:contain;background:var(--nav);border-radius:18px;padding:14px;box-shadow:0 18px 40px -12px #0008}
+.nsrch{position:relative}
+.nsrch .ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.7;pointer-events:none}
+nav input#nq{width:100%;font:15px Manrope,sans-serif;padding:11px 12px 11px 38px;border:1px solid transparent;border-radius:12px;background:color-mix(in srgb,var(--navink) 11%,transparent);color:var(--navink);min-height:44px}
+nav input#nq::placeholder{color:color-mix(in srgb,var(--navink) 65%,transparent)}
+#nres{display:grid;gap:2px}#nres[hidden],.ng[hidden]{display:none}
+nav input#nq::-webkit-search-cancel-button{filter:invert(1) brightness(1.6);opacity:.7}
+nav input#nq:focus-visible{outline:2px solid var(--navact);outline-offset:1px}
+.nr{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;background:transparent;border:0;border-radius:10px;color:var(--navink);padding:8px 12px;min-height:44px;cursor:pointer;font:600 14px Manrope,sans-serif}
+.nr span{font-weight:400;font-size:12px;opacity:.72}
+.nr:hover,.nr:focus-visible{background:color-mix(in srgb,var(--navink) 12%,transparent)}
+.nr0{padding:8px 12px;font-size:14px;opacity:.75}
+.pnt{margin:0 4px 2px;font:800 12px/1.2 Manrope,sans-serif;letter-spacing:.07em;text-transform:uppercase;opacity:.65}
+.ng{display:grid;gap:2px}
+.hh{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:0;color:var(--navink);font:700 14px Manrope,sans-serif;padding:8px 12px;min-height:40px;border-radius:10px;cursor:pointer;text-align:left}
+.hh span{flex:1}.hh .chev{opacity:.6;transition:transform .2s}.ng.open .hh .chev{transform:rotate(180deg)}
+.hh:hover{background:color-mix(in srgb,var(--navink) 10%,transparent)}
+.ngl{display:none;gap:2px}.ng.open .ngl{display:grid}
+#tabs-l .ng [data-t]{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:color-mix(in srgb,var(--navink) 6%,transparent);color:var(--navink);border:0;border-radius:12px;padding:10px 12px;font:600 15px Manrope,sans-serif;min-height:56px;cursor:pointer}
+#tabs-l .ng [data-t] .nt{flex:1;display:flex;flex-direction:column}
+#tabs-l .ng [data-t] small{font-weight:400;font-size:12.5px;opacity:.72}
+#tabs-l .ng [data-t] .chev{opacity:.5}
+#tabs-l .ng [data-t][aria-current=page]{background:var(--navact);color:var(--navactink)}
+#tabs-l .ng [data-t]:hover{background:color-mix(in srgb,var(--navink) 13%,transparent)}#tabs-l .ng [data-t][aria-current=page]:hover{background:var(--navact)}
+#tabs-l .ng.solo [data-t]{background:transparent;min-height:44px}#tabs-l .ng.solo [data-t][aria-current=page]{background:var(--navact)}
+#tabs-l .ng.solo [data-t] small,#tabs-l .ng.solo .chev{display:none}
+nav.hubm #tabs-l .ng .hh{display:none}
+@media(max-width:999px){nav.open #tabs-l .ng.solo{display:none}}
+#bbar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:var(--nav);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 20px -12px #0006}
+#bbar button{display:flex;flex-direction:column;align-items:center;gap:3px;background:transparent;border:0;color:color-mix(in srgb,var(--navink) 78%,transparent);font:700 11.5px Manrope,sans-serif;padding:6px 2px;min-height:52px;border-radius:12px;cursor:pointer}
+#bbar .ic{width:21px;height:21px}
+#bbar button[aria-current=page]{color:var(--navactink);background:var(--navact)}#bbar button[aria-expanded=true]{color:var(--navink);background:color-mix(in srgb,var(--navink) 16%,transparent)}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+.msg{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+.savebar{bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 @media(min-width:1000px){
- body{padding-left:224px}
- nav{position:fixed;top:0;bottom:0;left:0;width:224px;padding:18px 12px 24px;overflow-y:auto}
- .nbar{display:none}
- #tabs-l,nav.open #tabs-l{display:grid;gap:12px;max-height:none;overflow:visible;padding:0}
- .ng{flex-direction:column;flex-wrap:nowrap;gap:1px}
- .ngh{padding:0 12px 3px}
- #tabs-l button{text-align:left;border-color:transparent;border-radius:10px;padding:6px 12px;min-height:34px}
- #tabs-l button:hover{background:#ffffff1a}
- #tabs-l button[aria-current=page]:hover{background:#f4f2ea}
+ body{padding-left:236px;padding-bottom:0}
+ .msg{bottom:18px!important}.savebar{bottom:0}
+ nav{position:fixed;top:0;bottom:0;left:0;width:236px;padding:18px 12px 24px;overflow-y:auto}
+ .nbar,#bbar{display:none}
+ .brand{display:flex;align-items:center;gap:6px;padding:0 4px 12px 12px}
+ .brand b{flex:1;font-size:19px;font-weight:800;letter-spacing:-.01em}.brand b span{font-weight:600;opacity:.7}
+ #tabs-l,nav.open #tabs-l{display:grid;gap:14px;position:static;max-height:none;overflow:visible;padding:0;background:none;box-shadow:none;border-radius:0}
+ #tabs-l,nav.open #tabs-l{gap:6px}
+ nav.hubm #tabs-l .ng .hh{display:flex}
+ #tabs-l .ng [data-t]{background:transparent;min-height:36px;padding:6px 12px 6px 40px;font-size:14px;border-radius:10px;gap:10px}
+ #tabs-l .ng [data-t] .ic:first-child{display:none}
+ #tabs-l .ng [data-t] small,#tabs-l .ng [data-t] .chev{display:none}
+ #tabs-l .ng.solo [data-t]{padding-left:12px;font-weight:700}#tabs-l .ng.solo [data-t] .ic:first-child{display:block}
+ .ng{margin-bottom:2px}
+ #tabs-l .nsrch{margin-bottom:8px}
 }
-@media(prefers-reduced-motion:reduce){#secb svg{transition:none}}
 main{max-width:980px;margin:0 auto;padding:20px max(4vw,14px) 60px}
 section{display:none}section.on{display:block}
 h2{font-size:22px;margin:6px 0 12px;line-height:1.2}
@@ -78,7 +117,7 @@ button.sm{padding:7px 12px;min-height:38px;font-size:14px}
 button:disabled{opacity:.5;cursor:wait}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,nav button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 label.f{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
-input[type=text],input[type=search],input[type=number],select,textarea{width:100%;font:16px Manrope,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+input[type=text],input[type=search],input[type=number],input[type=password],input[type=email],input[type=date],input[type=month],input[type=time],select,textarea{width:100%;font:16px Manrope,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
 textarea{min-height:110px;font:14px/1.45 ui-monospace,monospace}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
 .item{border-top:1px solid var(--line);padding:12px 0}
@@ -158,11 +197,11 @@ details.fg>summary select{width:auto;min-height:38px;padding:6px 10px;font-size:
 .inc label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}
 .inc input{width:22px;height:22px}
 @media(max-width:620px){.pf select{width:100%}details.fg>summary{flex-wrap:wrap}details.fg>summary select{width:100%}}
-.lock{position:fixed;inset:0;z-index:20;background:#11523a;color:#f4f2ea;display:none;align-items:center;justify-content:center;padding:24px}
+.lock{position:fixed;inset:0;z-index:20;background:#173f2f;color:#f4f2ea;display:none;align-items:center;justify-content:center;padding:24px}
 .lock.on{display:flex}.lock .in{width:min(360px,100%);text-align:center}
 .lock h2{font-size:28px;margin:0 0 6px}.lock p{opacity:.85;margin:0 0 16px}
 .lock input{display:block;width:100%;min-height:56px;padding:10px 12px;border-radius:12px;text-align:center;font:700 28px Manrope,sans-serif;letter-spacing:.4em;background:#f4f2ea;color:#1b1f16;border:0}
-.lock .b{width:100%;margin-top:12px;background:#f4f2ea;color:#11523a;border-color:#f4f2ea}
+.lock .b{width:100%;margin-top:12px;background:#f4ddbd;color:#173f2f;border-color:#f4ddbd}
 .lock .e{min-height:22px;margin-top:10px;color:#f29a6e;font-weight:700}
 pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;max-height:220px;overflow:auto}
 .ro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -171,39 +210,241 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
 @media(max-width:620px){.ro{grid-template-columns:minmax(0,1fr)}.ro select{width:100%}}
 @media(max-width:620px){.pf{grid-template-columns:minmax(0,1fr)}.seg{width:100%}.seg button{flex:1;padding:8px 4px}}
 @media(max-width:520px){.hb{grid-template-columns:minmax(0,1fr) auto}.hb .meter{grid-column:1/-1;order:3}.dl{grid-template-columns:minmax(0,1fr)}.dl dt{margin-top:6px}}
-@media(prefers-reduced-motion:reduce){.tg,.tg::after{transition:none}}
+main{padding-top:6px}
+h2{font-size:26px;letter-spacing:-.015em;font-weight:800}
+.card,.kpi{box-shadow:var(--sh)}
+.qb{background:var(--card);transition:transform .15s,box-shadow .15s}.qb:hover{transform:translateY(-1px);box-shadow:0 6px 14px -8px #3b281440}
+#alerts{display:grid}
+#alerts:empty::before{content:"Totul e în regulă. Nimic nu cere atenție acum.";color:var(--mut);padding:6px 0 4px;display:block}
+#alerts .alert{display:flex;align-items:center;gap:10px;background:none;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;padding:9px 0 9px 18px;position:relative;font-size:14.5px;line-height:1.4}
+#alerts .alert span{flex:1}#alerts .alert .b{flex:none}
+#alerts .alert:first-child{border-top:0}
+#alerts .alert::before{content:"";position:absolute;left:0;top:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:var(--a)}
+main *{scroll-margin-top:68px}
+.toc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-2px 0 14px;padding-bottom:2px}
+.toc::-webkit-scrollbar{display:none}
+.toc button{flex:none;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 13px;font:600 13px Manrope,sans-serif;min-height:38px;cursor:pointer}
+.toc button:hover{border-color:var(--g2);color:var(--g)}
+.hl{animation:hl 2.2s ease-out}
+@keyframes hl{0%,35%{box-shadow:0 0 0 3px var(--a);border-radius:12px}100%{box-shadow:0 0 0 3px transparent}}
+#help .in{max-width:760px}
+#help details{border-top:1px solid var(--line);padding:4px 0}
+#help summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px;display:flex;align-items:center;gap:10px;list-style:none}
+#help summary::-webkit-details-marker{display:none}
+#help summary::after{content:"+";margin-left:auto;color:var(--mut);font-weight:400;font-size:20px}
+#help details[open] summary::after{content:"–"}
+#help summary .ic{color:var(--g)}
+#help ul{margin:0 0 10px;padding-left:20px}#help li{margin:4px 0}
+#help .hp{margin:0 0 8px;color:var(--mut)}
+#help .cur{background:var(--soft);border-radius:14px;padding:4px 14px;margin:8px 0 6px;border:0}
+@media(min-width:1000px){main *{scroll-margin-top:16px}#help .sheet,.sheet#help{align-items:center}#help .in{border-radius:20px}}
+/* antetul paginii */
+.crumb{font:800 11.5px/1.2 Manrope,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--a);margin:14px 0 2px}
+.crumb span{color:var(--mut)}
+section h2{margin-top:0}
+p.lead{margin:-6px 0 14px;color:var(--mut);font-size:15px}
+/* Rezumat ca tablou de bord */
+.dash{display:grid;gap:14px;margin-bottom:14px}
+.dash .dcol{display:grid;gap:14px;align-content:start}.dash .card{margin:0}
+.todo h3{display:flex;align-items:center;gap:8px}
+@media(min-width:760px){.dash{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}}
+#monCard .state{font-size:clamp(20px,3vw,26px)}
+.qgh{margin:12px 0 8px;font:800 11.5px/1.2 Manrope,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+.qgh:first-child{margin-top:4px}
+.qgrid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.qb{flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;position:relative;padding:12px}
+.qb>.ic{width:38px;height:38px;padding:9px;border-radius:11px;background:var(--soft);color:var(--g);flex:none;overflow:visible}
+.qb.hot>.ic{background:color-mix(in srgb,var(--a) 14%,transparent);color:var(--a)}
+.qb .qt{flex:1;display:flex;flex-direction:column;gap:2px;color:var(--ink)}
+.qs{flex:none;align-self:flex-start;font:700 11px/1 Manrope,sans-serif;font-style:normal;padding:5px 8px;border-radius:99px;background:var(--line);color:var(--mut)}
+.qs.on{background:var(--soft);color:var(--g)}.qs.hot{background:var(--warn);color:var(--a)}
+.qb.on,.qb.hot{background:var(--card)}
+/* cifre pe teme */
+#kpis{display:grid;gap:16px}
+@media(min-width:760px){#kpis{grid-template-columns:2fr 2fr 1fr}#kpis .trl{grid-column:1/-1}#kpis .kg:nth-child(3) .kpis{grid-template-columns:1fr}}
+.kg h4{margin:0 0 6px;font:800 11.5px/1.2 Manrope,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+.kg .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.kg .kpi{box-shadow:none;background:var(--bg);border:0;padding:12px}
+.kg .kpi b{font-size:26px}
+/* grafic */
+.bars{margin-top:22px}
+.bars div i{position:absolute;left:0;right:0;top:-17px;text-align:center;font:700 11px Manrope,sans-serif;font-style:normal;color:var(--mut)}
+.bdays{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;margin-top:4px}
+.bdays span{text-align:center;font-size:11px;color:var(--mut)}
+/* rânduri: meniul „Mai multe” */
+details.more{position:relative}
+details.more summary{list-style:none;display:inline-flex;align-items:center;font:700 14px Manrope,sans-serif;border-radius:12px;padding:7px 12px;min-height:38px;border:1px solid var(--line);background:transparent;color:var(--g);cursor:pointer}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:"▾";margin-left:6px;font-size:12px}
+details.more .menu{display:grid;gap:8px;margin-top:8px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:14px}
+details.more .menu>.b{justify-self:start}
+@media(min-width:700px){details.more[open] .menu{position:absolute;z-index:3;left:0;top:100%;min-width:280px;box-shadow:0 14px 30px -12px #3b281455;background:var(--card)}}
+/* bara de salvare: apare doar când ai ceva de salvat */
+.savebar{bottom:calc(76px + env(safe-area-inset-bottom,0px));margin:12px 0;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:10px 14px;box-shadow:0 14px 34px -14px #3b281466}
+.savebar:has(>.b:first-child:disabled){display:none}
+@media(min-width:1000px){.savebar{bottom:14px}}
+/* comutatoarele își scriu starea */
+.sw .t b::after{content:"Oprit";display:inline-block;margin-left:8px;vertical-align:2px;font:700 11px/1 Manrope,sans-serif;padding:4px 8px;border-radius:99px;background:var(--line);color:var(--mut)}
+.sw:has(>.tg:checked) .t b::after{content:"Pornit";background:var(--soft);color:var(--g)}
+.sw:has(>#mt_on:checked) .t b::after,.sw:has(>#m_free:not(:checked)) .t b::after{background:var(--warn);color:var(--a)}
+.card:has(#mt_on:checked){border-color:var(--a);box-shadow:0 0 0 1px var(--a),var(--sh)}
+/* ecrane goale */
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:26px 12px;color:var(--mut)}
+.empty::before{content:"";width:40px;height:40px;border-radius:12px;background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232c7a58' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z'/%3E%3C/svg%3E") center/22px no-repeat}
+#qa .empty{padding:10px}#qa .empty::before{display:none}
+/* formulare mai aerisite */
+.card{padding:20px}
+.card>h3{margin-bottom:10px}
+label.f{margin:14px 0 6px}
+.sw{padding:16px 0}
+@media(min-width:1000px){.card{padding:22px 24px}main{max-width:1040px}header{max-width:1040px}}
+details.adv>summary{cursor:pointer;font-weight:700;font-size:17px;min-height:44px;display:flex;align-items:center;gap:6px}
+/* mod discret */
+body.disc .em{filter:blur(6px);user-select:none}
+body.disc .em:hover,body.disc .em:focus-within{filter:blur(6px)}
+.discb[aria-pressed=true]{background:var(--navact);color:var(--navactink)}
+@media (forced-colors:active){body.disc .em{filter:none;color:transparent;background:CanvasText}}
+/* cifre principale */
+.head4{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpi.big4{background:var(--bg);box-shadow:none;border:0;display:flex;flex-direction:column;gap:2px}.kpi.big4 span{font-size:13px;color:var(--mut)}.kpi.big4 b{font-size:30px}
+details.allk{margin-top:12px}details.allk>summary{cursor:pointer;font-weight:700;color:var(--g);min-height:40px;display:flex;align-items:center}
+/* retenție */
+.tw{overflow-x:auto}.coh{width:100%;border-collapse:collapse;font-size:14px;min-width:460px}
+.coh th{text-align:left;font-size:12px;color:var(--mut);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line)}
+.coh td{padding:8px;border-bottom:1px solid var(--line)}.coh td small{display:block;color:var(--mut);font-size:11.5px}
+/* păreri */
+.wl{display:flex;flex-wrap:wrap;gap:6px}.wch{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:13.5px}.wch i{font-style:normal;color:var(--mut);font-size:12px}
+.fbc{margin:8px 0}.fbc p{margin:2px 0 0;overflow-wrap:anywhere}.fbc .lk{color:var(--g)}.fbc .im{color:var(--a)}
+.fbi.unread{border-left:3px solid var(--a);padding-left:10px}
+/* selecție multiplă */
+label.pick{display:inline-flex;align-items:center;gap:10px;cursor:pointer}label.pick input{width:20px;height:20px;accent-color:var(--g2);flex:none}
+.bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;margin-bottom:10px;background:var(--soft);border-radius:12px}.bulk span{font-weight:700;margin-right:auto}
+.bulk[hidden]{display:none}
+/* răspunsuri gata scrise */
+.tplc{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tpb{background:var(--bg);border:1px dashed var(--line);border-radius:99px;padding:6px 11px;font:600 12.5px Manrope,sans-serif;color:var(--ink);cursor:pointer;min-height:34px}.tpb:hover{border-color:var(--g2)}
+/* butonul roșu */
+.redbox{margin-top:8px;padding:14px;border:1px solid color-mix(in srgb,var(--a) 45%,transparent);border-radius:14px;background:color-mix(in srgb,var(--a) 5%,transparent)}
+.kli{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.redbox .b.d{background:var(--a);color:var(--onA);border-color:var(--a)}
+/* istoricul contului */
+.tle{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.tld{flex:none;width:9px;height:9px;border-radius:50%;margin-top:7px;background:var(--mut)}.tld.k-signup{background:var(--g2)}.tld.k-report,.tld.k-feedback{background:#c98a1b}.tld.k-error{background:var(--a)}.tld.k-admin{background:var(--g)}.tle b{display:block;font-weight:600;overflow-wrap:anywhere}.tle .mut{font-size:12.5px}
+/* mod lansare */
+.card.live{border-color:var(--a);box-shadow:0 0 0 1px var(--a),var(--sh)}
+details.seg2{margin-top:10px}details.seg2>summary{cursor:pointer;font-weight:700;color:var(--g);min-height:40px;display:flex;align-items:center}
+/* previzualizare: cadru de telefon */
+.pvphone{width:min(390px,100%);margin:0 auto;border:10px solid #1b1f16;border-radius:38px;overflow:hidden;box-shadow:0 24px 50px -24px #3b281488;background:#1b1f16}
+.pvphone iframe{display:block;width:100%;height:min(780px,calc(100dvh - 230px));border:0;background:var(--bg)}
+.tr{display:inline-block;margin-top:4px;font:700 12px/1.2 Manrope,sans-serif;padding:3px 7px;border-radius:99px;background:var(--line);color:var(--mut)}
+.tr.good{background:var(--soft);color:var(--g)}.tr.bad{background:var(--warn);color:var(--a)}
+.trl{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px;color:var(--mut)}
+.alr{padding:10px 0;border-top:1px solid var(--line)}.alr:first-child{border-top:0}
+.alr b{display:block}.alr span{font-size:13px;color:var(--mut)}
+.kbd{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px;margin:4px 0 10px}
+kbd{font:700 12px Manrope,sans-serif;background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:2px 6px}
+/* mesajul de jos cu „Anulează” */
+.msg{align-items:center;gap:14px;width:max-content;max-width:min(92vw,560px)}
+.msg .mu{background:none;border:0;color:var(--navact);font:800 14px Manrope,sans-serif;padding:6px 4px;min-height:36px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+@media (prefers-color-scheme:dark){.msg .mu{color:#173f2f}}
+/* dialog de confirmare */
+#cfm{z-index:12}#cfm .in{max-width:520px}
+@media(min-width:700px){#cfm{align-items:center}#cfm .in{border-radius:20px}}
+.df{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--line)}.df:first-child{border-top:0}
+.df b{font-weight:700}.df>span{color:var(--mut)}.df strong{color:var(--ink)}.df i{font-style:normal;margin:0 4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* bule */
+.bdg{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--a);color:var(--onA);font:800 11.5px/20px Manrope,sans-serif;font-style:normal;text-align:center}
+.bdg[hidden]{display:none}
+#bbar button{position:relative}#bbar .bdg{position:absolute;top:2px;left:calc(50% + 6px);height:18px;min-width:18px;line-height:18px;font-size:10.5px;padding:0 5px;box-shadow:0 0 0 2px var(--nav)}
+/* favorite */
+.crumb{display:flex;align-items:center;gap:6px}
+.fav{display:inline-grid;place-items:center;width:32px;height:32px;margin:-8px 0;border:0;border-radius:10px;background:transparent;color:var(--mut);cursor:pointer}
+.fav:hover{background:var(--soft)}.fav .ic{width:17px;height:17px}
+.fav[aria-pressed=true]{color:#c98a1b}.fav[aria-pressed=true] .ic{fill:currentColor}
+.mine .mbody{display:grid;gap:10px}
+.mrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.mlab{flex-basis:100%;font:800 11.5px/1.2 Manrope,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+@media(min-width:760px){.mlab{flex-basis:auto;width:96px}}
+.mc{display:inline-flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 14px Manrope,sans-serif;min-height:40px;cursor:pointer}
+.mc .ic{color:var(--g)}.mc:hover{border-color:var(--g2)}
+/* acțiuni în căutare */
+.nak{display:inline-block;margin-right:8px;font:800 10.5px/1 Manrope,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:99px;background:var(--navact);color:var(--navactink);vertical-align:1px}
+@media(prefers-reduced-motion:reduce){.tg,.tg::after,.qb,.hh .chev{transition:none}.hl{animation:none;outline:3px solid var(--a)}}
 </style>
 </head>
 <body>
 <header><h1>LaTimp Admin</h1><p id="sub">Panou privat · conectat la baza de date latimp (Supabase)</p></header>
 <nav id="tabs" aria-label="Secțiuni">
-  <div class="nbar"><b id="seccur">Rezumat</b><button id="secb" aria-expanded="false" aria-controls="tabs-l">Secțiuni <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+  <div class="nbar"><b id="seccur">Rezumat</b><button class="ib" id="srchb" aria-label="Caută o setare sau o secțiune"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="ib discb" aria-pressed="false" aria-label="Mod discret: ascunde e-mailurile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="ib helpb" aria-label="Ajutor: cum folosești panoul">?</button></div>
+  <div class="brand"><b>LaTimp <span>Admin</span></b><button class="ib discb" aria-pressed="false" aria-label="Mod discret: ascunde e-mailurile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="ib helpb" aria-label="Ajutor: cum folosești panoul">?</button></div>
   <div id="tabs-l">
-  <div class="ng" role="group" aria-labelledby="ng0"><div class="ngh" id="ng0">Zilnic</div><button data-t="rezumat" aria-current="page">Rezumat</button><button data-t="utilizatori">Utilizatori</button><button data-t="rapoarte">Rapoarte</button><button data-t="erori">Erori</button></div>
-  <div class="ng" role="group" aria-labelledby="ng1"><div class="ngh" id="ng1">Bani</div><button data-t="monetizare">Monetizare</button><button data-t="planuri">Planuri</button><button data-t="coduri">Coduri</button><button data-t="recomandari">Recomandări</button><button data-t="venituri">Venituri</button></div>
-  <div class="ng" role="group" aria-labelledby="ng2"><div class="ngh" id="ng2">Conținut și lansări</div><button data-t="continut">Conținut</button><button data-t="lansari">Lansări</button><button data-t="programari">Programări</button><button data-t="ai">AI</button></div>
-  <div class="ng" role="group" aria-labelledby="ng3"><div class="ngh" id="ng3">Sistem</div><button data-t="statistici">Statistici</button><button data-t="server">Server</button><button data-t="configurare">Configurare</button><button data-t="istoric">Istoric</button></div>
-  </div>
+  <div class="nsrch"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="nq" type="search" autocomplete="off" placeholder="Caută o setare…" aria-label="Caută o setare sau o secțiune" aria-controls="nres"></div><div id="nres" hidden></div>
+  <p class="pnt" id="pnt" hidden></p>
+  <div class="ng solo" data-h="acasa" role="group" aria-label="Acasă"><button data-t="rezumat" data-n="Rezumat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="nt"><b>Rezumat</b><small>starea aplicației dintr-o privire</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="notite" data-n="Notițele tale"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12l4 4v12H4zM15 4v5h5M8 13h8M8 17h5"/></svg><span class="nt"><b>Notițele tale</b><small>carnetul tău privat</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+  <div class="ng" data-h="oameni" role="group" aria-labelledby="hh_oameni"><button class="hh" id="hh_oameni" data-hh="oameni" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg><span>Oameni</span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="ngl"><button data-t="utilizatori" data-n="Utilizatori"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg><span class="nt"><b>Utilizatori</b><small>conturi, acces, blocare, ștergere</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="rapoarte" data-n="Rapoarte"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="nt"><b>Rapoarte</b><small>mesajele trimise din aplicație</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="pareri" data-n="Păreri"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 9h8M8 13h5"/></svg><span class="nt"><b>Păreri</b><small>ce le place și ce ar îmbunătăți</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="coduri" data-n="Coduri"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10"/></svg><span class="nt"><b>Coduri</b><small>coduri de invitație cu acces complet</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="recomandari" data-n="Recomandări"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span class="nt"><b>Recomandări</b><small>prieteni aduși, recompense</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></div>
+  <div class="ng" data-h="bani" role="group" aria-labelledby="hh_bani"><button class="hh" id="hh_bani" data-hh="bani" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.1-1.6M12 6.5V8M12 16v1.5"/></svg><span>Bani</span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="ngl"><button data-t="monetizare" data-n="Monetizare"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.1-1.6M12 6.5V8M12 16v1.5"/></svg><span class="nt"><b>Monetizare</b><small>gratuit sau cu plăți, prețuri, oferte</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="planuri" data-n="Planuri"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><span class="nt"><b>Planuri</b><small>ce funcție e gratuită și ce e plătită</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="venituri" data-n="Venituri"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M14 7h7v7"/></svg><span class="nt"><b>Venituri</b><small>încasări din magazine</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></div>
+  <div class="ng" data-h="aplicatia" role="group" aria-labelledby="hh_aplicatia"><button class="hh" id="hh_aplicatia" data-hh="aplicatia" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><span>Aplicația</span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="ngl"><button data-t="configurare" data-n="Configurare"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="nt"><b>Configurare</b><small>funcții, anunț, mentenanță, versiuni, PIN</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="continut" data-n="Conținut"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg><span class="nt"><b>Conținut</b><small>provocarea lunii, idei, liste, texte</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="lansari" data-n="Lansări"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"/></svg><span class="nt"><b>Lansări</b><small>testeri, lansare treptată, test A/B</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="programari" data-n="Programări"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="nt"><b>Programări</b><small>schimbări la o oră anume, seturi</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="previzualizare" data-n="Previzualizare"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><span class="nt"><b>Previzualizare</b><small>aplicația văzută din panou</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="ai" data-n="AI"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span class="nt"><b>AI</b><small>ideile cu AI: pornit, cheltuieli, plafoane</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></div>
+  <div class="ng" data-h="sistem" role="group" aria-labelledby="hh_sistem"><button class="hh" id="hh_sistem" data-hh="sistem" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14l3.5-3.5M3.5 18a9 9 0 1 1 17 0"/></svg><span>Sistem</span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="ngl"><button data-t="statistici" data-n="Statistici"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M6 17v-6M11 17V5M16 17v-9"/></svg><span class="nt"><b>Statistici</b><small>cât revin utilizatorii, export</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="erori" data-n="Erori"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg><span class="nt"><b>Erori</b><small>ce s-a stricat în aplicație și unde</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="server" data-n="Server"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="nt"><b>Server</b><small>spațiu, viteză, activitate suspectă</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="notificari" data-n="Notificări"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><span class="nt"><b>Notificări</b><small>alertele pe telefon, în browser și pe e-mail</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="istoric" data-n="Istoric"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg><span class="nt"><b>Istoric</b><small>tot ce s-a schimbat, cu anulare</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button data-t="linkuri" data-n="Linkuri utile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="nt"><b>Linkuri utile</b><small>magazine, servicii, Supabase, GitHub</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></div>
+    </div>
+  <div id="bbar"><button data-hub="acasa"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Acasă</button><button data-hub="oameni"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>Oameni</button><button data-hub="bani"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.1-1.6M12 6.5V8M12 16v1.5"/></svg>Bani</button><button data-hub="aplicatia"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>Aplicația</button><button data-hub="sistem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14l3.5-3.5M3.5 18a9 9 0 1 1 17 0"/></svg>Sistem</button></div>
 </nav>
 <main>
 <div class="err" id="err"></div>
 
 <section id="rezumat" class="on">
-  <div class="row" style="justify-content:space-between"><h2>Rezumat</h2><button class="b s sm" id="refresh">Reîncarcă</button></div>
-  <div class="card"><h3>Acțiuni rapide</h3><div class="qgrid" id="qa"><div class="empty">Se încarcă…</div></div><div class="qmore" id="qa_more"></div></div>
-  <div id="alerts"></div>
+  <div class="row" style="justify-content:space-between"><h2>Rezumat</h2><div class="row"><button class="b s sm" id="live_b" aria-pressed="false">Mod lansare</button><button class="b s sm" id="refresh">Reîncarcă</button></div></div>
+  <div class="card live" id="live" hidden><h3>Ziua lansării <span class="mut" id="live_at" style="font-weight:400"></span></h3><div class="kpis" id="live_k" style="margin:0"></div></div>
+  <div class="card mine" id="mine"><h3>Scurtăturile tale</h3><div class="mbody"></div></div>
+  <div class="dash"><div class="dcol">
   <div class="card goal" id="goalCard"><span class="mut">Obiectiv de utilizatori</span>
     <div class="row" style="align-items:baseline;gap:8px;margin-top:4px"><span class="num" id="g_now">0</span><span class="mut" id="g_of">din 1.000 de conturi</span></div>
     <div class="meter" id="g_meter"><i id="g_bar" style="width:0"></i></div>
     <span class="mut" id="g_hint"></span>
   </div>
   <div class="card big" id="monCard"><span class="mut">Monetizare</span><div class="state" id="monState">Se încarcă…</div><span class="mut" id="monHint"></span></div>
-  <div class="kpis" id="kpis"></div>
-  <div class="card"><h3>Conturi noi, ultimele 14 zile</h3><div class="bars" id="bars"></div><div class="blab"><span id="b0"></span><span id="b1"></span></div></div>
-  <div class="card"><h3>Export</h3><p class="mut">Pentru Excel, Google Sheets sau contabil.</p>
-    <div class="row"><select id="x_what" style="max-width:260px"><option value="users">Utilizatori</option><option value="reports">Rapoarte</option><option value="invites">Coduri de invitație</option><option value="stats">Conturi noi pe zile</option><option value="revenue">Venituri (evenimente)</option></select>
-    <button class="b sm" id="x_copy">Copiază tabelul</button><button class="b s sm" id="x_dl" hidden>Descarcă CSV</button></div>
-    <p class="mut" id="x_info" style="margin:8px 0 0"></p></div>
+  </div><div class="card todo"><h3>De rezolvat</h3><div id="alerts"></div></div></div>
+  <div class="card"><h3>Acțiuni rapide</h3><div id="qa"><div class="empty">Se încarcă…</div></div><div class="qmore" id="qa_more"></div></div>
+  <div class="card kpic"><h3>Cifre</h3><div class="head4" id="head4"></div><details class="allk"><summary>Toate cifrele</summary><div id="kpis"></div></details></div>
+  <div class="card"><h3>Conturi noi, ultimele 14 zile</h3><div class="bars" id="bars"></div><div class="bdays" id="bdays"></div><div class="blab"><span id="b0"></span><span id="b1"></span></div></div>
+</section>
+
+<section id="notite">
+  <div class="row" style="justify-content:space-between"><h2>Notițele tale</h2><span class="mut" id="nt_at"></span></div>
+  <div class="card"><label class="f" for="nt_txt" style="margin-top:0">Idei, lucruri de făcut, observații</label>
+    <textarea id="nt_txt" rows="16" maxlength="20000" placeholder="Scrie aici. Se salvează singur." style="min-height:50vh;line-height:1.55"></textarea>
+    <p class="mut" id="nt_info" style="margin:8px 0 0">Se salvează singur, pe server, și le vezi la fel pe telefon și pe computer. Doar administratorii au acces.</p></div>
+</section>
+
+<section id="pareri">
+  <div class="row" style="justify-content:space-between"><h2>Păreri despre aplicație</h2><button class="b s sm" id="fb_ref">Reîncarcă</button></div>
+  <div class="card"><h3>Pe scurt</h3><div class="kpis" id="fb_kpis" style="margin:0"></div>
+    <div class="grid2" style="margin-top:12px"><div><h4 class="qgh">Le place cel mai des</h4><div id="fb_wl" class="wl"></div></div><div><h4 class="qgh">De îmbunătățit, cel mai des</h4><div id="fb_wi" class="wl"></div></div></div></div>
+  <div class="card"><h3>Toate părerile</h3>
+    <div class="row"><select id="fb_f" aria-label="Ce păreri arăt" style="max-width:220px"><option value="1">Necitite</option><option value="0">Toate</option></select><button class="b s sm" id="fb_copy">Copiază tabelul</button></div>
+    <div class="bulk" id="fb_bulk" hidden><span id="fb_bn"></span><button class="b sm" id="fb_mark">Marchează citite</button><button class="b s sm" id="fb_none">Deselectează</button></div>
+    <div id="fb_list" style="margin-top:10px"><div class="empty">Se încarcă…</div></div></div>
+  <div class="card"><h3>Recenziile din Google Play</h3>
+    <p class="mut" style="margin-top:0">Vor apărea aici, cu răspuns direct din panou, după lansarea publică: Google dă acces doar la recenziile versiunii publice, și doar la cele cu text. Ai nevoie de un cont de serviciu în Play Console, cu permisiunea „Răspunde la recenzii”; când ajungem acolo, te ghidez pas cu pas.</p>
+    <a class="b s sm" href="https://play.google.com/console" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Deschide Play Console</a></div>
+  <p class="mut">Chenarul „Ce îți place / ce am putea îmbunătăți” apare în aplicație după cardul de recenzie Google (niciodată înainte, așa cer regulile Google) și oricând din Mai mult. Vine odată cu versiunea Kotlin.</p>
+</section>
+
+<section id="notificari">
+  <h2>Notificări</h2>
+  <div class="card"><h3>Unde ajung</h3>
+    <p class="mut" style="margin-top:0">Alertele merg la administratori: notificare pe telefon (aplicația LaTimp din Google Play, conectată cu contul de administrator, cu notificările pornite), în browser și pe e-mail. Aceeași cauză trimite cel mult o alertă pe oră.</p>
+    <div class="row"><button class="b" id="al_test">Trimite o notificare de test</button><span class="mut" id="al_test_r"></span></div></div>
+  <div class="card"><h3>Ce alerte primești</h3><div id="al_sw"><div class="sw"><div class="t"><b>Eroare nouă în aplicație</b><span>Imediat, la prima apariție a unei erori în 24 de ore.</span></div><input type="checkbox" class="tg" data-ak="error" aria-label="Eroare nouă în aplicație"></div><div class="sw"><div class="t"><b>Raport nou de la un utilizator</b><span>Când cineva trimite un raport din aplicație.</span></div><input type="checkbox" class="tg" data-ak="report" aria-label="Raport nou de la un utilizator"></div><div class="sw"><div class="t"><b>Multe erori într-un timp scurt</b><span>20 de erori sau mai multe în 10 minute.</span></div><input type="checkbox" class="tg" data-ak="errors" aria-label="Multe erori într-un timp scurt"></div><div class="sw"><div class="t"><b>Memento-uri întârziate</b><span>Memento-uri trimise cu peste 15 minute întârziere.</span></div><input type="checkbox" class="tg" data-ak="reminders" aria-label="Memento-uri întârziate"></div><div class="sw"><div class="t"><b>Sarcini programate eșuate</b><span>Joburile care rulează singure pe server.</span></div><input type="checkbox" class="tg" data-ak="cron" aria-label="Sarcini programate eșuate"></div><div class="sw"><div class="t"><b>Roboți opriți de limitator</b><span>Cereri blocate, posibil un robot.</span></div><input type="checkbox" class="tg" data-ak="bot" aria-label="Roboți opriți de limitator"></div><div class="sw"><div class="t"><b>Părere nouă</b><span>Când cineva trimite „Ce îți place / ce am putea îmbunătăți”.</span></div><input type="checkbox" class="tg" data-ak="feedback" aria-label="Părere nouă"></div><div class="sw"><div class="t"><b>Setările aplicației s-au schimbat</b><span>Cine a schimbat și ce; cel mult o dată pe oră pentru aceeași persoană.</span></div><input type="checkbox" class="tg" data-ak="config" aria-label="Setările aplicației s-au schimbat"></div><div class="sw"><div class="t"><b>Lansări oprite sau funcții repornite</b><span>Oprirea automată la val de erori și repornirea după butonul roșu.</span></div><input type="checkbox" class="tg" data-ak="rollout" aria-label="Lansări oprite sau funcții repornite"></div><div class="sw"><div class="t"><b>Rezumatul săptămânal</b><span>Luni la 8:12: conturi noi, activi, rapoarte, erori, păreri.</span></div><input type="checkbox" class="tg" data-ak="weekly" aria-label="Rezumatul săptămânal"></div><div class="sw"><div class="t"><b>Baza de date aproape plină</b><span>Peste 400 MB din planul gratuit.</span></div><input type="checkbox" class="tg" data-ak="db" aria-label="Baza de date aproape plină"></div></div>
+    <div class="savebar"><button class="b" id="al_save" disabled>Salvează alertele</button><span class="mut">Ai schimbat alertele</span></div></div>
+  <div class="card"><h3>Ultimele alerte</h3><div id="al_list"><div class="empty">Se încarcă…</div></div></div>
+</section>
+
+<section id="previzualizare">
+  <div class="row" style="justify-content:space-between"><h2>Aplicația, văzută din panou</h2><div class="row"><button class="b s sm" id="pv_reload">Reîncarcă</button><a class="b s sm" href="https://fercal-mix.github.io/Latimp/" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Deschide într-o filă nouă</a></div></div>
+  <div id="pv_box"></div>
+</section>
+
+<section id="linkuri">
+  <h2>Linkuri utile</h2>
   <div class="card"><h3>Linkuri utile</h3><div class="links"><h4 class="lgh">Aplicația</h4><a href="https://fercal-mix.github.io/Latimp/" target="_blank" rel="noopener"><b>Aplicația LaTimp</b><span>Cum o vede un utilizator</span></a><a href="https://fercal-mix.github.io/Latimp/prezentare.html" target="_blank" rel="noopener"><b>Pagina de prezentare</b><span>Ce văd cei care primesc linkul</span></a><a href="https://fercal-mix.github.io/Latimp/admin.html" target="_blank" rel="noopener"><b>Panoul pe web</b><span>Același panou, cu contul LaTimp</span></a><a href="https://claude.ai/artifact/3fTgrELs7uMo9Y6GdRY1hn" target="_blank" rel="noopener"><b>Lista de test pe telefon</b><span>Pașii de verificat pe Android și iPhone</span></a><h4 class="lgh">Magazine</h4><a href="https://play.google.com/console" target="_blank" rel="noopener"><b>Google Play Console</b><span>Versiuni, testare internă, recenzii, statistici</span></a><a href="https://appstoreconnect.apple.com" target="_blank" rel="noopener"><b>App Store Connect</b><span>Aplicația pe iPhone, TestFlight, recenzii</span></a><a href="https://developer.apple.com/account" target="_blank" rel="noopener"><b>Apple Developer</b><span>Contul de dezvoltator și certificatele</span></a><h4 class="lgh">Bani și servicii</h4><a href="https://app.revenuecat.com" target="_blank" rel="noopener"><b>RevenueCat</b><span>Abonamente, încasări, anulări (după legarea plăților)</span></a><a href="https://console.firebase.google.com" target="_blank" rel="noopener"><b>Firebase Console</b><span>Notificările push</span></a><a href="https://console.anthropic.com" target="_blank" rel="noopener"><b>Claude Console (AI)</b><span>Consumul real și factura pentru idei</span></a><a href="https://supabase.com/dashboard/project/jzcwmucmxxedvwbtzrvp/settings/billing/usage" target="_blank" rel="noopener"><b>Supabase: consum</b><span>Cât din planul gratuit ai folosit</span></a><a href="https://resend.com/emails" target="_blank" rel="noopener"><b>Resend</b><span>E-mailurile trimise (dacă îl alegem pentru memento-uri)</span></a><h4 class="lgh">Supabase</h4><a href="https://supabase.com/dashboard/project/jzcwmucmxxedvwbtzrvp" target="_blank" rel="noopener"><b>Proiectul</b><span>Baza de date, pornire după pauză</span></a><a href="https://supabase.com/dashboard/project/jzcwmucmxxedvwbtzrvp/auth/users" target="_blank" rel="noopener"><b>Conturi</b><span>Toate conturile și conectările</span></a><a href="https://supabase.com/dashboard/project/jzcwmucmxxedvwbtzrvp/storage/buckets" target="_blank" rel="noopener"><b>Fișiere</b><span>Documente și capturi atașate</span></a><a href="https://supabase.com/dashboard/project/jzcwmucmxxedvwbtzrvp/functions" target="_blank" rel="noopener"><b>Funcții pe server</b><span>Cheile (Secrets) pentru AI și e-mail</span></a><a href="https://supabase.com/dashboard/project/jzcwmucmxxedvwbtzrvp/logs/explorer" target="_blank" rel="noopener"><b>Jurnale</b><span>Ce s-a întâmplat pe server</span></a><h4 class="lgh">Site și cod</h4><a href="https://search.google.com/search-console" target="_blank" rel="noopener"><b>Google Search Console</b><span>Cum apare LaTimp în Google</span></a><a href="https://pagespeed.web.dev/analysis?url=https%3A%2F%2Ffercal-mix.github.io%2FLatimp%2F&form_factor=mobile" target="_blank" rel="noopener"><b>PageSpeed Insights</b><span>Cât de repede se încarcă pe telefon</span></a><a href="https://github.com/Fercal-MIX/Latimp/commits/main" target="_blank" rel="noopener"><b>GitHub: istoricul versiunilor</b><span>Ce s-a publicat și când</span></a><a href="https://github.com/Fercal-MIX/Latimp" target="_blank" rel="noopener"><b>GitHub: codul aplicației</b><span>Fișierele și sursa</span></a><a href="https://github.com/Fercal-MIX/Latimp/settings/pages" target="_blank" rel="noopener"><b>GitHub: publicare</b><span>Adresa site-ului și domeniul</span></a><h4 class="lgh">Lucru zilnic</h4><a href="https://mail.yahoo.com" target="_blank" rel="noopener"><b>E-mailul de contact</b><span>Mesajele de la utilizatori (marius.fercal@yahoo.com)</span></a><a href="https://claude.ai/projects" target="_blank" rel="noopener"><b>Proiectul „Aplicatii”</b><span>Documentele LaTimp, în Claude</span></a><a href="https://www.canva.com" target="_blank" rel="noopener"><b>Canva</b><span>Imagini pentru magazine și rețele</span></a></div></div>
 </section>
 
@@ -295,6 +536,13 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
 
 <section id="lansari">
   <h2>Lansări și teste</h2>
+  <div class="card" id="sg_card"><h3>Siguranță</h3>
+    <div class="sw"><div class="t"><b>Oprire automată la val de erori</b><span>Dacă apar 10 erori sau mai multe în 15 minute, funcțiile lansate la un procent trec singure pe „doar testeri”. Primești o alertă și poți anula din Istoric.</span></div><input type="checkbox" class="tg" id="sg_guard" aria-label="Oprire automată la val de erori"></div>
+    <div class="redbox"><b>Butonul roșu</b><p class="mut" style="margin:2px 0 8px">Oprește imediat o funcție stricată, pentru toți. Pornește singură la loc la ora aleasă.</p>
+      <div class="grid2"><div><label class="f" for="kl_f">Funcția</label><select id="kl_f"></select></div><div><label class="f" for="kl_m">Pornește la loc</label><select id="kl_m"><option value="30">peste 30 de minute</option><option value="120">peste 2 ore</option><option value="720">peste 12 ore</option><option value="1440" selected>mâine la aceeași oră</option><option value="0">doar când o pornesc eu</option></select></div></div>
+      <label class="f" for="kl_r">De ce (doar pentru tine)</label><input type="text" id="kl_r" maxlength="200" placeholder="ex. se blochează la salvare">
+      <div class="row" style="margin-top:10px"><button class="b d" id="kl_go">Oprește acum</button><span class="mut" id="kl_info"></span></div>
+      <div id="kl_list" style="margin-top:8px"></div></div></div>
   <div class="card">
     <h3>Testeri</h3>
     <p class="mut">Conturile de aici văd funcțiile marcate „Doar testeri” și trec mereu de lansarea treptată.</p>
@@ -344,7 +592,8 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
 <section id="erori">
   <div class="row" style="justify-content:space-between"><h2>Erori din aplicație</h2><button class="b s sm" id="er_ref">Reîncarcă</button></div>
   <div class="card">
-    <div class="row"><select id="er_f" style="max-width:240px"><option value="1">Nerezolvate</option><option value="0">Toate (90 de zile)</option></select></div>
+    <div class="bulk" id="er_bulk" hidden><span id="er_bn"></span><button class="b sm" id="er_mark">Marchează rezolvate</button><button class="b s sm" id="er_none">Deselectează</button></div>
+    <div class="row"><select id="er_f" aria-label="Ce erori arăt" style="max-width:240px"><option value="1">Nerezolvate</option><option value="0">Toate (90 de zile)</option></select></div>
     <div id="er_list" style="margin-top:10px"><div class="empty">Se încarcă…</div></div>
   </div>
 </section>
@@ -352,6 +601,12 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
 <section id="continut">
   <h2>Conținut pentru Timp liber</h2>
   <div>
+  <div class="card">
+    <h3>Ce e nou în versiune</h3>
+    <p class="mut" style="margin-top:0">Apare în aplicație după actualizare, o singură dată (din versiunea Kotlin).</p>
+    <div class="grid2"><div><label class="f" for="wn_ver">Versiunea</label><input type="text" id="wn_ver" maxlength="12" placeholder="ex. 2.0"></div><div><label class="f" for="wn_title">Titlu</label><input type="text" id="wn_title" maxlength="60" placeholder="ex. Mai rapidă și mai frumoasă"></div></div>
+    <label class="f" for="wn_items">Noutățile (câte una pe rând)</label><textarea id="wn_items" rows="4" maxlength="1500" style="min-height:96px"></textarea>
+  </div>
   <div class="card">
     <h3>Provocarea lunii</h3>
     <div class="grid2"><div><label class="f" for="cc_month">Luna</label><input type="month" id="cc_month" style="width:100%;font:16px Manrope,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px"></div><div><label class="f" for="cc_title">Titlu</label><input type="text" id="cc_title" maxlength="60"></div></div>
@@ -362,7 +617,7 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
   <div class="card">
     <h3>Idei de rezervă</h3>
     <p class="mut">Apar când ideile cu AI sunt oprite sau s-a atins plafonul. Câte una pe rând, în forma <code>categorie | titlu | descriere | cost</code>. Categoriile: acasă, afară, cu cineva, pentru mine (fără categorie, ideea apare peste tot). Descrierea și costul sunt opționale; scrie „gratis” la cost pentru ideile fără bani. Exemplu: <code>afară | Plimbare în parc | Ia o pătură și o carte | gratis</code></p>
-    <textarea id="cc_ideas" style="min-height:160px;font:15px/1.5 Manrope,sans-serif"></textarea>
+    <textarea id="cc_ideas" aria-label="Idei de rezervă, câte una pe rând" style="min-height:160px;font:15px/1.5 Manrope,sans-serif"></textarea>
     <p class="mut" id="cc_ideas_n"></p>
   </div>
   <div class="card">
@@ -468,7 +723,7 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
 <section id="utilizatori">
   <h2>Utilizatori</h2>
   <div class="card">
-    <div class="row"><input type="search" id="u_q" placeholder="Caută după e-mail" style="flex:1"><button class="b" id="u_go">Caută</button></div>
+    <div class="row"><input type="search" id="u_q" aria-label="Caută un utilizator după e-mail" placeholder="Caută după e-mail" style="flex:1"><button class="b" id="u_go">Caută</button></div>
     <div id="u_list" style="margin-top:10px"><div class="empty">Se încarcă…</div></div>
   </div>
 </section>
@@ -476,9 +731,14 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
 <section id="statistici">
   <div class="row" style="justify-content:space-between"><h2>Statistici de folosire</h2><button class="b s sm" id="st_ref">Reîncarcă</button></div>
   <div class="kpis" id="st_kpis"></div>
+  <div class="card"><h3>Retenție pe grupe de înscriere</h3><p class="mut" style="margin-top:0">Din cei înscriși în aceeași săptămână, câți s-au întors după 1, 7 și 30 de zile. „—” înseamnă că nu a trecut încă destul timp.</p><div id="gr_coh"><div class="empty">Se încarcă…</div></div></div>
   <div class="card"><h3>Cât revin utilizatorii</h3><div id="st_ret"></div></div>
   <div class="card"><h3>Funcțiile folosite cel mai mult</h3><p class="mut">Din statisticile trimise de aplicație: câți utilizatori au folosit funcția și de câte ori în total.</p><div id="st_feat"></div></div>
   <div class="card"><h3>Test de preț A/B</h3><div id="st_ab"></div></div>
+  <div class="card"><h3>Export</h3><p class="mut">Pentru Excel, Google Sheets sau contabil.</p>
+    <div class="row"><select id="x_what" aria-label="Ce tabel exporți" style="max-width:260px"><option value="users">Utilizatori</option><option value="reports">Rapoarte</option><option value="invites">Coduri de invitație</option><option value="stats">Conturi noi pe zile</option><option value="revenue">Venituri (evenimente)</option></select>
+    <button class="b sm" id="x_copy">Copiază tabelul</button><button class="b s sm" id="x_dl" hidden>Descarcă CSV</button></div>
+    <p class="mut" id="x_info" style="margin:8px 0 0"></p></div>
 </section>
 
 <section id="istoric">
@@ -489,25 +749,28 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
 <section id="rapoarte">
   <h2>Rapoarte de la utilizatori</h2>
   <div class="card">
-    <div class="row"><select id="r_f" style="max-width:220px"><option value="new">Noi</option><option value="seen">Văzute</option><option value="done">Rezolvate</option><option value="">Toate</option></select></div>
+    <div class="bulk" id="r_bulk" hidden><span id="r_bn"></span><button class="b sm" data-rbulk="done">Rezolvate</button><button class="b s sm" data-rbulk="seen">Văzute</button><button class="b s sm" id="r_none">Deselectează</button></div>
+    <div class="row"><select id="r_f" aria-label="Ce rapoarte arăt" style="max-width:220px"><option value="new">Noi</option><option value="seen">Văzute</option><option value="done">Rezolvate</option><option value="">Toate</option></select></div>
     <div id="r_list" style="margin-top:10px"><div class="empty">Se încarcă…</div></div>
   </div>
+  <div class="card"><h3>Răspunsuri gata scrise</h3><p class="mut" style="margin-top:0">Apar ca butoane sub fiecare câmp de răspuns. Separă răspunsurile printr-un rând cu trei liniuțe (---).</p>
+    <textarea id="tp_txt" aria-label="Răspunsuri gata scrise, separate prin ---" rows="8" maxlength="8000" style="min-height:160px"></textarea>
+    <div class="savebar"><button class="b" id="tp_save" disabled>Salvează răspunsurile</button><span class="mut">Ai schimbat răspunsurile</span></div></div>
 </section>
 
 <section id="configurare">
   <h2>Configurare aplicație</h2>
-  <div class="card">
-    <h3>Funcții pornite sau oprite</h3>
-    <p class="mut">Comutatoare pe care aplicația le citește la pornire (cheia <code>f</code>). Adaugă un nume scurt, cu litere mici și liniuță jos.</p>
-    <div id="f_list"></div>
-    <div class="row" style="margin-top:10px"><input type="text" id="f_new" placeholder="ex. idei_vreme" style="flex:1"><button class="b s" id="f_add">Adaugă</button></div>
-  </div>
   <div class="card">
     <h3>Anunț în aplicație</h3>
     <label class="f" for="n_title">Titlu</label><input type="text" id="n_title" maxlength="60">
     <label class="f" for="n_body">Text</label><input type="text" id="n_body" maxlength="240">
     <label class="f" for="n_aud">Cui îi apare</label>
     <select id="n_aud"><option value="all">Tuturor</option><option value="free">Doar celor pe plan gratuit</option><option value="paid">Doar celor cu Control</option><option value="new">Doar conturilor noi (sub 14 zile)</option><option value="invite">Doar celor cu cod de invitație</option></select>
+    <details class="seg2"><summary>Mai precis (din versiunea Kotlin)</summary>
+      <div class="grid2"><div><label class="f" for="n_inact">Doar inactivii de</label><select id="n_inact"><option value="">oricât</option><option value="7">cel puțin 7 zile</option><option value="14">cel puțin 14 zile</option><option value="30">cel puțin 30 de zile</option></select></div>
+      <div><label class="f" for="n_plat">Platforma</label><select id="n_plat"><option value="">toate</option><option value="android">doar Android</option><option value="web">doar site</option><option value="ios">doar iPhone</option></select></div></div>
+      <label class="f" for="n_below">Doar cine are o versiune mai veche decât</label><input type="text" id="n_below" maxlength="12" placeholder="ex. 2.0 (gol = oricare)">
+      <p class="mut" style="margin:6px 0 0">Până la versiunea Kotlin, aplicația ține cont doar de „Cui îi apare”.</p></details>
     <div class="sw"><div class="t"><b>Arată anunțul</b><span>Apare la următoarea deschidere a aplicației.</span></div><input type="checkbox" class="tg" id="n_on" aria-label="Arată anunțul"></div>
   </div>
   <div class="card">
@@ -536,10 +799,16 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
   <div class="card">
     <details><summary><b>Avansat: configurarea completă (JSON)</b></summary>
       <p class="mut">Se încarcă din formularele de mai sus. Modifică doar dacă știi ce faci.</p>
-      <textarea id="raw" spellcheck="false"></textarea>
+      <textarea id="raw" aria-label="Configurarea completă, în JSON" spellcheck="false"></textarea>
     </details>
     <div style="margin-top:12px"><button class="b" id="cfgSave">Salvează configurarea</button> <span class="mut" id="cfgAt"></span></div>
   </div>
+  <details class="card adv" id="f_card">
+    <summary>Comutatoare tehnice <span class="mut" style="font-weight:400">· avansat</span></summary>
+    <p class="mut">Funcțiile aplicației le pornești și le oprești din <b>Bani › Planuri</b> (alegi „Oprit”) sau cu butonul roșu din Lansări. Aici sunt doar comutatoare tehnice pentru teste (cheia <code>f</code>), cu nume scurte, litere mici și liniuță jos.</p>
+    <div id="f_list"></div>
+    <div class="row" style="margin-top:10px"><input type="text" id="f_new" aria-label="Nume comutator nou" placeholder="ex. idei_vreme" style="flex:1"><button class="b s" id="f_add">Adaugă</button><button class="b s" data-alg="planuri">Deschide Planuri</button></div>
+  </details>
 </section>
 </main>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="d_title"><div class="in">
@@ -552,6 +821,8 @@ pre.st{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var
   <button class="b" id="lk_go">Deblochează</button><button class="b s" id="lk_cancel" hidden style="background:transparent;color:#f4f2ea;border-color:#ffffff60">Renunță</button>
   <div class="e" id="lk_e" role="alert"></div>
 </div></div>
+<div class="sheet" id="help" role="dialog" aria-modal="true" aria-labelledby="h_t"><div class="in"><div class="row" style="justify-content:space-between"><h2 id="h_t" style="margin:0">Cum folosești panoul</h2><button class="b s sm" id="h_x">Închide</button></div><div id="h_body"></div></div></div>
+<div class="sheet" id="cfm" role="alertdialog" aria-modal="true" aria-labelledby="cf_t"><div class="in"><h2 id="cf_t" style="margin:0 0 10px"></h2><div id="cf_b"></div><div class="row" style="margin-top:16px"><button class="b" id="cf_ok">Da</button><button class="b s" id="cf_no">Renunță</button></div></div></div>
 <div class="msg" id="msg" role="status"></div>
 
 <script>
@@ -561,15 +832,24 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lit=s=>s==null||s===''?'null':"'"+String(s).replace(/'/g,"''")+"'";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const em=v=>'<span class="em">'+esc(v)+'</span>';
 const uid=u=>{if(!UUID.test(u))throw new Error('ID invalid');return "'"+u+"'::uuid"};
 const fmtD=d=>d?new Date(d).toLocaleDateString('ro-RO',{day:'numeric',month:'short',year:'numeric'}):'—';
 const fmtCode=c=>c?c.slice(0,2)+'-'+c.slice(2,7)+'-'+c.slice(7):'';
 let mcp=null, cfg=null, toastT;
-const toast=t=>{const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>m.style.display='none',2800)};
+let UNDO_AT=0;
+const toast=t=>{const m=$('msg');const u=Date.now()-UNDO_AT<5000;UNDO_AT=0;m.textContent=t;
+  if(u){const b=document.createElement('button');b.className='mu';b.textContent='Anulează';b.onclick=undoLast;m.append(b)}
+  m.style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>m.style.display='none',u?7000:2800)};
+async function undoLast(e){const b=e.target;b.disabled=true;
+  try{const L=await fn('admin.history(10)')||[];const x=L.find(x=>x.undo);if(!x){toast('Nu mai am ce anula aici. Vezi Istoric.');return}
+    cfg=await fn('admin.undo_config('+parseInt(x.id,10)+')');monState();fillCfg();resetPlan();if($('continut').classList.contains('on'))loadContent();
+    DIRTY.clear();loadOv(null);toast('Am anulat ultima modificare')}catch(err){showErr(errText(err))}}
 const showErr=t=>{const e=$('err');if(!t){e.style.display='none';e.textContent='';return}e.textContent=t;e.style.display='block'};
 
 function errText(e){
   const c=e&&e.code;
+  if(c==='network')return e.message;
   if(c==='server_not_connected')return 'Conectorul Supabase nu e conectat pentru contul tău. Adaugă-l din claude.ai → Setări → Conectori.';
   if(c==='needs_reauth')return 'Conectarea la Supabase a expirat. Reconectează Supabase din claude.ai → Setări → Conectori.';
   if(c==='not_in_manifest')return 'Nu ai permis acestei pagini să folosească Supabase. Redeschide pagina și alege „Permite”.';
@@ -588,26 +868,188 @@ async function q(sql){
   const body=m?m[1]:t;
   try{return JSON.parse(body)}catch(_){throw {code:'tool_error',message:body}}
 }
-const fn=async(sql)=>{const rows=await q('select '+sql+' as r');return rows[0]?rows[0].r:null};
+const isNet=e=>!!e&&(e instanceof TypeError||/network|failed to fetch|fetch failed|timeout|timed out|server_unavailable|offline|ERR_INTERNET/i.test(String(e.code||'')+' '+String(e.message||'')));
+const WRITE=/^admin\.(set_|create_|add|del|remove|revoke|grant|ban|unban|feature_|guard_set|alerts_set|alert_test|notes_set|pref_set|preset_|schedule_|undo|error_resolve|feedback_read|reply_|tester_|invite|pin_|user_|admin_|rollout|ab_)/;
+const fn=async(sql)=>{let rows;
+  for(let i=0;;i++){try{rows=await q('select '+sql+' as r');break}
+    catch(e){if(!isNet(e))throw e;if(WRITE.test(sql)||i>=2||!navigator.onLine)throw {code:'network',message:WRITE.test(sql)?'Nu am putut salva: conexiunea s-a întrerupt. Ce ai scris a rămas în pagină; încearcă din nou.':'Nu am putut încărca: verifică internetul.'};
+      await new Promise(r=>setTimeout(r,i?2500:900))}}
+  if(/^admin\.(set_config|set_key)\(/.test(sql)){UNDO_AT=Date.now();const c=document.querySelector('main section.on');if(c)DIRTY.delete(c.id)}
+  return rows[0]?rows[0].r:null};
+/* dialog de confirmare și lista „a fost → devine” */
+function ask(title,html,ok,no){return new Promise(res=>{const d=$('cfm');$('cf_t').textContent=title;$('cf_b').innerHTML=html;$('cf_ok').textContent=ok||'Da';$('cf_no').textContent=no||'Renunță';
+  const last=document.activeElement;const end=v=>{d.classList.remove('on');$('cf_ok').onclick=$('cf_no').onclick=d.onclick=null;document.removeEventListener('keydown',kd);if(last&&last.focus)last.focus();res(v)};
+  const kd=e=>{if(e.key==='Escape'){e.stopPropagation();end(false)}};document.addEventListener('keydown',kd);
+  $('cf_ok').onclick=()=>end(true);$('cf_no').onclick=()=>end(false);d.onclick=e=>{if(e.target===d)end(false)};d.classList.add('on');$('cf_ok').focus()})}
+const DL={'mon.free':'Aplicația gratuită pentru toți','mon.control':'Abonamentul Control','mon.sparks':'Pachete de scântei','mon.invites':'Coduri de invitație','mon.referrals':'Recomandări',
+ 'prices.month':'Control lunar','prices.year':'Control anual','prices.currency':'Moneda','prices.trial_days':'Zile de probă','prices.promo':'Reducere','prices.promo.pct':'Reducere (%)','prices.promo.until':'Reducere până la','prices.promo.label':'Text ofertă',
+ 'news.on':'Anunțul','news.title':'Titlul anunțului','news.body':'Textul anunțului','news.to':'Cui îi apare anunțul','maint.on':'Mentenanța','maint.msg':'Mesajul de mentenanță',
+ 'min_ver.android':'Versiune minimă Android','min_ver.ios':'Versiune minimă iPhone','min_ver.msg':'Mesajul pentru actualizare','goal.users':'Obiectiv de utilizatori'};
+function flat(o,pre,out){out=out||{};if(o&&typeof o==='object'&&!Array.isArray(o)){const ks=Object.keys(o);if(!ks.length&&pre)out[pre]=o;ks.forEach(k=>flat(o[k],pre?pre+'.'+k:k,out))}else out[pre]=o;return out}
+const dv=v=>v===true?'pornit':v===false?'oprit':v==null||v===''?'—':Array.isArray(v)?v.length+' elemente':typeof v==='object'?'…':String(v).length>40?String(v).slice(0,40)+'…':String(v);
+function dlabel(k,a,b){if(DL[k])return DL[k];const m=k.match(/^plans\.features\.([^.]+)\.(\w+)$/);
+  if(m){const f=((b.plans||{}).features||{})[m[1]]||((a.plans||{}).features||{})[m[1]]||{};return 'Funcția „'+(f.name||m[1])+'”'+(m[2]==='tier'?'':' ('+m[2]+')')}
+  if(/^f\./.test(k))return 'Comutatorul „'+k.slice(2)+'”';return k}
+const dval=(k,v)=>/\.tier$/.test(k)&&typeof tierName==='function'&&v?tierName(v):dv(v);
+async function confirmDiff(next,title){const a=flat(cfg||{}),b=flat(next||{});const ks=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k])&&dv(a[k])!==dv(b[k]));
+  if(!ks.length){toast('Nu e nimic de salvat: nu ai schimbat nimic.');return false}
+  const rows=ks.slice(0,14).map(k=>'<div class="df"><b>'+esc(dlabel(k,cfg||{},next))+'</b><span>'+esc(dval(k,a[k]))+' <i aria-hidden="true">→</i><span class="sr">devine</span> <strong>'+esc(dval(k,b[k]))+'</strong></span></div>').join('')+(ks.length>14?'<p class="mut">și încă '+(ks.length-14)+' modificări</p>':'');
+  return ask(title||'Salvezi aceste schimbări?',rows,'Salvează','Mai verific')}
 async function act(btn,work){
   if(btn)btn.disabled=true;
   try{showErr('');await work()}catch(e){showErr(errText(e))}finally{if(btn)btn.disabled=false}
 }
 
-/* Tabs */
-const tabs=[...document.querySelectorAll('#tabs-l button')];
-function navOpen(o){$('tabs').classList.toggle('open',o);$('secb').setAttribute('aria-expanded',o)}
-$('secb').onclick=()=>{const o=!$('tabs').classList.contains('open');navOpen(o);if(o){const c=tabs.find(b=>b.getAttribute('aria-current'));(c||tabs[0]).focus()}};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('tabs').classList.contains('open')){navOpen(false);$('secb').focus()}});
-document.addEventListener('click',e=>{if($('tabs').classList.contains('open')&&!e.target.closest('#tabs'))navOpen(false)});
-function go(t){
+/* Meniu pe grupuri: Acasă, Oameni, Bani, Aplicația, Sistem; fiecare deschide lista lui */
+const tabs=[...document.querySelectorAll('#tabs-l .ng [data-t]')];
+const RM=matchMedia('(prefers-reduced-motion: reduce)'), WIDE=matchMedia('(min-width:1000px)');
+const hubOf=t=>{const b=tabs.find(x=>x.dataset.t===t);return b?b.closest('[data-h]').dataset.h:'acasa'};
+const tName=t=>{const b=tabs.find(x=>x.dataset.t===t);return b?b.dataset.n:t};
+let navHub=null;
+function navOpen(o,hub){navHub=o?(hub||null):null;$('tabs').classList.toggle('open',o);$('tabs').classList.toggle('hubm',!!navHub&&!WIDE.matches);
+  document.querySelectorAll('#tabs-l .ng').forEach(g=>{const show=!navHub||g.dataset.h===navHub;g.hidden=o&&!WIDE.matches&&!show;if(o&&!WIDE.matches)g.classList.toggle('open',show)});
+  const pn=$('pnt');pn.hidden=!(o&&navHub&&!WIDE.matches);if(navHub)pn.textContent=$('hh_'+navHub)?$('hh_'+navHub).textContent:'';
+  document.querySelectorAll('#bbar [data-hub]').forEach(b=>b.setAttribute('aria-expanded',o&&b.dataset.hub===navHub));
+  if(!o){$('nq').value='';srch();syncHubs()}}
+function syncHubs(){const h=hubOf((tabs.find(b=>b.getAttribute('aria-current'))||tabs[0]).dataset.t);
+  document.querySelectorAll('#tabs-l .ng[data-h]').forEach(g=>{g.hidden=false;g.classList.toggle('open',g.dataset.h===h||g.classList.contains('pin'));const x=g.querySelector('.hh');if(x)x.setAttribute('aria-expanded',g.classList.contains('open'))});
+  document.querySelectorAll('#bbar [data-hub]').forEach(b=>{if(b.dataset.hub===h)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
+document.querySelectorAll('#tabs-l .hh').forEach(x=>x.onclick=()=>{const g=x.closest('.ng');const o=!g.classList.contains('open');g.classList.toggle('open',o);g.classList.toggle('pin',o);x.setAttribute('aria-expanded',o)});
+document.querySelectorAll('#bbar [data-hub]').forEach(b=>b.onclick=e=>{e.stopPropagation();const h=b.dataset.hub;
+  if(h==='acasa'){go('rezumat');return}
+  if($('tabs').classList.contains('open')&&navHub===h){navOpen(false);return}
+  navOpen(true,h);const f=document.querySelector('#tabs-l .ng[data-h='+h+'] [data-t]');if(f)f.focus()});
+$('srchb').onclick=e=>{e.stopPropagation();navOpen(true);$('nq').focus()};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if($('help').classList.contains('on')){helpClose();return}if($('tabs').classList.contains('open')){navOpen(false);$('srchb').offsetParent&&$('srchb').focus()}}
+  if((e.key==='k'&&(e.ctrlKey||e.metaKey))||(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){e.preventDefault();$('srchb').offsetParent?$('srchb').click():$('nq').focus()}});
+document.addEventListener('click',e=>{if($('tabs').classList.contains('open')&&!WIDE.matches&&!e.target.closest('#tabs'))navOpen(false)});
+/* modificări nesalvate */
+const DIRTY=new Set();
+const curSec=()=>{const c=document.querySelector('main section.on');return c?c.id:'rezumat'};
+const isDirty=t=>DIRTY.has(t)||(t==='planuri'&&$('pl_save')&&!$('pl_save').disabled)||(t==='lansari'&&$('ro_save')&&!$('ro_save').disabled);
+['input','change'].forEach(ev=>document.querySelector('main').addEventListener(ev,e=>{const el=e.target;
+  if(!el.matches('input,select,textarea')||el.type==='search'||el.closest('.toc,#qa,.more,.sheet'))return;
+  const sec=el.closest('main section');if(sec&&[...sec.querySelectorAll('button')].some(b=>/^Salvează/.test(b.textContent.trim())))DIRTY.add(sec.id)}));
+$('pl_reset').addEventListener('click',()=>DIRTY.delete('planuri'));
+addEventListener('beforeunload',e=>{if([...document.querySelectorAll('main section')].some(s=>isDirty(s.id))){e.preventDefault();e.returnValue=''}});
+/* favorite și recente (doar în acest browser) */
+const NAVK='latimp.admin.nav';
+const navSt=()=>{try{return JSON.parse(localStorage.getItem(NAVK))||{}}catch(_){return {}}};
+const navSave=v=>{try{localStorage.setItem(NAVK,JSON.stringify(v))}catch(_){}};
+const LOADERS={lansari:()=>loadLaunch(),recomandari:()=>loadRef(),erori:()=>loadErr(),continut:()=>loadContent(),programari:()=>loadSched(),venituri:()=>loadRev(),ai:()=>loadAI(),server:()=>loadHealth(),planuri:()=>loadPlans(),coduri:()=>loadInv(),utilizatori:()=>loadUsers(),rapoarte:()=>loadRep(),statistici:()=>loadStats(),istoric:()=>loadHist()};
+function go(t,mode){
+  const cur=curSec();
+  if(mode!=='force'&&cur!==t&&isDirty(cur)&&$(cur)&&$(cur).classList.contains('on')){
+    if(mode==='pop')history.pushState(null,'','#'+cur);
+    ask('Ai modificări nesalvate','<p style="margin:0">În <b>'+esc(tName(cur))+'</b> ai schimbat ceva și n-ai salvat. Dacă pleci, schimbările se pierd.</p>','Pleacă fără să salvez','Rămân aici').then(ok=>{if(!ok)return;DIRTY.delete(cur);fillCfg();resetPlan();if(cur==='lansari'&&typeof loadLaunch==='function')loadLaunch();go(t,'force')});return}
   tabs.forEach(b=>{if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-  const cur=tabs.find(b=>b.dataset.t===t);$('seccur').textContent=cur?cur.textContent:'';navOpen(false);
+  if(document.activeElement&&document.activeElement.tagName==='IFRAME')document.activeElement.blur();
+  $('seccur').textContent=tName(t);navOpen(false);
   document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===t));
-  if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
-  ({lansari:loadLaunch,recomandari:loadRef,erori:loadErr,continut:loadContent,programari:loadSched,venituri:loadRev,ai:loadAI,server:loadHealth,planuri:loadPlans,coduri:loadInv,utilizatori:loadUsers,rapoarte:loadRep,statistici:loadStats,istoric:loadHist}[t]||(()=>{}))();
+  if(location.hash!=='#'+t){if(mode==='init')history.replaceState(null,'','#'+t);else if(mode!=='pop')history.pushState(null,'','#'+t)}
+  (LOADERS[t]||(()=>{}))();
+  if(t!=='rezumat'&&mode!=='init'&&$('mine'))$('mine').dataset.seen='1';
+  if(t!=='rezumat'){const st=navSt();st.rec=[t,...(st.rec||[]).filter(x=>x!==t)].slice(0,4);st.last=t;navSave(st)}
+  renderMine();toc(t);window.scrollTo(0,0);
 }
+addEventListener('popstate',()=>{if($('help').classList.contains('on'))helpClose();if($('tabs').classList.contains('open'))navOpen(false);
+  const h=location.hash.slice(1);go(h&&$(h)&&tabs.some(b=>b.dataset.t===h)?h:'rezumat','pop')});
+/* bulele cu număr: pe opțiune, pe grup și în bara de jos */
+const BADGE={};
+function setBadge(t,n){BADGE[t]=+n||0;const b=tabs.find(x=>x.dataset.t===t);if(!b)return;
+  let e=b.querySelector('.bdg');if(!e){e=document.createElement('em');e.className='bdg';b.querySelector('.nt').after(e)}e.textContent=BADGE[t];e.hidden=!BADGE[t];
+  e.setAttribute('aria-label',BADGE[t]+' de văzut');
+  document.querySelectorAll('#tabs-l .ng[data-h]').forEach(g=>{const h=g.dataset.h,sum=[...g.querySelectorAll('[data-t]')].reduce((a,x)=>a+(BADGE[x.dataset.t]||0),0);
+    [g.querySelector('.hh'),document.querySelector('#bbar [data-hub='+h+']')].forEach(x=>{if(!x)return;let d=x.querySelector('.bdg');if(!d){d=document.createElement('em');d.className='bdg';x.append(d)}d.textContent=sum;d.hidden=!sum})})}
+/* „Scurtăturile tale” pe Acasă */
+const STAR='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>';
+function chip(t){const b=tabs.find(x=>x.dataset.t===t);if(!b)return'';return '<button class="mc" data-mgo="'+t+'">'+b.querySelector('svg').outerHTML+esc(b.dataset.n)+'</button>'}
+function renderMine(){const m=$('mine');if(!m)return;const st=navSt(),fav=(st.fav||[]).filter(t=>tabs.some(b=>b.dataset.t===t)),rec=(st.rec||[]).filter(t=>!fav.includes(t));
+  let h='';if(st.last&&st.last!=='rezumat'&&!m.dataset.seen)h+='<div class="mrow"><span class="mlab">Continuă</span><button class="b sm" data-mgo="'+esc(st.last)+'">De unde ai rămas: '+esc(tName(st.last))+' →</button></div>';
+  h+='<div class="mrow"><span class="mlab">Favorite</span>'+(fav.includes('notite')?'':chip('notite'))+(fav.length?fav.map(chip).join(''):'<span class="mut">Atinge steaua de lângă titlul unei secțiuni ca s-o fixezi aici.</span>')+'</div>';
+  if(rec.length)h+='<div class="mrow"><span class="mlab">Recente</span>'+rec.map(chip).join('')+'</div>';
+  m.querySelector('.mbody').innerHTML=h;
+  document.querySelectorAll('[data-fav]').forEach(b=>{const on=fav.includes(b.dataset.fav);b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Scoate de la favorite':'Adaugă la favorite');b.title=b.getAttribute('aria-label')})}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-mgo]');if(g){$('mine').dataset.seen='1';go(g.dataset.mgo);return}
+  const f=e.target.closest('[data-fav]');if(f){const st=navSt(),t=f.dataset.fav;st.fav=(st.fav||[]).includes(t)?st.fav.filter(x=>x!==t):[...(st.fav||[]),t].slice(0,8);navSave(st);renderMine();toast((st.fav.includes(t)?'Adăugat la favorite: ':'Scos de la favorite: ')+tName(t))}});
+/* reîncărcare automată când revii în panou */
+let LAST_LOAD=Date.now();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||Date.now()-LAST_LOAD<180000||!cfg)return;LAST_LOAD=Date.now();
+  const c=curSec();if(isDirty(c))return;loadOv(null);if(LOADERS[c])LOADERS[c]()});
 tabs.forEach(b=>b.onclick=()=>go(b.dataset.t));
+/* antetul fiecărei pagini: grupul și o frază despre ce face */
+function decorate(){document.querySelectorAll('main section').forEach(sec=>{const h=sec.querySelector('h2');if(!h)return;const top=h.parentElement===sec?h:h.closest('.row')||h;
+  const hub=hubOf(sec.id),hn=hub==='acasa'?'Acasă':($('hh_'+hub)||{}).textContent;
+  top.insertAdjacentHTML('beforebegin','<div class="crumb"><span class="cr">'+esc(hn)+(hub==='acasa'?'':' <span aria-hidden="true">›</span> '+esc(tName(sec.id)))+'</span>'+(hub==='acasa'?'':'<button class="fav" data-fav="'+sec.id+'" aria-pressed="false" aria-label="Adaugă la favorite">'+STAR+'</button>')+'</div>');
+  const nx=top.nextElementSibling;if(!(nx&&nx.matches('p.mut,p.lead'))&&HELP[sec.id]&&HELP[sec.id].p){const t=HELP[sec.id].p;top.insertAdjacentHTML('afterend','<p class="lead">'+esc(t[0].toUpperCase()+t.slice(1))+'.</p>')}})}
+/* cuprinsul: scurtături spre cardurile vizibile ale secțiunii, când sunt cel puțin 3 */
+function toc(t){const sec=$(t);if(!sec)return;let el=sec.querySelector(':scope>.toc');
+  const cards=[...sec.querySelectorAll(':scope>.card,:scope>div>.card')].filter(c=>c.offsetParent&&hOf(c));
+  if(cards.length<3){if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.className='toc';el.setAttribute('aria-label','Cuprins');let h=sec.querySelector(':scope>h2,:scope>.row');while(h&&h.nextElementSibling&&h.nextElementSibling.matches('p.lead,p.mut'))h=h.nextElementSibling;(h||sec.firstChild).after(el)}
+  el.innerHTML=cards.map((c,i)=>'<button data-ci="'+i+'">'+esc(hOf(c).textContent.trim())+'</button>').join('');
+  el.onclick=e=>{const b=e.target.closest('[data-ci]');if(b)jump(cards[+b.dataset.ci])}}
+const hOf=c=>[...c.querySelectorAll('h3')].find(h=>h.closest('.card')===c);
+function jump(el){el.scrollIntoView({behavior:RM.matches?'auto':'smooth',block:'start'});el.classList.remove('hl');void el.offsetWidth;el.classList.add('hl');setTimeout(()=>el.classList.remove('hl'),2300)}
+/* căutarea: secțiuni, carduri, câmpuri și comutatoare din pagină, plus cuvintele din ajutor */
+const norm=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+let IDX=null;
+function buildIdx(){IDX=[];
+  document.querySelectorAll('main section').forEach(sec=>{const t=sec.id,sn=tName(t),H=HELP[t]||{};
+    IDX.push({t,el:null,n:sn,p:'Secțiune · '+(H.p||''),k:norm(sn+' '+(H.k||'')+' '+(H.p||''))});
+    sec.querySelectorAll('.card>h3,label.f,.sw .t b,.pf .nm b').forEach(e=>{const n=e.textContent.trim();if(!n)return;
+      const c=e.closest('.card'),h=c&&c.querySelector(':scope>h3'),sub=sn+(h&&h!==e?' › '+h.textContent.trim():'');
+      IDX.push({t,el:e.closest('.sw,.pf')||(e.tagName==='LABEL'?e:c)||e,ctl:e.htmlFor?$(e.htmlFor):null,n,p:sub,k:norm(n+' '+sub)})})})}
+let RES=[];
+function srch(){const q=norm($('nq').value.trim()),R=$('nres');
+  document.querySelectorAll('#tabs-l .ng').forEach(g=>g.hidden=!!q);R.hidden=!q;if(!q){R.innerHTML='';return}
+  if(!IDX)buildIdx();const W=q.split(/\s+/);
+  const QK={news:'anunt mesaj',maint:'mentenanta inchide aplicatia',ai:'ai inteligenta artificiala idei',free:'plati gratuit bani monetizare',invite:'cod coduri invitatie',user:'cauta utilizator cont',reports:'rapoarte mesaje',errors:'erori',report:'raport zilnic',check:'verifica legatura conexiune',preset:'salveaza starea set copie',link:'link aplicatie copiaza'};
+  const AC=[...document.querySelectorAll('#qa [data-qa]')].map(b=>({act:b.dataset.qa,n:b.querySelector('.qt b').textContent,p:'Acțiune rapidă · '+b.querySelector('.qt span').textContent,k:norm(b.textContent+' '+(QK[b.dataset.qa]||''))}));
+  const hit=x=>W.every(w=>x.k.includes(w));
+  RES=[...AC.filter(hit).slice(0,3),...IDX.filter(hit).sort((a,b)=>(norm(b.n).startsWith(W[0])-norm(a.n).startsWith(W[0]))||(!!a.el-!!b.el))].slice(0,12);
+  R.innerHTML=RES.length?RES.map((x,i)=>'<button class="nr'+(x.act?' na':'')+'" data-ri="'+i+'"><b>'+(x.act?'<span class="nak">Fă acum</span>':'')+esc(x.n)+'</b><span>'+esc(x.p)+'</span></button>').join(''):'<div class="nr0">Nimic găsit. Încearcă alt cuvânt sau apasă „?” pentru instrucțiuni.</div>'}
+function pick(x){if(x.act){go('rezumat');setTimeout(()=>{const b=document.querySelector('#qa [data-qa='+x.act+']');if(b){jump(b);b.click()}},80);return}go(x.t);if(x.el)setTimeout(()=>{const el=x.el.offsetParent?x.el:(x.el.closest('.card')||$(x.t));jump(el);if(x.ctl&&x.ctl.offsetParent)x.ctl.focus({preventScroll:true})},60)}
+$('nq').oninput=srch;
+$('nq').onkeydown=e=>{if(e.key==='Enter'&&RES[0]){e.preventDefault();pick(RES[0])}if(e.key==='ArrowDown'){const f=$('nres').querySelector('.nr');if(f){e.preventDefault();f.focus()}}};
+$('nres').onclick=e=>{const b=e.target.closest('[data-ri]');if(b)pick(RES[+b.dataset.ri])};
+/* ajutorul „?” */
+const HELP={
+pareri:{p:'ce le place și ce ar îmbunătăți',k:'pareri feedback recenzii recenzie ce iti place imbunatatit sugestii nps google play',l:['Raport separat de Rapoarte: ce le place oamenilor și ce ar îmbunătăți.','Sus: câte păreri, câte necitite și cuvintele care apar cel mai des.','Bifezi mai multe și apeși „Marchează citite”; „Copiază tabelul” le duce în Excel.','În aplicație, chenarul apare după cardul de recenzie Google (niciodată înainte) și oricând din Mai mult; vine cu versiunea Kotlin.','Recenziile din Google Play vor apărea aici după lansarea publică.']},
+notite:{p:'carnetul tău privat',k:'notite carnet idei de facut todo observatii',l:['Scrii orice: idei, lucruri de făcut, observații despre utilizatori.','Se salvează singur după ce te oprești din scris și îl vezi la fel pe telefon și pe computer.','Îl găsești în meniu la Acasă și la „Scurtăturile tale”.']},
+notificari:{p:'alertele pe telefon, în browser și pe e-mail',k:'notificari alerte telefon push email test raport eroare',l:['Alertele ajung pe telefon prin aplicația LaTimp din Google Play (conectată cu contul de administrator), în browser și pe e-mail.','Alegi ce tipuri primești, apoi „Salvează alertele”.','„Trimite o notificare de test” verifică dacă ajung.','Aceeași cauză trimite cel mult o alertă pe oră; în total, cel mult 30 pe oră.']},
+previzualizare:{p:'aplicația văzută din panou',k:'previzualizare aplicatie telefon cum arata test',l:['LaTimp deschisă într-un cadru de telefon, cu contul tău.','După o schimbare în panou, apasă „Reîncarcă” ca s-o vezi.','Merge în panoul de pe web; aici, folosește „Deschide într-o filă nouă”.']},
+linkuri:{p:'magazine, servicii, Supabase, GitHub',k:'linkuri play console app store revenuecat firebase supabase github canva email',l:['Toate scurtăturile spre serviciile folosite de LaTimp, grupate; se deschid în altă filă.','Play Console, App Store Connect și RevenueCat duc deocamdată la pagina principală.']},
+_:{n:'Cum te miști prin panou',d:'Panoul schimbă aplicația LaTimp în timp real. Utilizatorii văd schimbările când redeschid aplicația.',l:['<b>Meniul</b> are cinci grupuri: Acasă, Oameni, Bani, Aplicația, Sistem. Atingi un grup și se deschide lista lui. Pe telefon grupurile sunt în bara de jos; pe computer, în coloana din stânga.','<b>Căutarea</b> (lupa sau tastele Ctrl+K): scrii „preț”, „PIN”, „anunț” și sari direct la opțiune; o evidențiez cu un contur.','<b>Cuprinsul</b>: pe secțiunile lungi, sub titlu, butoane spre fiecare card.','<b>Mod discret</b> (ochiul de sus): ascunde e-mailurile utilizatorilor, util când arăți ecranul cuiva.','<b>Lacăt</b>: cu PIN pornit, panoul se blochează după 10 minute fără activitate și când revii după o pauză mai lungă.','<b>Siguranță</b>: ce schimbă aplicația cere a doua atingere („Sigur? Atinge din nou”); pornirea plăților și aplicarea seturilor cer PIN-ul.','<b>Ai greșit?</b> După o salvare, mesajul de jos are „Anulează”. Mai târziu, din Istoric → „Anulează”.','<b>Înainte de salvare</b> vezi lista „a fost → devine”; dacă pleci dintr-o secțiune cu modificări nesalvate, te întreb întâi.','<b>Bulele cu număr</b> pe grupuri arată ce e de văzut (rapoarte noi, erori de azi).','<b>Favorite</b>: steaua de lângă titlul unei secțiuni o fixează pe Acasă, la „Scurtăturile tale”. Tot acolo sunt cele recente.','<b>Căutarea</b> găsește și acțiuni („mentenanță”, „cod”), marcate „Fă acum”.','Butonul Înapoi al telefonului te duce la secțiunea de dinainte. Când revii în panou după câteva minute, cifrele se reîncarcă singure.']},
+rezumat:{p:'starea aplicației dintr-o privire',k:'acasa start alerte obiectiv export csv linkuri scurtaturi actiuni rapide raport legatura',l:['<b>Acțiuni rapide</b>, în două grupuri: „Schimbă aplicația” (anunț, mentenanță, AI, plăți, cu starea lor în dreapta) și „Instrumente” (cod de invitație, căutare, rapoarte, erori, raportul de azi, verificarea legăturii, salvarea stării, linkul aplicației).','<b>De rezolvat</b> (punctele teracotă) arată ce cere atenție: mentenanță, reduceri, erori, cheltuieli AI, lipsă de activitate.','<b>Obiectivul</b> numără conturile față de ținta din Configurare.','<b>Cifre</b>: sus cele 4–5 care contează (conturi noi, activi, revin după 7 zile, fără erori, activare); restul la „Toate cifrele”.','<b>Mod lansare</b>: cifrele se reîmprospătează singure la 30 de secunde, pentru zilele aglomerate.','<b>De rezolvat</b>: fiecare alertă are butonul „Vezi”, care te duce unde o rezolvi.']},
+utilizatori:{p:'conturi, acces, blocare, ștergere',k:'cont conturi email cautare blocare ban sters gdpr acces planuri scantei administrator fisa',l:['Caută după e-mail. „Deschide fișa” arată tot contul, inclusiv istoricul lui (înscriere, rapoarte, erori, păreri, ce ai făcut tu din panou); „Mai multe” are acțiunile rapide: Control pe o perioadă, scântei, administrator, retragerea accesului.','În fișă: accesul (Control, planuri create), scântei, administrator, blocare cu motiv.','<b>Ștergerea</b> (GDPR) e definitivă: cere confirmare și nu se poate anula.']},
+rapoarte:{p:'mesajele trimise din aplicație',k:'mesaje probleme raport raspuns feedback suport',l:['Bifezi mai multe rapoarte și le marchezi deodată.','<b>Răspunsuri gata scrise</b>: le scrii jos, apoi apar ca butoane sub fiecare câmp de răspuns.','Filtrezi după stare (noi, în lucru, rezolvate); panoul ține minte filtrul.','Scrii un răspuns: utilizatorul îl vede în aplicație. Răspunsul gol îl șterge.','Schimbă starea când te-ai ocupat de el, ca să nu-l mai vezi printre cele noi.']},
+erori:{p:'ce s-a stricat în aplicație și unde',k:'bug crash greseli probleme tehnice stack',l:['Erorile identice sunt grupate; vezi de câte ori și pe ce versiune au apărut.','„Marchează rezolvată” după ce o repari; dacă reapare, primește eticheta „a reapărut”.']},
+monetizare:{p:'gratuit sau cu plăți, prețuri, oferte',k:'bani plata plati abonament pret preturi gratuit oferta reducere moneda proba control scantei',l:['<b>Aplicația e gratuită pentru toți</b>: acces complet, fără oferte de plată. Se aplică pe server.','Când o oprești, intră în vigoare ce e pornit mai jos: Control, scântei, coduri, recomandări.','<b>Prețuri</b>: lunar, anual, moneda, zile de probă și o reducere temporară cu dată de final.','Oprirea modului gratuit cere PIN-ul.']},
+planuri:{p:'ce funcție e gratuită și ce e plătită',k:'plan planuri functii gratuit control scantei oprit limite abonament nou pret',l:['<b>Planurile tale</b>: Gratuit, Control, Scântei și planurile create cu „+ Plan nou” (nume, culoare, preț, ce include).','<b>Funcții</b>: pentru fiecare alegi planul sau „Oprit” (ascunsă în aplicație). „Mută tot meniul în…” schimbă un grup întreg.','Avertizarea „X utilizatori o folosesc acum” apare înainte să muți o funcție folosită pe plătit.','Apasă „Salvează planurile”; „Renunță” anulează ce n-ai salvat.','Cât timp aplicația e gratuită pentru toți, alegerile se păstrează pentru mai târziu.']},
+coduri:{p:'coduri de invitație cu acces complet',k:'invitatie invitatii cod coduri acces gratuit prieteni valabilitate',l:['Creezi un cod cu notă (pentru cine e), câte persoane îl pot folosi și câte zile e valabil.','Codul se arată o singură dată: copiază-l imediat.','„Retrage” oprește codul pentru cei care nu l-au folosit încă.']},
+recomandari:{p:'prieteni aduși, recompense',k:'recomandare prieteni invita luna gratuita referral clasament',l:['Stabilești câte zile de acces primește cine aduce prieteni și câți prieteni sunt necesari.','Clasamentul arată cine aduce cei mai mulți prieteni.','Cât aplicația e gratuită, luna câștigată se păstrează și pornește odată cu plățile.']},
+venituri:{p:'încasări din magazine',k:'bani incasari venit vanzari abonari anulari revenuecat',l:['Graficul pe 12 luni și împărțirea pe produse și magazine.','Cifrele apar după ce legăm plățile din magazine (RevenueCat).']},
+continut:{p:'provocarea lunii, idei, liste, texte',k:'provocare idei rezerva liste texte mesaje continut luna',l:['<b>Ce e nou în versiune</b>: noutățile apar în aplicație după actualizare (din versiunea Kotlin).','<b>Provocarea lunii</b>: titlu, descriere și pașii (câte unul pe rând).','<b>Idei de rezervă</b>: câte una pe rând, în formatul categorie | titlu | descriere | cost.','<b>Texte din aplicație</b>: schimbi titluri și mesaje fără o versiune nouă; „Text nou” adaugă o cheie.','Totul se poate anula din Istoric.']},
+lansari:{p:'testeri, lansare treptată, test A/B, butonul roșu',k:'tester testeri beta procent lansare treptata ab test grupe pret',l:['<b>Butonul roșu</b> (sus, la Siguranță): oprește imediat o funcție pentru toți și o pornește singur la ora aleasă.','<b>Oprire automată</b>: la 10 erori în 15 minute, funcțiile lansate la un procent trec pe „doar testeri” și primești o alertă.','<b>Testeri</b>: adaugi conturi după e-mail; ei văd funcțiile marcate „doar testeri”.','<b>Cine vede fiecare funcție</b>: toți, doar testeri sau un procent (10–75%).','<b>Test A/B</b>: două variante de preț și text; alegi cât merge în grupa B; rezultatele sunt în Statistici.']},
+programari:{p:'schimbări la o oră anume, seturi',k:'programare program ora zi automat seturi set salvare preset',l:['Alegi ce se întâmplă (anunț, mentenanță, reducere, un set), ziua și ora; rulează singur, la minut.','<b>Seturi</b>: o copie a configurării; „Aplică acum” o readuce (cere PIN). „Salvează starea de acum” din Rezumat face un set rapid.']},
+ai:{p:'ideile cu AI: pornit, cheltuieli, plafoane',k:'ai inteligenta artificiala idei cost cheltuieli plafon limita euro',l:['Comutatorul pornește sau oprește ideile cu AI pentru toți.','<b>Plafoane</b>: maxim pe zi și pe lună (EUR) și cereri pe utilizator; la plafon, ideile se opresc singure până a doua zi sau luna următoare.','Costul real îl vezi în Claude Console (Linkuri utile).']},
+statistici:{p:'cât revin utilizatorii, export',k:'statistici retentie revin folosite functii ab rezultate grafice export csv excel tabel',l:['<b>Retenția pe grupe</b>: din cei înscriși într-o săptămână, câți revin după 1, 7 și 30 de zile. Repere: ~4% după 30 de zile e media, 5–8% e foarte bine.','Revenirea pe săptămâni, funcțiile folosite cel mai mult și rezultatele testului A/B.','<b>Export</b>: alegi tabelul, apoi „Copiază tabelul” (pentru Excel/Sheets) sau „Descarcă CSV”.']},
+server:{p:'spațiu, viteză, activitate suspectă',k:'server supabase spatiu baza de date viteza activitate suspecta securitate',l:['Spațiul folosit din planul gratuit Supabase (atenție peste 80%).','Viteza reală și activitatea din ultimele zile; proiectul gratuit se oprește după 7 zile fără activitate.','<b>Activitate suspectă</b>: încercări repetate, blocări automate.']},
+configurare:{p:'funcții, anunț, mentenanță, versiuni, PIN',k:'setari anunt mentenanta versiune minima actualizare obiectiv pin lacat parola functii json doi pasi verificare',l:['Funcțiile aplicației se pornesc și se opresc din <b>Bani › Planuri</b>; jos, la „Comutatoare tehnice”, sunt doar comutatoarele pentru teste.','<b>Anunț</b>: titlu, text și cui îi apare; la „Mai precis” alegi inactivii, platforma sau versiunile vechi (din versiunea Kotlin).','<b>Mentenanță</b>: utilizatorii văd doar mesajul tău. <b>Versiune minimă</b>: cine are una mai veche e rugat să actualizeze.','<b>Lacăt pentru panou</b>: PIN de 4–8 cifre, cerut la deschidere și la acțiunile mari. Pe web, și verificarea în doi pași.']},
+istoric:{p:'tot ce s-a schimbat, cu anulare',k:'istoric jurnal log anuleaza undo modificari inapoi',l:['Fiecare acțiune din panou, cu ora (inclusiv butonul roșu și oprirea automată a lansărilor).','„Anulează” readuce configurarea, conținutul sau textele la cum erau înainte de acea modificare.']}};
+const KBD=()=>'<details><summary>Taste rapide pe computer</summary><div class="kbd"><kbd>?</kbd><span>ajutorul</span><kbd>/</kbd><span>căutarea (sau Ctrl+K)</span><kbd>Esc</kbd><span>închide ce e deschis</span>'+Object.entries(GK).map(([k,t])=>'<kbd>G '+k.toUpperCase()+'</kbd><span>'+esc(tName(t))+'</span>').join('')+'</div></details>';
+function helpOpen(){const cur=(tabs.find(b=>b.getAttribute('aria-current'))||tabs[0]).dataset.t;
+  const blk=(t,o,open,cls)=>{const H=HELP[t],b=tabs.find(x=>x.dataset.t===t),bn=b?b.dataset.n:t;const ico=b?b.querySelector('svg').outerHTML:'';
+    return '<details'+(open?' open':'')+(cls?' class="'+cls+'"':'')+'><summary>'+ico+esc(H.n||bn)+(H.p?'<span class="mut" style="font-weight:400">· '+esc(H.p)+'</span>':'')+'</summary>'+(H.d?'<p class="hp">'+esc(H.d)+'</p>':'')+'<ul>'+H.l.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+(b&&t!==cur?'<button class="b s sm" data-hgo="'+t+'" style="margin-bottom:10px">Deschide '+esc(bn)+'</button>':'')+'</details>'};
+  $('h_body').innerHTML='<p class="mut" style="margin:6px 0 4px">Ești în: <b>'+esc($('seccur').textContent||'Rezumat')+'</b></p>'+blk(cur,0,true,'cur')+blk('_',0,false)+KBD()+tabs.map(b=>b.dataset.t).filter(t=>t!==cur&&HELP[t]).map(t=>blk(t,0,false)).join('');
+  helpLast=document.activeElement;$('help').classList.add('on');$('h_x').focus()}
+let helpLast=null;
+function helpClose(){$('help').classList.remove('on');if(helpLast&&helpLast.focus)helpLast.focus()}
+document.querySelectorAll('.helpb').forEach(b=>b.onclick=helpOpen);
+$('h_x').onclick=helpClose;
+$('help').onclick=e=>{if(e.target===$('help'))helpClose();const g=e.target.closest('[data-hgo]');if(g){helpClose();go(g.dataset.hgo)}};
 
 /* Rezumat + monetizare */
 const MON_DEF={free:true,control:false,sparks:false,invites:true,referrals:true};
@@ -647,19 +1089,46 @@ $('monSave').onclick=e=>act(e.target,async()=>{
   const mon={};for(const k of Object.keys(MON_DEF))mon[k]=$('m_'+k).checked;
   if(!mon.free&&((cfg&&cfg.mon&&cfg.mon.free)!==false)&&!await pinGuard('pornirea plăților'))return;
   const next={...(cfg||{}),mon,prices:readPrices()};
+  if(!await confirmDiff(next))return;
   cfg=await fn('admin.set_config('+lit(JSON.stringify(next))+'::jsonb)');
-  monState();fillCfg();toast(mon.free?'Salvat: aplicația e gratuită pentru toți':'Salvat: plățile sunt pornite');
+  monState();fillCfg();toast(mon.free?'Salvat. Aplicația rămâne gratuită pentru toți.':'Salvat. Plățile sunt pornite.');
 });
 
+const AL_GO=[[/mentenan|versiune minim|anun/i,'configurare'],[/reducere/i,'monetizare'],[/erori/i,'erori'],[/^AI|ideile cu AI/i,'ai'],[/suspect|activitate|spațiu|baza de date|programăr/i,'server']];
+function alertH(t){const g=(AL_GO.find(([r])=>r.test(t))||[])[1];return '<div class="alert"><span>'+esc(t)+'</span>'+(g?'<button class="b s sm" data-alg="'+g+'">Vezi</button>':'')+'</div>'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-alg]');if(b)go(b.dataset.alg)});
+function trend(c,p,upGood){c=+c||0;p=+p||0;if(!c&&!p)return '';
+  if(!p)return '<small class="tr '+(upGood?'good':'bad')+'">nou față de săptămâna trecută</small>';
+  const d=Math.round((c-p)/p*100);if(!d)return '<small class="tr">la fel ca săptămâna trecută</small>';
+  return '<small class="tr '+((d>0)===upGood?'good':'bad')+'">'+(d>0?'↑ +':'↓ ')+d+'% față de săptămâna trecută</small>'}
+/* o singură cerere pentru Rezumat (admin.dashboard); dacă nu există încă pe server, cererile separate de dinainte */
+let DASH=null,DASH_OK=true;
+async function dash(){if(!DASH_OK)return null;try{const d=await fn('admin.dashboard()');if(d&&d.ov)return d;DASH_OK=false}catch(e){if(isNet(e))throw e;DASH_OK=false}return null}
+/* datele de data trecută apar imediat, apoi se actualizează (doar cifre, fără setări și fără e-mailuri) */
+const CACHEK='latimp.admin.cache';
+function cacheSave(o){try{const c={...o};delete c.config;localStorage.setItem(CACHEK,JSON.stringify({at:Date.now(),ov:c,goal:(cfg&&cfg.goal)||null}))}catch(_){}}
+function cacheShow(){let c=null;try{c=JSON.parse(localStorage.getItem(CACHEK))}catch(_){}if(!c||!c.ov||Date.now()-c.at>7*864e5)return;
+  try{lastOv=c.ov;const s=c.ov.signups||[],mx=Math.max(1,...s.map(x=>x.n));
+    $('bars').innerHTML=s.map(x=>'<div class="'+(x.n?'':'z')+'" style="height:'+Math.max(2,x.n/mx*100)+'%">'+(x.n?'<i>'+x.n+'</i>':'')+'</div>').join('');
+    $('bdays').innerHTML=s.map(x=>'<span>'+new Date(x.d).getDate()+'</span>').join('');
+    const tgt=Math.max(1,(c.goal&&+c.goal.users)||1000),now=+c.ov.users||0;$('g_now').textContent=now.toLocaleString('ro-RO');$('g_of').textContent='din '+tgt.toLocaleString('ro-RO')+' de conturi';$('g_bar').style.width=Math.min(100,now/tgt*100)+'%';
+    renderHead();$('sub').textContent='Date de la '+new Date(c.at).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+' · se actualizează…'}catch(_){}}
 async function loadOv(btn){
   await act(btn,async()=>{
-    const o=await fn('admin.overview()');
-    cfg=o.config||{};monState();fillCfg();resetPlan();renderQA(o);
+    const D=await dash();const o=D?D.ov:await fn('admin.overview()');
+    cfg=o.config||{};monState();fillCfg();resetPlan();renderQA(o);LAST_LOAD=Date.now();setBadge('rapoarte',+o.reports_new||0);
+    if(D){GROWTH=D.growth||null;renderHead();renderCoh();if(D.fb)setBadge('pareri',+D.fb.unread||0)}else{loadGrowth();fn('admin.feedback_stats()').then(x=>setBadge('pareri',+x.unread||0)).catch(()=>{})}
+    DASH=D;cacheSave(o);
     const K=[['users','conturi în total'],['new7','conturi noi în 7 zile'],['active7','conectați în 7 zile'],['synced7','au sincronizat în 7 zile'],
       ['paid','abonați plătitori'],['manual','acces dat de tine'],['invited','cu cod de invitație'],['bonus','cu bonus din recomandări'],['reports_new','rapoarte noi'],['polls','sondaje deschise']];
-    $('kpis').innerHTML=K.map(([k,l])=>'<div class="kpi"><b>'+esc(Number(o[k]||0).toLocaleString('ro-RO'))+'</b><span>'+esc(l)+'</span></div>').join('');
+    const KG=[['Utilizatori',K.slice(0,4)],['Acces',K.slice(4,8)],['De citit',K.slice(8)]];
+    const sg=o.signups||[],n7=sg.slice(-7).reduce((a,x)=>a+(+x.n||0),0),p7=sg.slice(-14,-7).reduce((a,x)=>a+(+x.n||0),0);
+    const TR={new7:trend(n7,p7,true),users:o.new7?'<small class="tr good">↑ +'+(+o.new7).toLocaleString('ro-RO')+' în 7 zile</small>':''};
+    $('kpis').innerHTML=KG.map(([g,L])=>'<div class="kg"><h4>'+g+'</h4><div class="kpis">'+L.map(([k,l])=>'<div class="kpi"><b>'+esc(Number(o[k]||0).toLocaleString('ro-RO'))+'</b><span>'+esc(l)+'</span>'+(TR[k]||'')+'</div>').join('')+'</div></div>').join('')+'<div class="trl" id="trl"></div>';
+    (D&&D.trends?Promise.resolve(D.trends):fn('admin.trends()')).then(t=>{if(!t||t.reports7==null||!$('trl'))return;$('trl').innerHTML='<span>Rapoarte în 7 zile: <b>'+t.reports7+'</b> '+trend(t.reports7,t.reports_prev7,false)+'</span><span>Erori în 7 zile: <b>'+t.errors7+'</b> '+trend(t.errors7,t.errors_prev7,false)+'</span>'}).catch(()=>{});
     const s=o.signups||[], mx=Math.max(1,...s.map(x=>x.n));
-    $('bars').innerHTML=s.map(x=>'<div class="'+(x.n?'':'z')+'" style="height:'+Math.max(2,x.n/mx*100)+'%" title="'+esc(fmtD(x.d)+': '+x.n)+'"></div>').join('');
+    $('bars').innerHTML=s.map(x=>'<div class="'+(x.n?'':'z')+'" style="height:'+Math.max(2,x.n/mx*100)+'%" title="'+esc(fmtD(x.d)+': '+x.n)+'">'+(x.n?'<i>'+x.n+'</i>':'')+'</div>').join('');
+    $('bdays').innerHTML=s.map(x=>'<span>'+new Date(x.d).getDate()+'</span>').join('');
     $('b0').textContent=s[0]?fmtD(s[0].d):'';$('b1').textContent=s.length?'azi · maxim '+mx+'/zi':'';
     const tgt=Math.max(1,(cfg.goal&&+cfg.goal.users)||1000), now=+o.users||0, pct=Math.min(100,now/tgt*100);
     $('g_now').textContent=now.toLocaleString('ro-RO');$('g_of').textContent='din '+tgt.toLocaleString('ro-RO')+' de conturi';
@@ -671,7 +1140,7 @@ async function loadOv(btn){
     const mv=cfg.min_ver||{};if(mv.android||mv.ios)A.push('Versiune minimă cerută: '+[mv.android&&'Android '+mv.android,mv.ios&&'iPhone '+mv.ios].filter(Boolean).join(', ')+'.');
     const pr=cfg.prices&&cfg.prices.promo;if(pr&&pr.until>=new Date().toISOString().slice(0,10))A.push('Reducere activă: −'+pr.pct+'% până la '+fmtD(pr.until)+'.');
     if(cfg.news&&cfg.news.on)A.push('Anunț afișat: „'+(cfg.news.title||cfg.news.body||'')+'”.');
-    $('alerts').innerHTML=A.map(t=>'<div class="alert">'+esc(t)+'</div>').join('');
+    $('alerts').innerHTML=A.map(alertH).join('');
     extraAlerts(+o.users||0);
     $('sub').textContent='Panou privat · actualizat la '+new Date().toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
   });
@@ -693,11 +1162,16 @@ function renderQA(o){
     ['maint',mt?'Oprește mentenanța':'Pornește mentenanța',mt?'Acum: aplicația e închisă':'Acum: aplicația merge',mt?'hot':''],
     ['ai',ai?'Oprește ideile cu AI':'Pornește ideile cu AI',ai?'Acum: pornite':'Acum: oprite',''],
     ['free',m.free?'Pornește plățile':'Fă aplicația gratuită',m.free?'Acum: gratuit pentru toți':'Acum: plăți pornite',m.free?'':'on'],
+    ['kill','Butonul roșu','Oprește o funcție stricată',''],
     ['report','Raportul zilnic acum','Același rezumat ca dimineața',''],
     ['check','Verifică legătura','Ce vede aplicația acum',''],
     ['preset','Salvează starea de acum','Înainte de o schimbare mare',''],
     ['link','Copiază linkul aplicației','Ca s-o trimiți cuiva','']];
-  $('qa').innerHTML=B.map(([k,t,d,cl])=>'<button class="qb'+(cl?' '+cl:'')+'" data-qa="'+k+'"><b>'+esc(t)+'</b><span>'+esc(d)+'</span></button>').join('');
+  const ST={news:nw?'Afișat':'Oprit',maint:mt?'Pornită':'Oprită',ai:ai?'Pornite':'Oprite',free:m.free?'Gratuit':'Cu plăți'};
+  const QI={news:'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6',invite:'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10',user:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5',reports:'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',errors:'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01',kill:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 8l8 8M16 8l-8 8',maint:'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z',ai:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z',free:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.1-1.6',report:'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',check:'M20 6 9 17l-5-5',preset:'M5 3h11l3 3v15H5zM8 3v5h7M8 21v-7h8v7',link:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'};
+  const qb=([k,t,d,cl])=>'<button class="qb'+(cl?' '+cl:'')+'" data-qa="'+k+'"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'+QI[k]+'"/></svg><span class="qt"><b>'+esc(t)+'</b><span>'+esc(d)+'</span></span>'+(ST[k]?'<em class="qs'+(cl?' '+cl:'')+'">'+ST[k]+'</em>':'')+'</button>';
+  const CH=['news','maint','ai','free','kill'];
+  $('qa').innerHTML='<h4 class="qgh">Schimbă aplicația</h4><div class="qgrid">'+B.filter(x=>CH.includes(x[0])).map(qb).join('')+'</div><h4 class="qgh">Instrumente</h4><div class="qgrid">'+B.filter(x=>!CH.includes(x[0])).map(qb).join('')+'</div>';
 }
 const L_OK='✓ ', L_NO='! ';
 function qaShow(title,lines){$('qa_more').innerHTML='<div class="new"><h3 style="margin:0 0 6px">'+esc(title)+'</h3>'+lines.map(([okk,t])=>'<div style="padding:3px 0'+(okk===false?';color:var(--a);font-weight:600':'')+'">'+esc((okk===null?'· ':okk?L_OK:L_NO)+t)+'</div>').join('')+'<div style="margin-top:10px"><button class="b s sm" id="qa_x">Gata</button></div></div>';$('qa_x').onclick=()=>$('qa_more').innerHTML=''}
@@ -730,6 +1204,7 @@ async function qSave(next,msg){cfg=await fn('admin.set_config('+lit(JSON.stringi
 $('qa').addEventListener('click',e=>{
   const b=e.target.closest('[data-qa]');if(!b)return;const k=b.dataset.qa, c=cfg||{};
   if(k==='reports'){$('r_f').value='new';go('rapoarte');return}
+  if(k==='kill'){go('lansari');setTimeout(()=>jump($('sg_card')),120);return}
   if(k==='link'){const L='https://fercal-mix.github.io/Latimp/';(async()=>{try{await navigator.clipboard.writeText(L);toast('Linkul aplicației a fost copiat')}catch(_){$('qa_more').innerHTML='<div class="new"><div class="mut">Copiază linkul de aici:</div><div style="font-weight:700;overflow-wrap:anywhere;user-select:all">'+L+'</div></div>'}})();return}
   if(k==='preset'){act(b,async()=>{const n='Rapid '+new Date().toLocaleString('ro-RO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});await q('select admin.preset_save('+lit(n)+')');toast('Salvat ca „'+n+'”. Îl găsești în Programări → Seturi.')});return}
   if(k==='report'){act(b,async()=>{const r=await fn('admin.report_now()');qaShow('Raportul de acum',reportLines(r))});return}
@@ -825,9 +1300,9 @@ async function loadUsers(){
     const L=await fn('admin.users('+lit($('u_q').value.trim())+', 100)')||[];
     $('u_list').innerHTML=L.length?L.map(u=>{const a=access(u);const id=esc(u.id);return '<div class="item"><div class="row" style="justify-content:space-between"><b style="overflow-wrap:anywhere">'+esc(u.email||'fără e-mail')+'</b><span>'+(u.banned?'<span class="pill r">blocat</span> ':'')+(u.tiers||[]).map(t=>'<span class="pill" style="background:'+esc(tierCol(t))+';color:#fff">'+esc(tierName(t))+'</span> ').join('')+'<span class="pill '+a[1]+'">'+esc(a[0])+'</span></span></div>'+
       '<div class="mut">Cont din '+esc(fmtD(u.created_at))+' · ultima conectare '+esc(fmtD(u.last))+(u.provider?' · '+esc(u.provider):'')+' · '+esc(u.sparks)+' scântei'+(u.admin?' · <b>administrator</b>':'')+'</div>'+
-      '<div class="row" style="margin-top:8px"><button class="b sm" data-det="'+id+'">Fișa</button><select aria-label="Durata accesului" data-dur="'+id+'" style="width:auto;min-height:38px;padding:6px 10px"><option value="30">30 de zile</option><option value="365">1 an</option><option value="">Nelimitat</option></select>'+
-      '<button class="b sm" data-u="'+id+'" data-a="grant">Dă Control</button><button class="b d sm" data-u="'+id+'" data-a="revoke">Retrage accesul</button>'+
-      '<button class="b s sm" data-u="'+id+'" data-a="sparks">+10 scântei</button><button class="b s sm" data-u="'+id+'" data-a="'+(u.admin?'unadmin':'admin')+'">'+(u.admin?'Scoate admin':'Fă admin')+'</button></div></div>'}).join(''):'<div class="empty">'+($('u_q').value?'Niciun cont găsit.':'Niciun cont încă. Conturile apar după ce aplicația e legată de Supabase și oamenii se înscriu.')+'</div>';
+      '<div class="row" style="margin-top:8px"><button class="b sm" data-det="'+id+'">Deschide fișa</button><details class="more"><summary class="b s sm">Mai multe</summary><div class="menu">'+
+      '<div class="row"><select aria-label="Durata accesului" data-dur="'+id+'" style="width:auto;min-height:38px;padding:6px 10px"><option value="30">30 de zile</option><option value="365">1 an</option><option value="">Nelimitat</option></select><button class="b sm" data-u="'+id+'" data-a="grant">Dă Control</button></div>'+
+      '<button class="b s sm" data-u="'+id+'" data-a="sparks">+10 scântei</button><button class="b s sm" data-u="'+id+'" data-a="'+(u.admin?'unadmin':'admin')+'">'+(u.admin?'Scoate admin':'Fă admin')+'</button><button class="b d sm" data-u="'+id+'" data-a="revoke">Retrage accesul</button></div></details></div></div>'}).join(''):'<div class="empty">'+($('u_q').value?'Niciun cont găsit.':'Niciun cont încă. Conturile apar după ce aplicația e legată de Supabase și oamenii se înscriu.')+'</div>';
   });
 }
 function userAct(b){
@@ -849,21 +1324,37 @@ const KIND={bug:'Problemă',idea:'Idee',other:'Altceva'};
 async function loadRep(){
   await act(null,async()=>{
     const L=await fn('admin.reports('+lit($('r_f').value)+')')||[];
-    $('r_list').innerHTML=L.length?L.map(r=>'<div class="item"><div class="row" style="justify-content:space-between"><b>'+esc(KIND[r.kind]||r.kind)+'</b><span class="mut">'+esc(fmtD(r.created))+'</span></div>'+
-      '<p class="body">'+esc(r.body)+'</p><div class="mut" style="overflow-wrap:anywhere">'+esc(r.email||'')+(r.shot?' · are captură':'')+(r.meta&&r.meta.ver?' · versiunea '+esc(r.meta.ver):'')+'</div>'+
+    $('r_list').innerHTML=L.length?L.map(r=>'<div class="item"><div class="row" style="justify-content:space-between"><label class="pick"><input type="checkbox" data-rsel="'+esc(r.id)+'" aria-label="Selectează raportul"><b>'+esc(KIND[r.kind]||r.kind)+'</b></label><span class="mut">'+esc(fmtD(r.created))+'</span></div>'+
+      '<p class="body">'+esc(r.body)+'</p><div class="mut" style="overflow-wrap:anywhere">'+em(r.email||'')+(r.shot?' · are captură':'')+(r.meta&&r.meta.ver?' · versiunea '+esc(r.meta.ver):'')+'</div>'+
       (r.reply?'<div class="reply"><b>Răspunsul tău</b> <span class="mut">· '+esc(fmtD(r.replied))+'</span><div class="body">'+esc(r.reply)+'</div></div>':'')+
       (r.user?'<label class="f" for="rt_'+esc(r.id)+'">'+(r.reply?'Modifică răspunsul':'Răspunde (îl vede în aplicație)')+'</label><textarea id="rt_'+esc(r.id)+'" maxlength="1000" style="min-height:70px;font:15px/1.45 Manrope,sans-serif">'+esc(r.reply||'')+'</textarea>'+
-        '<div class="row" style="margin-top:6px"><button class="b sm" data-reply="'+esc(r.id)+'">'+(r.reply?'Salvează răspunsul':'Trimite răspunsul')+'</button></div>':'')+
+        tplChips(r.id)+'<div class="row" style="margin-top:6px"><button class="b sm" data-reply="'+esc(r.id)+'">'+(r.reply?'Salvează răspunsul':'Trimite răspunsul')+'</button></div>':'')+
       '<div class="row" style="margin-top:8px">'+['new','seen','done'].filter(s=>s!==r.status).map(s=>'<button class="b s sm" data-rep="'+esc(r.id)+'" data-st="'+s+'">'+({new:'Marchează nou',seen:'Marchează văzut',done:'Rezolvat'}[s])+'</button>').join('')+'</div></div>').join(''):'<div class="empty">Niciun raport aici.</div>';
   });
 }
-$('r_f').onchange=loadRep;
+$('r_f').onchange=()=>{saveFilters();loadRep()};
+/* răspunsuri gata scrise */
+const TPL_DEF=['Mulțumim că ne-ai scris! Ne uităm și revenim cât de curând.','Am reparat problema în versiunea nouă. Actualizează aplicația și spune-ne dacă mai apare.','Mulțumim pentru idee! Am trecut-o pe lista noastră.'];
+let TPL=TPL_DEF.slice(),TPL_SRV=false;
+async function loadTpl(){try{const v=await fn("admin.pref_get('reply_templates')");if(Array.isArray(v)&&v.length)TPL=v;TPL_SRV=true}catch(_){TPL_SRV=false}
+  $('tp_txt').value=TPL.join('\n---\n');$('tp_save').disabled=true;$('tp_txt').disabled=!TPL_SRV;if(!TPL_SRV)$('tp_txt').title='Pornește după ce activez partea de pe server'}
+const tplChips=id=>TPL.length?'<div class="tplc">'+TPL.map((t,i)=>'<button class="tpb" data-tpl="'+i+'" data-tfor="'+esc(id)+'" title="'+esc(t)+'">'+esc(t.length>34?t.slice(0,34)+'…':t)+'</button>').join('')+'</div>':'';
+$('tp_txt').oninput=()=>{$('tp_save').disabled=false};
+$('tp_save').onclick=e=>act(e.target,async()=>{const L=$('tp_txt').value.split(/\n-{3,}\n/).map(x=>x.trim()).filter(Boolean).slice(0,20);
+  TPL=await fn("admin.pref_set('reply_templates', "+lit(JSON.stringify(L))+'::jsonb)')||L;DIRTY.delete('rapoarte');$('tp_save').disabled=true;toast('Răspunsurile au fost salvate');loadRep()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tpl]');if(!b)return;const ta=$('rt_'+b.dataset.tfor);if(!ta)return;ta.value=TPL[+b.dataset.tpl];ta.focus();ta.dispatchEvent(new Event('input',{bubbles:true}))});
+/* acțiuni pe mai multe deodată */
+function bulkUI(list,bar,cnt,attr){const n=document.querySelectorAll('#'+list+' ['+attr+']:checked').length;$(bar).hidden=!n;$(cnt).textContent=n+(n===1?' selectat':' selectate')}
+$('r_list').addEventListener('change',e=>{if(e.target.matches('[data-rsel]'))bulkUI('r_list','r_bulk','r_bn','data-rsel')});
+$('r_none').onclick=()=>{document.querySelectorAll('[data-rsel]').forEach(x=>x.checked=false);bulkUI('r_list','r_bulk','r_bn','data-rsel')};
+document.querySelectorAll('[data-rbulk]').forEach(b=>b.onclick=()=>act(b,async()=>{const ids=[...document.querySelectorAll('[data-rsel]:checked')].map(x=>x.dataset.rsel);
+  for(const id of ids)await q('select admin.set_report('+uid(id)+', '+lit(b.dataset.rbulk)+')');toast(ids.length+(ids.length===1?' raport marcat':' rapoarte marcate'));loadRep();loadOv(null)}));
 
 /* Configurare */
 function fillCfg(){
   const c=cfg||{}, f=c.f||{};
-  $('f_list').innerHTML=Object.keys(f).length?Object.keys(f).sort().map(k=>'<div class="sw"><div class="t"><b>'+esc(k)+'</b></div><input type="checkbox" class="tg" data-f="'+esc(k)+'" aria-label="'+esc(k)+'"'+(f[k]?' checked':'')+'></div>').join(''):'<div class="empty">Niciun comutator încă.</div>';
-  const n=c.news||{};$('n_title').value=n.title||'';$('n_body').value=n.body||'';$('n_on').checked=!!n.on;$('n_aud').value=n.audience||'all';
+  $('f_list').innerHTML=Object.keys(f).length?Object.keys(f).sort().map(k=>'<div class="sw"><div class="t"><b>'+esc(k)+'</b></div><input type="checkbox" class="tg" data-f="'+esc(k)+'" aria-label="'+esc(k)+'"'+(f[k]?' checked':'')+'></div>').join(''):'<div class="empty">Niciun comutator tehnic. Pentru funcțiile aplicației folosește Planuri.</div>';
+  const n=c.news||{};$('n_title').value=n.title||'';$('n_body').value=n.body||'';$('n_on').checked=!!n.on;$('n_aud').value=n.audience||'all';const sg=n.seg||{};$('n_inact').value=sg.inactive||'';$('n_plat').value=sg.platform||'';$('n_below').value=sg.below_ver||'';
   const mt=c.maint||{};$('mt_on').checked=!!mt.on;$('mt_msg').value=mt.msg||'';
   const mv=c.min_ver||{};$('mv_and').value=mv.android||'';$('mv_ios').value=mv.ios||'';$('mv_msg').value=mv.msg||'';
   const g=String((c.goal&&c.goal.users)||1000);if(![...$('g_target').options].some(o=>o.value===g))$('g_target').add(new Option(g,g));$('g_target').value=g;
@@ -875,8 +1366,10 @@ function readForm(){
   if(!c||typeof c!=='object'||Array.isArray(c))throw new Error('Configurarea trebuie să fie un obiect.');
   c.f={};document.querySelectorAll('[data-f]').forEach(i=>c.f[i.dataset.f]=i.checked);
   const t=$('n_title').value.trim(), b=$('n_body').value.trim();
-  const old=(cfg&&cfg.news)||{}, nn={title:t,body:b,on:$('n_on').checked,audience:$('n_aud').value};
-  const same=old.title===t&&old.body===b&&(old.audience||'all')===nn.audience;
+  const bv=$('n_below').value.trim();if(bv&&!/^\d+(\.\d+){0,3}$/.test(bv))throw new Error('Versiunea pentru anunț se scrie cu cifre și puncte, de exemplu 2.0.');
+  const sg={};if($('n_inact').value)sg.inactive=+$('n_inact').value;if($('n_plat').value)sg.platform=$('n_plat').value;if(bv)sg.below_ver=bv;
+  const old=(cfg&&cfg.news)||{}, nn={title:t,body:b,on:$('n_on').checked,audience:$('n_aud').value,...(Object.keys(sg).length?{seg:sg}:{})};
+  const same=old.title===t&&old.body===b&&(old.audience||'all')===nn.audience&&JSON.stringify(old.seg||{})===JSON.stringify(nn.seg||{});
   c.news=(t||b)?{...nn,at:same&&old.at?old.at:new Date().toISOString()}:null;
   c.maint={on:$('mt_on').checked,msg:$('mt_msg').value.trim()};
   const V=/^$|^\d+(\.\d+){0,3}$/;const va=$('mv_and').value.trim(), vi=$('mv_ios').value.trim();
@@ -894,6 +1387,7 @@ $('f_add').onclick=()=>{
 ['change','input'].forEach(ev=>$('configurare').addEventListener(ev,e=>{if(e.target.id!=='raw'&&e.target.id!=='f_new'){try{const c=readForm();$('raw').value=JSON.stringify(c,null,2)}catch(_){}}}));
 $('cfgSave').onclick=e=>act(e.target,async()=>{
   const c=readForm();
+  if(!await confirmDiff(c))return;
   cfg=await fn('admin.set_config('+lit(JSON.stringify(c))+'::jsonb)');
   monState();fillCfg();resetPlan();$('cfgAt').textContent='Salvat la '+new Date().toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});toast('Configurare salvată');
 });
@@ -1043,6 +1537,7 @@ $('nf_add').onclick=()=>{
 $('pl_reset').onclick=()=>{plan=clone(cfg&&cfg.plans);plan.features=plan.features||{};plan.groups=plan.groups||{};plan.limits=plan.limits||{};if(!Array.isArray(plan.tiers)||!plan.tiers.length)plan.tiers=clone(BUILTIN_TIERS);$('tp_form').hidden=true;renderPlans()};
 $('pl_save').onclick=e=>act(e.target,async()=>{
   if(!$('tp_form').hidden)throw new Error('Termină întâi planul deschis (Gata sau Renunță).');
+  if(!await confirmDiff({...(cfg||{}),plans:plan},'Salvezi planurile?'))return;
   cfg=await fn('admin.set_config('+lit(JSON.stringify({...(cfg||{}),plans:plan}))+'::jsonb)');
   plan=clone(cfg.plans);monState();fillCfg();renderPlans();toast('Planurile au fost salvate');
   fn('admin.tier_counts()').then(r=>{tcount=r||{};renderTiers()}).catch(()=>{});
@@ -1095,7 +1590,7 @@ $('ro_save').onclick=e=>act(e.target,async()=>{
 });
 async function loadTesters(){
   await act(null,async()=>{const L=await fn('admin.testers()')||[];
-    $('t_list').innerHTML=L.length?L.map(t=>'<div class="item"><div class="row" style="justify-content:space-between"><b style="overflow-wrap:anywhere">'+esc(t.email)+'</b><button class="b d sm" data-trm="'+esc(t.id)+'">Scoate</button></div><div class="mut">'+esc((t.note?t.note+' · ':'')+'din '+fmtD(t.since))+'</div></div>').join(''):'<div class="empty">Niciun tester încă.</div>';});
+    $('t_list').innerHTML=L.length?L.map(t=>'<div class="item"><div class="row" style="justify-content:space-between"><b style="overflow-wrap:anywhere">'+em(t.email)+'</b><button class="b d sm" data-trm="'+esc(t.id)+'">Scoate</button></div><div class="mut">'+esc((t.note?t.note+' · ':'')+'din '+fmtD(t.since))+'</div></div>').join(''):'<div class="empty">Niciun tester încă.</div>';});
 }
 $('t_add').onclick=e=>act(e.target,async()=>{const m=$('t_email').value.trim();if(!m)throw new Error('Scrie e-mailul contului.');await q('select admin.tester_add('+lit(m)+', '+lit($('t_note').value.trim())+')');$('t_email').value='';$('t_note').value='';toast('Tester adăugat');loadTesters()});
 const AB_F=[['ab_am','A','month'],['ab_ay','A','year'],['ab_at','A','text'],['ab_bm','B','month'],['ab_by','B','year'],['ab_bt','B','text']];
@@ -1119,7 +1614,7 @@ async function loadRef(){
   const m={...MON_DEF,...(cfg&&cfg.mon||{})};$('rf_note').textContent=m.referrals?'':'Atenție: recomandările sunt oprite din Monetizare, deci regulile de aici nu se aplică până nu le pornești.';
   await act($('rf_ref'),async()=>{const r=await fn('admin.ref_top()');
     $('rf_kpis').innerHTML=[['prieteni aduși în total',r.total],['cu recompensă',r.rewarded],['în ultimele 30 de zile',r.month]].map(([l,v])=>'<div class="kpi"><b>'+esc(v)+'</b><span>'+esc(l)+'</span></div>').join('');
-    const T=r.top||[];$('rf_top').innerHTML=T.length?T.map((x,i)=>'<div class="hb"><b style="overflow-wrap:anywhere">'+(i+1)+'. '+esc(x.email||'cont șters')+'</b><div class="meter"><i style="width:'+(x.n/T[0].n*100)+'%"></i></div><span>'+esc(x.n)+' <span class="mut">· ultimul '+esc(fmtD(x.last))+'</span></span></div>').join(''):'<div class="empty">Nimeni n-a adus încă prieteni.</div>';});
+    const T=r.top||[];$('rf_top').innerHTML=T.length?T.map((x,i)=>'<div class="hb"><b style="overflow-wrap:anywhere">'+(i+1)+'. '+em(x.email||'cont șters')+'</b><div class="meter"><i style="width:'+(x.n/T[0].n*100)+'%"></i></div><span>'+esc(x.n)+' <span class="mut">· ultimul '+esc(fmtD(x.last))+'</span></span></div>').join(''):'<div class="empty">Nimeni n-a adus încă prieteni.</div>';});
 }
 $('rf_save').onclick=e=>act(e.target,async()=>{cfg=await fn('admin.set_config('+lit(JSON.stringify({...cfg,ref:{days:+$('rf_days').value,max:+$('rf_max').value,new_days:+$('rf_new').value}}))+'::jsonb)');fillCfg();resetPlan();toast('Reguli salvate');loadRef()});
 $('rf_ref').onclick=()=>loadRef();
@@ -1128,12 +1623,16 @@ $('rf_ref').onclick=()=>loadRef();
 async function loadErr(){
   await act($('er_ref'),async()=>{const L=await fn('admin.errors('+($('er_f').value==='1')+')')||[];
     const j=a=>(a||[]).join(', ');
-    $('er_list').innerHTML=L.length?L.map(g=>'<div class="item"><div class="row" style="justify-content:space-between;align-items:flex-start"><b style="overflow-wrap:anywhere;flex:1">'+esc(g.message)+'</b><span>'+(g.reopened?'<span class="pill r">a reapărut</span> ':'')+(g.resolved&&!g.reopened?'<span class="pill n">rezolvată</span> ':'')+(g.n24?'<span class="pill r">'+esc(g.n24)+' azi</span>':'')+'</span></div>'+
+    $('er_list').innerHTML=L.length?L.map(g=>'<div class="item"><div class="row" style="justify-content:space-between;align-items:flex-start"><label class="pick" style="flex:1;align-items:flex-start">'+(g.resolved&&!g.reopened?'':'<input type="checkbox" data-esel="'+esc(g.fp)+'" aria-label="Selectează eroarea">')+'<b style="overflow-wrap:anywhere;flex:1">'+esc(g.message)+'</b></label><span>'+(g.reopened?'<span class="pill r">a reapărut</span> ':'')+(g.resolved&&!g.reopened?'<span class="pill n">rezolvată</span> ':'')+(g.n24?'<span class="pill r">'+esc(g.n24)+' azi</span>':'')+'</span></div>'+
       '<div class="mut">'+esc(g.n+' apariții · '+g.users+' utilizatori conectați · '+(j(g.versions)?'versiunea '+j(g.versions)+' · ':'')+(j(g.platforms)?j(g.platforms)+' · ':'')+(j(g.screens)?'ecran: '+j(g.screens)+' · ':'')+'prima '+fmtD(g.first)+', ultima '+ago(g.last))+'</div>'+
       (g.stack?'<details style="margin-top:6px"><summary class="mut">Detalii tehnice</summary><pre class="st">'+esc(g.stack)+'</pre></details>':'')+
       '<div style="margin-top:6px">'+(g.resolved&&!g.reopened?'<button class="b s sm" data-erfix="'+esc(g.fp)+'" data-on="0">Redeschide</button>':'<button class="b sm" data-erfix="'+esc(g.fp)+'" data-on="1">Marchează rezolvată</button>')+'</div></div>').join(''):'<div class="empty">'+($('er_f').value==='1'?'Nicio eroare nerezolvată.':'Nicio eroare în ultimele 90 de zile.')+'</div>';});
 }
-$('er_f').onchange=loadErr;$('er_ref').onclick=()=>loadErr();
+$('er_f').onchange=()=>{saveFilters();loadErr()};$('er_ref').onclick=()=>loadErr();
+$('er_list').addEventListener('change',e=>{if(e.target.matches('[data-esel]'))bulkUI('er_list','er_bulk','er_bn','data-esel')});
+$('er_none').onclick=()=>{document.querySelectorAll('[data-esel]').forEach(x=>x.checked=false);bulkUI('er_list','er_bulk','er_bn','data-esel')};
+$('er_mark').onclick=e=>act(e.target,async()=>{const fps=[...document.querySelectorAll('[data-esel]:checked')].map(x=>x.dataset.esel);
+  for(const f of fps)await q('select admin.error_resolve('+lit(f)+', true)');toast(fps.length+(fps.length===1?' eroare marcată rezolvată':' erori marcate rezolvate'));$('er_bulk').hidden=true;loadErr()});
 
 /* Conținut și texte */
 let content=null, texts=null;
@@ -1142,6 +1641,7 @@ async function loadContent(){
   await act(null,async()=>{const k=await fn('admin.get_keys()');content=k.content||{};texts=k.texts||{};fillContent();fillTexts()});
 }
 function fillContent(){
+  const wn=content.whatsnew||{};$('wn_ver').value=wn.ver||'';$('wn_title').value=wn.title||'';$('wn_items').value=(wn.items||[]).join('\n');
   const c=content.challenge||{};$('cc_month').value=c.month||'';$('cc_title').value=c.title||'';$('cc_text').value=c.text||'';$('cc_steps').value=(c.steps||[]).join('\n');
   $('cc_ideas').value=(content.fallback_ideas||[]).map(x=>typeof x==='string'?x:x.text).join('\n');ideasN();renderLists();
 }
@@ -1149,14 +1649,16 @@ function ideasN(){const n=lines($('cc_ideas').value).length;$('cc_ideas_n').text
 $('cc_ideas').oninput=ideasN;
 function renderLists(){
   const L=content.try_lists||[];
-  $('cc_lists').innerHTML=L.length?L.map((l,i)=>'<div class="tx"><div class="row"><input type="text" data-ln="'+i+'" value="'+esc(l.name||'')+'" maxlength="50" placeholder="Numele listei" style="flex:1 1 200px"><button class="b d sm" data-lrm="'+i+'">Șterge lista</button></div><label class="f" for="li_'+i+'">Ce e în listă (câte una pe rând)</label><textarea id="li_'+i+'" data-li="'+i+'" style="font:15px/1.5 Manrope,sans-serif">'+esc((l.items||[]).join('\n'))+'</textarea></div>').join(''):'<div class="empty">Nicio listă. Aplicația le folosește pe ale ei.</div>';
+  $('cc_lists').innerHTML=L.length?L.map((l,i)=>'<div class="tx"><div class="row"><input type="text" data-ln="'+i+'" aria-label="Numele listei" value="'+esc(l.name||'')+'" maxlength="50" placeholder="Numele listei" style="flex:1 1 200px"><button class="b d sm" data-lrm="'+i+'">Șterge lista</button></div><label class="f" for="li_'+i+'">Ce e în listă (câte una pe rând)</label><textarea id="li_'+i+'" data-li="'+i+'" style="font:15px/1.5 Manrope,sans-serif">'+esc((l.items||[]).join('\n'))+'</textarea></div>').join(''):'<div class="empty">Nicio listă. Aplicația le folosește pe ale ei.</div>';
 }
 function readLists(){return [...document.querySelectorAll('[data-ln]')].map(i=>({name:i.value.trim(),items:lines(document.querySelector('[data-li="'+i.dataset.ln+'"]').value)})).filter(l=>l.name||l.items.length)}
 $('cc_addlist').onclick=()=>{content.try_lists=readLists();content.try_lists.push({name:'',items:[]});renderLists()};
 $('cc_lists').addEventListener('click',e=>{const b=e.target.closest('[data-lrm]');if(!b)return;if(!sure(b,'Șterge lista'))return;content.try_lists=readLists();const i=+b.dataset.lrm;const all=[...document.querySelectorAll('[data-ln]')].map(x=>+x.dataset.ln);content.try_lists=all.filter(x=>x!==i).map(x=>({name:document.querySelector('[data-ln="'+x+'"]').value.trim(),items:lines(document.querySelector('[data-li="'+x+'"]').value)}));renderLists()});
 $('cc_save').onclick=e=>act(e.target,async()=>{
   const m=$('cc_month').value;if(m&&!/^\d{4}-\d{2}$/.test(m))throw new Error('Alege luna provocării.');
-  const next={...content,challenge:{month:m,title:$('cc_title').value.trim(),text:$('cc_text').value.trim(),steps:lines($('cc_steps').value)},fallback_ideas:lines($('cc_ideas').value),try_lists:readLists()};
+  const wv=$('wn_ver').value.trim();if(wv&&!/^\d+(\.\d+){0,3}$/.test(wv))throw new Error('Versiunea de la „Ce e nou” se scrie cu cifre și puncte, de exemplu 2.0.');
+  const wnI=lines($('wn_items').value);
+  const next={...content,whatsnew:(wv||wnI.length)?{ver:wv,title:$('wn_title').value.trim(),items:wnI.slice(0,12)}:null,challenge:{month:m,title:$('cc_title').value.trim(),text:$('cc_text').value.trim(),steps:lines($('cc_steps').value)},fallback_ideas:lines($('cc_ideas').value),try_lists:readLists()};
   content=await fn("admin.set_key('content', "+lit(JSON.stringify(next))+'::jsonb)');fillContent();$('cc_at').textContent='Salvat la '+new Date().toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});toast('Conținut salvat');
 });
 function fillTexts(){
@@ -1289,7 +1791,7 @@ async function loadAI(){
     $('ai_bars').innerHTML=D.map(x=>'<div class="'+(+x.cost?(a.day_eur&&x.cost>=a.day_eur*0.8?'hot':''):'z')+'" style="height:'+Math.max(2,x.cost/mx*100)+'%" title="'+esc(fmtD(x.d)+': '+x.calls+' cereri, '+eur(x.cost))+'"></div>').join('');
     const T=o.top||[];
     $('ai_top').innerHTML='<p class="mut" style="margin-top:10px">Azi: '+esc(o.today.calls)+' cereri de la '+esc(o.today.users)+' utilizatori · luna aceasta: '+esc(o.month.calls)+' cereri.</p>'+
-      (T.length?'<h3>Cei mai activi azi</h3>'+T.map(x=>'<div class="mut" style="overflow-wrap:anywhere">'+esc(x.email||'cont șters')+' · '+esc(x.calls)+' cereri</div>').join(''):'');
+      (T.length?'<h3>Cei mai activi azi</h3>'+T.map(x=>'<div class="mut" style="overflow-wrap:anywhere">'+em(x.email||'cont șters')+' · '+esc(x.calls)+' cereri</div>').join(''):'');
   });
 }
 const numOrNull=(id,int)=>{const v=$(id).value.trim();if(v==='')return null;const n=int?parseInt(v,10):parseFloat(v.replace(',','.'));if(isNaN(n)||n<0)throw new Error('Valoare invalidă la plafoane.');return n};
@@ -1337,14 +1839,14 @@ $('sv_ref').onclick=()=>loadHealth();
 /* Alerte suplimentare pe Rezumat */
 async function extraAlerts(users){
   try{
-    const [a,h,er,su]=await Promise.all([fn('admin.ai_overview()'),fn('admin.health()'),fn('admin.errors(true)'),fn('admin.suspicious()').catch(()=>null)]);const c=(cfg&&cfg.ai)||{}, A=[];
+    const D=DASH;const [a,h,er,su]=D&&D.ai?[D.ai,D.health,D.errors,D.sus]:await Promise.all([fn('admin.ai_overview()'),fn('admin.health()'),fn('admin.errors(true)'),fn('admin.suspicious()').catch(()=>null)]);const c=(cfg&&cfg.ai)||{}, A=[];
     ((su&&su.alerts)||[]).forEach(t=>A.push('Activitate suspectă: '+t));
-    const e24=(er||[]).reduce((x,g)=>x+(+g.n24||0),0);if(e24)A.push(e24+' erori în aplicație în ultimele 24 de ore ('+(er||[]).filter(g=>g.n24).length+' tipuri). Vezi fila Erori.');
+    const e24=(er||[]).reduce((x,g)=>x+(+g.n24||0),0);setBadge('erori',(er||[]).filter(g=>g.n24).length);if(e24)A.push(e24+' erori în aplicație în ultimele 24 de ore ('+(er||[]).filter(g=>g.n24).length+' tipuri). Vezi fila Erori.');
     if(c.day_eur&&a.today.cost>=c.day_eur*0.8)A.push('AI: ai cheltuit azi '+eur(a.today.cost)+' din plafonul de '+eur(c.day_eur)+'.');
     if(c.month_eur&&a.month.cost>=c.month_eur*0.8)A.push('AI: luna aceasta '+eur(a.month.cost)+' din plafonul de '+eur(c.month_eur)+'.');
     if(c.on===false)A.push('Ideile cu AI sunt oprite.');
     A.push(...healthAlerts(h,users));
-    if(A.length)$('alerts').insertAdjacentHTML('beforeend',A.map(t=>'<div class="alert">'+esc(t)+'</div>').join(''));
+    if(A.length)$('alerts').insertAdjacentHTML('beforeend',A.map(alertH).join(''));
   }catch(_){}
 }
 
@@ -1365,12 +1867,17 @@ const TGT={content:'conținut Timp liber',texts:'texte din aplicație'};
 const KEYN={abtest:'test A/B',ref:'recomandări',ai:'plafon AI',plans:'planuri',mon:'monetizare',prices:'prețuri',maint:'mentenanță',min_ver:'versiune minimă',goal:'obiectiv',news:'anunț',f:'funcții',ab:'test A/B'};
 let curUser=null;
 const dl=rows=>'<dl class="dl">'+rows.filter(r=>r[1]!==''&&r[1]!=null).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>';
+
+async function loadTimeline(id){const box=document.createElement('div');box.className='card tl';box.innerHTML='<h3>Istoricul contului</h3><div class="empty">Se încarcă…</div>';$('d_body').append(box);
+  try{const r=await fn('admin.user_timeline('+uid(id)+')');if(curUser!==id)return;const E=r.events||[];
+    box.innerHTML='<h3>Istoricul contului</h3><p class="mut" style="margin-top:0">'+esc((r.active_days||0)+' zile active în total, '+(r.active_30||0)+' în ultimele 30'+(r.items!=null?' · '+r.items+' termene în agendă':''))+'</p>'+(E.length?E.map(x=>'<div class="tle"><span class="tld k-'+esc(x.k)+'" aria-hidden="true"></span><div><b>'+esc(x.t)+'</b><span class="mut">'+esc(fmtDT(x.at))+'</span></div></div>').join(''):'<div class="empty">Nimic încă.</div>')}
+  catch(e){box.innerHTML='<h3>Istoricul contului</h3><div class="empty">'+esc(ntMiss(e)?'Istoricul pornește după ce activez partea lui de pe server.':errText(e))+'</div>'}}
 async function openUser(id){
   curUser=id;$('sheet').classList.add('on');$('d_body').innerHTML='<div class="empty">Se încarcă…</div>';$('d_title').textContent='Fișa utilizatorului';
   await act(null,async()=>{
     const [d,bi,ut]=await Promise.all([fn('admin.user_detail('+uid(id)+')'),fn('admin.user_ban_info('+uid(id)+')'),fn('admin.user_tiers('+uid(id)+')')]);if(curUser!==id)return;
     const u=d.user||{}, e=d.ent||{};
-    $('d_title').textContent=u.email||'Cont fără e-mail';
+    $('d_title').innerHTML=em(u.email||'Cont fără e-mail');
     const a=access({...e,invite:!!(d.invite&&!d.invite.revoked&&(!d.invite.expires||d.invite.expires>=new Date().toISOString().slice(0,10)))});
     let h='<p><span class="pill '+a[1]+'">'+esc(a[0])+'</span>'+(d.access&&d.access.admin?' <span class="pill">administrator</span>':'')+'</p>';
     h+='<h3>Cont</h3>'+dl([['Înscris',fmtD(u.created_at)],['Ultima conectare',fmtD(u.last)],['Conectare prin',u.provider||''],['E-mail confirmat',u.confirmed?'da':'nu'],['ID',u.id]]);
@@ -1441,14 +1948,129 @@ async function loadHist(){
   });
 }
 
+const _openUser=openUser;openUser=async id=>{await _openUser(id);if(curUser===id)loadTimeline(id)};
+/* Notițele tale: se salvează singure */
+let NT_T=null,NT_LAST=null;
+const ntMiss=e=>/notes_get|notes_set|does not exist|nu există|unknown|function/i.test(errText(e));
+async function loadNotes(){if(NT_T)return;try{const r=await fn('admin.notes_get()');$('nt_txt').value=(r&&r.v)||'';NT_LAST=$('nt_txt').value;$('nt_txt').disabled=false;
+  $('nt_at').textContent=r&&r.at?'Salvat '+ago(r.at):''}catch(e){$('nt_txt').disabled=true;$('nt_info').textContent=ntMiss(e)?'Notițele pornesc după ce activez partea lor de pe server.':errText(e)}}
+async function saveNotes(){clearTimeout(NT_T);NT_T=null;const v=$('nt_txt').value;if(v===NT_LAST)return;
+  try{$('nt_at').textContent='Se salvează…';await fn('admin.notes_set('+lit(v)+')');NT_LAST=v;$('nt_at').textContent='Salvat la '+new Date().toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})}
+  catch(e){$('nt_at').textContent='Nesalvat ('+(isNet(e)?'fără conexiune':errText(e))+'). Reîncerc singur…';NT_T=setTimeout(saveNotes,8000)}}
+$('nt_txt').addEventListener('input',()=>{clearTimeout(NT_T);$('nt_at').textContent='Se scrie…';NT_T=setTimeout(saveNotes,1200)});
+$('nt_txt').addEventListener('blur',()=>{if(NT_T)saveNotes()});
+addEventListener('pagehide',()=>{if(NT_T)saveNotes()});
+/* Păreri (raport separat) */
+let FB=[];
+async function loadFb(){await act($('fb_ref'),async()=>{
+  try{const [st,L]=await Promise.all([fn('admin.feedback_stats()'),fn('admin.feedback_list('+($('fb_f').value==='1')+', 200)')]);FB=L||[];
+    $('fb_kpis').innerHTML=[['total','păreri în total'],['unread','necitite'],['last7','în ultimele 7 zile']].map(([k,l])=>'<div class="kpi"><b>'+(+st[k]||0)+'</b><span>'+l+'</span></div>').join('');
+    const W=a=>(a||[]).length?(a||[]).map(x=>'<span class="wch">'+esc(x.w)+' <i>'+x.n+'</i></span>').join(''):'<span class="mut">Încă nimic.</span>';
+    $('fb_wl').innerHTML=W(st.likes);$('fb_wi').innerHTML=W(st.improve);setBadge('pareri',+st.unread||0);
+    $('fb_list').innerHTML=FB.length?FB.map(f=>'<div class="item fbi'+(f.read_at?'':' unread')+'"><div class="row" style="justify-content:space-between"><label class="pick">'+(f.read_at?'':'<input type="checkbox" data-fsel="'+f.id+'" aria-label="Selectează părerea">')+'<span class="mut">'+esc(fmtDT(f.at))+(f.ver?' · v'+esc(f.ver):'')+(f.platform?' · '+esc(f.platform):'')+'</span></label><span class="mut" style="overflow-wrap:anywhere">'+em(f.email||'fără cont')+'</span></div>'+
+      '<div class="grid2 fbc"><div><b class="lk">Îi place</b><p>'+(f.likes?esc(f.likes):'<span class="mut">—</span>')+'</p></div><div><b class="im">De îmbunătățit</b><p>'+(f.improve?esc(f.improve):'<span class="mut">—</span>')+'</p></div></div>'+
+      (f.read_at?'':'<button class="b s sm" data-fread="'+f.id+'">Marchează citită</button>')+'</div>').join(''):'<div class="empty">'+($('fb_f').value==='1'?'Nicio părere necitită.':'Nicio părere încă. Vor veni din aplicație, după versiunea Kotlin.')+'</div>';
+    $('fb_bulk').hidden=true}
+  catch(e){$('fb_list').innerHTML='<div class="empty">'+esc(ntMiss(e)?'Rapoartele de păreri pornesc după ce activez partea lor de pe server.':errText(e))+'</div>';$('fb_kpis').innerHTML='';$('fb_wl').innerHTML=$('fb_wi').innerHTML=''}})}
+$('fb_ref').onclick=()=>loadFb();$('fb_f').onchange=()=>{saveFilters();loadFb()};
+$('fb_list').addEventListener('change',e=>{if(e.target.matches('[data-fsel]'))bulkUI('fb_list','fb_bulk','fb_bn','data-fsel')});
+$('fb_none').onclick=()=>{document.querySelectorAll('[data-fsel]').forEach(x=>x.checked=false);bulkUI('fb_list','fb_bulk','fb_bn','data-fsel')};
+const fbRead=(ids,b)=>act(b,async()=>{await fn('admin.feedback_read('+lit(JSON.stringify(ids))+'::jsonb, true)');toast(ids.length===1?'Părere citită':ids.length+' păreri citite');loadFb()});
+$('fb_mark').onclick=e=>fbRead([...document.querySelectorAll('[data-fsel]:checked')].map(x=>+x.dataset.fsel),e.target);
+$('fb_list').addEventListener('click',e=>{const b=e.target.closest('[data-fread]');if(b)fbRead([+b.dataset.fread],b)});
+$('fb_copy').onclick=async()=>{if(!FB.length){toast('Nu e nimic de copiat');return}const H=['data','îi place','de îmbunătățit','versiune','platformă','cont'];
+  const rows=FB.map(f=>[fmtDT(f.at),f.likes||'',f.improve||'',f.ver||'',f.platform||'',f.email||''].map(v=>String(v).replace(/[\t\r\n]+/g,' ')).join('\t'));
+  try{await navigator.clipboard.writeText([H.join('\t'),...rows].join('\r\n'));toast('Am copiat '+FB.length+' păreri. Lipește-le în Excel sau Google Sheets.')}catch(_){toast('Nu am putut copia aici')}};
+/* creștere: retenție, activare, fără erori */
+let GROWTH=null;
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+async function loadGrowth(){try{GROWTH=await fn('admin.growth()')}catch(_){GROWTH=null}renderHead();renderCoh()}
+function renderHead(){const h=$('head4');if(!h)return;const o=lastOv||{},g=GROWTH;
+  const sg=o.signups||[],n7=sg.slice(-7).reduce((a,x)=>a+(+x.n||0),0),p7=sg.slice(-14,-7).reduce((a,x)=>a+(+x.n||0),0);
+  const T=[['Conturi noi în 7 zile',n7.toLocaleString('ro-RO'),trend(n7,p7,true)]];
+  if(g){const a=g.all||{};T.push(['Activi în 7 zile',(+g.active7||0).toLocaleString('ro-RO'),'<small class="tr">'+pct(+g.active7,+g.users)+' din conturi</small>']);
+    T.push(['Revin după 7 zile',pct(+a.r7,+a.e7),'<small class="tr">'+(+a.r7||0)+' din '+(+a.e7||0)+' înscriși</small>']);
+    const fe=+g.active7?Math.max(0,100-Math.round((+g.err_users7||0)/(+g.active7)*100))+'%':'—';
+    T.push(['Fără erori în 7 zile',fe,'<small class="tr '+(+g.err_users7?'bad':'good')+'">'+(+g.err_users7||0)+' cu cel puțin o eroare</small>']);
+    T.push(['Au adăugat primul termen',pct(+g.activated,+g.users),'<small class="tr">'+(+g.activated||0)+' din '+(+g.users||0)+' (activare)</small>'])}
+  else T.push(['Conectați în 7 zile',(+o.active7||0).toLocaleString('ro-RO'),'']);
+  h.innerHTML=T.map(([l,v,t])=>'<div class="kpi big4"><span>'+esc(l)+'</span><b>'+esc(v)+'</b>'+t+'</div>').join('')}
+function renderCoh(){const b=$('gr_coh');if(!b)return;const g=GROWTH;if(!g){b.innerHTML='<div class="empty">Retenția pornește după ce activez partea ei de pe server.</div>';return}
+  const C=g.cohorts||[];const cell=(r,e)=>e?'<td><b>'+pct(r,e)+'</b><small>'+r+'/'+e+'</small></td>':'<td class="mut">—</td>';
+  b.innerHTML=C.length?'<div class="tw"><table class="coh"><thead><tr><th>Săptămâna</th><th>Înscriși</th><th>După 1 zi</th><th>După 7 zile</th><th>După 30 de zile</th></tr></thead><tbody>'+C.map(c=>'<tr><td>'+esc(fmtD(c.week))+'</td><td>'+c.size+'</td>'+cell(c.r1,c.e1)+cell(c.r7,c.e7)+cell(c.r30,c.e30)+'</tr>').join('')+'</tbody></table></div><p class="mut">Repere: la aplicațiile mobile, cam 4% revin după 30 de zile; 5–8% e foarte bine.</p>':'<div class="empty">Nicio înscriere în ultimele 9 săptămâni.</div>'}
+/* siguranță: oprire automată și butonul roșu */
+let GUARD=null;
+async function loadGuard(){const fs=Object.entries(((cfg||{}).plans||{}).features||{}).filter(([k,f])=>f.tier!=='off'&&!f.fixed);
+  $('kl_f').innerHTML=fs.length?fs.map(([k,f])=>'<option value="'+esc(k)+'">'+esc(f.name||k)+'</option>').join(''):'<option value="">nicio funcție pornită</option>';
+  try{GUARD=await fn('admin.guard_info()');$('sg_guard').checked=!!GUARD.guard;$('sg_guard').disabled=false;$('kl_go').disabled=false;
+    const K=GUARD.kills||[];$('kl_list').innerHTML=K.map(x=>'<div class="kli"><div><b>'+esc(x.name||x.k)+'</b> <span class="pill r">oprită</span><div class="mut">'+esc((x.reason?x.reason+' · ':'')+(x.until?'pornește la loc '+fmtDT(x.until):'pornește doar manual'))+'</div></div><button class="b s sm" data-kres="'+esc(x.k)+'">Pornește la loc</button></div>').join('');
+    $('kl_info').textContent=GUARD.errors15?GUARD.errors15+' erori în ultimele 15 minute':''}
+  catch(e){$('sg_guard').disabled=true;$('kl_go').disabled=true;$('kl_info').textContent=ntMiss(e)?'Pornește după ce activez partea de pe server.':errText(e)}}
+$('sg_guard').onchange=e=>act(null,async()=>{await fn('admin.guard_set('+e.target.checked+')');DIRTY.delete('lansari');toast(e.target.checked?'Oprirea automată e pornită':'Oprirea automată e oprită')});
+$('kl_go').onclick=e=>{const k=$('kl_f').value;if(!k)return;if(!sure(e.target,'Oprește acum'))return;
+  act(e.target,async()=>{await fn('admin.feature_kill('+lit(k)+', '+parseInt($('kl_m').value,10)+', '+lit($('kl_r').value.trim())+')');$('kl_r').value='';DIRTY.delete('lansari');
+    await loadOv(null);toast('Funcția e oprită pentru toți');loadGuard();loadLaunch()})};
+$('kl_list').addEventListener('click',e=>{const b=e.target.closest('[data-kres]');if(!b)return;act(b,async()=>{await fn('admin.feature_restore('+lit(b.dataset.kres)+')');await loadOv(null);toast('Funcția a pornit la loc');loadGuard();loadLaunch()})});
+/* mod lansare: cifre live la 30 de secunde */
+let LIVE_T=null,LIVE_AT=0;
+async function liveTick(){try{const [g,gi]=await Promise.all([fn('admin.growth()'),fn('admin.guard_info()').catch(()=>null)]);GROWTH=g;
+  $('live_k').innerHTML=[['Conturi noi azi',g.new_today],['Activi azi',g.active1],['Erori în 15 minute',gi?gi.errors15:'—'],['Rapoarte noi',(lastOv||{}).reports_new||0]].map(([l,v])=>'<div class="kpi"><b>'+esc(String(v))+'</b><span>'+l+'</span></div>').join('');
+  LIVE_AT=Date.now();loadOv(null)}catch(e){$('live_k').innerHTML='<div class="empty">'+esc(ntMiss(e)?'Modul lansare pornește după ce activez partea lui de pe server.':errText(e))+'</div>'}}
+setInterval(()=>{if(LIVE_T&&LIVE_AT)$('live_at').textContent='· actualizat acum '+Math.round((Date.now()-LIVE_AT)/1000)+' s'},1000);
+$('live_b').onclick=()=>{const on=!LIVE_T;$('live_b').setAttribute('aria-pressed',on);$('live').hidden=!on;$('live_b').textContent=on?'Oprește modul lansare':'Mod lansare';
+  if(on){liveTick();LIVE_T=setInterval(()=>{if(document.visibilityState==='visible')liveTick()},30000)}else{clearInterval(LIVE_T);LIVE_T=null}};
+/* filtrele țin minte unde erai (în acest browser) */
+const FILT=['r_f','er_f','fb_f','u_q','x_what'];
+function saveFilters(){const o={};FILT.forEach(i=>{if($(i))o[i]=$(i).value});try{localStorage.setItem('latimp.admin.filters',JSON.stringify(o))}catch(_){}}
+function restoreFilters(){let o={};try{o=JSON.parse(localStorage.getItem('latimp.admin.filters'))||{}}catch(_){}FILT.forEach(i=>{if($(i)&&o[i]!=null&&[...($(i).options||[{value:o[i]}])].some(x=>x.value===o[i]))$(i).value=o[i]})}
+['u_q','x_what'].forEach(i=>$(i)&&$(i).addEventListener('change',saveFilters));
+LOADERS.pareri=loadFb;LOADERS.statistici_g=loadGrowth;
+{const ls=LOADERS.statistici;LOADERS.statistici=()=>{ls();loadGrowth()}}
+{const ll=LOADERS.lansari;LOADERS.lansari=()=>{ll();loadGuard()}}
+{const lr=LOADERS.rapoarte;LOADERS.rapoarte=()=>{loadTpl().then(()=>lr())}}
+/* mod discret: ascunde e-mailurile (ține minte în acest browser) */
+function discSet(on){document.body.classList.toggle('disc',on);document.querySelectorAll('.discb').forEach(b=>{b.setAttribute('aria-pressed',on);b.title=on?'Mod discret pornit: atinge ca să arăți e-mailurile':'Mod discret: ascunde e-mailurile'});try{localStorage.setItem('latimp.admin.disc',on?'1':'')}catch(_){}}
+document.querySelectorAll('.discb').forEach(b=>b.onclick=()=>{const on=!document.body.classList.contains('disc');discSet(on);toast(on?'Mod discret: e-mailurile sunt ascunse':'E-mailurile sunt din nou vizibile')});
+try{if(localStorage.getItem('latimp.admin.disc'))discSet(true)}catch(_){}
+/* lacătul: și când revii în panou după mai mult de 10 minute */
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&pinOn&&!locked&&Date.now()-lastAct>10*60000)pinPrompt('Panoul s-a blocat după 10 minute de pauză.',false)});
+/* fără internet */
+addEventListener('offline',()=>toast('Fără internet. Ce scrii rămâne în pagină; salvează când revine conexiunea.'));
+addEventListener('online',()=>{toast('Conexiunea a revenit');if(NT_T===null&&$('nt_txt')&&$('nt_txt').value!==NT_LAST&&NT_LAST!==null)saveNotes()});
+/* Notificări: ce alerte primești, test, ultimele alerte */
+const AK={error:'Eroare nouă',report:'Raport nou',errors:'Multe erori',reminders:'Memento-uri întârziate',cron:'Sarcină eșuată',bot:'Robot oprit',db:'Baza de date',test:'Test'};
+let AL_OFF=[];
+async function loadAlerts(){try{const r=await fn('admin.alerts_info(15)')||{};AL_OFF=r.off||[];
+    document.querySelectorAll('[data-ak]').forEach(x=>{x.checked=!AL_OFF.includes(x.dataset.ak);x.disabled=false});$('al_save').disabled=true;
+    const L=r.recent||[];$('al_list').innerHTML=L.length?L.map(a=>'<div class="alr"><b>'+esc(a.title)+'</b><span>'+esc(AK[a.kind]||a.kind)+' · '+esc(fmtDT(a.at))+(a.n>1?' · încă '+(a.n-1)+' la fel':'')+(a.sent_at?'':' · netrimisă')+'</span>'+(a.body?'<div class="mut" style="margin-top:2px;overflow-wrap:anywhere">'+esc(a.body)+'</div>':'')+'</div>').join(''):'<div class="empty">Nicio alertă încă. Când se întâmplă ceva, apare aici și pe telefon.</div>'}
+  catch(e){document.querySelectorAll('[data-ak]').forEach(x=>x.disabled=true);$('al_list').innerHTML='<div class="empty">'+esc(ntMiss(e)?'Alegerea alertelor pornește după ce activez partea ei de pe server. Alertele pentru erori merg deja.':errText(e))+'</div>'}}
+const fmtDT=d=>new Date(d).toLocaleString('ro-RO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+$('al_sw').addEventListener('change',()=>{$('al_save').disabled=[...document.querySelectorAll('[data-ak]')].every(x=>x.checked===!AL_OFF.includes(x.dataset.ak))});
+$('al_save').onclick=e=>act(e.target,async()=>{const off=[...document.querySelectorAll('[data-ak]')].filter(x=>!x.checked).map(x=>x.dataset.ak);
+  AL_OFF=await fn('admin.alerts_set('+lit(JSON.stringify(off))+'::jsonb)')||off;DIRTY.delete('notificari');$('al_save').disabled=true;toast(off.length?'Salvat. Nu mai primești: '+off.map(k=>AK[k]).join(', ')+'.':'Salvat. Primești toate alertele.')});
+$('al_test').onclick=e=>act(e.target,async()=>{const ok=await fn('admin.alert_test()');$('al_test_r').textContent=ok?'Trimisă. Ar trebui să apară în câteva secunde.':'N-a plecat (limita de alerte pe oră sau trimiterea e oprită).';loadAlerts()});
+/* Previzualizare */
+function loadPreview(){const box=$('pv_box');if(box.dataset.on)return;box.dataset.on='1';
+  if(window.ADM){box.innerHTML='<div class="pvphone"><iframe id="pv_if" title="Aplicația LaTimp" src="./" loading="lazy"></iframe></div><p class="mut" style="text-align:center">Aplicația ta, cu contul tău. Schimbările din panou apar după „Reîncarcă”.</p>'}
+  else box.innerHTML='<div class="card"><div class="empty">Aici nu pot deschide aplicația într-un cadru. Previzualizarea merge în panoul de pe web (admin.html). Până atunci, folosește „Deschide într-o filă nouă”.</div></div>'}
+$('pv_reload').onclick=()=>{const f=$('pv_if');if(f)f.src=f.src};
+LOADERS.notite=loadNotes;LOADERS.notificari=loadAlerts;LOADERS.previzualizare=loadPreview;
+/* taste rapide pe computer: G apoi o literă */
+const GK={r:'rezumat',z:'notite',u:'utilizatori',a:'rapoarte',h:'pareri',c:'coduri',d:'recomandari',m:'monetizare',p:'planuri',v:'venituri',f:'configurare',n:'continut',l:'lansari',o:'programari',w:'previzualizare',i:'ai',s:'statistici',e:'erori',x:'server',b:'notificari',t:'istoric',k:'linkuri'};
+let GAT=0;
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||document.querySelector('.sheet.on'))return;
+  if(e.key==='?'){e.preventDefault();helpOpen();return}
+  const k=e.key.toLowerCase();if(k==='g'){GAT=Date.now();return}
+  if(Date.now()-GAT<1500&&GK[k]){e.preventDefault();GAT=0;go(GK[k])}});
 /* Pornire */
+decorate();syncHubs();restoreFilters();
 (async()=>{
   try{mcp=await claude.use('mcp')}catch(_){mcp=null}
   try{claude.use('downloads').then(d=>{downloads=d;if(d)$('x_dl').hidden=false}).catch(()=>{})}catch(_){}
   if(!mcp){showErr('Pagina nu poate ajunge la Supabase aici. Deschide-o în claude.ai sau în aplicația Claude, cu conectorul Supabase conectat.');$('monState').textContent='Neconectat';return}
   try{const ps=await fn('admin.pin_status()');pinOn=!!ps.set;pinUI();if(pinOn)await pinPrompt(ps.locked_until?'Prea multe încercări. Așteaptă puțin, apoi introdu PIN-ul.':'Introdu PIN-ul',false)}catch(e){showErr(errText(e))}
-  await loadOv(null);
-  const h=location.hash.slice(1);if(h&&$(h)&&h!=='rezumat')go(h);
+  cacheShow();await loadOv(null);
+  const h=location.hash.slice(1);go(h&&$(h)&&tabs.some(b=>b.dataset.t===h)?h:'rezumat','init');
 })();
 }
 </script>
