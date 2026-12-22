@@ -431,17 +431,85 @@ class AccountTest {
         tap("acc_open"); assertEquals(Step.Code, p.flow.step); assertEquals(EMAIL, p.flow.email); assertEquals(1, calls("otp").size) // codul trimis e încă bun
     }
 
-    @Test fun closingWhileVerifyingLeavesSignInUnfinished() {
-        rev = 5; cloud = agenda("srv")
-        val p = start(agenda("a")); toCode()
-        for (path in listOf("verify", "user_state")) { // întâi la verificarea codului, apoi la citirea agendei
-            val hold = CountDownLatch(1); refuse = { if (it.path.contains(path)) hold.await(5, TimeUnit.SECONDS); null }
-            if (path == "verify") enterCode() else tap("acc_open")
-            until("cererea") { calls(path).size == 1 }; back(); hold.countDown()
-            until("gata") { p.flow.busy == null }; p.sync.kick(); settle()
-            assertNull(p.flow.step); assertEquals(JsonNull, p.state["acct"]); assertEquals(0, writes().size); assertEquals(setOf("a"), ids(p.state))
+    private val expiredAgenda get() = agenda("a", more = mapOf(acct))
+    private fun baseFor(a: JsonObject) = baseFile.writeText("""{"uid":"u1","rev":5,"s":$a}""")
+    /** Conectarea s-a anulat: fără sesiune, cu agenda și contul de dinainte, iar o nouă atingere pe cont nu încheie nimic singură. */
+    private fun checkCancelled(p: Phone, before: JsonObject) {
+        until("anulat") { p.flow.busy == null && p.supa.session.value == null }; p.sync.kick(); settle()
+        for (s in listOf(p.state, disk())) { assertEquals(setOf("a"), ids(s)); assertEquals(before["acct"], s["acct"]) }
+        rule.onNodeWithText(if (before["acct"] is JsonObject) "Conectarea a expirat. Conectează-te din nou." else "Creează un cont sau conectează-te").assertExists()
+        if (p.flow.step == null) tap("acc_open")
+        settle(); assertEquals(Step.Start, p.flow.step); assertEquals(0, writes().size); assertEquals(1, calls("verify").size)
+    }
+
+    @Test fun closingDuringVerifyOrReadCancelsSignIn() {
+        for ((before, path) in listOf(agenda("a") to "verify", agenda("a") to "user_state", expiredAgenda to "verify", expiredAgenda to "user_state")) for (empty in listOf(true, false)) {
+            time += 61_000; server.requests.clear(); rev = if (empty) 0 else 5; cloud = agenda("srv")
+            val p = start(before); val hold = CountDownLatch(1); refuse = { if (it.path.contains(path)) hold.await(5, TimeUnit.SECONDS); null }
+            toCode(); enterCode(); until("cererea") { calls(path).size == 1 }; back(); hold.countDown()
+            checkCancelled(p, before); assertFalse(baseFile.exists()); assertTrue(calls("logout").single().path.endsWith("scope=local"))
         }
-        refuse = { null }; tap("acc_open"); chooser(); assertEquals(1, calls("verify").size)
+    }
+
+    // Contul expirat, cu o bază bună: conectarea din nou nu întreabă, deci închiderea trebuie să o oprească și aici.
+    @Test fun closingDuringVerifyKeepsExpiredAccountWithBase() {
+        baseFor(expiredAgenda); rev = 6; cloud = agenda("a", "srv")
+        val p = start(expiredAgenda); val hold = CountDownLatch(1); refuse = { if (it.path.contains("verify")) hold.await(5, TimeUnit.SECONDS); null }
+        toCode(); enterCode(); until("cererea") { calls("verify").size == 1 }; back(); hold.countDown()
+        checkCancelled(p, expiredAgenda); assertTrue(baseFile.exists())
+    }
+
+    // Redeschisă cât cererea veche e în lucru: foaia nouă nu reia conectarea la care s-a renunțat.
+    @Test fun reopeningDuringVerifyDoesNotReviveSignIn() {
+        val p = start(agenda("a")); val hold = CountDownLatch(1); refuse = { if (it.path.contains("verify")) hold.await(5, TimeUnit.SECONDS); null }
+        toCode(); enterCode(); until("cererea") { calls("verify").size == 1 }; back(); tap("acc_open"); hold.countDown()
+        checkCancelled(p, agenda("a"))
+    }
+
+    // Aplicația oprită după ce codul a fost acceptat: agenda pleacă doar după o atingere pe „Conectează-te”.
+    @Test fun killedSignInUploadsOnlyAfterTap() {
+        var held = false; refuse = { if (it.path.contains("user_state") && !held) { held = true; Thread.sleep(3_000) }; null } // cont gol
+        start(agenda("a")); toCode(); enterCode(); until("citirea") { calls("user_state").size == 1 }
+        var p = start(sameUi = true) // ecranul refăcut de Android redeschide foaia
+        until("pasul de încheiere") { p.flow.step == Step.Resume && p.flow.busy == null }; p.sync.kick(); settle()
+        assertEquals(0, writes().size); assertNull(p.state["acct"] as? JsonObject)
+        back(); checkCancelled(p, agenda("a"))
+        // și cu un cont expirat, a cărui bază e încă pe telefon; întâi fără rețea
+        baseFor(expiredAgenda); server.requests.clear(); p = start(agenda("a"), session())
+        refuse = { if (it.path.contains("user_state")) 503 to "" else null }
+        tap("acc_open"); error("Nu am putut verifica codul. Încearcă din nou."); assertEquals(Step.Resume, p.flow.step)
+        refuse = { null }; tap("acc_resume"); signedIn(); until("trimis") { rev == 1L }
+        assertEquals(setOf("a"), ids(cloud)); assertEquals(0, calls("verify").size)
+    }
+
+    // Tot după oprire, dar cu termene doar în cont: agenda lui vine și ea abia după atingere.
+    @Test fun killedSignInAdoptsCloudOnlyAfterTap() {
+        rev = 5; cloud = agenda("srv"); val p = start(agenda(), session())
+        tap("acc_open"); until("pasul de încheiere") { p.flow.step == Step.Resume && p.flow.busy == null }; settle(); assertEquals(emptySet<String>(), ids(p.state))
+        tap("acc_resume"); signedIn(); assertEquals(setOf("srv"), ids(p.state))
+    }
+
+    // O ștergere cerută fără rețea și abandonată: contul s-a sincronizat mai târziu, deci există.
+    @Test fun laterSyncForgetsAbandonedDelete() {
+        val a = agenda("a", more = signedInMore); baseFor(a); rev = 5; cloud = a
+        val p = start(a, session()); refuse = { if (it.path.contains("delete-account")) 0 to "" else null }
+        tap("acc_open"); tap("acc_del"); tapAgain("acc_del"); error(UNCONFIRMED); back()
+        p.sync.kick(); until("citit") { calls("user_state").size == 1 }; settle(); assertFalse(prefs.all.isEmpty()) // prea devreme: serverul poate lucra încă la ștergere
+        time += 11 * 60_000; p.app.update { it }; settle(); assertFalse(prefs.all.isEmpty()) // nimic de trimis, nicio cerere: nu dovedește nimic
+        p.sync.kick(); until("uitat") { prefs.all.isEmpty() }
+        refuse = ::gone; p.sync.kick(); until("sesiunea refuzată") { p.supa.session.value == null }
+        tap("acc_open"); assertNull(p.flow.line); tap("acc_out"); tapAgain("acc_out"); until("deconectat") { p.flow.step == null }; checkLeft(p, cleaned = false)
+    }
+
+    // Ștergere fără răspuns, apoi deconectare înainte ca sesiunea să fie refuzată: în același proces și după repornire.
+    @Test fun signOutAfterUnansweredDeleteCleansUp() {
+        for (killed in listOf(false, true)) {
+            var p = start(agenda("a", more = signedInMore), session()); refuse = { if (it.path.contains("delete-account")) 0 to "" else null }
+            tap("acc_open"); tap("acc_del"); tapAgain("acc_del"); error(UNCONFIRMED)
+            if (killed) { p = start(); tap("acc_open"); assertEquals(Step.Me, p.flow.step) }
+            tap("acc_out"); tapAgain("acc_out"); until("deconectat") { p.flow.step == null && p.flow.busy == null }; checkLeft(p, cleaned = true)
+            time += 1_000
+        }
     }
 
     // Android oprește aplicația cât utilizatorul citește e-mailul; pe disc rămân doar adresa și ora trimiterii.

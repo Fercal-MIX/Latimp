@@ -36,6 +36,8 @@ sealed interface Step {
     data object Start : Step
     data object Code : Step
     data object Me : Step
+    /** Codul a fost acceptat, dar aplicația a fost oprită înainte de sfârșitul conectării: se încheie doar cu o atingere. */
+    data object Resume : Step
     data class Choose(val cloud: Int, val phone: Int) : Step
 }
 

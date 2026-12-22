@@ -59,6 +59,7 @@ fun AccountSheet(flow: AccountFlow) {
                 Step.Start -> Start(flow)
                 Step.Code -> Code(flow)
                 Step.Me -> Me(flow)
+                Step.Resume -> {}
                 is Step.Choose -> Choose(flow, step)
             }
         }
