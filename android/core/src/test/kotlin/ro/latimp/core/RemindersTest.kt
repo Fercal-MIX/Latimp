@@ -138,11 +138,42 @@ class RemindersTest {
         }
     }
 
-    @Test fun bannerMatchesWebOracle() = cases("banner").forEachIndexed { i, c ->
-        val st = state(c); val w = c["out"]!!.jsonObject
-        val (next, b) = Reminders.banner(st, now(c), bucharest, rl(c), names)
-        assertEquals("#$i banner", (w["ban"] as? JsonArray)?.let { Reminders.Banner(str(it[0]), str(it[1])) }, b)
-        assertEquals("#$i starea", JsonObject(st + mapOf("nl" to w["nl"]!!, "nh" to if (b == null) st["nh"]!! else w["nh"]!!)), next)
+    /** Bannerul sare peste termenele „fără memento” (diferență voită; site-ul le arată și le numără): numărul cazului → (banner pe site, banner la noi). */
+    private val bannerDiffers: Map<Int, Pair<Reminders.Banner, Reminders.Banner?>> = buildMap {
+        fun b(title: String, body: String) = Reminders.Banner(title, body)
+        for (i in listOf(0, 5, 7, 8, 12)) put(i, b("Curent · Trecut", "A expirat pe 14 dec. Și încă 5 termene.") to b("Curent · Trecut", "A expirat pe 14 dec. Și încă 4 termene."))
+        put(1, b("Curent · Trecut", "A expirat pe 14 Dec. Și încă 5 termene.") to b("Curent · Trecut", "A expirat pe 14 Dec. Și încă 4 termene."))
+        put(13, b("Pe zi", "Termenul e în 6 zile, pe 22 dec. Și încă 3 termene.") to b("Pe zi", "Termenul e în 6 zile, pe 22 dec. Și încă 2 termene."))
+        put(19, b("Curent · Mut", "Termenul e în 7 zile, pe 23 dec.") to null)
+        put(20, b("Curent · Mut", "Termenul e în 6 zile, pe 22 dec. Și încă 1 termen.") to b("Curent · Enel", "Termenul e în 7 zile, pe 23 dec."))
+    }
+
+    @Test fun bannerMatchesWebOracle() {
+        val used = mutableSetOf<Int>()
+        cases("banner").forEachIndexed { i, c ->
+            val st = state(c); val w = c["out"]!!.jsonObject
+            val web = (w["ban"] as? JsonArray)?.let { Reminders.Banner(str(it[0]), str(it[1])) }
+            var want = web; var history = if (web == null) st["nh"]!! else w["nh"]!!
+            bannerDiffers[i]?.let { (site, ours) ->
+                used += i; assertEquals("#$i pe site", site, web); want = ours
+                // istoricul: intrarea noastră în locul celei a site-ului, sau niciuna
+                val first = history.jsonArray[0].jsonObject
+                history = if (ours == null) st["nh"]!! else JsonArray(listOf(JsonObject(first + mapOf("t" to JsonPrimitive(ours.title), "b" to JsonPrimitive(ours.body)))) + history.jsonArray.drop(1))
+            }
+            val (next, got) = Reminders.banner(st, now(c), bucharest, rl(c), names)
+            assertEquals("#$i banner", want, got)
+            assertEquals("#$i starea", JsonObject(st + mapOf("nl" to w["nl"]!!, "nh" to history)), next)
+        }
+        assertEquals("fiecare diferență voită are cazul ei", bannerDiffers.keys, used)
+    }
+
+    /** O dată dincolo de ce încape în milisecunde (copie stricată) e nevalidă, ca pe site: memento-urile celelalte vin mai departe. */
+    @Test fun hugeDatesDoNotStopThePlan() {
+        val c = cases("plan").first { str(it["name"]) == "fără memento din timp, ro, Europe/Bucharest" }; val st = state(c); val want = Reminders.plan(st, now(c), zone(c), rl(c), names)
+        for (v in listOf("+999999999-12-31T00:00:00Z", "-999999999-01-01T00:00:00Z", "+999999999-12-31")) {
+            assertEquals(v, want, Reminders.plan(JsonObject(st + ("nt" to JsonObject(st["nt"]!!.jsonObject + ("test" to JsonPrimitive(v))))), now(c), zone(c), rl(c), names))
+            assertFalse(v, AgendaView.snoozed(JsonObject(mapOf("snz" to JsonPrimitive(v))), now(c)))
+        }
     }
 
     /** Ajutoarele refolosite dau ce dă site-ul, pe aceleași termene ca programul. */

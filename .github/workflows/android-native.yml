@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    paths: ["android/**", "src/parts/q1.html", "src/parts/q2.html", "src/parts/q3a.html", "src/parts/q3b.html", "src/parts/q3c.html", "src/parts/q4b.html", "src/parts/q5c.html", "src/parts/q5e.html", "src/parts/q5f.html", "src/parts/q7p.html", "src/parts/q7x.html", "src/parts/q8a.html", "src/parts/q8b.html", "src/parts/q8c.html", "src/parts/q8d.html", "src/parts/q8e.html", "src/parts/q8h.html", "src/parts/q8i.html", "src/parts/q8j.html", "src/parts/q8l.html", "src/parts/q9w.html", "src/parts/q9y.html", "i18n-en.js", ".github/workflows/android-native.yml"]
+    paths: ["android/**", "src/build.sh", "src/parts/q1.html", "src/parts/q2.html", "src/parts/q3a.html", "src/parts/q3b.html", "src/parts/q3c.html", "src/parts/q4b.html", "src/parts/q5c.html", "src/parts/q5e.html", "src/parts/q5f.html", "src/parts/q7p.html", "src/parts/q7x.html", "src/parts/q8a.html", "src/parts/q8b.html", "src/parts/q8c.html", "src/parts/q8d.html", "src/parts/q8e.html", "src/parts/q8h.html", "src/parts/q8i.html", "src/parts/q8j.html", "src/parts/q8l.html", "src/parts/q9w.html", "src/parts/q9y.html", "i18n-en.js", ".github/workflows/android-native.yml"]
 permissions:
   contents: read
 concurrency:
