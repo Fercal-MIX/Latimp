@@ -1,5 +1,6 @@
 package ro.latimp.app
 
+import android.os.Looper
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.serialization.json.jsonArray
@@ -12,6 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import ro.latimp.app.cloud.FakeServer
 import ro.latimp.app.data.StateStore
@@ -31,9 +33,11 @@ class MainViewModelTest {
     // Fără cont: setările vin de pe server, cursul nou recalculează prețul în lei, agenda nu pleacă nicăieri.
     @Test fun configFromServerReachesAgenda() {
         val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
-        rule.waitUntil(5000) { vm.loaded.value && vm.config.fx.value != null }
+        // răspunsurile de pe alte fire ajung în bucla principală, pe care Robolectric o rulează doar la cerere
+        fun until(c: () -> Boolean) = rule.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); c() }
+        until { vm.loaded.value && vm.config.fx.value != null }
         fun price() = vm.app.state.value["items"]!!.jsonArray[0].jsonObject["p"]!!.jsonPrimitive.content.toDouble()
-        rule.waitUntil(5000) { price() == 55.0 }
+        until { price() == 55.0 }
         assertEquals("9", vm.config.rules.value!!["near"]!!.jsonPrimitive.content)
         assertTrue(server.requests.toList().all { it.path.startsWith("/rest/v1/app_config") })
     }
