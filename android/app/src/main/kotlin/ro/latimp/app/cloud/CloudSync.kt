@@ -45,6 +45,7 @@ class CloudSync(
     private val app: AppState, private val supa: Supa, baseFile: File, private val scope: CoroutineScope, private val now: () -> Long,
     private val pause: suspend (Long) -> Unit = { delay(it) }, // injectabil în teste
     private val moveBase: (uid: String, BaseStore) -> Unit = { _, _ -> }, // baza aplicației vechi, `LegacyImport.moveBase`; rulează înaintea primei citiri a bazei
+    private val canRetry: () -> Boolean = { true }, // `false` = nu se vede niciun ecran: reluarea rămâne pentru următorul [kick]
 ) {
     /** [Saving] apare doar când trimiterea durează; o urmează [Saved] sau [Ended] (fără mesaj). [Busy] = serverul cere o pauză. */
     enum class Event { Saving, Saved, Ended, Busy }
@@ -227,7 +228,7 @@ class CloudSync(
         val wait = (MINUTE shl failures.coerceAtMost(3)).coerceAtMost(5 * MINUTE)
         failures++
         retry?.cancel()
-        retry = scope.launch { pause(wait); run(pull = false) }
+        retry = scope.launch { pause(wait); if (canRetry()) run(pull = false) }
         if (e is SupaError && (e.status == 429 || e.code == "PT429") && busyAt?.let { now() - it < MINUTE } != true) {
             busyAt = now()
             _events.tryEmit(Event.Busy)

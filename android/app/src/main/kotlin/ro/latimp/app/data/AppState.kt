@@ -19,10 +19,10 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
     val state: StateFlow<JsonObject> get() = _state
     val canWrite: StateFlow<Boolean> get() = _canWrite
 
-    /** După preluare (sau după ce a eșuat): citește de pe disc o singură dată. */
+    /** După preluare (sau după ce a eșuat): citește de pe disc. Se repetă doar după o preluare eșuată, când încă nu s-a putut scrie nimic. */
     fun load(today: LocalDate) {
-        _canWrite.value = !import.needed()
         _state.value = store.load()
+        _canWrite.value = !import.needed() // după citire: dacă ea aruncă, nu se poate scrie peste ce e pe disc
         onResume(today)
     }
 

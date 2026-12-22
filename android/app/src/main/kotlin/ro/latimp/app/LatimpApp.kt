@@ -1,0 +1,91 @@
+package ro.latimp.app
+
+import android.app.Application
+import android.content.Context
+import java.io.File
+import java.time.LocalDate
+import javax.crypto.SecretKey
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import ro.latimp.app.cloud.CloudSync
+import ro.latimp.app.cloud.ConfigCache
+import ro.latimp.app.cloud.SessionStore
+import ro.latimp.app.cloud.Supa
+import ro.latimp.app.cloud.dropKeystoreKey
+import ro.latimp.app.cloud.keystoreKey
+import ro.latimp.app.data.AppState
+import ro.latimp.app.data.LegacyImport
+import ro.latimp.app.data.StateStore
+import ro.latimp.core.Actions
+import ro.latimp.core.Config
+
+class LatimpApp : Application() {
+    val core: AppCore by lazy { AppCore(this, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
+}
+
+/**
+ * Starea, sesiunea și sincronizarea, o singură dată pe proces: ecranul, alarmele și FCM lucrează pe aceleași obiecte. Totul pe firul principal, ca [AppState];
+ * [scope] trăiește cât procesul. Constructorul nu citește nimic de pe disc: [supa], [config] și [sync] există abia după [ready].
+ */
+class AppCore(private val ctx: Application, private val scope: CoroutineScope) {
+    private val sessions = SessionStore(File(ctx.filesDir, "session.bin"), ::dropKeystoreKey, sessionKey)
+    private val store = storeFor(ctx.filesDir)
+    private val import = LegacyImport(ctx.filesDir, store, sessions)
+    val app = AppState(store, import)
+    lateinit var supa: Supa; private set
+    lateinit var config: ConfigCache; private set
+    var sync: CloudSync? = null; private set
+
+    /** Se vede ecranul aplicației. Fără el, o sincronizare eșuată nu se reia singură; o reia [wake], la revenire. */
+    var visible = false
+
+    private val lock = Mutex()
+
+    /**
+     * Preluarea și încărcarea, o singură dată pe proces, oricine o cere primul. `true` = starea e încărcată și se poate scrie.
+     * Doar un ecran ([screen]) are voie să pornească preluarea (deschide un WebView). Din fundal, cât ea nu e gata, nu se încarcă, nu se scrie și nu se sincronizează nimic: `false`.
+     * O preluare eșuată nu blochează pornirea (starea rămâne doar-citire); o reia următorul ecran deschis.
+     */
+    suspend fun ready(screen: Boolean = false): Boolean = lock.withLock {
+        if (app.canWrite.value) return@withLock true
+        if (!screen && import.needed()) return@withLock false
+        try { import.run(File(ctx.applicationInfo.dataDir, "app_webview")) { readWeb(ctx) } } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        if (sync != null && import.needed()) return@withLock false // eșuată din nou: rămân obiectele de la prima încercare
+        withContext(Dispatchers.IO) { // sesiunea și copiile se citesc după preluare
+            supa = Supa(supaUrl, BuildConfig.SB_KEY, sessions, System::currentTimeMillis)
+            config = ConfigCache(ctx.filesDir, supa)
+        }
+        app.load(LocalDate.now())
+        sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), scope, System::currentTimeMillis, moveBase = import::moveBase, canRetry = { visible })
+        app.canWrite.value
+    }
+
+    /** După [ready], când există un ecran: la pornire, la revenirea în prim-plan și la revenirea rețelei. */
+    fun wake() {
+        val sync = sync ?: return
+        sync.kick()
+        scope.launch {
+            config.refresh()
+            // `fxApply` (q8a) abia după sincronizare (reușită sau nu): altfel prețurile recalculate ar părea editate aici și ar acoperi ce s-a schimbat în cont
+            sync.idle()
+            if (app.canWrite.value) app.update { cur -> Actions.fxApply(cur, config.fx.value, Config.rl(config.rules.value)).takeIf { it !== cur } }
+        }
+    }
+
+    companion object {
+        /** Cusătură pentru teste: niciun test nu ajunge la serverul adevărat. */
+        internal var supaUrl = BuildConfig.SB_URL
+        /** Cusătură pentru teste: în JVM nu există Keystore. */
+        internal var sessionKey: () -> SecretKey = ::keystoreKey
+        /** Cusătură pentru teste: un depozit care eșuează la scriere. */
+        internal var storeFor: (File) -> StateStore = { StateStore(it) }
+        /** Cusătură pentru teste: în JVM nu există WebView adevărat. */
+        internal var readWeb: suspend (Context) -> Map<String, String>? = { LegacyImport.readWebStorage(it) }
+    }
+}

@@ -3,13 +3,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
+        android:name=".LatimpApp"
         android:usesCleartextTraffic="${usesCleartext}"
         android:label="LaTimp"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/lt_data_rules"
         android:theme="@style/Theme.LaTimp">
-        <!-- o singură copie a ecranului: două ar avea fiecare sincronizarea ei peste aceleași fișiere -->
+        <!-- o singură copie a ecranului: două ar avea fiecare conectarea ei peste aceeași sesiune -->
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

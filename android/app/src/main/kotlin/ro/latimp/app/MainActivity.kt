@@ -10,13 +10,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import java.io.File
-import ro.latimp.app.data.StateStore
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
 
 class MainActivity : ComponentActivity() {
-    private val vm: MainViewModel by viewModels { viewModelFactory { initializer { MainViewModel(application, storeFor(application.filesDir)) } } }
+    private val core get() = (application as LatimpApp).core
+    private val vm: MainViewModel by viewModels { viewModelFactory { initializer { MainViewModel(application, core) } } }
+
+    override fun onStart() { super.onStart(); core.visible = true }
+
+    override fun onStop() { core.visible = false; super.onStop() }
 
     override fun onResume() { super.onResume(); vm.onResume() }
 
@@ -39,10 +42,5 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    companion object {
-        /** Cusătură pentru teste: un depozit care eșuează la scriere. */
-        internal var storeFor: (File) -> StateStore = { StateStore(it) }
     }
 }
