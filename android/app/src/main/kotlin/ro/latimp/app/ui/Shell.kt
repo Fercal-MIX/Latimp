@@ -100,6 +100,7 @@ import ro.latimp.core.Money
 import ro.latimp.app.money.ForecastSheet
 import ro.latimp.app.money.MoneyBlock
 import ro.latimp.app.money.MoneyScreen
+import ro.latimp.app.remind.Notifier
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.style.TextAlign
@@ -131,6 +132,8 @@ fun Shell(
     syncEvents: Flow<CloudSync.Event> = emptyFlow(), // mesajele sincronizării, în insulă
     account: AccountFlow? = null, // contul din Mai mult; lipsește doar în testele care nu îl privesc
     openItem: String? = null, onItemOpened: () -> Unit = {}, // termenul din notificarea atinsă
+    notifier: Notifier? = null, onPlan: () -> Unit = {}, // notificările telefonului și refacerea programului lor; lipsesc doar în testele care nu le privesc
+    mailRem: Boolean = false, // `app.mail_rem.on` din panou: memento-urile pe e-mail
     unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă

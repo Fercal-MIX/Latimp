@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +38,16 @@ class ConfigCacheTest {
         val c = cache(); runBlocking { c.refresh() }
         assertEquals("/rest/v1/app_config?key=in.(app,content,fx)&select=key,value", server.requests.single().path)
         for (x in listOf(c, cache())) { assertEquals(obj("""{"EUR":5.1,"at":"2026-12-22"}"""), x.fx.value); assertEquals(obj("""{"near":2}"""), x.rules.value) }
+    }
+
+    // `mailAv` (q7y): doar `true` adevărat pornește memento-urile pe e-mail.
+    @Test fun mailRemindersFollowTheSwitch() {
+        assertFalse(cache().mailRem.value)
+        for ((on, want) in listOf("true" to true, "false" to false, "\"true\"" to false, "1" to false)) {
+            server.reply = { 200 to """[{"key":"app","value":{"mail_rem":{"on":$on}}}]""" }
+            val c = cache(); runBlocking { c.refresh() }
+            for (x in listOf(c, cache())) assertEquals(on, want, x.mailRem.value)
+        }
     }
 
     @Test fun configFailureKeepsCache() {

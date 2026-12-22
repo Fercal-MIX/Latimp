@@ -477,4 +477,15 @@ class ReminderTest {
         until("preluat") { core.app.canWrite.value && shown.isEmpty() }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); untilAlarm("alarma", "2027-03-13T09:00")
     }
+
+    // „Memento de test peste o oră” scrie doar `nt.test`: alarma și notificarea vin prin programul adevărat, iar anularea îl scoate.
+    @Test fun testInAnHourGoesThroughThePlan() {
+        imported(state(item("aaa1111", "2027-03-25"))); core.go(); alarmAt("2027-03-18T09:00")
+        fun test(v: String?) { core.app.update { s -> JsonObject(s + ("nt" to JsonObject(s["nt"]!!.jsonObject.let { n -> if (v == null) n - "test" else n + ("test" to JsonPrimitive(v)) }))) }; core.go() }
+        test("${at("2027-03-10T11:00")}"); alarmAt("2027-03-10T11:00")
+        test(null); alarmAt("2027-03-18T09:00")
+        test("${at("2027-03-10T11:00")}"); time = at("2027-03-10T11:20"); send(Scheduler.FIRE); until("testul") { shown.size == 1 }
+        assertEquals("LaTimp", title(shown.single())); assertEquals("Memento de test: așa arată un memento. Dacă îl vezi, memento-urile ajung la tine.", body(shown.single()))
+        core.go(); assertEquals(1, shown.size); alarmAt("2027-03-18T09:00")
+    }
 }

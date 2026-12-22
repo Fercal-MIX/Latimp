@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import java.io.File
 import java.time.LocalDate
@@ -136,7 +137,7 @@ class AccountTest {
         if (local != null) { StateStore(folder.root).save(local); if (session != null) SessionStore(File(folder.root, "session.bin")) { key }.save(session) }
         val p = Phone(); phone = p; if (!sameUi) ui++
         if (!shown) restore.setContent {
-            LtTheme { phone?.let { x -> key(ui) { val s by x.app.state.collectAsState(); Shell(s, TODAY, onUpdate = x.app::update, clock = { time }, account = x.flow) } } }
+            LtTheme { phone?.let { x -> key(ui) { val s by x.app.state.collectAsState(); Shell(s, TODAY, onUpdate = x.app::update, clock = { time }, account = x.flow, mailRem = true) } } }
         }
         shown = true
         settle(50)
@@ -184,6 +185,16 @@ class AccountTest {
         tap("acc_open"); tap("acc_other"); rule.onNodeWithTag("acc_age").assertIsOn()
         type("acc_email", EMAIL); tap("acc_send"); until("a doua cerere") { calls("otp").size == 2 }
         assertEquals("${time - 61_000}", disk().text("age16")) // data primei confirmări rămâne
+    }
+
+    // `needAcct` (q7y): fără cont, comutatorul de e-mail deschide foaia contului, cu motivul.
+    @Test fun emailRemindersNeedAnAccount() {
+        val p = start(agenda("a"))
+        rule.onNodeWithTag("ntf_open").performScrollTo(); tap("ntf_open"); rule.onNodeWithTag("nt_mail").performScrollTo(); tap("nt_mail")
+        assertEquals(Step.Start, p.flow.step); rule.onNodeWithText("Ca să primești memento-uri pe e-mail, ai nevoie de un cont. Le trimitem la adresa lui.").assertExists()
+        assertEquals(null, (p.state["nt"] as JsonObject).text("mail"))
+        p.flow.close(); idle(); rule.onNodeWithTag("ntf_back").performScrollTo(); tap("ntf_back"); tap("acc_open")
+        rule.onNodeWithText("Opțional. Cu un cont îți regăsești agenda pe orice telefon.").assertExists()
     }
 
     @Test fun badEmailIsRejected() {
