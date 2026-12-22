@@ -105,12 +105,12 @@ class SyncStartTest {
     private val before = agenda(item("x"), item("y"))
     private val local = agenda(item("x"), item("y"), item("loc"))
     private fun serverMovedOn() { rev = 6; cloud = agenda(item("x", "X nou"), item("srv")) }
-    private fun checkMerged(vm: MainViewModel) {
+    private fun checkMerged(vm: MainViewModel, calls: List<String> = listOf("GET", "PATCH")) {
         until("trimis") { savedRev() == 7L }
         for (s in listOf(vm.app.state.value, cloud, StateStore(dir).load())) {
             assertEquals(setOf("x", "srv", "loc"), items(s).keys); assertEquals("X nou", items(s)["x"]!!["n"]!!.jsonPrimitive.content)
         }
-        assertEquals(listOf("GET", "PATCH"), stateCalls())
+        assertEquals(calls, stateCalls())
         assertFalse(dump.readText().contains("latimp.sbase")); assertFalse(baseFile.readText().contains("COD-SECRET"))
     }
 
@@ -146,7 +146,7 @@ class SyncStartTest {
         assertEquals(emptyList<String>(), stateCalls()); assertTrue(dump.readText().contains("latimp.sbase:u1")); assertEquals(setOf("x", "y", "loc"), vm.items().keys)
         baseFile.deleteRecursively()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(61))
-        checkMerged(vm)
+        checkMerged(vm, listOf("PATCH", "GET", "PATCH")) // reîncercarea trimite întâi; versiunea veche e refuzată, apoi se unește
     }
 
     // După o deconectare baza veche nu mai are voie să revină.

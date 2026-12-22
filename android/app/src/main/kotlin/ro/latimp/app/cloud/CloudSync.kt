@@ -133,7 +133,7 @@ class CloudSync(
         running.value = true
         scope.launch {
             var pullNow = pull
-            do { // un `kick` din timpul cererii citește din nou: răspunsul ei poate fi vechi
+            do { // un `kick` din timpul cererii citește din nou (răspunsul ei poate fi vechi), iar [idle] nu se termină între ele
                 kicked = false
                 try { sync(uid, pullNow) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(uid, e) }
                 pullNow = true
