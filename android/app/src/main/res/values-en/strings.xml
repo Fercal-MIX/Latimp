@@ -493,4 +493,7 @@
     <string name="acc_del_offline">We didn\'t get confirmation of the deletion. Check your internet connection and try again.</string>
     <string name="acc_del_unsure">You asked to delete the account, but the confirmation didn\'t arrive. The account is probably deleted. Tap “Sign out” to finish on this phone too. If you sign in again, the agenda is saved to an account again.</string>
     <string name="acc_deleted">The account was deleted. The agenda stays only on this phone.</string>
+    <string name="rem_channel">Reminders</string>
+    <string name="upd_title">LaTimp was updated</string>
+    <string name="upd_body">Open the app once so your reminders keep coming.</string>
 </resources>

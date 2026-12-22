@@ -37,6 +37,9 @@ class LegacyImport(private val dir: File, private val store: StateStore, private
         (readDump()[key] as? JsonPrimitive)?.contentOrNull?.let { Json.parseToJsonElement(it) as? JsonObject }
     }.getOrNull()
 
+    /** `latimp.ln`: notificările erau pornite pe acest telefon în aplicația veche. Aruncă dacă există copia, dar nu se poate citi acum. */
+    fun remindersOn(): Boolean = dump.baseFile.isFile && (readDump()["latimp.ln"] as? JsonPrimitive)?.contentOrNull == "1"
+
     /**
      * Pornirea: o instalare nouă (nu există [webDir], directorul WebView al aplicației) nu are ce prelua, deci se marchează gata fără WebView;
      * altfel [read] (citirea din WebView). Fără asta un WebView lipsă sau lent ar lăsa aplicația doar-citire la fiecare pornire.

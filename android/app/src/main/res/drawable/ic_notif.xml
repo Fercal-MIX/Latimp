@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Semnul din logo-light.svg (cercul și acele în L), într-o singură culoare: Android colorează singur pictograma din bara de stare. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="352" android:viewportHeight="352">
+    <group android:translateX="-80" android:translateY="-80">
+        <path android:pathData="M256,106 a150,150 0 1,0 0,300 a150,150 0 1,0 0,-300 z" android:strokeColor="#FFFFFFFF" android:strokeWidth="26" />
+        <path android:pathData="M203,180 V332 H309" android:strokeColor="#FFFFFFFF" android:strokeWidth="40" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M203,302 a30,30 0 1,0 0,60 a30,30 0 1,0 0,-60 z" android:fillColor="#FFFFFFFF" />
+    </group>
+</vector>

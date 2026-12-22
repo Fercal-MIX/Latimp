@@ -1,5 +1,6 @@
 package ro.latimp.app.agenda
 
+import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
@@ -19,6 +20,9 @@ internal fun appLocale(): Locale = LocalConfiguration.current.locales[0]
 /** `TYN` final al site-ului: q3a.html, apoi q3c.html (facturi, casă, sănătate, documente, taxe, onomastică) și q8a.html. */
 @Composable
 internal fun typeNames(): Map<String, String> = TYPE_NAMES.mapValues { stringResource(it.value) }
+
+/** La fel, în afara ecranului (notificări), în limba lui [ctx]. */
+internal fun typeNames(ctx: Context): Map<String, String> = TYPE_NAMES.mapValues { ctx.getString(it.value) }
 
 private val TYPE_NAMES = mapOf(
     "sub" to R.string.tyn_sub, "itp" to R.string.tyn_itp, "rca" to R.string.tyn_rca, "rov" to R.string.tyn_rov,

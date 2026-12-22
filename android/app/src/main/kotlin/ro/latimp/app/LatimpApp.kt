@@ -3,6 +3,7 @@ package ro.latimp.app
 import android.app.Application
 import android.content.Context
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import javax.crypto.SecretKey
 import kotlinx.coroutines.CancellationException
@@ -23,6 +24,8 @@ import ro.latimp.app.cloud.keystoreKey
 import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
+import ro.latimp.app.remind.Notifier
+import ro.latimp.app.remind.Scheduler
 import ro.latimp.core.Actions
 import ro.latimp.core.Config
 
@@ -34,7 +37,7 @@ class LatimpApp : Application() {
  * Starea, sesiunea și sincronizarea, o singură dată pe proces: ecranul, alarmele și FCM lucrează pe aceleași obiecte. Totul pe firul principal, ca [AppState];
  * [scope] trăiește cât procesul. Constructorul nu citește nimic de pe disc: [supa], [config] și [sync] există abia după [ready].
  */
-class AppCore(private val ctx: Application, private val scope: CoroutineScope) {
+class AppCore(private val ctx: Application, internal val scope: CoroutineScope) {
     private val sessions = SessionStore(File(ctx.filesDir, "session.bin"), ::dropKeystoreKey, sessionKey)
     private val store = storeFor(ctx.filesDir)
     private val import = LegacyImport(ctx.filesDir, store, sessions)
@@ -42,6 +45,8 @@ class AppCore(private val ctx: Application, private val scope: CoroutineScope) {
     lateinit var supa: Supa; private set
     lateinit var config: ConfigCache; private set
     var sync: CloudSync? = null; private set
+    val notifier = Notifier(ctx) { app.state.value }
+    val scheduler = Scheduler(ctx, this) { clock() }
 
     /** Ecranele pornite. Numărate, nu un semn: la o redeschidere rapidă `onStop` al celui vechi vine după `onStart` al celui nou. */
     var screens = 0
@@ -71,6 +76,11 @@ class AppCore(private val ctx: Application, private val scope: CoroutineScope) {
         app.load(LocalDate.now())
         sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), scope, System::currentTimeMillis, moveBase = import::moveBase, visible = { visible })
         complete = app.canWrite.value
+        if (complete) {
+            withContext(Dispatchers.IO) { notifier.takeOver(import::remindersOn) }
+            notifier.ready()
+            scheduler.start()
+        }
         return complete
     }
 
@@ -87,6 +97,8 @@ class AppCore(private val ctx: Application, private val scope: CoroutineScope) {
     }
 
     companion object {
+        /** Cusătură pentru teste: ceasul memento-urilor. */
+        internal var clock: () -> Instant = Instant::now
         /** Cusătură pentru teste: niciun test nu ajunge la serverul adevărat. */
         internal var supaUrl = BuildConfig.SB_URL
         /** Cusătură pentru teste: în JVM nu există Keystore. */

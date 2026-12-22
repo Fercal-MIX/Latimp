@@ -38,7 +38,8 @@ class MainActivity : ComponentActivity() {
                     val failed by vm.app.saveFailed.collectAsState()
                     val rules by vm.config.rules.collectAsState()
                     val fx by vm.config.fx.collectAsState()
-                    Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = rules, fx = fx, syncEvents = vm.sync.events, account = vm.account, unsaved = vm.app.unsaved)
+                    Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = rules, fx = fx, syncEvents = vm.sync.events, account = vm.account, unsaved = vm.app.unsaved,
+                        openItem = vm.openItem.collectAsState().value, onItemOpened = { vm.openItem.value = null })
                 }
             }
         }

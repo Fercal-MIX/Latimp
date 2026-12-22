@@ -130,6 +130,7 @@ fun Shell(
     fx: JsonObject? = null, // cursul valutar din panou, pentru linia valutară din foaia de editare
     syncEvents: Flow<CloudSync.Event> = emptyFlow(), // mesajele sincronizării, în insulă
     account: AccountFlow? = null, // contul din Mai mult; lipsește doar în testele care nu îl privesc
+    openItem: String? = null, onItemOpened: () -> Unit = {}, // termenul din notificarea atinsă
     unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă

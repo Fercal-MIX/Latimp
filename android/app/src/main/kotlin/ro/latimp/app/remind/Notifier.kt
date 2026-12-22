@@ -1,0 +1,104 @@
+package ro.latimp.app.remind
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.content.edit
+import java.time.Instant
+import java.util.Locale
+import kotlin.math.abs
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import ro.latimp.app.MainActivity
+import ro.latimp.app.R
+import ro.latimp.app.agenda.truthy
+import ro.latimp.core.Reminders
+
+enum class PushState { On, Off, Denied }
+
+/** Notificările de pe acest telefon (q9n): dacă sunt pornite, dacă au voie să apară și cum arată. Nu cere niciodată permisiunea. */
+class Notifier(private val ctx: Context, private val state: () -> JsonObject) {
+    private val manager get() = ctx.getSystemService(NotificationManager::class.java)
+    private val prefs by lazy { ctx.getSharedPreferences("remind", Context.MODE_PRIVATE) }
+
+    /** `latimp.ln`: pornite pe acest telefon. După schimbare se cheamă [Scheduler.refresh]. */
+    var here: Boolean
+        get() = prefs.getBoolean(HERE, false)
+        set(v) = prefs.edit { putBoolean(HERE, v) }
+
+    /** Alegerea din aplicația veche, o singură dată; dacă nu se poate citi acum, se încearcă la pornirea următoare. */
+    fun takeOver(old: () -> Boolean) { if (!prefs.contains(HERE)) runCatching(old).onSuccess { here = it } }
+
+    /** `lnOn()&&S.nt.push`: utilizatorul le vrea aici, indiferent de permisiune. */
+    val wanted: Boolean get() = here && truthy((state()["nt"] as? JsonObject)?.get("push"))
+
+    /** Android le lasă să apară: permisiunea (Android 13+), comutatorul aplicației și canalul. */
+    val allowed: Boolean get() = manager.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 || manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
+
+    /** `pushState`; [PushState.Denied] = pornite, dar blocate din setările telefonului. */
+    fun state(): PushState = if (!wanted) PushState.Off else if (allowed) PushState.On else PushState.Denied
+
+    val english get() = (state()["lang"] as? JsonPrimitive)?.contentOrNull == "en"
+
+    /** Resursele în limba aplicației (`S.lang`), care poate diferi de a telefonului. */
+    fun texts(): Context = ctx.createConfigurationContext(Configuration(ctx.resources.configuration).apply { setLocale(Locale.forLanguageTag(if (english) "en" else "ro")) })
+
+    fun show(r: Reminders.Reminder) = post(idOf(r.tag), texts(), r.title, r.body, Reminders.itemId(r.tag), r.at)
+
+    /** După actualizarea de la aplicația veche, cât timp preluarea așteaptă un ecran: alarmele ei nu mai sună, deci cerem o dată deschiderea. Limba e a telefonului, cea aleasă nu se știe încă. */
+    fun askToOpen() {
+        if (prefs.getBoolean(ASKED, false) || !allowed || !oldReminders()) return
+        post(ASK_ID, ctx, ctx.getString(R.string.upd_title), ctx.getString(R.string.upd_body), null, null)
+        prefs.edit { putBoolean(ASKED, true) }
+    }
+
+    /** Preluarea s-a făcut: cererea de deschidere dispare, iar canalul apare în setările telefonului. */
+    fun ready() { manager.cancel(ASK_ID); channel(texts()) }
+
+    /** Ce avea programat pluginul LocalNotifications 7.0.7: `NOTIFICATION_STORE`, id -> JSON-ul notificării, șters când sună sau se anulează. Doar citit. */
+    private fun oldReminders(): Boolean = runCatching {
+        ctx.getSharedPreferences("NOTIFICATION_STORE", Context.MODE_PRIVATE).all.values.any { v ->
+            runCatching { ((Json.parseToJsonElement(v as String) as JsonObject)["schedule"] as JsonObject)["at"].let { it is JsonPrimitive && it.isString } }.getOrDefault(false)
+        }
+    }.getOrDefault(false)
+
+    /** Canalul aplicației vechi dispare; dacă era oprit sau pe silențios, rămâne așa și aici. */
+    private fun channel(c: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val old = manager.getNotificationChannel("default")
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.rem_channel), old?.importance ?: NotificationManager.IMPORTANCE_DEFAULT))
+        if (old != null) manager.deleteNotificationChannel("default")
+    }
+
+    private fun post(id: Int, c: Context, title: String, body: String, item: String?, at: Instant?) {
+        channel(c)
+        val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (item != null) open.putExtra(ITEM, item)
+        val n: Notification = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_notif).setColor(0xFF1C7752.toInt())
+            .setContentTitle(title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(id != ASK_ID).setOnlyAlertOnce(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setShowWhen(true).setWhen((at ?: Instant.now()).toEpochMilli())
+            .setContentIntent(PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()
+        manager.notify(id, n)
+    }
+
+    companion object {
+        /** Extra din intentul notificării: id-ul termenului de deschis. */
+        const val ITEM = "item"
+        const val CHANNEL = "reminders"
+        internal const val ASK_ID = 0 // `idOf` începe de la 1
+        private const val HERE = "ln"
+        private const val ASKED = "asked"
+
+        /** `nid` (q9n): `hashCode` e aceeași sumă ca acolo. */
+        internal fun idOf(tag: String): Int = (abs(tag.hashCode().toLong()) % 2_000_000_000 + 1).toInt()
+    }
+}

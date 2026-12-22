@@ -493,4 +493,7 @@
     <string name="acc_del_offline">Nu am primit confirmarea ștergerii. Verifică internetul și încearcă din nou.</string>
     <string name="acc_del_unsure">Ai cerut ștergerea contului, dar confirmarea nu a ajuns. Contul e probabil șters. Apasă „Deconectează-te” ca să închei și pe acest telefon. Dacă te conectezi din nou, agenda se salvează iar într-un cont.</string>
     <string name="acc_deleted">Contul a fost șters. Agenda rămâne doar pe acest telefon.</string>
+    <string name="rem_channel">Memento-uri</string>
+    <string name="upd_title">LaTimp s-a actualizat</string>
+    <string name="upd_body">Deschide aplicația o dată, ca memento-urile să vină în continuare.</string>
 </resources>

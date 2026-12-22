@@ -24,6 +24,8 @@ class MainViewModel(ctx: Application, private val core: AppCore) : ViewModel() {
     val config get() = core.config
     val sync get() = core.sync!!
     lateinit var account: AccountFlow; private set
+    /** Termenul cerut prin atingerea unei notificări, până îl deschide ecranul; aici trece peste rotire și peste încărcarea stării. */
+    val openItem = MutableStateFlow<String?>(null)
 
     private val network = ctx.getSystemService(ConnectivityManager::class.java)
     private val online = object : ConnectivityManager.NetworkCallback() {
@@ -52,6 +54,6 @@ class MainViewModel(ctx: Application, private val core: AppCore) : ViewModel() {
     // La fiecare revenire în prim-plan ziua de azi și reînnoirea datelor se recalculează (aplicația poate rămâne deschisă peste noapte),
     // pe starea din memorie, nu pe cea de pe disc. Până se termină preluarea nu se citește nimic.
     fun onResume() {
-        if (_loaded.value) { _today.value = LocalDate.now(); app.onResume(_today.value); core.wake() }
+        if (_loaded.value) { _today.value = LocalDate.now(); app.onResume(_today.value); core.wake(); core.scheduler.refresh() }
     }
 }

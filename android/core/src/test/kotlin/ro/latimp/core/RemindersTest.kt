@@ -109,6 +109,13 @@ class RemindersTest {
         assertTrue(latePlan("2027-01-14") { true }.isEmpty())
     }
 
+    // Un memento ratat se arată cu zilele rămase în ziua aceea; „Expired on” e traducerea din i18n-en.js.
+    @Test fun dueTextAfterTheDueDate() {
+        val d = LocalDate.of(2027, 3, 20)
+        assertEquals("A expirat pe 20 mar.", Reminders.dueText(-1, d, 0, en = false))
+        assertEquals("Expired on 20 Mar. And 1 more.", Reminders.dueText(-1, d, 1, en = true))
+    }
+
     @Test fun itemIdReadsTheTagLikeTheSite() {
         assertEquals("abc1234", Reminders.itemId("lt-1806269400000~abc1234~p")); assertEquals("abc1234", Reminders.itemId("lt-sz-1806269400000~abc1234"))
         listOf("", "lt-wk-1806269400000", "lt-tr-abc1234-2", "lt-1~ab").forEach { assertNull(it, Reminders.itemId(it)) }
