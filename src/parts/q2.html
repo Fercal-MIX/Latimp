@@ -51,6 +51,8 @@ const IC={bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.
 const ico=(n,c)=>'<svg class="ic'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(IC[n]||'')+'</svg>';
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>fmtr("m0",l=>new Intl.NumberFormat(l,{maximumFractionDigits:0})).format(n);
+/* suma exactă: cu bani doar când există (138,40, dar 59) */
+const moneyX=n=>Number.isInteger(+n)?money(n):fmtr("m2",l=>new Intl.NumberFormat(l,{minimumFractionDigits:2,maximumFractionDigits:2})).format(n);
 const addM=(d,n,a)=>{const y=d.getFullYear(),m=d.getMonth()+n,dim=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(a||d.getDate(),dim))};
 const mon=x=>x.c=="y"?x.p/12:x.p;
 const okDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")&&fmt(pd(s))==s;

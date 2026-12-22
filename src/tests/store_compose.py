@@ -1,24 +1,25 @@
 import asyncio,os
 from playwright.async_api import async_playwright
 D=os.path.abspath("store")
-SH=[("agenda","Nimic nu-ți mai scapă","Termene, abonamente și facturi într-un singur loc",True),
-    ("auto","Mașina, la zi","RCA, ITP și rovinieta, cu memento înainte de termen",False),
-    ("notif","Memento-uri la timp","Alegi cu câte zile înainte și la ce oră",False),
-    ("ideas","Idei pentru orice seară","Alegi situația și primești idei concrete",False),
-    ("gifts","Cadoul potrivit, mai repede","Spui pentru cine și primești idei, cu căutări gata făcute",False)]
+SH=[("agenda","Nimic nu-ți mai scapă","Termene, abonamente și facturi într-un singur loc"),
+    ("auto","Mașina, la zi","RCA, ITP și rovinieta, cu memento înainte de termen"),
+    ("notif","Memento-uri la timp","Alegi cu câte zile înainte și la ce oră"),
+    ("ideas","Idei pentru orice seară","Alegi situația și primești idei concrete"),
+    ("gifts","Cadoul potrivit, mai repede","Spui pentru cine și primești idei, cu căutări gata făcute"),
+    ("solve","Rezolvi pas cu pas","Ce documente îți trebuie, unde mergi, ce verifici"),
+    ("week","Săptămâna ta, pe scurt","Ce urmează, cât ai de plătit și ce e mai important"),
+    ("inbox","Din mesaj, direct în agendă","Lipești un SMS sau un e-mail, iar LaTimp completează termenul")]
 CSS="""@font-face{font-family:J;src:url(plus-jakarta-sans.woff) format("woff");font-weight:200 800}
 *{margin:0;box-sizing:border-box}body{font-family:J,sans-serif}"""
-def shot(n,t,s,badge):
-    b='<div class="badge">Gratuit în perioada de lansare</div>' if badge else ''
+def shot(n,t,s):
     return f"""<!doctype html><meta charset=utf-8><style>{CSS}
 body{{width:1080px;height:1920px;background:#f4f2ea;overflow:hidden;position:relative}}
 .top{{padding:110px 90px 0}}h1{{font-weight:800;font-size:84px;line-height:1.05;color:#11523a;letter-spacing:-1px}}
 p{{margin-top:22px;font-size:40px;line-height:1.3;color:#1b1f16;font-weight:500;max-width:880px}}
-.badge{{display:inline-block;margin-top:30px;background:#b03d0b;color:#f4f2ea;font-weight:700;font-size:32px;padding:14px 28px;border-radius:40px}}
-.ph{{position:absolute;left:100px;right:100px;top:{620 if badge else 560}px;bottom:-60px;border-radius:56px;overflow:hidden;border:10px solid #1b1f16;box-shadow:0 30px 80px rgba(17,82,58,.25);background:#f4f2ea}}
+.ph{{position:absolute;left:100px;right:100px;top:560px;bottom:-60px;border-radius:56px;overflow:hidden;border:10px solid #1b1f16;box-shadow:0 30px 80px rgba(17,82,58,.25);background:#f4f2ea}}
 .ph img{{width:100%;display:block}}
 .arc{{position:absolute;right:-120px;top:-120px;width:420px;height:420px;border-radius:50%;border:26px solid #1c7752;opacity:.12}}
-</style><div class=arc></div><div class=top><h1>{t}</h1><p>{s}</p>{b}</div><div class=ph><img src="raw_{n}.png"></div>"""
+</style><div class=arc></div><div class=top><h1>{t}</h1><p>{s}</p></div><div class=ph><img src="raw_{n}.png"></div>"""
 FG=f"""<!doctype html><meta charset=utf-8><style>{CSS}
 body{{width:1024px;height:500px;background:linear-gradient(135deg,#11523a,#1c7752);overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:center;padding-left:96px}}
 img{{width:520px}}p{{color:#f4f2ea;font-size:40px;font-weight:600;margin-top:26px;opacity:.92}}
@@ -29,8 +30,8 @@ async def go():
     async with async_playwright() as p:
         b=await p.chromium.launch()
         pg=await b.new_page(viewport={"width":1080,"height":1920})
-        for i,(n,t,s,bd) in enumerate(SH,1):
-            open(f"{D}/_s.html","w").write(shot(n,t,s,bd));await pg.goto(f"file://{D}/_s.html");await pg.wait_for_timeout(500)
+        for i,(n,t,s) in enumerate(SH,1):
+            open(f"{D}/_s.html","w").write(shot(n,t,s));await pg.goto(f"file://{D}/_s.html");await pg.wait_for_timeout(500)
             await pg.screenshot(path=f"{D}/play-{i}-{n}.png")
         pg2=await b.new_page(viewport={"width":1024,"height":500})
         open(f"{D}/_f.html","w").write(FG);await pg2.goto(f"file://{D}/_f.html");await pg2.wait_for_timeout(500)

@@ -16,6 +16,8 @@ async def main():
         chk("days left",r==[5,-3,0],r)
         r=await pg.evaluate("(()=>{const a=left(plus(5));LFC.d=-1;LFC.m.set(plus(5),99);const b=left(plus(5));return [a,b]})()")
         chk("days-left cache resets on a new day",r==[5,5],r)
+        r=await pg.evaluate("(()=>{S.lang='ro';inboxOpen('Abonament sală\\nDe plată 138,40 lei până pe 3 ianuarie');const t=document.querySelector('.lib .fd').textContent;closeSheet();return [t,moneyX(59),moneyX(1234.5)]})()")
+        chk("inbox shows the exact amount, whole amounts stay whole","138,40 lei" in r[0] and r[1:]==["59","1.234,50"],r)
         r=await pg.evaluate("(()=>{const t0=performance.now();for(let i=0;i<2000;i++){nice('2026-12-05');money(i)}return performance.now()-t0})()")
         chk("formatting is fast (2000 dates+sums under 150 ms)",r<150,r)
         wn=await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--wn').trim()")

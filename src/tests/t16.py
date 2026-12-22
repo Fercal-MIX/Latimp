@@ -65,7 +65,7 @@ async def main():
         sh=await SH(); chk("English policy","Who we are" in sh and "Exemplu SRL" in sh and "Your rights" in sh)
         await ev("closeSheet();S.lang='ro';langApply();CFG.f.priv='https://exemplu.ro/politica';render()"); await pg.wait_for_timeout(300)
         chk("external policy link when set",await ev("!!document.querySelector('#main a[href=\"https://exemplu.ro/politica\"]')"))
-        chk("terms mention the test period","perioada de test" in (await ev("(legal('terms'),document.getElementById('sheet').innerText)")))
+        chk("terms mention the free launch period","perioada de lansare" in (await ev("(legal('terms'),document.getElementById('sheet').innerText)")))
         chk("no page errors",not errs,errs)
         await ctx.close(); await b.close()
     done()
