@@ -486,6 +486,74 @@ adb shell cmd uimode night no
 lchk "$refreshed_once"
 lchk 'l.every(x=>!x.fam)'
 
+# 11. 3b: Notificări. Proba întreagă a memento-urilor (alarma, notificarea) e separată; aici ecranul, bannerul, prima întrebare și cererea de permisiune.
+adb shell pm grant ro.latimp.app android.permission.POST_NOTIFICATIONS # datele preluate au notificările pornite; permisiunea n-a fost dată niciodată pe emulator
+fresh
+ui tap "Mai mult" --last
+ui find "Notificări" --has --scroll >/dev/null
+shot notif-row
+ui tap "Notificări" --has --scroll
+ui find "Când și cât de des îți amintim de termene" >/dev/null
+shot notif-top
+night notif-top-night "Primul memento"
+ui tap "Repetă memento-ul" --has --scroll
+chk 's.nt.rep===true'
+adb shell input swipe 540 1700 540 1000 300
+shot notif-repeat
+ui find "Acte importante" --scroll >/dev/null; adb shell input swipe 540 1700 540 900 300
+shot notif-look
+ui find "Unde le primești" --scroll >/dev/null; adb shell input swipe 540 1700 540 900 300
+ui find "Memento-urile sunt programate pe acest telefon și sună chiar și fără internet." >/dev/null
+shot notif-where
+ui find "Memento de test peste o oră" --scroll >/dev/null; for i in 1 2 3; do adb shell input swipe 540 1700 540 700 300; done
+shot notif-bottom
+night notif-bottom-night "Verifică"
+ui tap "o săptămână"
+chk 's.np>new Date().toISOString().slice(0,10)'
+ui find "Memento-urile sunt în pauză" >/dev/null
+shot notif-paused
+ui tap "Pornește-le acum"
+chk 's.np===""'
+ui tap "Programează" --scroll
+chk 'Date.parse(s.nt.test)>Date.now()+50*60000'
+ui tap "Anulează"
+chk '!("test" in s.nt)'
+adb shell input swipe 540 900 540 1500 300
+ui tap "Oprește"
+chk 's.nt.push===false'
+adb shell input keyevent 4
+ui find "e-mail · ana@test.ro" --has --scroll >/dev/null # Înapoi: Mai mult
+# put '<expresie JS care schimbă s>': starea de pe disc, cu aplicația oprită
+put() { adb shell am force-stop ro.latimp.app; disk | node -e 'const s=JSON.parse(require("fs").readFileSync(0,"utf8"));eval(process.argv[1]);process.stdout.write(JSON.stringify(s))' "$1" > put.tmp; adb push put.tmp /data/local/tmp/put.json >/dev/null; adb shell "run-as ro.latimp.app sh -c 'cat /data/local/tmp/put.json > files/buzunar.v2.json'"; rm put.tmp; }
+# 11b. Bannerul: memento-ul de azi, ora 00:00, neverificat de ieri; apoi panoul insulei și linia din formular, cu notificările oprite
+put "s.acct=null;s.onb=true;s.nh=[];s.np='';s.nl=Date.now()-864e5;Object.assign(s.nt,{d:7,h:'00:00',rep:false,ask:''});s.items=[{id:'ban1111',g:'per',t:'prog',n:'Dentist',d:'$(date -d '+7 days' +%F)'}]"
+adb shell am start -n ro.latimp.app/.MainActivity
+ui find "LaTimp · acum" --has >/dev/null; adb exec-out screencap -p > banner.png
+chk 's.nh.length===1 && s.nh[0].t==="Dentist"'
+sleep 7
+ui tap "De rezolvat curând. Atinge pentru detalii"
+ui find "Schimbă" >/dev/null
+shot island-reminder
+fresh
+ui more "Dentist" --last
+ui tap "Editează"
+ui find "doar când deschizi aplicația" --has --scroll >/dev/null
+shot form-reminder
+# 11c. Prima întrebare și cererea de permisiune, din atingere
+adb shell pm revoke ro.latimp.app android.permission.POST_NOTIFICATIONS
+put "s.items=[]"
+adb shell am start -n ro.latimp.app/.MainActivity
+add Prima
+ui find "Vrei să-ți amintim la timp?" >/dev/null
+shot prime
+night prime-night "Vrei să-ți amintim la timp?"
+chk 's.nt.ask!==""'
+ui tap "Da, trimite-mi notificări"
+ui find "Allow" >/dev/null
+shot permission
+ui tap "Allow"
+chk 's.nt.push===true'
+
 # 8. Poarta: ANR sau crash al LaTimp de la instalarea APK-ului Kotlin încoace pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)
 trap - ERR
 log=$(adb logcat -d -b main,crash,system)
