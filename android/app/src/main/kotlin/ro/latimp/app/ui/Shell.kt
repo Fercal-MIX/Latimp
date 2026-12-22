@@ -130,6 +130,7 @@ fun Shell(
     fx: JsonObject? = null, // cursul valutar din panou, pentru linia valutară din foaia de editare
     syncEvents: Flow<CloudSync.Event> = emptyFlow(), // mesajele sincronizării, în insulă
     account: AccountFlow? = null, // contul din Mai mult; lipsește doar în testele care nu îl privesc
+    unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă
     val scope = rememberCoroutineScope()
@@ -140,7 +141,7 @@ fun Shell(
     fun note(@StringRes id: Int, vararg a: Any) = island.show(ctx.getString(id, *a), kind(roText(ctx, id, *a)))
     // O scriere eșuată nu ascunde „Anulează”: mesajul apare după ce fereastra de anulare s-a închis.
     var undoOpen by remember { mutableIntStateOf(0) } // ferestre de anulare deschise (ștergeri suprapuse)
-    var failShown by remember { mutableIntStateOf(0) }
+    var failShown by remember { mutableIntStateOf(if (unsaved) 0 else saveFailed) }
     LaunchedEffect(saveFailed, undoOpen) { if (saveFailed > failShown && undoOpen == 0) { failShown = saveFailed; note(R.string.save_failed) } }
     LaunchedEffect(syncEvents) {
         syncEvents.collect { e ->

@@ -45,7 +45,7 @@ class CloudSync(
     private val app: AppState, private val supa: Supa, baseFile: File, private val scope: CoroutineScope, private val now: () -> Long,
     private val pause: suspend (Long) -> Unit = { delay(it) }, // injectabil în teste
     private val moveBase: (uid: String, BaseStore) -> Unit = { _, _ -> }, // baza aplicației vechi, `LegacyImport.moveBase`; rulează înaintea primei citiri a bazei
-    private val canRetry: () -> Boolean = { true }, // `false` = nu se vede niciun ecran: reluarea rămâne pentru următorul [kick]
+    private val visible: () -> Boolean = { true }, // fără ecran se reia doar trimiterea; o citire eșuată așteaptă următorul [kick]
 ) {
     /** [Saving] apare doar când trimiterea durează; o urmează [Saved] sau [Ended] (fără mesaj). [Busy] = serverul cere o pauză. */
     enum class Event { Saving, Saved, Ended, Busy }
@@ -186,13 +186,18 @@ class CloudSync(
         return p.push
     }
 
+    /** Agenda diferă de [b] (sau nu a fost trimisă niciodată); una nesalvată niciodată nu se trimite. */
+    private fun unsent(b: Sync.Base): Boolean {
+        val s = app.state.value
+        return ((s["at"] as? JsonPrimitive)?.doubleOrNull ?: 0.0) != 0.0 && (b.rev == 0L || !Sync.same(s, b.s))
+    }
+
     /** `false` = între timp serverul a primit altă versiune, deci întâi se citește. */
     private suspend fun push(uid: String): Boolean {
         val b = base(uid)
         ensure(uid)
+        if (!unsent(b)) return true
         val sent = Sync.up(app.state.value)
-        if ((sent["at"] as? JsonPrimitive)?.doubleOrNull.let { it == null || it == 0.0 }) return true // agendă nesalvată niciodată
-        if (b.rev != 0L && Sync.same(sent, b.s)) return true
         val body = buildJsonObject {
             if (b.rev == 0L) put("user_id", uid)
             put("state", sent); put("schema_ver", 2); put("device", DEVICE)
@@ -228,7 +233,7 @@ class CloudSync(
         val wait = (MINUTE shl failures.coerceAtMost(3)).coerceAtMost(5 * MINUTE)
         failures++
         retry?.cancel()
-        retry = scope.launch { pause(wait); if (canRetry()) run(pull = false) }
+        retry = scope.launch { pause(wait); if (visible() || base?.let { it.first == uid && unsent(it.second) } == true) run(pull = false) } // fără o bază citită nu se știe ce e de trimis
         if (e is SupaError && (e.status == 429 || e.code == "PT429") && busyAt?.let { now() - it < MINUTE } != true) {
             busyAt = now()
             _events.tryEmit(Event.Busy)

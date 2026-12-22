@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,28 +43,35 @@ class AppCore(private val ctx: Application, private val scope: CoroutineScope) {
     lateinit var config: ConfigCache; private set
     var sync: CloudSync? = null; private set
 
-    /** Se vede ecranul aplicației. Fără el, o sincronizare eșuată nu se reia singură; o reia [wake], la revenire. */
-    var visible = false
+    /** Ecranele pornite. Numărate, nu un semn: la o redeschidere rapidă `onStop` al celui vechi vine după `onStart` al celui nou. */
+    var screens = 0
+    /** Fără ecran, o citire eșuată din cont nu se reia singură (o reia [wake], la revenire); ce e de trimis se reia oricum. */
+    val visible get() = screens > 0
 
     private val lock = Mutex()
+    private var complete = false // [supa], [config] și [sync] există și se poate scrie; `canWrite` singur vine înainte de [sync]
 
     /**
      * Preluarea și încărcarea, o singură dată pe proces, oricine o cere primul. `true` = starea e încărcată și se poate scrie.
      * Doar un ecran ([screen]) are voie să pornească preluarea (deschide un WebView). Din fundal, cât ea nu e gata, nu se încarcă, nu se scrie și nu se sincronizează nimic: `false`.
      * O preluare eșuată nu blochează pornirea (starea rămâne doar-citire); o reia următorul ecran deschis.
+     * Se poate chema de pe orice fir: lucrează pe cel principal, în [scope], deci merge până la capăt și dacă cine a cerut-o dispare.
      */
-    suspend fun ready(screen: Boolean = false): Boolean = lock.withLock {
-        if (app.canWrite.value) return@withLock true
-        if (!screen && import.needed()) return@withLock false
+    suspend fun ready(screen: Boolean = false): Boolean = scope.async(Dispatchers.Main.immediate) { lock.withLock { start(screen) } }.await()
+
+    private suspend fun start(screen: Boolean): Boolean {
+        if (complete) return true
+        if (!screen && import.needed()) return false
         try { import.run(File(ctx.applicationInfo.dataDir, "app_webview")) { readWeb(ctx) } } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-        if (sync != null && import.needed()) return@withLock false // eșuată din nou: rămân obiectele de la prima încercare
+        if (sync != null && import.needed()) return false // eșuată din nou: rămân obiectele de la prima încercare
         withContext(Dispatchers.IO) { // sesiunea și copiile se citesc după preluare
             supa = Supa(supaUrl, BuildConfig.SB_KEY, sessions, System::currentTimeMillis)
             config = ConfigCache(ctx.filesDir, supa)
         }
         app.load(LocalDate.now())
-        sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), scope, System::currentTimeMillis, moveBase = import::moveBase, canRetry = { visible })
-        app.canWrite.value
+        sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), scope, System::currentTimeMillis, moveBase = import::moveBase, visible = { visible })
+        complete = app.canWrite.value
+        return complete
     }
 
     /** După [ready], când există un ecran: la pornire, la revenirea în prim-plan și la revenirea rețelei. */

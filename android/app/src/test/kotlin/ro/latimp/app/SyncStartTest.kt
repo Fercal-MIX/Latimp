@@ -62,7 +62,7 @@ class SyncStartTest {
     private val owner = ViewModelStore()
     private val ctx get() = RuntimeEnvironment.getApplication()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) // al procesului
-    private val core by lazy { AppCore(ctx, scope).also { it.visible = true } }
+    private val core by lazy { AppCore(ctx, scope).also { it.screens = 1 } }
     private val dir: File get() = ctx.filesDir
     private val baseFile get() = File(dir, "sync-base.json")
     private val dump get() = File(dir, "legacy-localstorage.json")
@@ -298,18 +298,18 @@ class SyncStartTest {
         serverMovedOn(); hold = true
         LegacyImport(dir, StateStore(dir)).apply(mapOf(legacyAuth(), legacyBase(before), "buzunar.v2" to local.toString()))
         val vm = open(); until("cererea") { stateCalls() == listOf("GET") }
-        owner.clear(); core.visible = false; hold = false
+        owner.clear(); core.screens = 0; hold = false
         checkMerged(vm)
     }
 
     @Test fun failedSyncIsNotRetriedWithoutScreen() {
         euroSetup(); stateDown = true
         val vm = open(); until("eșec") { vm.loaded.value && vm.sync.info.value.status == SyncStatus.Failed }
-        core.visible = false
+        core.screens = 0
         val before = stateCalls().size
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(10)); pump(200)
         assertEquals(before, stateCalls().size)
-        core.visible = true; stateDown = false; vm.onResume()
+        core.screens = 1; stateDown = false; vm.onResume()
         until("reluat") { vm.sync.info.value.status == SyncStatus.Saved }
     }
 

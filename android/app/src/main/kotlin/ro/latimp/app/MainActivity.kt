@@ -17,9 +17,9 @@ class MainActivity : ComponentActivity() {
     private val core get() = (application as LatimpApp).core
     private val vm: MainViewModel by viewModels { viewModelFactory { initializer { MainViewModel(application, core) } } }
 
-    override fun onStart() { super.onStart(); core.visible = true }
+    override fun onStart() { super.onStart(); core.screens++ }
 
-    override fun onStop() { core.visible = false; super.onStop() }
+    override fun onStop() { core.screens--; super.onStop() }
 
     override fun onResume() { super.onResume(); vm.onResume() }
 
@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
                     val failed by vm.app.saveFailed.collectAsState()
                     val rules by vm.config.rules.collectAsState()
                     val fx by vm.config.fx.collectAsState()
-                    Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = rules, fx = fx, syncEvents = vm.sync.events, account = vm.account)
+                    Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = rules, fx = fx, syncEvents = vm.sync.events, account = vm.account, unsaved = vm.app.unsaved)
                 }
             }
         }
