@@ -1,12 +1,6 @@
 package ro.latimp.app.cloud
 
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.util.Collections
-import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -29,44 +23,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-private class Req(val method: String, val path: String, val headers: Map<String, String>, val body: String) {
-    fun header(n: String) = headers[n.lowercase()]
-}
-
-/** HttpURLConnection din JDK nu cunoaște PATCH (cel din Android da): testele îl pun în lista statică, în locul lui TRACE. */
-internal fun allowPatch() {
-    @Suppress("UNCHECKED_CAST")
-    val methods = HttpURLConnection::class.java.getDeclaredField("methods").apply { isAccessible = true }.get(null) as Array<String>
-    val i = methods.indexOf("TRACE")
-    if (i >= 0) methods[i] = "PATCH"
-}
-
 class SupaTest {
     @get:Rule val folder = TemporaryFolder()
-    private val requests = Collections.synchronizedList(mutableListOf<Req>())
-    private var reply: (Req) -> Pair<Int, String> = { 200 to "{}" }
-    // Server HTTP minimal pe ServerSocket: com.sun.net.httpserver nu e vizibil la compilarea testelor Android.
-    private var raw: String? = null
-    private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).also { s ->
-        thread(isDaemon = true) { while (!s.isClosed) { val x = runCatching { s.accept() }.getOrNull() ?: break; thread(isDaemon = true) { x.use(::serve) } } }
-    }
-
-    private fun serve(x: Socket) {
-        val input = x.getInputStream().buffered()
-        fun line() = buildString { while (true) { val b = input.read(); if (b < 0 || b == '\n'.code) break; if (b != '\r'.code) append(b.toChar()) } }
-        val (method, path) = line().split(" ").also { if (it.size < 2) return }
-        val headers = generateSequence { line().ifEmpty { null } }.associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
-        val body = ByteArray(headers["content-length"]?.toInt() ?: 0)
-        var read = 0
-        while (read < body.size) read += input.read(body, read, body.size - read).also { if (it < 0) return }
-        val r = Req(method, path, headers, body.decodeToString())
-        requests.add(r)
-        raw?.let { x.getOutputStream().apply { write(it.toByteArray()); flush() }; return }
-        val (status, text) = reply(r)
-        val bytes = text.encodeToByteArray()
-        x.getOutputStream().apply { write("HTTP/1.1 $status x\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
-    }
-    private val url get() = "http://127.0.0.1:${server.localPort}"
+    private val server = FakeServer()
+    private val requests get() = server.requests
+    private var reply by server::reply
+    private var raw by server::raw
+    private val url get() = server.url
     private val key = aesKey()
     private val store by lazy { SessionStore(File(folder.root, "session.bin")) { key } }
     private val now = 1_000_000_000_000L

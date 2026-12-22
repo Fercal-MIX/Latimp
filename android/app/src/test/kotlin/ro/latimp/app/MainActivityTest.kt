@@ -29,8 +29,8 @@ private class FlakyStore(dir: File) : StateStore(dir) {
 @Config(sdk = [35])
 class MainActivityTest {
     private val store by lazy { FlakyStore(RuntimeEnvironment.getApplication().filesDir) }
-    @get:Rule val rule = run { MainActivity.storeFor = { _ -> store }; createAndroidComposeRule<MainActivity>() }
-    @After fun reset() { MainActivity.storeFor = { StateStore(it) } }
+    @get:Rule val rule = run { MainActivity.storeFor = { _ -> store }; MainViewModel.supaUrl = "http://127.0.0.1:1"; createAndroidComposeRule<MainActivity>() }
+    @After fun reset() { MainActivity.storeFor = { StateStore(it) }; MainViewModel.supaUrl = BuildConfig.SB_URL }
 
     private fun vm() = ViewModelProvider(rule.activity)[MainViewModel::class.java]
 

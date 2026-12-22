@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -47,6 +48,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import ro.latimp.app.agenda.CardFlash
+import ro.latimp.app.cloud.CloudSync
 import ro.latimp.core.LtState
 
 private val TODAY = LocalDate.of(2026, 12, 16)
@@ -227,6 +229,21 @@ class IslandTest {
         adv(3300)
         rule.onNodeWithText("Următorul termen: 13 ian.").assertDoesNotExist()
         shape("alert") // înapoi la pastila de alertă
+    }
+
+    // `ltiBusy`/`ltiDone` și mesajul de la prea multe cereri
+    @Test fun syncMessagesGoThroughIsland() {
+        val events = MutableSharedFlow<CloudSync.Event>(extraBufferCapacity = 4)
+        fun send(e: CloudSync.Event) { rule.runOnIdle { events.tryEmit(e) }; adv(100) }
+        rule.setContent { LtTheme { Shell(LtState.parse(CALM), TODAY, true, 0, clock = { now }, syncEvents = events) } }
+        rule.waitForIdle(); rule.mainClock.autoAdvance = false
+        send(CloudSync.Event.Saving); inIsland("Se salvează…").assertExists(); mood("busy")
+        adv(10_000); inIsland("Se salvează…").assertExists() // cât ține trimiterea
+        send(CloudSync.Event.Saved); inIsland("Salvat").assertExists(); mood("ok")
+        adv(2300); shape("idle")
+        send(CloudSync.Event.Saving); send(CloudSync.Event.Ended); shape("idle") // eșec: fără mesaj
+        send(CloudSync.Event.Busy); inIsland("Sunt multe cereri acum. Salvăm automat peste un minut.").assertExists(); mood("wait")
+        adv(3300); shape("idle")
     }
 
     @Test fun errorLastsLongerAndKeepsRedFace() {

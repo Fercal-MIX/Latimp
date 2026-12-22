@@ -114,6 +114,17 @@ class LegacyImportTest {
         assertEquals(newer, sessions.load()); assertFalse(dumpText().contains("latimp.auth"))
     }
 
+    // Keystore ocupat la citire, apoi bun: sesiunea de pe disc, mai nouă, nu e înlocuită de copie.
+    @Test fun passingLoadFailureDoesNotLetCopyReplaceSession() {
+        LegacyImport(tmp, StateStore(tmp)).apply(mapOf("latimp.auth" to auth))
+        val k = aesKey(); val file = File(tmp, "session.bin"); val newer = Session("acc2", "ref2", 9999, "u2", "b@b.ro")
+        SessionStore(file) { k }.save(newer)
+        var busy = true
+        val sessions = SessionStore(file) { if (busy) { busy = false; error("keystore") } else k }
+        runBlocking { LegacyImport(tmp, StateStore(tmp), sessions).run(File(tmp, "app_webview")) { null } }
+        assertEquals(newer, sessions.load())
+    }
+
     @Test fun unverifiedSessionSaveKeepsLegacyCopy() {
         LegacyImport(tmp, StateStore(tmp)).apply(mapOf("latimp.auth" to auth))
         File(tmp, "session.bin/x").mkdirs()

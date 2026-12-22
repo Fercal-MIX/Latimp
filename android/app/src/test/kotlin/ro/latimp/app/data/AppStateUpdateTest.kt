@@ -100,4 +100,28 @@ class AppStateUpdateTest {
         st.fail = false; app.onResume(today)
         assertEquals(d(app.state.value, "a"), d(StateStore(folder.root).load(), "a"))
     }
+
+    // `store()` pe site: starea venită din cont își păstrează `at` și nu cere o trimitere.
+    @Test fun adoptWritesWithoutTouchingAtOrCallingOnSaved() {
+        val (app, st) = start(); var saved = 0; app.onSaved = { saved++ }
+        val s = LtState.migrate(LtState.parse("""{"items":[{"id":"z"}],"at":77}"""))
+        app.adopt(s)
+        assertEquals(s, app.state.value); assertEquals(s, StateStore(folder.root).load())
+        assertEquals(1, st.saves); assertEquals(0, saved)
+    }
+
+    @Test fun everySaveCallsOnSaved() {
+        val (app, _) = start(); var saved = 0; app.onSaved = { saved++ }
+        app.update { null }; assertEquals(0, saved)
+        app.update { renewState(it, "a") }; assertEquals(1, saved)
+        app.commit(LtState.migrate(LtState.parse("""{"items":[{"id":"n1","g":"sub","c":"m","d":"2026-12-20"}]}"""))); assertEquals(2, saved)
+        app.onResume(today); assertEquals(2, saved)
+        app.onResume(today.plusDays(9)); assertEquals(3, saved) // `roll` a schimbat ceva și s-a salvat
+    }
+
+    @Test fun adoptBlockedWhileImportPending() {
+        val st = Counting(folder.root); val app = AppState(st, LegacyImport(folder.root, st)); app.load(today)
+        assertThrows(IllegalStateException::class.java) { app.adopt(LtState.fresh()) }
+        assertEquals(0, st.saves)
+    }
 }
