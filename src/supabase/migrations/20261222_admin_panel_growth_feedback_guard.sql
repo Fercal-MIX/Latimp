@@ -1,4 +1,4 @@
--- STARE: NEAPLICATĂ încă în Supabase (22.12.2026): confirmarea cerută de Supabase nu a putut fi afișată. Panoul merge și fără ea (arată ce pornește după activare).
+-- Aplicată pe 22.12.2026 (migrarea admin_panel_growth_feedback_guard), verificată prin admin_call într-o probă anulată.
 -- Panoul: retenție, activare, utilizatori fără erori, păreri (raport separat), alertă la schimbarea setărilor,
 -- buton roșu cu repornire la oră, oprirea automată a lansărilor treptate, rezumat săptămânal, istoricul unui utilizator,
 -- răspunsuri gata scrise păstrate pe server.
