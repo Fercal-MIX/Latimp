@@ -73,7 +73,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
             supa = Supa(supaUrl, BuildConfig.SB_KEY, sessions, System::currentTimeMillis)
             config = ConfigCache(ctx.filesDir, supa)
         }
-        app.load(LocalDate.now())
+        app.load(if (screen) LocalDate.now() else null)
         sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), scope, System::currentTimeMillis, moveBase = import::moveBase, visible = { visible })
         complete = app.canWrite.value
         if (complete) {

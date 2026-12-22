@@ -3,6 +3,7 @@ package ro.latimp.app.remind
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import kotlinx.coroutines.launch
 import ro.latimp.app.LatimpApp
 
@@ -14,7 +15,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val core = (ctx.applicationContext as LatimpApp).core
         val result = goAsync()
         core.scope.launch {
-            try { if (!core.scheduler.fire() && restart) core.notifier.askToOpen() } finally { result.finish() }
+            try { if (!core.scheduler.fire() && restart) core.notifier.askToOpen() } catch (e: Exception) { Log.w("ReminderReceiver", "failed", e) } finally { result.finish() }
         }
     }
 }

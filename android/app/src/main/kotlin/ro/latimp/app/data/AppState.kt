@@ -19,11 +19,14 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
     val state: StateFlow<JsonObject> get() = _state
     val canWrite: StateFlow<Boolean> get() = _canWrite
 
-    /** După preluare (sau după ce a eșuat): citește de pe disc. Se repetă doar după o preluare eșuată, când încă nu s-a putut scrie nimic. */
-    fun load(today: LocalDate) {
-        _state.value = store.load()
+    /**
+     * După preluare (sau după ce a eșuat): citește de pe disc. Se repetă doar după o preluare eșuată, când încă nu s-a putut scrie nimic.
+     * [today] `null` = din fundal: datele nu se reînnoiesc (un ceas greșit ar muta abonamentele și le-ar trimite în cont); o face ecranul, prin [onResume].
+     */
+    fun load(today: LocalDate?) {
+        _state.value = store.load(setAside = today != null)
         _canWrite.value = !import.needed() // după citire: dacă ea aruncă, nu se poate scrie peste ce e pe disc
-        onResume(today)
+        if (today != null) onResume(today)
     }
 
     /** Se incrementează la fiecare scriere eșuată (UI-ul arată mesajul). Starea rămâne în memorie și scrierea se reîncearcă la următoarea salvare sau revenire în aplicație. */

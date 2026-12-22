@@ -27,8 +27,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); openFrom(intent) }
 
-    /** Notificarea atinsă ([Notifier]). */
-    private fun openFrom(intent: Intent) { intent.getStringExtra(Notifier.ITEM)?.let { vm.openItem.value = it } }
+    /** Notificarea atinsă ([Notifier]). Ecranul e pornit și de alte aplicații: extra stricate se ignoră. */
+    private fun openFrom(intent: Intent) { runCatching { intent.getStringExtra(Notifier.ITEM) }.getOrNull()?.let { vm.openItem.value = it } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

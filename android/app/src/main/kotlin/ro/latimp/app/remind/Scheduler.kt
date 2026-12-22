@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import androidx.core.util.AtomicFile
 import java.io.File
@@ -30,6 +31,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import ro.latimp.app.AppCore
 import ro.latimp.app.agenda.typeNames
 import ro.latimp.app.data.save
+import ro.latimp.core.Agenda
 import ro.latimp.core.Config
 import ro.latimp.core.Reminders
 import ro.latimp.core.Reminders.Item
@@ -59,14 +61,18 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
 
     /**
      * Arată ce a ajuns la termen în ultimele 24 de ore (o dată), reface programul și pune alarma următoare. Nicio eroare nu lasă telefonul fără alarmă.
-     * `false` = preluarea din aplicația veche nu s-a făcut: nu s-a atins nimic.
+     * Agenda doar o citește: rulează și fără ecran, când ora telefonului poate fi greșită. `false` = preluarea din aplicația veche nu s-a făcut: nu s-a atins nimic.
      */
-    suspend fun fire(): Boolean = withContext(Dispatchers.Main.immediate) { lock.withLock { run() } }
+    suspend fun fire(): Boolean = withContext(Dispatchers.Main.immediate) { lock.withLock {
+        try { run() } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "reminders failed", e); true }
+    } }
 
     private suspend fun run(): Boolean {
+        val t = now(); val zone = ZoneId.systemDefault()
+        val retry = t.plus(15, ChronoUnit.MINUTES)
+        if (core.notifier.here) arm(retry) // cea care a sunat e consumată, iar procesul poate fi oprit oricând până la alarma adevărată
         val ready = try { core.ready() } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "state not loaded", e); null }
         if (ready == false) return false
-        val t = now(); val zone = ZoneId.systemDefault()
         val old = (book ?: withContext(Dispatchers.IO) { load() }.also { onDisk = it } ?: Book(zone)).inZone(zone)
         if (!(if (ready == true) core.notifier.wanted else core.notifier.here)) {
             alarms.cancel(alarm)
@@ -75,21 +81,30 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         }
         val recent = old.plan.filter { it.at > t.minus(1, ChronoUnit.DAYS) }
         val allowed = core.notifier.allowed
+        val saved = core.app.state.value; var state = saved
         val step = try {
             if (ready == null) null else {
-                core.app.onResume(t.atZone(zone).toLocalDate()) // starea poate fi încărcată din altă zi
-                val p = Planner(core.app.state.value, zone, Config.rl(core.config.rules.value), typeNames(core.notifier.texts()), core.notifier.english)
+                state = withContext(Dispatchers.Default) { Agenda.roll(saved, t.atZone(zone).toLocalDate()) } // reînnoirea rămâne aici; o scrie doar un ecran
+                val p = Planner(state, zone, Config.rl(core.config.rules.value), typeNames(core.notifier.texts()), core.notifier.english)
                 withContext(Dispatchers.Default) { p.step(recent, t, old.shown, allowed) }
             }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "plan failed", e); null }
         // fără calcul: programul salvat, din care iese doar ce se vede direct în stare că nu mai e; se reîncearcă cel târziu mâine
-        val (due, next) = step ?: recent.filter { ready == null || stillThere(core.app.state.value, it, zone) }.partition { it.at <= t }.let { (d, n) -> d.filter { allowed && !seen(it, zone, old.shown) } to n }
+        val (due, next) = step ?: recent.filter { ready == null || stillThere(state, it, zone) }.partition { it.at <= t }.let { (d, n) -> d.filter { allowed && !seen(it, zone, old.shown) } to n }
+        // întâi arătat, apoi notat: un proces oprit între ele repetă memento-ul, nu îl pierde
+        val (done, failed) = due.partition { r -> runCatching { core.notifier.show(r) }.onFailure { Log.w(TAG, "not shown", it) }.isSuccess }
         val latest = t.plus(if (step == null) 1 else 30, ChronoUnit.DAYS) // programul acoperă 60 de zile: și când e gol, se reface singur înainte să apară ceva în el
-        // alarma întâi: ce urmează nu are voie să rupă lanțul
-        runCatching { alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, minOf(next.firstOrNull()?.at ?: latest, latest).toEpochMilli(), alarm) }.onFailure { Log.w(TAG, "alarm not set", it) }
-        due.forEach { r -> runCatching { core.notifier.show(r) }.onFailure { Log.w(TAG, "not shown", it) } }
-        keep(Book(zone, next, old.shown.plusMarks(due, zone)))
+        arm(minOf(next.firstOrNull()?.at ?: latest, if (failed.isEmpty()) latest else retry))
+        keep(Book(zone, failed + next, old.shown.plusMarks(done, zone)))
         return true
+    }
+
+    /** Până la Android 11 alarma exactă nu cere permisiune, ca în aplicația veche; de la 12 ar arunca fără ea, iar cea inexactă poate întârzia până la o oră. */
+    private fun arm(at: Instant) {
+        runCatching {
+            if (Build.VERSION.SDK_INT < 31) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), alarm)
+            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), alarm)
+        }.onFailure { Log.w(TAG, "alarm not set", it) }
     }
 
     /** Memoria e cea bună: o eroare de disc nu arată memento-ul de două ori cât trăiește procesul. */
@@ -98,8 +113,8 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         if (b != onDisk) withContext(Dispatchers.IO) { runCatching { file.save(encode(b).encodeToByteArray()) } }.onSuccess { onDisk = b }.onFailure { Log.w(TAG, "plan not saved", it) }
     }
 
-    /** `null` dacă lipsește sau e stricat. */
-    private fun load(): Book? = runCatching { decode(file.readFully().decodeToString()) }.getOrNull()
+    /** `null` dacă lipsește sau e stricat; în jurnal fără mesajul erorii, care ar conține textul memento-urilor. */
+    private fun load(): Book? = if (!file.baseFile.exists()) null else runCatching { decode(file.readFully().decodeToString()) }.onFailure { Log.w(TAG, "saved plan unreadable: ${it.javaClass.simpleName}") }.getOrNull()
 
     companion object {
         const val FIRE = "ro.latimp.app.REMIND"

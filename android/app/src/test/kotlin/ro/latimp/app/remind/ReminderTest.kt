@@ -314,7 +314,7 @@ class ReminderTest {
     // Nici încărcarea stării nu reușește (proces nou).
     @Test fun failedLoadKeepsTheChain() {
         imported(state(item("aaa1111", "2027-03-20"))); core.go()
-        AppCore.storeFor = { object : StateStore(it) { override fun load(): JsonObject = throw IOException("disc") } }
+        AppCore.storeFor = { object : StateStore(it) { override fun load(setAside: Boolean): JsonObject = throw IOException("disc") } }
         time = at("2027-03-13T09:00"); assertTrue(restart().go())
         assertEquals("aaa1111", title(shown.single())); assertEquals(1, alarms.size)
     }
@@ -371,7 +371,7 @@ class ReminderTest {
     @Test fun killedWhileLoadingLeavesANearAlarm() {
         imported(state(item("aaa1111", "2027-03-20"))); core.go()
         ctx.getSystemService(AlarmManager::class.java).cancel(alarms.single().operation!!)
-        AppCore.storeFor = { object : StateStore(it) { override fun load(): JsonObject = throw OutOfMemoryError("probă") } }
+        AppCore.storeFor = { object : StateStore(it) { override fun load(setAside: Boolean): JsonObject = throw OutOfMemoryError("probă") } }
         time = at("2027-03-13T09:00"); val c = restart(); var done = false
         c.scope.launch { runCatching { c.scheduler.fire() }; done = true }; until("fire") { done }
         assertTrue(alarms.single().triggerAtMs in time.toEpochMilli() + 1..time.plusSeconds(3600).toEpochMilli())
@@ -414,8 +414,7 @@ class ReminderTest {
     @Test fun leavingTheAppSchedulesAtOnce() {
         imported(state(item("aaa1111", "2027-03-20")))
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
-            until("pornit") { core.app.canWrite.value }
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); until("alarma") { alarms.size == 1 }; alarmAt("2027-03-13T09:00")
+            until("alarma") { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200)); alarms.singleOrNull()?.triggerAtMs == at("2027-03-13T09:00").toEpochMilli() }
             add(core, item("bbb2222", "2027-03-18")); screen.moveToState(Lifecycle.State.CREATED)
             until("fără așteptare") { alarms.singleOrNull()?.triggerAtMs == at("2027-03-11T09:00").toEpochMilli() }
         }
@@ -424,8 +423,7 @@ class ReminderTest {
     @Test fun comingBackRefreshesThePlan() {
         imported(state(item("aaa1111", "2027-03-20")))
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
-            until("pornit") { core.app.canWrite.value }
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); until("alarma") { alarms.size == 1 }
+            until("alarma") { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200)); alarms.singleOrNull()?.triggerAtMs == at("2027-03-13T09:00").toEpochMilli() }
             screen.moveToState(Lifecycle.State.CREATED); pump(100)
             time = at("2027-03-14T10:00"); screen.moveToState(Lifecycle.State.RESUMED)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); until("refăcut") { alarms.single().triggerAtMs > time.toEpochMilli() }

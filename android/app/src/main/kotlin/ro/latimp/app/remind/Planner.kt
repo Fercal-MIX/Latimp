@@ -4,21 +4,17 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.agenda.item
 import ro.latimp.app.agenda.str
 import ro.latimp.app.agenda.truthy
-import ro.latimp.app.agenda.with
 import ro.latimp.core.AgendaView
 import ro.latimp.core.Reminders
 import ro.latimp.core.Reminders.Item
 import ro.latimp.core.Reminders.Reminder
 
-/** Memento-urile cerute de [state]. Un termen amânat tace până la clipa aleasă; pe site sună și memento-urile lui obișnuite de până atunci. */
+/** Memento-urile cerute de [state], cu datele deja reînnoite; un termen amânat tace până la clipa aleasă. */
 internal class Planner(private val state: JsonObject, private val zone: ZoneId, private val rl: JsonObject, private val names: Map<String, String>, private val english: Boolean) {
-    private val items = (state["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-
     /** Ce se arată acum (din [saved], ce a ajuns la termen și starea mai cere) și programul de după. */
     fun step(saved: List<Reminder>, now: Instant, shown: Set<String>, allowed: Boolean): Pair<List<Reminder>, List<Reminder>> {
         val today = now.atZone(zone).toLocalDate()
@@ -27,29 +23,17 @@ internal class Planner(private val state: JsonObject, private val zone: ZoneId, 
         val (due, soon) = kept.mapNotNull { still(it, shown) }.filterNot { seen(it, zone, shown) }.distinctBy { it.tag }.partition { it.at <= now }
         val show = if (allowed) due.map { asOf(it, today) } else emptyList()
         val after = shown.plusMarks(show, zone)
-        return show to (soon + from(now, after)).filterNot { seen(it, zone, after) }.distinctBy { it.tag }.sortedBy { it.at }
+        return show to (soon + from(now) { key(it) in after }).filterNot { seen(it, zone, after) }.distinctBy { it.tag }.sortedBy { it.at }
     }
 
-    private fun plan(s: JsonObject, now: Instant, skipLate: (Item) -> Boolean) = Reminders.plan(s, now, zone, rl, names, skipLate)
-
-    private fun from(now: Instant, shown: Set<String>): List<Reminder> = plan(state, now) { key(it) in shown }.groupBy { it.at }.flatMap { (t, l) ->
-        val asleep = l.any { r -> r.items.any { i -> state.item(i.id)?.let { AgendaView.snoozed(it, t) } ?: false } }
-        if (asleep) l.filter { it.items.isEmpty() } + ofItems(t, l.flatMap { it.items }, shown) else l
-    }
-
-    /** Memento-urile termenelor exact la clipa [t], fără cele amânate până după ea; cele târzii, doar dacă sunt printre [known] (programate atunci). */
-    private fun ofItems(t: Instant, known: List<Item>, shown: Set<String>): List<Reminder> {
-        val ids = known.map { it.id }.toSet()
-        val awake = state.with("items", JsonArray(items.filterNot { AgendaView.snoozed(it, t) }))
-        return plan(awake, t.minusSeconds(61)) { key(it) in shown || it.id !in ids }.filter { it.at == t && it.items.isNotEmpty() }
-    }
+    private fun from(now: Instant, skipLate: (Item) -> Boolean) = Reminders.plan(state, now, zone, rl, names, skipLate, quiet = true)
 
     /** Memento-ul programat [r], cum îl cere starea de acum; `null` dacă nu-l mai cere (termen șters, rezolvat, mutat, amânat, fără memento, pauză). */
     private fun still(r: Reminder, shown: Set<String>): Reminder? {
         val was = r.items.map(::key).toSet()
-        val now = if (r.items.isNotEmpty()) ofItems(r.at, r.items, shown).filter { n -> n.items.any { key(it) in was } }
-            else plan(state, r.at.minus(1, ChronoUnit.DAYS)) { true }.filter { it.at == r.at && it.items.isEmpty() } // din ajun: recapitularea lunii nu mai e în programul făcut pe 1
-        return now.firstOrNull { kind(it.tag) == kind(r.tag) }
+        val now = if (r.items.isNotEmpty()) from(r.at.minusSeconds(61)) { key(it) in shown || key(it) !in was }.filter { n -> n.items.any { key(it) in was } } // cele târzii, doar dacă au fost programate atunci
+            else from(r.at.minus(1, ChronoUnit.DAYS)) { true }.filter { it.items.isEmpty() } // din ajun: recapitularea lunii nu mai e în programul făcut pe 1
+        return now.firstOrNull { it.at == r.at && kind(it.tag) == kind(r.tag) }
     }
 
     /** Arătat în altă zi decât cea programată: zilele rămase se numără de azi. */
@@ -60,9 +44,15 @@ internal class Planner(private val state: JsonObject, private val zone: ZoneId, 
     }
 }
 
-/** Când planificarea eșuează: ce se vede direct în [state] despre un memento salvat. */
-internal fun stillThere(state: JsonObject, r: Reminder, zone: ZoneId): Boolean = r.items.isEmpty() || r.items.any { i ->
-    state.item(i.id)?.let { it.str("d") == i.due && !truthy(it["mu"]) && !truthy(it["ex"]) && !AgendaView.snoozed(it, r.at) } ?: false
+private val OF_ITEM = Regex("^lt-(?:tr|ci)-(.+)-\\d+$")
+
+/** Când planificarea eșuează: ce se vede direct în [state] despre un memento salvat. Ca în program, probele, buletinul vechi, planul anual și testul nu țin de pauză. */
+internal fun stillThere(state: JsonObject, r: Reminder, zone: ZoneId): Boolean {
+    fun live(id: String) = state.item(id)?.takeIf { !truthy(it["mu"]) && !truthy(it["ex"]) }
+    OF_ITEM.find(r.tag)?.let { return live(it.groupValues[1]) != null }
+    if (r.tag.startsWith("lt-ren-") || r.tag.startsWith("lt-test-")) return true
+    if (Reminders.paused(state, r.at.atZone(zone).toLocalDate())) return false
+    return r.items.isEmpty() || r.items.any { i -> live(i.id)?.let { it.str("d") == i.due && !AgendaView.snoozed(it, r.at) } ?: false }
 }
 
 // ---- ce s-a arătat deja ----
