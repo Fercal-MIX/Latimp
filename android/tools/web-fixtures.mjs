@@ -621,10 +621,14 @@ const syncCases = [
 const syncOut = [];
 for (const [name, s, local, remote] of syncCases) {
   const base = s ? { rev: 3, s } : { rev: 0, s: null };
+  const pulled = await sy.pulled(local, base, 4, remote, 1000);
+  // o cheie dispărută din ambele părți rămâne `undefined` pe site până la următoarea încărcare, când `mig` pune implicita; Kotlin o pune pe loc
+  pulled.state = mig(pulled.state);
+  if (!pulled.push) pulled.base.s = mig(pulled.base.s);
   syncOut.push({ name, base, local, remote, rev: 4, now: 1000,
     merge: sy.merge3(structuredClone(s), structuredClone(local), structuredClone(remote)), up: sy.sbUp(local),
     sameBase: sy.sbCmp(local) === sy.sbCmp(s), sameRemote: sy.sbCmp(local) === sy.sbCmp(remote), real: [sy.realN(local), sy.realN(remote), sy.realN(s)],
-    pulled: await sy.pulled(local, base, 4, remote, 1000) });
+    pulled });
 }
 const sameRev = await sy.pulled(syncCases[2][2], { rev: 3, s: syncBase }, 3, syncCases[2][3], 1000);
 if (sameRev !== null) throw new Error("sbPull: rev neschimbat trebuia să nu atingă starea");
