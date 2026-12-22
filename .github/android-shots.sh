@@ -136,8 +136,9 @@ adb exec-out screencap -p > edit-sheet.png
 ui tap "Șterge" --scroll; sleep 1
 ui tap "Apasă din nou ca să ștergi" --scroll
 (sleep 0.7; adb exec-out screencap -p > undo.png) & # în paralel cu căutarea lui „Anulează”, ca să nu întârzie atingerea
+shot_pid=$!
 ui tap "Anulează"
-wait
+wait $shot_pid # nu `wait` simplu: ar aștepta și serverul fals, care nu se oprește
 ui find "Proba" --has --scroll >/dev/null
 sleep 7 # după fereastra de 5 s: o ștergere rămasă în urmă ar fi pe disc până acum
 has_proba
