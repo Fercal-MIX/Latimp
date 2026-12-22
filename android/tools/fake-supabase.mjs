@@ -2,7 +2,7 @@
 // Un singur cont. Codul bun e 12345678. Refresh tokenul se rotește: a doua folosire dă 400. Token de acces necunoscut sau expirat: 401.
 // Un rând `user_state`: `rev` crește la fiecare UPDATE (ca triggerul real); spre deosebire de el, `fam` NU e șters, ca proba să arate că aplicația nu-l trimite.
 // Fără date reale: nimic din producție nu ajunge aici.
-// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add:[…]}, POST /_down {down}, GET /_row, /_log, /_tokens.
+// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, GET /_row, /_log, /_tokens.
 import http from "node:http";
 
 const port = Number(process.argv[2] || 8799);
@@ -56,7 +56,8 @@ function api(method, url, body, headers) {
       return [201, back ? [{ rev: row.rev }] : null];
     }
     if (method === "PATCH") {
-      if (!mine || !row || (q.has("rev") && q.get("rev") !== `eq.${row.rev}`)) return [200, back ? [] : null];
+      if (!q.get("rev")?.startsWith("eq.")) return [400, { code: "fara_rev" }]; // aplicația nu are voie să scrie fără paza de versiune
+      if (!mine || !row || q.get("rev") !== `eq.${row.rev}`) return [200, back ? [] : null];
       row = { rev: row.rev + 1, state: body.state };
       return [200, back ? [{ rev: row.rev }] : null];
     }
@@ -69,7 +70,11 @@ function control(method, path, body) {
   if (path === "/_log") return log;
   if (path === "/_tokens") return issued;
   if (path === "/_seed") { row = { rev: body.rev, state: body.state }; refresh.set(body.refresh, false); issued.push(body.refresh); }
-  if (path === "/_edit") row = { rev: row.rev + 1, state: { ...row.state, items: [...row.state.items, ...body.add], at: Date.now() } }; // „alt telefon”
+  if (path === "/_edit") { // „alt telefon”: {add:[…], remove:[nume], rename:{vechi:nou}}
+    const { add = [], remove = [], rename = {} } = body;
+    const items = row.state.items.filter((i) => !remove.includes(i.n)).map((i) => (Object.hasOwn(rename, i.n) ? { ...i, n: rename[i.n] } : i));
+    row = { rev: row.rev + 1, state: { ...row.state, items: [...items, ...add], at: Date.now() } };
+  }
   if (path === "/_down") down = body.down;
   return { ok: true };
 }
@@ -86,7 +91,7 @@ http.createServer((req, res) => {
       if (url.pathname.startsWith("/_")) out = control(req.method, url.pathname, body);
       else {
         [status, out] = down ? [503, {}] : api(req.method, url, body, req.headers);
-        log.push({ m: req.method, p: url.pathname, s: status, t: Date.now(), fam: /"fam"\s*:|PROBA-COD-FAMILIE/.test(raw + url.search) });
+        log.push({ m: req.method, p: url.pathname, s: status, t: Date.now(), empty: req.method === "PATCH" && Array.isArray(out) && !out.length, fam: /"fam"\s*:|PROBA-COD-FAMILIE/.test(raw + url.search) });
       }
     } catch (e) {
       console.error(e);

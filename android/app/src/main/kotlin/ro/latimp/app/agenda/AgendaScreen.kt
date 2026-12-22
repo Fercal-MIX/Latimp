@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -100,6 +101,9 @@ internal val HeroDark = listOf(Color(0xFF0D4A33), Color(0xFF17694A))
 /** `--hc1/--hc2` pe fila Mai mult (q1:6,8): butoanele `.btn` de acolo sunt închise la culoare, nu verzi. */
 internal val MoreLight = listOf(Color(0xFF29281C), Color(0xFF4A4830))
 internal val MoreDark = listOf(Color(0xFF1E1D12), Color(0xFF3A3925))
+/** `.btn` pe fila Mai mult: culoare plină `--hc1` (q1 1.25: `--gr:var(--h1)`), fără degradeu. */
+@Composable
+internal fun moreBtn(): Brush = SolidColor((if (isSystemInDarkTheme()) MoreDark else MoreLight).first())
 
 /** Pagina lungă a listei (`LIM`, q5i): atâtea carduri, apoi „Arată încă”. */
 internal const val LEDGER_PAGE = 60

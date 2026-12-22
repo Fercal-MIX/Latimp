@@ -6,7 +6,7 @@
 //   node ui.mjs tapin <text> <buton> atinge butonul (text exact) de sub titlul cardului care conține textul
 //   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus); la find/tap, nodul de jos (eticheta filei Agendă are textul titlului ecranului)
 //   node ui.mjs card <titlu> <regex> iese 0 când există un card cu titlul exact și, chiar sub el (cel mult 150 px), un text care se potrivește (preț, etichetă); nu atinge nimic. Cartonașul din „Ce urmează” și eroul n-au prețul sau eticheta cardului.
-//   node ui.mjs absent <text>       o singură privire: iese 0 dacă elementul NU e pe ecran, 1 dacă e
+//   node ui.mjs absent <text>       o singură privire (doar ecranul vizibil): iese 0 dacă elementul NU e, 1 dacă e sau dacă dump-ul nu reușește
 //   --text: la tap/find scrie textul nodului găsit (sau descrierea, dacă n-are text), nu coordonatele
 //   --re: textul e o expresie regulată, ancorată de tine (^…$), peste text sau descriere
 import { execFileSync } from "node:child_process";
@@ -57,7 +57,11 @@ const pick = (nodes) => {
   }
   return flags.includes("--last") ? [...nodes].reverse().find(exact) : nodes.find(exact);
 };
-if (cmd === "absent") { const n = pick(dump()); if (n) { console.error(`încă pe ecran: ${arg}`); process.exit(1); } process.exit(0); }
+if (cmd === "absent") {
+  let nodes = dump(); // un dump eșuat nu dovedește nimic
+  for (let i = 0; i < 5 && !nodes.length; i++) { await sleep(800); nodes = dump(); }
+  if (!nodes.length) { console.error(`fără dump, nu pot spune că lipsește: ${arg}`); process.exit(1); }
+  const n = pick(nodes); if (n) { console.error(`încă pe ecran: ${arg}`); process.exit(1); } process.exit(0); }
 let anr = 0;
 for (let i = 0; i < 25; i++) {
   const all = dump();

@@ -9,9 +9,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import ro.latimp.app.R
 
 // Jetoanele CSS din src/parts/q1.html (rândurile 5-9): --bg --card --tx --mu --ln --a1 --a2 --on --bd --wn --ok.
@@ -66,6 +68,8 @@ val Jakarta = FontFamily(
     Font(R.font.jakarta_400, FontWeight.W400), Font(R.font.jakarta_700, FontWeight.W700), Font(R.font.jakarta_800, FontWeight.W800),
 )
 private val Base = Typography()
+// Site-ul n-are spațiere între litere (Material adaugă); titlurile mari o pun singure, pe `Text`.
+private fun TextStyle.lt() = copy(fontFamily = Jakarta, letterSpacing = 0.sp)
 internal val LtTypography = Base.copy(
     displayLarge = Base.displayLarge.copy(fontWeight = FontWeight.W800),
     displayMedium = Base.displayMedium.copy(fontWeight = FontWeight.W800),
@@ -83,11 +87,11 @@ internal val LtTypography = Base.copy(
     bodyMedium = Base.bodyMedium.copy(fontWeight = FontWeight.W400),
 ).run {
     copy(
-        displayLarge = displayLarge.copy(fontFamily = Jakarta), displayMedium = displayMedium.copy(fontFamily = Jakarta), displaySmall = displaySmall.copy(fontFamily = Jakarta),
-        headlineLarge = headlineLarge.copy(fontFamily = Jakarta), headlineMedium = headlineMedium.copy(fontFamily = Jakarta), headlineSmall = headlineSmall.copy(fontFamily = Jakarta),
-        titleLarge = titleLarge.copy(fontFamily = Jakarta), titleMedium = titleMedium.copy(fontFamily = Jakarta), titleSmall = titleSmall.copy(fontFamily = Jakarta),
-        bodyLarge = bodyLarge.copy(fontFamily = Jakarta), bodyMedium = bodyMedium.copy(fontFamily = Jakarta), bodySmall = bodySmall.copy(fontFamily = Jakarta),
-        labelLarge = labelLarge.copy(fontFamily = Jakarta), labelMedium = labelMedium.copy(fontFamily = Jakarta), labelSmall = labelSmall.copy(fontFamily = Jakarta),
+        displayLarge = displayLarge.lt(), displayMedium = displayMedium.lt(), displaySmall = displaySmall.lt(),
+        headlineLarge = headlineLarge.lt(), headlineMedium = headlineMedium.lt(), headlineSmall = headlineSmall.lt(),
+        titleLarge = titleLarge.lt(), titleMedium = titleMedium.lt(), titleSmall = titleSmall.lt(),
+        bodyLarge = bodyLarge.lt(), bodyMedium = bodyMedium.lt(), bodySmall = bodySmall.lt(),
+        labelLarge = labelLarge.lt(), labelMedium = labelMedium.lt(), labelSmall = labelSmall.lt(),
     )
 }
 

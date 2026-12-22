@@ -54,7 +54,7 @@ fun AccountBlock(acct: JsonObject?, info: SyncInfo, clock: () -> Long, enabled: 
         ) {
             Texts(stringResource(R.string.acc_create), stringResource(R.string.acc_create_sub), Modifier.weight(1f))
             Text("›", color = cs.onSurfaceVariant)
-        } else Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+        } else Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             Texts(stringResource(R.string.acc_row), stringResource(R.string.acc_row_sub, (acct["e"] as? JsonPrimitive)?.contentOrNull.orEmpty()), Modifier.weight(1f))
             Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled, role = Role.Button, onClick = onOpen).testTag("acc_open").padding(horizontal = 8.dp), Alignment.Center) {
                 Text(stringResource(R.string.acc_manage), fontSize = 14.sp, fontWeight = FontWeight.W700)

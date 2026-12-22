@@ -2,7 +2,6 @@ package ro.latimp.app.account
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -38,8 +36,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ro.latimp.app.R
-import ro.latimp.app.agenda.MoreDark
-import ro.latimp.app.agenda.MoreLight
+import ro.latimp.app.agenda.moreBtn
 import ro.latimp.app.agenda.openLink
 import ro.latimp.app.edit.CheckRow
 import ro.latimp.app.edit.FieldLabel
@@ -158,7 +155,7 @@ private fun Line(flow: AccountFlow) {
 
 @Composable
 private fun Primary(flow: AccountFlow, tag: String, label: Int, onClick: () -> Unit) =
-    SheetButton(stringResource(flow.busy ?: label), primary = true, enabled = flow.busy == null, brush = Brush.linearGradient(if (isSystemInDarkTheme()) MoreDark else MoreLight), modifier = Modifier.padding(top = 14.dp).testTag(tag), onClick = onClick)
+    SheetButton(stringResource(flow.busy ?: label), primary = true, enabled = flow.busy == null, brush = moreBtn(), modifier = Modifier.padding(top = 14.dp).testTag(tag), onClick = onClick)
 
 @Composable
 private fun Alt(label: String, tag: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) =

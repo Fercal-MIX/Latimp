@@ -82,9 +82,9 @@ internal fun menuVeil(): Color = shadowTint().copy(alpha = 0.18f)
 @Composable
 internal fun menuContainer(): Color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
 
-/** Voalul de sub foi: `.ov` din q1 (`#0b0a1a99`, în tema întunecată `#0b0f0899`). */
+/** Voalul de sub foi: ultima regulă `.ov` din q1 (`#0b0f0899`, în ambele teme). */
 @Composable
-private fun sheetScrim(): Color = if (isSystemInDarkTheme()) Color(0x990B0F08) else Color(0x990B0A1A)
+private fun sheetScrim(): Color = Color(0x990B0F08)
 
 /** Foaia de jos a aplicației: același înveliș pentru editare și pentru acțiunile cardului, cu voalul și estomparea site-ului. */
 @OptIn(ExperimentalMaterial3Api::class)

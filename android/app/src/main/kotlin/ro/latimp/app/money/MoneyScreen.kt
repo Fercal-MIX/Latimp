@@ -5,7 +5,6 @@ import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -54,8 +52,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
-import ro.latimp.app.agenda.MoreDark
-import ro.latimp.app.agenda.MoreLight
+import ro.latimp.app.agenda.moreBtn
 import ro.latimp.app.agenda.appLocale
 import ro.latimp.app.agenda.money
 import ro.latimp.app.agenda.shortDate
@@ -107,7 +104,7 @@ fun MoneyScreen(
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant).border(1.dp, cs.outline, RoundedCornerShape(20.dp)).padding(16.dp).testTag("ab_empty")) {
                 Text(stringResource(R.string.ab_empty_title), fontSize = 17.sp, fontWeight = FontWeight.W700)
                 Text(stringResource(R.string.ab_empty_body), Modifier.padding(top = 4.dp), color = cs.onSurfaceVariant)
-                SheetButton(stringResource(R.string.ab_empty_add), primary = true, brush = Brush.linearGradient(if (isSystemInDarkTheme()) MoreDark else MoreLight), modifier = Modifier.padding(top = 12.dp).testTag("ab_empty_add"), onClick = onAdd)
+                SheetButton(stringResource(R.string.ab_empty_add), primary = true, brush = moreBtn(), modifier = Modifier.padding(top = 12.dp).testTag("ab_empty_add"), onClick = onAdd)
             }
             return@Column
         }

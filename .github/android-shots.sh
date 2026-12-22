@@ -13,6 +13,8 @@ trap 'kill $fake_pid' EXIT
 trap 'adb exec-out screencap -p > fail.png; adb logcat -d -t 80 | tail -80; curl -s $FAKE/_log' ERR # diagnostic la eșec
 for i in $(seq 20); do curl -sf $FAKE/_log >/dev/null && break; sleep 0.5; done
 net() { adb shell svc wifi $1; adb shell svc data $1; }
+offline() { net disable; for i in $(seq 30); do is_offline && return 0; sleep 1; done; echo "rețeaua nu s-a oprit"; return 1; }
+is_offline() { adb shell dumpsys connectivity | grep -q 'Active default network: none'; }
 online() { net enable; for i in $(seq 30); do adb shell dumpsys connectivity | grep -qE 'Active default network: [0-9]+' && return 0; sleep 1; done; echo "rețeaua nu a revenit"; return 1; }
 disk() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json; }
 # chk <expresie JS cu `s` = starea de pe disc și `f(n)` = elementul cu numele n>: așteaptă până la 10 s, apoi cade
@@ -28,7 +30,7 @@ refreshed_once='l.filter(x=>x.p==="/auth/v1/token").length===1 && l.filter(x=>x.
 gh release download ota-latest -p latimp.apk -R "$GITHUB_REPOSITORY" --clobber
 # Amprenta cheii de semnare a ambelor APK-uri (diagnostic: actualizarea cere aceeași cheie)
 for a in latimp.apk "$kotlin_apk"; do [ -f "$a" ] && "$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs "$a" | grep 'SHA-256'; done || true
-net disable
+offline # aplicația veche are adresa de producție: fără rețea verificată nu pornește
 adb install latimp.apk
 adb shell am start -n ro.latimp.app/.MainActivity
 for i in $(seq 60); do pid=$(adb shell pidof ro.latimp.app | tr -d '\r') && [ -n "$pid" ] && break; sleep 1; done
@@ -38,10 +40,11 @@ for t in 1 2 3; do node android/tools/seed-webview.mjs 9222 $FAKE && break; [ $t
 sleep 3 # lasă WebView-ul să scrie pe disc înainte de oprire
 adb shell am force-stop ro.latimp.app
 adb forward --remove tcp:9222
-online # aplicația veche e oprită; de aici doar APK-ul cu serverul fals
+is_offline || { echo "rețeaua a revenit cât rula aplicația veche"; exit 1; }
 
 # 2. Aplicația Kotlin peste ea (actualizare), preia datele la prima pornire
 adb install -r "$kotlin_apk"
+online # aplicația veche e înlocuită; de aici doar APK-ul cu serverul fals
 adb logcat -c # poarta de la final (ANR/crash LaTimp) numără doar de aici, nu faza de semănare Capacitor
 adb shell cmd locale set-app-locales ro.latimp.app --locales ro-RO # Agenda în română, ca referința
 adb shell am start -n ro.latimp.app/.MainActivity
@@ -56,6 +59,12 @@ adb shell run-as ro.latimp.app cat files/legacy-localstorage.json | grep -q lati
 # 2b. 3a, preluarea contului: tokenul expirat se reîmprospătează o singură dată, baza veche se preia,
 # schimbarea din cont rămâne, iar termenul șters din cont rămâne șters (server, disc, ecran)
 ui() { node android/tools/ui.mjs "$@"; }
+hidekb() { adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4 || true; } # tastatura moale acoperă câmpurile și blochează derularea foii
+fresh() { adb shell am force-stop ro.latimp.app; adb shell am start -n ro.latimp.app/.MainActivity; }
+# Prezent / absent în toată agenda, nu doar pe ecranul vizibil: prin căutarea aplicației.
+search() { fresh; ui tap "Caută în aplicație"; ui edit 1; adb shell input text "${1// /%s}"; hidekb; }
+found() { search "${1%??}"; ui find "$1" >/dev/null; } # fără ultimele două litere, ca titlul întreg să fie doar în rezultat
+missing() { search "$1"; ui find "Nimic găsit pentru „$1”." >/dev/null; }
 rchk 'rev>5 && f("Buletin nou") && !f("Buletin") && !f("Pasaport") && f("Netflix") && !("fam" in s)'
 chk 'f("Buletin nou") && !f("Buletin") && !f("Pasaport") && s.acct.e==="ana@test.ro" && s.fam.code==="PROBA-COD-FAMILIE"'
 lchk "$refreshed_once"
@@ -76,10 +85,8 @@ ui find "e-mail · ana@test.ro" --has --scroll >/dev/null
 ui find "Copie salvată în cont" --has --scroll >/dev/null
 lchk "l.filter(x=>x.m==='GET'&&x.p==='/rest/v1/user_state'&&x.s===200).length>$gets"
 lchk "$refreshed_once"
-adb shell am force-stop ro.latimp.app
-adb shell am start -n ro.latimp.app/.MainActivity
-ui find "Buletin nou" --has --scroll >/dev/null; sleep 1
-ui absent "Pasaport" --has
+found "Buletin nou"
+missing Pasaport
 
 # 3. Capturile de zi și noapte
 adb shell cmd uimode night no
@@ -106,7 +113,6 @@ adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 adb shell settings put global hide_error_dialogs 1 # ANR-ul lansatorului („Quickstep isn't responding”) acoperea aplicația
-hidekb() { adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4 || true; } # tastatura moale acoperă câmpurile și blochează derularea foii
 # exact un abonament „Proba” de 9 lei în fișierul de pe disc
 has_proba() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json | node -e 'const i=JSON.parse(require("fs").readFileSync(0,"utf8")).items.filter(x=>x.n==="Proba");process.exit(i.length===1&&i[0].g==="sub"&&i[0].p===9?0:1)'; }
 adb shell cmd uimode night no
@@ -327,7 +333,6 @@ adb exec-out screencap -p > menu-plus-tap.png
 adb shell input keyevent 4
 
 # 10. 3a: contul și sincronizarea cu serverul fals
-fresh() { adb shell am force-stop ro.latimp.app; adb shell am start -n ro.latimp.app/.MainActivity; }
 shot() { sleep 1; adb exec-out screencap -p > $1.png; }
 add() { # add <nume>: abonament de 3 lei din „+”
   ui tap "Adaugă un termen"; ui tap "Abonament"; ui find "Nume" >/dev/null; sleep 1
@@ -351,23 +356,42 @@ chk 'f("DinTelefon") && f("Trimis")'
 rchk 'f("DinTelefon") && f("Trimis") && !("fam" in s)'
 onscreen DinTelefon
 onscreen Trimis
-# 10c. Server căzut (503): termenul rămâne pe disc; după revenire ajunge în cont
+# 10c. Server căzut (503): termenul adăugat rămâne doar pe telefon; între timp contul se schimbă (redenumit, șters, adăugat în altă parte).
+# După revenire unirea le păstrează pe toate, inclusiv pe cel netrimis.
+edit() { curl -sf -X POST $FAKE/_edit -d "$1" >/dev/null; }
+item() { echo "{\"id\":\"$1\",\"g\":\"per\",\"t\":\"prog\",\"n\":\"$2\",\"d\":\"$(date -d "+$3 days" +%F)\"}"; }
 curl -sf -X POST $FAKE/_down -d '{"down":true}' >/dev/null
 fresh
 add Cadere
 lchk 'l.some(x=>x.p==="/rest/v1/user_state"&&x.s===503)'
 rchk '!f("Cadere")'
+edit "{\"rename\":{\"Buletin nou\":\"Buletin mutat\"},\"remove\":[\"Trimis\"],\"add\":[$(item t2 Altundeva 3)]}"
 ui tap "Mai mult" --last
 ui find "Nu am putut salva copia" --has --scroll >/dev/null
 curl -sf -X POST $FAKE/_down -d '{"down":false}' >/dev/null
 adb shell input keyevent 3; sleep 1
 adb shell am start -n ro.latimp.app/.MainActivity
-rchk 'f("Cadere")'
-chk 'f("Cadere")'
+merged='f("Cadere") && f("Altundeva") && f("Buletin mutat") && !f("Buletin nou") && !f("Trimis") && f("DinTelefon")'
+rchk "$merged && !(\"fam\" in s)"
+chk "$merged"
+found Cadere
+found Altundeva
+found "Buletin mutat"
+missing Trimis
+missing "Buletin nou"
+# 10c2. Versiune veche la trimitere: contul se schimbă cât aplicația e deschisă, PATCH-ul primește [], apoi citește, unește și retrimite
+fresh
+ui find "Adaugă un termen" >/dev/null; sleep 3 # sincronizarea de la pornire e gata
+edit "{\"add\":[$(item t3 Intretimp 4)]}"
+mark=$(curl -s $FAKE/_log | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).length)')
+add Vechi
+rchk 'f("Vechi") && f("Intretimp") && !("fam" in s)'
+chk 'f("Vechi") && f("Intretimp")'
+lchk "(a=>{const i=a.findIndex(x=>x.m==='PATCH'&&x.empty);const b=a.slice(i+1);return i>=0&&b.some(x=>x.m==='GET'&&x.p==='/rest/v1/user_state'&&x.s===200)&&b.some(x=>x.m==='PATCH'&&x.s===200&&!x.empty)})(l.slice($mark))"
 # 10d. Fără rețea de tot (wifi și date oprite), apoi revenire fără să atingem aplicația: o trezește NetworkCallback
 fresh
 ui find "Adaugă un termen" >/dev/null; sleep 3 # sincronizarea de la pornire se termină cu rețea
-net disable
+offline
 add Avion
 t0=$(date +%s) # prima încercare eșuată e chiar acum; reîncercarea cu pauză ar veni la 60 s după ea
 sleep 4
@@ -396,7 +420,7 @@ shot account-block-out
 # cât e deconectat, agenda se schimbă în ambele părți
 fresh
 add DoarAici
-curl -sf -X POST $FAKE/_edit -d "{\"add\":[{\"id\":\"t2\",\"g\":\"per\",\"t\":\"prog\",\"n\":\"DoarInCont\",\"d\":\"$(date -d '+1 days' +%F)\"}]}" >/dev/null
+curl -sf -X POST $FAKE/_edit -d "{\"add\":[{\"id\":\"t4\",\"g\":\"per\",\"t\":\"prog\",\"n\":\"DoarInCont\",\"d\":\"$(date -d '+1 days' +%F)\"}]}" >/dev/null
 writes='l.filter(x=>x.p==="/rest/v1/user_state"&&x.m!=="GET").length'
 before=$(curl -s $FAKE/_log | node -e 'const l=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log(eval(process.argv[1]))' "$writes")
 # 10f. Conectare cu codul
@@ -426,8 +450,8 @@ rchk '!f("DoarAici")'
 ui tap "Folosește agenda din cont" --scroll
 chk 's.acct.e==="ana@test.ro" && f("DoarInCont") && !f("DoarAici")'
 rchk 'f("DoarInCont") && !f("DoarAici") && !("fam" in s)'
-onscreen DoarInCont
-ui absent "DoarAici" --has
+found DoarInCont
+missing DoarAici
 # 10h. Foaia contului pe temă întunecată
 adb shell cmd uimode night yes
 fresh
