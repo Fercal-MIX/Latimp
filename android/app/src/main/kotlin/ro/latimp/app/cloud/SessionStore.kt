@@ -45,7 +45,7 @@ data class Session(val access: String, val refresh: String, val exp: Long, val u
 }
 
 /** Sesiunea criptată AES-GCM: IV (12 octeți) urmat de textul cifrat. [dropKey] șterge o cheie care nu mai poate fi folosită, ca [key] să facă alta. */
-class SessionStore(private val path: File, private val key: () -> SecretKey, private val dropKey: () -> Unit = {}) {
+class SessionStore(path: File, private val dropKey: () -> Unit = {}, private val key: () -> SecretKey) {
     private val file = AtomicFile(path)
     private val cleared = File(path.path + ".cleared")
 

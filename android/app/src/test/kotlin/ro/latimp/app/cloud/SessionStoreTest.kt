@@ -69,7 +69,7 @@ class SessionStoreTest {
         val k = aesKey()
         for (failure in listOf(UnrecoverableKeyException(), KeyPermanentlyInvalidatedException())) {
             var dead = true
-            val store = SessionStore(file, { if (dead) throw failure else k }, { dead = false })
+            val store = SessionStore(file, { dead = false }) { if (dead) throw failure else k }
             assertNull(store.load())
             store.save(s)
             assertEquals(s, store.load())
@@ -79,7 +79,7 @@ class SessionStoreTest {
     // O altă eroare nu atinge cheia.
     @Test fun passingFailureKeepsKey() {
         var dropped = false
-        val store = SessionStore(file, { error("keystore") }, { dropped = true })
+        val store = SessionStore(file, { dropped = true }) { error("keystore") }
         assertTrue(runCatching { store.save(s) }.isFailure); assertFalse(dropped)
     }
 }
