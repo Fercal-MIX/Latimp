@@ -1,5 +1,6 @@
 package ro.latimp.app
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,6 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import ro.latimp.app.remind.Notifier
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
 
@@ -23,8 +25,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() { super.onResume(); vm.onResume() }
 
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); openFrom(intent) }
+
+    /** Notificarea atinsă ([Notifier]). */
+    private fun openFrom(intent: Intent) { intent.getStringExtra(Notifier.ITEM)?.let { vm.openItem.value = it } }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // ecran refăcut de Android sau redeschis din Recente: vine cu intentul vechi, deja tratat
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openFrom(intent)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         // Până se termină preluarea se vede doar fundalul ferestrei.
