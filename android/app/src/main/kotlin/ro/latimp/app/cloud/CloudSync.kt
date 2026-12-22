@@ -54,6 +54,9 @@ class CloudSync(
     private val _events = MutableSharedFlow<Event>(extraBufferCapacity = 16)
     val events: SharedFlow<Event> get() = _events
 
+    /** Serverul a citit sau a scris rândul contului, deci contul există; primește ora la care a plecat cererea. O sincronizare fără cerere sau fără rând nu îl cheamă. */
+    var onRow: ((Long) -> Unit)? = null
+
     private var outcome = SyncStatus.Checking
     private var syncedAt = 0L
     private var failures = 0
@@ -168,9 +171,11 @@ class CloudSync(
 
     /** `true` = e ceva de trimis. Unirea pornește de la starea din momentul răspunsului. */
     private suspend fun pull(uid: String): Boolean {
+        val asked = now()
         val row = remote()
         val b = base(uid)
         ensure(uid)
+        if (row != null) onRow?.invoke(asked)
         if (row == null) { if (b.rev != 0L) keep(uid, Sync.Base(0, null)); return true }
         val local = app.state.value
         val p = Sync.pulled(local, b, row.first, row.second, now()) ?: return !Sync.same(local, b.s)
@@ -191,6 +196,7 @@ class CloudSync(
             if (b.rev == 0L) put("user_id", uid)
             put("state", sent); put("schema_ver", 2); put("device", DEVICE)
         }
+        val asked = now()
         var shown = false
         val slow = scope.launch { pause(SLOW_MS); shown = true; _events.tryEmit(Event.Saving) }
         var rev: Long? = null
@@ -207,6 +213,7 @@ class CloudSync(
         }
         ensure(uid)
         if (rev == null) return false
+        onRow?.invoke(asked)
         keep(uid, Sync.Base(rev, sent))
         syncedAt = now()
         return true

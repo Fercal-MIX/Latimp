@@ -48,9 +48,9 @@ data class Msg(@StringRes val id: Int, val n: Int = 0, val bad: Boolean = true)
  * Contul (`sbSend`, `sbVerify`, `sbJoin`, `sbPick`, `acctOut`, `acctDel` din q7s). Stă în ViewModel, deci foaia supraviețuiește rotirii; totul rulează pe firul principal.
  *
  * Regula de siguranță: `acct` se scrie în agendă abia la sfârșitul conectării, iar [CloudSync] nu face nimic fără el. De la cod până la alegere (și dacă aplicația
- * e oprită între timp) există deci o sesiune fără `acct`: nu pleacă și nu se suprascrie nimic, iar [open] continuă conectarea de unde a rămas.
+ * e oprită între timp) există deci o sesiune fără `acct`: nu pleacă și nu se suprascrie nimic, iar [open] continuă conectarea de unde a rămas, fără să o încheie singură.
  *
- * [prefs] ține doar ce trebuie să treacă de oprirea aplicației: adresa și ora ultimului cod trimis (nu codul), și dacă s-a cerut ștergerea contului fără un răspuns sigur.
+ * [prefs] ține doar ce trebuie să treacă de oprirea aplicației: adresa și ora ultimului cod trimis (nu codul), și ora la care s-a cerut ștergerea contului, cât nu a venit un răspuns sigur.
  */
 class AccountFlow(private val app: AppState, private val supa: Supa, private val sync: CloudSync, private val scope: CoroutineScope, private val prefs: SharedPreferences, private val now: () -> Long) {
     enum class Confirm { Out, Delete }
@@ -73,12 +73,22 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     private var nextAt = 0L // `SBT`: când se poate cere alt e-mail
     private var before: JsonElement? = null // contul expirat, pus înapoi dacă noua conectare se anulează
     private var choice: Pair<Long, JsonObject>? = null
+    private var closed = false // foaia a fost închisă cât cererea era în lucru, chiar dacă a fost redeschisă între timp
     private val guard = TapGuard(now) // o atingere dublă din greșeală nu confirmă
+
+    init {
+        // Contul s-a sincronizat mult după cererea de ștergere, deci nu s-a șters. Mai devreme nu e sigur: serverul poate lucra încă la ea.
+        sync.onRow = { asked -> if (deleting() && asked - prefs.getLong(DELETING, 0) > DELETE_MS) prefs.edit { remove(DELETING) } }
+    }
 
     private fun acct() = app.state.value["acct"] as? JsonObject
     private fun JsonElement?.mail() = ((this as? JsonObject)?.get("e") as? JsonPrimitive)?.contentOrNull.orEmpty()
     /** Codul a fost acceptat pentru [email], dar conectarea nu s-a încheiat. */
-    private fun pending() = acct() == null && supa.session.value?.email.equals(email, ignoreCase = true)
+    private fun pending() = unfinished() && supa.session.value?.email.equals(email, ignoreCase = true)
+    /** Între codul acceptat și sfârșitul conectării. */
+    private fun unfinished() = acct() == null && supa.session.value != null
+    /** S-a cerut ștergerea contului și nu a venit un răspuns sigur. */
+    private fun deleting() = prefs.contains(DELETING)
     /** Contul de acum e chiar cel expirat de pe telefon. */
     private fun sameAccount() = before != null && before.mail().equals(supa.session.value?.email, ignoreCase = true)
     /** Un cont a cărui sesiune nu mai e valabilă: se poate doar deconecta sau conecta din nou. */
@@ -92,8 +102,9 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
         email = (acct?.mail() ?: supa.session.value?.email).orEmpty()
         step = if (acct != null && !expired) Step.Me else Step.Start
         if (step == Step.Me) return
-        if (pending()) return run(R.string.sync_checking) { join() }
-        if (expired && prefs.getBoolean(DELETING, false)) { line = Msg(R.string.acc_del_unsure, bad = false); return }
+        // oprită între cod și alegere; cu o cerere în lucru, conectarea tocmai se anulează
+        if (pending() && busy == null) { step = Step.Resume; return run(R.string.sync_checking) { join(ask = true) } }
+        if (expired && deleting()) { line = Msg(R.string.acc_del_unsure, bad = false); return }
         val sent = prefs.getLong(SENT, 0)
         if (now() - sent in 0 until CODE_MS) { email = prefs.getString(ADDRESS, null) ?: return; nextAt = sent + RESEND_MS; step = Step.Code } // codul trimis e încă bun
     }
@@ -101,11 +112,22 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     /** „Altă adresă”. */
     fun back() { line = null; confirm = null; step = Step.Start; forgetCode() }
 
-    /** Închisă înainte de sfârșitul conectării (și fără o cerere în lucru), foaia o anulează: sesiunea se încheie, agenda și contul expirat rămân cum erau. */
+    /** Închisă înainte de sfârșitul conectării, foaia o anulează, imediat sau când se termină cererea în lucru ([run]). */
     fun close() {
         step = null
-        if (busy == null && acct() == null && supa.session.value != null) run(R.string.sync_checking) { choice = null; supa.signOut(localOnly = true); restore() }
+        if (busy != null) closed = true else if (unfinished()) run(R.string.sync_checking) { cancel() }
     }
+
+    /** Sesiunea se încheie; agenda și contul expirat rămân cum erau. */
+    private suspend fun cancel() {
+        choice = null
+        supa.signOut(localOnly = true)
+        restore()
+        if (step != null) step = Step.Start // redeschisă între timp; codul a fost folosit
+    }
+
+    /** „Conectează-te” din [Step.Resume]. */
+    fun resume() = run(R.string.sync_checking) { join() }
 
     /** Cererea codului; [again] = „Trimite alt e-mail”. */
     fun send(again: Boolean = false) {
@@ -117,7 +139,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
             if (!age) return fail(R.string.acc_age_needed)
             app.update { s -> if (!truthy(s["age16"])) JsonObject(s + ("age16" to JsonPrimitive(now()))) else null }
         }
-        if (pending()) return run(R.string.sync_checking) { join() }
+        if (pending()) return run(R.string.sync_checking) { join(ask = true) }
         val wait = ceil((nextAt - now()) / 1000.0).toInt()
         if (wait in 1..60) return fail(R.string.acc_wait, wait) // mai mult = ceasul telefonului a fost dat înapoi
         val to = email // foaia poate fi redeschisă cât se trimite
@@ -163,25 +185,27 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     /**
      * `sbJoin`: ce agendă rămâne. Un cont expirat, conectat din nou cu aceeași adresă și sincronizat deja de pe acest telefon, nu întreabă: cele două părți se unesc față de ultima
      * versiune comună, ca la orice sincronizare. O citire eșuată nu înseamnă „cont gol” (pe site da): conectarea rămâne neîncheiată și se poate relua.
-     * La fel dacă foaia a fost închisă între timp: nimic nu se încheie fără utilizator.
+     * Dacă foaia a fost închisă între timp, nu se încheie nimic. [ask]: utilizatorul nu tocmai a cerut conectarea, deci sfârșitul ei așteaptă o atingere în [Step.Resume].
      */
-    private suspend fun join() {
-        if (step == null) return
+    private suspend fun join(ask: Boolean = false) {
+        if (closed) return
         val row = try {
-            if (sameAccount() && sync.hasBase()) { if (step != null) finish(R.string.acc_in_saved); return }
+            if (sameAccount() && sync.hasBase()) { if (!closed) { if (ask) step = Step.Resume else finish(R.string.acc_in_saved) }; return }
             sync.remote()
         } catch (e: IOException) {
             if (supa.session.value == null) restore()
+            if (closed) return
             return fail(if ((e as? SupaError)?.status == 0) R.string.acc_check_offline else R.string.acc_check_failed)
         }
-        if (step == null) return
+        if (closed) return
         val cloud = Sync.realCount(row?.second)
         val phone = Sync.realCount(app.state.value)
         when {
+            row != null && cloud > 0 && phone > 0 -> { choice = row; step = Step.Choose(cloud, phone) }
+            ask -> step = Step.Resume
             // Fără termene în cont: baza goală face ca prima sincronizare să unească. Site-ul înlocuiește aici tot ce e în cont, deci și mașinile.
             row == null || cloud == 0 -> finish(R.string.acc_in_saved, Sync.Base(0, null))
-            phone == 0 -> takeCloud(row)
-            else -> { choice = row; step = Step.Choose(cloud, phone) }
+            else -> takeCloud(row)
         }
     }
 
@@ -211,19 +235,19 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
         sync.kick()
     }
 
-    /** Merge și cu sesiunea expirată. După o ștergere rămasă fără răspuns termină și curățenia ei. */
+    /** Merge și cu sesiunea expirată. După o ștergere rămasă fără răspuns termină și curățenia ei, oricare ar fi starea sesiunii. */
     fun signOut() {
         if (!confirmed(Confirm.Out)) return
-        val deleted = expired && prefs.getBoolean(DELETING, false)
+        val deleted = deleting()
         run(R.string.sync_checking) { supa.signOut(localOnly = false); leave(R.string.acc_signed_out, deleted) }
     }
 
     fun delete() {
         if (!confirmed(Confirm.Delete)) return
         if (expired) return open() // expirată cât foaia era deschisă
-        val asked = prefs.getBoolean(DELETING, false) // o încercare de dinainte a rămas fără răspuns
+        val asked = deleting() // o încercare de dinainte a rămas fără răspuns
         run(R.string.sync_checking) {
-            prefs.edit(commit = true) { putBoolean(DELETING, true) } // pe disc înaintea cererii: aplicația poate fi oprită până vine răspunsul
+            prefs.edit(commit = true) { putLong(DELETING, now()) } // pe disc înaintea cererii: aplicația poate fi oprită până vine răspunsul
             try {
                 supa.function("delete-account", JsonObject(emptyMap()))
             } catch (e: SupaError) {
@@ -280,8 +304,8 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
 
     private fun run(@StringRes label: Int, block: suspend () -> Unit) {
         if (busy != null) return
-        busy = label; line = null
-        scope.launch { try { block() } finally { busy = null } }
+        busy = label; line = null; closed = false
+        scope.launch { try { block(); if (closed && unfinished()) cancel() } finally { busy = null } }
     }
 
     private companion object {
@@ -289,7 +313,8 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
         const val CODE_MS = 3_600_000L // cât e bun un cod Supabase, dacă nu e schimbat în proiect; un cod refuzat se cere din nou
         const val ADDRESS = "email"
         const val SENT = "sent"
-        const val DELETING = "deleting"
+        const val DELETING = "deletingAt" // ora cererii
+        const val DELETE_MS = 600_000L // mai mult decât poate rula funcția de ștergere
         val EMAIL = Regex("^[^\\s@]{1,64}@[^\\s@]{1,190}\\.[a-z]{2,}$") // `EMRE` (q5c)
     }
 }

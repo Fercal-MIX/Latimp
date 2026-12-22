@@ -59,7 +59,7 @@ fun AccountSheet(flow: AccountFlow) {
                 Step.Start -> Start(flow)
                 Step.Code -> Code(flow)
                 Step.Me -> Me(flow)
-                Step.Resume -> {}
+                Step.Resume -> Resume(flow)
                 is Step.Choose -> Choose(flow, step)
             }
         }
@@ -118,6 +118,15 @@ private fun Me(flow: AccountFlow) {
     SignOut(flow)
     Alt(stringResource(if (flow.confirm == AccountFlow.Confirm.Delete) R.string.acc_del_again else R.string.acc_del), "acc_del", free, danger = true, onClick = flow::delete)
     NoteText(stringResource(R.string.acc_del_note))
+}
+
+/** Nu există pe site: acolo conectarea oprită la mijloc se încheie singură la pornire. */
+@Composable
+private fun Resume(flow: AccountFlow) {
+    Head(R.string.acc_resume_title, stringResource(R.string.acc_resume_body, flow.email))
+    Line(flow)
+    Primary(flow, "acc_resume", R.string.acc_sign_in, onClick = { flow.resume() })
+    Alt(stringResource(R.string.btn_cancel), "acc_cancel", onClick = flow::close)
 }
 
 @Composable

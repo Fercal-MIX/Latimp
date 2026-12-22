@@ -466,6 +466,8 @@
     <string name="acc_code_bad">The code is wrong or has expired. Ask for another one.</string>
     <string name="acc_check_failed">Couldn\'t check the code. Try again.</string>
     <string name="acc_check_offline">Couldn\'t check the code. Check your internet connection.</string>
+    <string name="acc_resume_title">Finish signing in</string>
+    <string name="acc_resume_body">The code for %1$s was accepted, but the sign-in wasn\'t finished. If you sign in, your agenda is saved to your account.</string>
     <string name="acc_both_title">You already have an agenda in your account</string>
     <string name="acc_both_body">In the account: %1$s. On this phone: %2$s. Choose which to keep.</string>
     <string name="acc_terms_one">%1$d date</string>
