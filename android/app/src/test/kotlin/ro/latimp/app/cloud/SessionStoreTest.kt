@@ -34,7 +34,7 @@ class SessionStoreTest {
     }
 
     @Test fun unreadableSessionIsDropped() {
-        SessionStore(file, aesKey().let { k -> { k } }).save(s)
+        aesKey().let { k -> SessionStore(file) { k }.save(s) }
         val other = aesKey()
         assertNull(SessionStore(file) { other }.load()); assertFalse(file.exists())
         file.writeText("x")
