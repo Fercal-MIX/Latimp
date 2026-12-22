@@ -91,12 +91,15 @@ object AgendaView {
         items.filter { !Agenda.isEx(it) && Agenda.okDate(text(it, "d")) && Agenda.left(text(it, "d")!!, today) >= 0 }
             .sortedBy { Agenda.left(text(it, "d")!!, today) }.take(n)
 
-    /** `snzOn` (q9w): amânat până la o clipă din viitor; `new Date(x.snz)` primește și o dată fără oră (miezul nopții UTC). */
-    fun snoozed(x: JsonObject, now: Instant): Boolean {
-        val s = text(x, "snz")?.takeIf { it.isNotEmpty() } ?: return false
-        val at = runCatching { Instant.parse(s) }.getOrNull() ?: runCatching { LocalDate.parse(s).atStartOfDay().toInstant(ZoneOffset.UTC) }.getOrNull() ?: return false
-        return at.isAfter(now)
-    }
+    /** `new Date(s)` pentru datele pe care le scrie aplicația: ISO cu fus, sau doar ziua (miezul nopții UTC). */
+    internal fun jsInstant(s: String): Instant? =
+        runCatching { Instant.parse(s) }.getOrNull() ?: runCatching { LocalDate.parse(s).atStartOfDay().toInstant(ZoneOffset.UTC) }.getOrNull()
+
+    /** Clipa până la care e amânat termenul (`x.snz`); `null` fără amânare sau dacă e stricată. */
+    internal fun snoozeEnd(x: JsonObject): Instant? = text(x, "snz")?.let(::jsInstant)
+
+    /** `snzOn` (q9w): amânat până la o clipă din viitor. */
+    fun snoozed(x: JsonObject, now: Instant): Boolean = snoozeEnd(x)?.isAfter(now) ?: false
 
     /**
      * `urg()` din q9i: ce ține insula aprinsă. Fără exemple și fără termenele amânate, cu cel mult `mT` zile rămase (și cele trecute), în ordinea zilelor.
