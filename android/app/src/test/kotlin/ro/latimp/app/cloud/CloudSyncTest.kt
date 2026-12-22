@@ -94,12 +94,17 @@ class CloudSyncTest {
     private var screen = true // se vede ecranul aplicației
     private var baseBroken = false // baza nu se poate citi
 
+    /** Baza pe un disc lent: scrierea începe, dar ajunge la loc abia după [gate] (`AtomicFile` întreabă `isDirectory` chiar înaintea redenumirii). */
+    private fun slowBase(gate: CountDownLatch) = object : File(baseFile.path) {
+        override fun isDirectory(): Boolean { gate.await(5, TimeUnit.SECONDS); return super.isDirectory() }
+    }
+
     private class Phone(val app: AppState, val supa: Supa, val sync: CloudSync, val events: MutableList<Event>)
 
     /** Aplicația pornită cu [local] pe disc; firul `runBlocking` ține loc de fir principal. */
     private fun phone(
         local: JsonObject, imported: Boolean = true, session: Session? = Session("acc", "ref", time / 1000 + 36_000, "u1", "a@b.ro"),
-        store: StateStore = StateStore(folder.root), block: suspend Phone.() -> Unit,
+        store: StateStore = StateStore(folder.root), basePath: File = baseFile, block: suspend Phone.() -> Unit,
     ) = runBlocking {
         StateStore(folder.root).save(local); sessions.save(session)
         val import = LegacyImport(folder.root, store); if (imported) import.apply(emptyMap())
@@ -107,7 +112,7 @@ class CloudSyncTest {
         val job = Job(coroutineContext[Job])
         val scope = CoroutineScope(coroutineContext + job)
         val supa = Supa(server.url, "pub-key", sessions) { time }
-        val p = Phone(app, supa, CloudSync(app, supa, baseFile, scope, { time }, ::pause, { _, _ -> if (baseBroken) throw IOException("disc") }, { screen }), mutableListOf())
+        val p = Phone(app, supa, CloudSync(app, supa, basePath, scope, { time }, ::pause, { _, _ -> if (baseBroken) throw IOException("disc") }, { screen }), mutableListOf())
         scope.launch(start = CoroutineStart.UNDISPATCHED) { p.sync.events.collect { p.events += it } }
         try { p.block() } finally { job.cancel(); job.join(); pauses.clear() }
     }
@@ -203,7 +208,7 @@ class CloudSyncTest {
 
     @Test fun failedPushBacksOff() {
         val a = agenda("a"); writeBase(5, a); rev = 5; cloud = a
-        for (error in listOf(503 to "", 413 to """{"code":"PT413"}""")) phone(a) {
+        for (error in listOf(503 to "", 413 to """{"code":"PT413"}""")) { val gate = CountDownLatch(1); phone(a, basePath = slowBase(gate)) {
             server.requests.clear(); refuse = { error }
             app.update { it.plusItem("b") }; fire(SAVE)
             for ((i, wait) in listOf(1, 2, 4, 5, 5).withIndex()) {
@@ -215,10 +220,12 @@ class CloudSyncTest {
             app.update { it.plusItem("c") }; fire(SAVE); until("salvare nouă") { calls().size == 6 } // nu așteaptă cele 5 minute
             until("eșec") { pauses.map { it.ms } == listOf(5 * MIN) }
             refuse = { null }; fire(5 * MIN); until("salvat") { sync.info.value.status == SyncStatus.Saved }
-            assertEquals(setOf("a", "b", "c"), ids(cloud)); until("fără pauze rămase") { pauses.isEmpty() }
+            assertEquals("la $error", setOf("a", "b", "c"), ids(cloud)); until("fără pauze rămase") { pauses.isEmpty() }
+            until("baza pe drum") { File(baseFile.path + ".new").exists() }; assertEquals(5L, savedRev()) // „salvat” vine înaintea bazei de pe disc
             refuse = { error }; app.update { it.plusItem("d") }; fire(SAVE); until("de la capăt") { pauses.map { it.ms } == listOf(MIN) }
             refuse = { null }; synchronized(this@CloudSyncTest) { rev = 5; cloud = a }; writeBase(5, a)
-        }
+            gate.countDown()
+        } }
     }
 
     // Fără rețea la pornire: agenda nu e „verificată” și citirea se reia, și la revenirea rețelei.
