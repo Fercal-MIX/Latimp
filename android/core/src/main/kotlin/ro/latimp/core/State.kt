@@ -38,7 +38,7 @@ object LtState {
 
     fun encode(o: JsonObject): String = json.encodeToString(JsonObject.serializer(), o)
 
-    private fun isFalsy(e: JsonElement?): Boolean = when {
+    internal fun isFalsy(e: JsonElement?): Boolean = when {
         e == null || e is JsonNull -> true
         e is JsonPrimitive && !e.isString -> e.content == "false" || e.doubleOrNull?.let { it == 0.0 || it.isNaN() } == true
         e is JsonPrimitive -> e.content.isEmpty()
