@@ -73,6 +73,41 @@ class DeleteUndoTest {
 
     private fun deleteTwice() { openEditor(); rule.onNodeWithText("Șterge").performScrollTo().performClick(); rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(300) }
 
+    /** Starea desenată rămâne cea de la pornire: ca o atingere prelucrată înainte de redesenarea de după `adopt`. */
+    private fun startFrozen() {
+        store = Flaky(folder.root); store.save(LtState.parse(SEED))
+        val li = LegacyImport(folder.root, store); li.apply(emptyMap())
+        app = AppState(store, li); app.load(TODAY)
+        val drawn = app.state.value
+        rule.setContent { LtTheme { Shell(drawn, TODAY, true, 0, onUpdate = { app.update(it) }) { app.commit(it) } } }
+    }
+    private fun arriveFromAccount() = rule.runOnIdle {
+        val s = app.state.value
+        app.adopt(JsonObject(s + ("items" to kotlinx.serialization.json.JsonArray(s["items"]!!.jsonArray + LtState.parse("""{"id":"nou","g":"fac","n":"Nou","d":"2026-12-28"}""")))))
+    }
+
+    @Test fun saveKeepsItemsThatJustArrived() {
+        startFrozen(); openEditor()
+        rule.onNodeWithTag("f_n").performScrollTo().performTextReplacement("Spotify Duo")
+        arriveFromAccount()
+        rule.onNodeWithText("Salvează").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(setOf("a1", "a2", "a3", "nou"), ids(app.state.value).toSet()); assertEquals("Spotify Duo", nameOf(app.state.value, "a2"))
+    }
+
+    @Test fun deleteKeepsItemsThatJustArrived() {
+        startFrozen(); openEditor()
+        rule.onNodeWithText("Șterge").performScrollTo().performClick()
+        arriveFromAccount()
+        rule.onNodeWithText("Apasă din nou ca să ștergi").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(300)
+        assertEquals(listOf("a1", "a3", "nou"), ids(app.state.value))
+    }
+
+    @Test fun undoKeepsItemsThatJustArrived() {
+        startFrozen(); deleteTwice(); arriveFromAccount()
+        rule.onNodeWithText("Anulează").performClick(); rule.mainClock.advanceTimeBy(500)
+        assertEquals(listOf("a1", "a2", "a3", "nou"), ids(app.state.value))
+    }
+
     @Test fun deleteNeedsSecondTap() {
         start()
         val before = disk()

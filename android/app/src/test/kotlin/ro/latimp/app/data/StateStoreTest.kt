@@ -28,6 +28,12 @@ class StateStoreTest {
     }
 
 
+    // AtomicFile.finishWrite doar notează în jurnal o redenumire eșuată: salvarea trebuie să arunce, ca baza de sincronizare să nu treacă înaintea stării.
+    @Test fun saveThatDidNotLandThrows() {
+        File(tmp, "buzunar.v2.json/x").mkdirs()
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { StateStore(tmp).save(LtState.fresh()) }
+    }
+
     // Fișier stricat: se păstrează sub alt nume (nu se șterge), iar agenda pornește goală.
     @Test fun corruptStateIsQuarantinedNotErased() {
         for (bad in listOf("{rupt", "[1,2]")) {

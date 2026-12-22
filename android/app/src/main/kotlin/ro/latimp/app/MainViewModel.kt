@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.time.LocalDate
+import javax.crypto.SecretKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,7 +29,7 @@ import ro.latimp.core.Config
 
 /** Ține starea peste recrearea activității (rotire, temă, limbă): o scriere eșuată rămâne în memorie și se reîncearcă, preluarea nu pornește de două ori. */
 class MainViewModel(private val ctx: Application, store: StateStore) : ViewModel() {
-    private val sessions = SessionStore(File(ctx.filesDir, "session.bin"), ::dropKeystoreKey, ::keystoreKey)
+    private val sessions = SessionStore(File(ctx.filesDir, "session.bin"), ::dropKeystoreKey, sessionKey)
     private val import = LegacyImport(ctx.filesDir, store, sessions)
     val app = AppState(store, import)
     private val _loaded = MutableStateFlow(false)
@@ -83,5 +84,7 @@ class MainViewModel(private val ctx: Application, store: StateStore) : ViewModel
     companion object {
         /** Cusătură pentru teste: niciun test nu ajunge la serverul adevărat. */
         internal var supaUrl = BuildConfig.SB_URL
+        /** Cusătură pentru teste: în JVM nu există Keystore. */
+        internal var sessionKey: () -> SecretKey = ::keystoreKey
     }
 }

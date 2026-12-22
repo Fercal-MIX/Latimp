@@ -43,6 +43,8 @@ internal class FakeServer {
         requests.add(r)
         raw?.let { x.getOutputStream().apply { write(it.toByteArray()); flush() }; return }
         val (status, text) = reply(r)
+        // 0 = cererea a fost primită, dar răspunsul se pierde pe drum
+        if (status == 0) { x.getOutputStream().apply { write("HTTP/1.1 200 x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n10\r\n[{".toByteArray()); flush() }; return }
         val bytes = text.encodeToByteArray()
         x.getOutputStream().apply { write("HTTP/1.1 $status x\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
     }

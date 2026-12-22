@@ -227,11 +227,70 @@ class CloudSyncTest {
         }
     }
 
-    @Test fun kickDuringSuccessfulSyncIsNotRepeated() {
+    // Răspunsul pe drum poate fi vechi (aplicația a stat în fundal): revenirea citește din nou, o singură dată.
+    @Test fun kickDuringSyncIsRepeatedOnce() {
         val a = agenda("a"); writeBase(5, a); rev = 5; cloud = a
         phone(a) {
-            sync.kick(); sync.kick(); until("salvat") { sync.info.value.status == SyncStatus.Saved }
-            settle(); assertEquals(listOf("GET"), calls())
+            val hold = CountDownLatch(1); val old = 200 to """[{"state":$a,"rev":5}]"""
+            refuse = { if (hold.count == 0L) null else { hold.await(5, TimeUnit.SECONDS); old } }
+            sync.kick(); until("cererea") { calls().size == 1 }
+            synchronized(this@CloudSyncTest) { rev = 6; cloud = agenda("a", "srv") }
+            sync.kick(); sync.kick(); hold.countDown()
+            until("adus") { ids(app.state.value) == setOf("a", "srv") }
+            settle(); assertEquals(listOf("GET", "GET"), calls())
+        }
+    }
+
+    // Un rând fără agendă nu înseamnă o agendă goală.
+    @Test fun rowWithoutStateIsAnError() {
+        val a = agenda("a"); writeBase(5, a)
+        phone(a) {
+            refuse = { 200 to """[{"state":null,"rev":6}]""" }
+            sync.kick(); until("eșec") { sync.info.value.status == SyncStatus.Failed }
+            assertEquals(setOf("a"), ids(app.state.value)); assertEquals(5L, savedRev())
+        }
+    }
+
+    @Test fun signOutDuringRequestDropsAnswer() {
+        val a = agenda("a"); writeBase(5, a); rev = 6; cloud = agenda("a", "srv")
+        phone(a) { // citire
+            val hold = CountDownLatch(1); refuse = { hold.await(5, TimeUnit.SECONDS); null }
+            sync.kick(); until("cererea") { calls() == listOf("GET") }
+            supa.signOut(false); hold.countDown()
+            settle(); assertEquals(setOf("a"), ids(app.state.value)); assertEquals(5L, savedRev())
+            assertEquals(SyncStatus.Expired, sync.info.value.status); assertEquals(0, pauses.size)
+        }
+        rev = 5; cloud = a; server.requests.clear()
+        phone(a) { // trimitere
+            val hold = CountDownLatch(1); refuse = { hold.await(5, TimeUnit.SECONDS); null }
+            app.update { it.plusItem("b") }; fire(SAVE); until("cererea") { calls() == listOf("PATCH") }
+            supa.signOut(false); hold.countDown()
+            settle(); assertEquals(5L, savedRev()); assertEquals(setOf("a", "b"), ids(app.state.value))
+        }
+    }
+
+    @Test fun accountChangeDuringRequestDropsAnswer() {
+        val a = agenda("a"); writeBase(5, a); rev = 6; cloud = agenda("a", "srv")
+        server.reply = { if (it.path.startsWith("/auth/")) 200 to """{"access_token":"acc2","refresh_token":"r2","expires_in":3600,"user":{"id":"u2","email":"a@b.ro"}}""" else userState(it) }
+        phone(a) {
+            val hold = CountDownLatch(1); refuse = { hold.await(5, TimeUnit.SECONDS); null }
+            sync.kick(); until("cererea") { calls() == listOf("GET") }
+            supa.verify("a@b.ro", "123456"); hold.countDown()
+            settle(); assertEquals(setOf("a"), ids(app.state.value)); assertEquals(5L, savedRev())
+            assertEquals("u1", savedBase()["uid"]!!.jsonPrimitive.content)
+        }
+    }
+
+    // PATCH primit de server, răspuns pierdut: reîncercarea nu pierde și nu dublează nimic.
+    @Test fun lostAnswerAfterAcceptedPushIsMerged() {
+        val a = agenda("a"); writeBase(5, a); rev = 5; cloud = a
+        phone(a) {
+            var lose = true
+            refuse = { r -> if (r.method == "PATCH" && lose) { lose = false; synchronized(this@CloudSyncTest) { cloud = state(r); rev = 6 }; 0 to "" } else null }
+            app.update { it.plusItem("b") }; fire(SAVE); until("eșec") { sync.info.value.status == SyncStatus.Failed }
+            app.update { it.plusItem("c") }; fire(SAVE); until("salvat") { savedRev() == 7L }
+            assertEquals(listOf("PATCH", "PATCH", "GET", "PATCH"), calls())
+            for (s in listOf(cloud, app.state.value)) { assertEquals(setOf("a", "b", "c"), ids(s)); assertEquals(3, s["items"]!!.jsonArray.size) }
         }
     }
 
