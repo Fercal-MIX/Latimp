@@ -467,7 +467,7 @@
     <string name="acc_check_failed">Nu am putut verifica codul. Încearcă din nou.</string>
     <string name="acc_check_offline">Nu am putut verifica codul. Verifică internetul.</string>
     <string name="acc_resume_title">Încheie conectarea</string>
-    <string name="acc_resume_body">Codul pentru %1$s a fost acceptat, dar conectarea nu s-a încheiat. Dacă te conectezi, agenda se salvează în cont.</string>
+    <string name="acc_resume_body">Codul pentru %1$s a fost acceptat, dar conectarea nu s-a încheiat. Dacă te conectezi, agenda de pe telefon se salvează în cont. Dacă ai deja una doar în cont, o aducem pe telefon.</string>
     <string name="acc_both_title">Ai deja o agendă în cont</string>
     <string name="acc_both_body">În cont: %1$s. Pe acest telefon: %2$s. Alege ce păstrezi.</string>
     <string name="acc_terms_one">%1$d termen</string>

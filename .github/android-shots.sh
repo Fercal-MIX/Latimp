@@ -59,6 +59,8 @@ adb shell run-as ro.latimp.app cat files/legacy-localstorage.json | grep -q lati
 # 2b. 3a, preluarea contului: tokenul expirat se reîmprospătează o singură dată, baza veche se preia,
 # schimbarea din cont rămâne, iar termenul șters din cont rămâne șters (server, disc, ecran)
 ui() { node android/tools/ui.mjs "$@"; }
+# night <nume> <text de pe ecran>: același ecran pe tema întunecată, apoi înapoi pe zi
+night() { adb shell cmd uimode night yes; sleep 4; ui find "$2" --has >/dev/null; adb exec-out screencap -p > $1.png; adb shell cmd uimode night no; sleep 3; }
 hidekb() { adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4 || true; } # tastatura moale acoperă câmpurile și blochează derularea foii
 fresh() { adb shell am force-stop ro.latimp.app; adb shell am start -n ro.latimp.app/.MainActivity; }
 # Prezent / absent în toată agenda, nu doar pe ecranul vizibil: prin căutarea aplicației.
@@ -230,6 +232,7 @@ ui tap "^$((10#${cal_day:8:2})) [^,]*, \d+ termen" --re
 ui find "Adaugă în ziua asta" >/dev/null; sleep 1
 ui absent "Nimic în ziua asta."
 adb exec-out screencap -p > calendar.png
+night night-calendar "Adaugă în ziua asta"
 ui tap "Adaugă în ziua asta"
 ui find "Nume" >/dev/null; sleep 1
 ui edit 1; adb shell input text ZiProba; hidekb
@@ -266,6 +269,13 @@ echo "Total lunar așteptat: $tot"
 adb shell cmd uimode night no
 adb shell am force-stop ro.latimp.app
 adb shell am start -n ro.latimp.app/.MainActivity
+# meniul Agendei pe noapte: la schimbarea temei se închide singur, deci se deschide după
+adb shell cmd uimode night yes; sleep 4
+ui tap "Agendă" --last
+ui find "Ce vezi" >/dev/null; sleep 1
+adb exec-out screencap -p > night-menu.png
+adb shell input keyevent 4
+adb shell cmd uimode night no; sleep 3
 ui tap "Agendă" --last
 ui find "Ce vezi" >/dev/null; sleep 1
 ui tap '^Abonamente' --re
@@ -274,6 +284,7 @@ ui find "Filtre · Abonamente" --has >/dev/null
 ui find "Pe lună, în total" --scroll >/dev/null
 adb shell input swipe 540 1700 540 1300 300; sleep 1; adb shell input swipe 540 1700 540 1400 300; sleep 1 # cardul urcă, ca în referință
 adb exec-out screencap -p > money.png
+night night-money "Pe lună, în total"
 ui card "Total" "^$(fmt "$tot") lei" >/dev/null
 ui find "Cam $(fmt $((tot * 12))) lei pe an" --has >/dev/null
 # 9b. „Bugetul lunii”: venitul 3000 și ieșirile 400; scrierea vine la „Gata” sau la pierderea focusului (se încearcă ambele), apoi se verifică pe disc
@@ -304,9 +315,11 @@ ui absent "Plățile cunoscute" --has
 ui tap "Mai mult" --last
 ui find '^Banii mei: \d[\d.]* lei pe lună' --re >/dev/null; sleep 1
 adb exec-out screencap -p > more.png
+night night-more "Banii mei"
 ui tap '^Banii mei: \d[\d.]* lei pe lună' --re
 ui find "Cât te costă pe lună, pe categorii" >/dev/null; sleep 3 # bulele se așază (numărătoarea și arcurile; animațiile sistemului sunt oprite)
 adb exec-out screencap -p > banii.png
+night night-banii "Cât te costă pe lună, pe categorii"
 # Netflix e în „Streaming”: bula categoriei o deschide
 ui tap '^Streaming, \d[\d.]* lei pe lună' --re
 ui find "‹ Toate" >/dev/null; sleep 3
@@ -433,6 +446,10 @@ ui tap "Am cel puțin 16 ani" --has --scroll
 ui tap "Trimite e-mailul" --scroll
 ui find "Verifică e-mailul" >/dev/null; sleep 1; hidekb
 shot account-code
+# plecat la e-mail și revenit din lansator (singleTask): același ecran, cu foaia deschisă
+adb shell input keyevent 3; sleep 2
+adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ro.latimp.app/.MainActivity
+ui find "Verifică e-mailul" >/dev/null
 ui edit 1; adb shell input text 12345678; hidekb
 ui tap "Conectează-te" --scroll
 ui find "Ai deja o agendă în cont" >/dev/null

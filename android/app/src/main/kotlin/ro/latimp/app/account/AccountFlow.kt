@@ -193,7 +193,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
             if (sameAccount() && sync.hasBase()) { if (!closed) { if (ask) step = Step.Resume else finish(R.string.acc_in_saved) }; return }
             sync.remote()
         } catch (e: IOException) {
-            if (supa.session.value == null) restore()
+            if (supa.session.value == null) return refused()
             if (closed) return
             return fail(if ((e as? SupaError)?.status == 0) R.string.acc_check_offline else R.string.acc_check_failed)
         }
@@ -212,7 +212,16 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     /** `sbPick`. „Păstrează agenda de pe telefon”: baza e cea din cont, deci diferențele pleacă toate de aici. */
     fun pick(fromCloud: Boolean) {
         val row = choice ?: return
+        if (supa.session.value == null) return refused() // închisă cât alegerea era deschisă: nu s-ar mai salva nimic
         if (fromCloud) takeCloud(row) else finish(R.string.acc_in_phone, Sync.Base(row.first, row.second))
+    }
+
+    /** Serverul a închis sesiunea înainte de sfârșitul conectării: se ia de la capăt, cu adresa. */
+    private fun refused() {
+        restore()
+        if (closed) return
+        choice = null; step = Step.Start
+        say(Msg(R.string.sync_expired))
     }
 
     /** Agenda din cont, cu data confirmării vârstei de aici. Codul familiei (cheia de criptare, nu ajunge în cont) rămâne doar la același cont: altfel termenele acestuia ar ajunge la familia celuilalt. */

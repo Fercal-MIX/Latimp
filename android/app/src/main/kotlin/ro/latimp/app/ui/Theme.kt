@@ -2,11 +2,13 @@ package ro.latimp.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
@@ -97,9 +99,9 @@ internal val LtTypography = Base.copy(
 
 @Composable
 fun LtTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) LtDark else LtLight,
-        typography = LtTypography,
-        content = content,
-    )
+    val cs = if (isSystemInDarkTheme()) LtDark else LtLight
+    MaterialTheme(colorScheme = cs, typography = LtTypography) {
+        // Fără asta, textul fără culoare proprie din afara foilor și a meniurilor e negru și pe tema întunecată.
+        CompositionLocalProvider(LocalContentColor provides cs.onBackground, content = content)
+    }
 }
