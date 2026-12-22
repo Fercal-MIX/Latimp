@@ -50,6 +50,7 @@ import ro.latimp.core.LtState
 /** Memento-urile de pe telefon: alarma, receptorul, notificarea. Ceasul e [time]; un proces nou = [restart]. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ro")
+@Suppress("DEPRECATION") // `ScheduledAlarm.operation`
 class ReminderTest {
     private val ctx get() = RuntimeEnvironment.getApplication()
     private val dir: File get() = ctx.filesDir
