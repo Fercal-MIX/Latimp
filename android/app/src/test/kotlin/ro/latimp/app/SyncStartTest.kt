@@ -9,6 +9,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ActivityScenario
 import java.io.File
 import java.time.Duration
+import java.util.Collections
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,12 +29,14 @@ import kotlinx.serialization.json.long
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -92,14 +96,14 @@ class SyncStartTest {
     @Before fun start() { allowPatch(); AppCore.supaUrl = server.url; AppCore.sessionKey = { key }; server.reply = ::answer }
     @After fun stop() {
         hold = false; owner.clear(); scope.cancel(); server.close()
-        AppCore.supaUrl = BuildConfig.SB_URL; AppCore.sessionKey = ::keystoreKey; AppCore.readWeb = { LegacyImport.readWebStorage(it) }
+        AppCore.supaUrl = BuildConfig.SB_URL; AppCore.sessionKey = ::keystoreKey; AppCore.readWeb = { LegacyImport.readWebStorage(it) }; AppCore.storeFor = { StateStore(it) }
     }
 
     private fun open(o: ViewModelStore = owner) = ViewModelProvider(o, viewModelFactory { initializer { MainViewModel(ctx, core) } })[MainViewModel::class.java]
     /** Pornirea din fundal: alarmă sau FCM, fără ecran. */
     private fun background(): Boolean { var r: Boolean? = null; scope.launch { r = core.ready() }; until("ready") { r != null }; return r!! }
     /** Există date ale aplicației vechi; citirea din WebView e înlocuită cu [data] (`null` = eșuată). */
-    private fun oldApp(data: () -> Map<String, String>?) {
+    private fun oldApp(data: suspend () -> Map<String, String>?) {
         File(ctx.applicationInfo.dataDir, "app_webview").mkdirs()
         AppCore.readWeb = { reads++; yield(); data() }
     }
@@ -307,5 +311,50 @@ class SyncStartTest {
         assertEquals(before, stateCalls().size)
         core.visible = true; stateDown = false; vm.onResume()
         until("reluat") { vm.sync.info.value.status == SyncStatus.Saved }
+    }
+
+    // Ecranul care a cerut preluarea dispare la mijlocul ei: preluarea continuă, iar cine urmează o așteaptă, nu o reia.
+    @Test fun cancelledCallerLeavesCompleteCore() {
+        val gate = CompletableDeferred<Unit>()
+        oldApp { gate.await(); mapOf("buzunar.v2" to agenda(item("x")).toString()) }
+        val first = scope.launch { core.ready(screen = true) }
+        until("citirea") { reads == 1 }
+        var second: Boolean? = null
+        scope.launch { second = core.ready(screen = true) }
+        first.cancel(); gate.complete(Unit)
+        until("al doilea") { second != null }
+        assertEquals(true, second); assertNotNull(core.sync); assertNotNull(core.config)
+        assertEquals(1, reads); assertEquals(setOf("x"), items(core.app.state.value).keys)
+    }
+
+    // Încărcarea aruncă după ce starea a fost citită: nucleul nu e gata, iar apelul următor o reia.
+    @Test fun failedLoadIsNotReady() {
+        LegacyImport(dir, StateStore(dir)).apply(emptyMap())
+        StateStore(dir).save(agenda(JsonObject(item("x") + mapOf("auto" to JsonPrimitive(true), "rep" to JsonPrimitive(-2147483647), "d" to JsonPrimitive("2020-01-10"))))) // iese din calendar
+        fun attempt(): Result<Boolean> { var r: Result<Boolean>? = null; scope.launch { r = runCatching { core.ready() } }; until("ready") { r != null }; return r!! }
+        assertTrue(attempt().isFailure); assertTrue(attempt().isFailure); assertNull(core.sync)
+        StateStore(dir).save(agenda(item("x")))
+        assertTrue(attempt().getOrThrow()); assertNotNull(core.sync)
+    }
+
+    // FCM cheamă de pe firul lui: citirea și scrierile rămân pe cel principal.
+    @Test fun readyMovesToMainThread() {
+        val onMain = Collections.synchronizedList(mutableListOf<Boolean>())
+        fun note() { onMain += Looper.myLooper() == Looper.getMainLooper() }
+        AppCore.storeFor = { object : StateStore(it) { override fun save(s: JsonObject) { note(); super.save(s) } } }
+        oldApp { note(); mapOf("buzunar.v2" to agenda(JsonObject(euro("x") + ("d" to JsonPrimitive("2020-01-10")))).toString()) }
+        val job = scope.launch(Dispatchers.IO) { core.ready(screen = true) }
+        until("gata") { job.isCompleted }
+        assertEquals(listOf(true, true, true), onMain.toList()) // citirea, starea preluată, starea cu data reînnoită
+    }
+
+    // Închis și redeschis repede: `onStop` al ecranului vechi vine după `onStart` al celui nou.
+    @Test fun lateStopOfOldScreenKeepsNewOneVisible() {
+        val core = (ctx as LatimpApp).core
+        val old = Robolectric.buildActivity(MainActivity::class.java).create().start()
+        val new = Robolectric.buildActivity(MainActivity::class.java).create().start()
+        old.stop(); assertTrue(core.visible)
+        new.stop(); assertFalse(core.visible)
+        old.destroy(); new.destroy()
     }
 }

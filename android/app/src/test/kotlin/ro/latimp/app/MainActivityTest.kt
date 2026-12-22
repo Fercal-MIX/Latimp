@@ -1,6 +1,9 @@
 package ro.latimp.app
 
 import android.content.pm.ActivityInfo
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
@@ -53,5 +56,26 @@ class MainActivityTest {
         store.fail = false
         vm().app.onResume(LocalDate.now())
         assertTrue(store.saved!!["items"].toString().contains("Netflix"))
+    }
+
+    private fun failure() = rule.onNode(hasText(rule.activity.getString(R.string.save_failed)) and hasAnyAncestor(hasTestTag("island")), useUnmergedTree = true)
+    private fun failOnce() {
+        rule.waitUntil(5000) { vm().loaded.value }
+        vm().app.update { JsonObject(it + ("items" to JsonArray(emptyList()))) }
+        rule.waitForIdle(); failure().assertExists()
+    }
+
+    // Numărul eșecurilor trăiește cât procesul: ecranul redeschis nu anunță din nou ce s-a salvat între timp.
+    @Test fun resolvedFailureIsNotAnnouncedOnReopen() {
+        failOnce()
+        store.fail = false; vm().app.onResume(LocalDate.now())
+        rule.activityRule.scenario.recreate()
+        rule.waitForIdle(); failure().assertDoesNotExist()
+    }
+
+    @Test fun unresolvedFailureIsAnnouncedOnReopen() {
+        failOnce()
+        rule.activityRule.scenario.recreate()
+        rule.waitForIdle(); failure().assertExists()
     }
 }

@@ -91,6 +91,9 @@ class CloudSyncTest {
     private fun savedBase() = Json.parseToJsonElement(baseFile.readText()).jsonObject
     private fun savedRev() = runCatching { savedBase()["rev"]!!.jsonPrimitive.long }.getOrDefault(0)
 
+    private var screen = true // se vede ecranul aplicației
+    private var baseBroken = false // baza nu se poate citi
+
     private class Phone(val app: AppState, val supa: Supa, val sync: CloudSync, val events: MutableList<Event>)
 
     /** Aplicația pornită cu [local] pe disc; firul `runBlocking` ține loc de fir principal. */
@@ -104,7 +107,7 @@ class CloudSyncTest {
         val job = Job(coroutineContext[Job])
         val scope = CoroutineScope(coroutineContext + job)
         val supa = Supa(server.url, "pub-key", sessions) { time }
-        val p = Phone(app, supa, CloudSync(app, supa, baseFile, scope, { time }, ::pause), mutableListOf())
+        val p = Phone(app, supa, CloudSync(app, supa, baseFile, scope, { time }, ::pause, { _, _ -> if (baseBroken) throw IOException("disc") }, { screen }), mutableListOf())
         scope.launch(start = CoroutineStart.UNDISPATCHED) { p.sync.events.collect { p.events += it } }
         try { p.block() } finally { job.cancel(); job.join(); pauses.clear() }
     }
@@ -443,6 +446,67 @@ class CloudSyncTest {
             refuse = { 503 to "" }; app.update { it.plusItem("b") }; fire(SAVE); until("eșec") { pauses.any { it.ms == MIN } }
             sync.clear(); until("ștearsă") { !baseFile.exists() && pauses.isEmpty() }
             assertEquals(SyncStatus.Checking, sync.info.value.status)
+        }
+    }
+
+    // ---- fără ecran: se reia doar ce e de trimis ----
+
+    @Test fun unsentEditIsRetriedWithoutScreenUntilSent() {
+        val a = agenda("a"); writeBase(5, a); rev = 5; cloud = a; screen = false
+        phone(a) {
+            refuse = { 503 to "" }
+            app.update { it.plusItem("b") }; fire(SAVE)
+            for ((i, wait) in listOf(1, 2, 4, 5, 5).withIndex()) {
+                until("pauza $wait") { pauses.map { it.ms } == listOf(wait * MIN) }
+                assertEquals(i + 1, calls().size)
+                if (i < 4) fire(wait * MIN)
+            }
+            refuse = { null }; fire(5 * MIN); until("trimis") { savedRev() == 6L }
+            assertEquals(setOf("a", "b"), ids(cloud))
+            settle(); assertEquals(6, calls().size); assertEquals(0, pauses.size)
+            refuse = { 503 to "" }; sync.kick(); fire(MIN) // nimic de trimis: o citire eșuată nu se mai reia
+            settle(); assertEquals(7, calls().size); assertEquals(0, pauses.size)
+        }
+    }
+
+    // Încă nicio versiune sincronizată: agenda salvată aici nu e în cont, deci e de trimis.
+    @Test fun firstUploadIsRetriedWithoutScreen() {
+        screen = false
+        phone(agenda("a")) {
+            refuse = { 503 to "" }
+            sync.kick(); fire(MIN); until("a doua încercare") { pauses.map { it.ms } == listOf(2 * MIN) }
+            refuse = { null }; fire(2 * MIN); until("trimis") { savedRev() == 1L }
+            assertEquals(setOf("a"), ids(cloud)); settle(); assertEquals(0, pauses.size)
+        }
+    }
+
+    @Test fun nothingToSendStopsWithoutScreen() {
+        screen = false
+        phone(agenda("a", more = mapOf("at" to JsonPrimitive(0)))) { // agendă nesalvată niciodată
+            refuse = { 503 to "" }
+            sync.kick(); fire(MIN); settle(); assertEquals(1, calls().size); assertEquals(0, pauses.size)
+        }
+    }
+
+    // Fără bază citită nu se știe ce e de trimis: din fundal nu se încearcă la nesfârșit; ecranul reia.
+    @Test fun unreadableBaseStopsWithoutScreen() {
+        val a = agenda("a"); writeBase(5, a); rev = 5; cloud = a; screen = false; baseBroken = true
+        phone(a) {
+            app.update { it.plusItem("b") }; fire(SAVE); fire(MIN)
+            settle(); assertEquals(0, calls().size); assertEquals(0, pauses.size)
+            baseBroken = false; sync.kick(); until("trimis") { savedRev() == 6L }
+            assertEquals(setOf("a", "b"), ids(cloud))
+        }
+    }
+
+    @Test fun signOutStopsRetryWithoutScreen() {
+        val a = agenda("a"); writeBase(5, a); rev = 5; cloud = a; screen = false
+        phone(a) {
+            refuse = { 503 to "" }
+            app.update { it.plusItem("b") }; fire(SAVE); until("eșec") { pauses.map { it.ms } == listOf(MIN) }
+            supa.signOut(false)
+            val n = calls().size
+            fire(MIN); settle(); assertEquals(n, calls().size); assertEquals(0, pauses.size)
         }
     }
 }
