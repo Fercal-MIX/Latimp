@@ -211,7 +211,7 @@ class AccountTest {
         tap("acc_use_cloud"); signedIn(); message("Ești conectat. Agenda din cont a fost adusă."); settle()
         assertEquals(setOf("srv", "srv2"), ids(p.state)); assertEquals(setOf("srv", "srv2"), ids(disk())); assertEquals(setOf("srv", "srv2"), ids(cloud))
         // același început, cealaltă alegere
-        p.supa.let { SessionStore(File(folder.root, "session.bin")) { key }.save(null) }; baseFile.delete(); rev = 5; cloud = agenda("srv", "srv2")
+        SessionStore(File(folder.root, "session.bin")) { key }.save(null); baseFile.delete(); rev = 5; cloud = agenda("srv", "srv2")
         p = start(agenda("a")); time += 60_000; toCode(); enterCode(); chooser()
         tap("acc_use_phone"); signedIn(); message("Ești conectat. Agenda de pe telefon a fost salvată în cont.")
         until("trimis") { rev == 6L }

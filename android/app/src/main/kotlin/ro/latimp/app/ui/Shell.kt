@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,6 +71,9 @@ import androidx.compose.ui.res.stringResource
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.R
+import ro.latimp.app.account.AccountBlock
+import ro.latimp.app.account.AccountFlow
+import ro.latimp.app.account.AccountSheet
 import ro.latimp.app.cloud.CloudSync
 import ro.latimp.app.agenda.AgendaScreen
 import ro.latimp.app.agenda.Btn
@@ -124,6 +128,7 @@ fun Shell(
     rules: JsonObject? = null, // `content.rules` din panou, peste implicitele site-ului
     fx: JsonObject? = null, // cursul valutar din panou, pentru linia valutară din foaia de editare
     syncEvents: Flow<CloudSync.Event> = emptyFlow(), // mesajele sincronizării, în insulă
+    account: AccountFlow? = null, // contul din Mai mult; lipsește doar în testele care nu îl privesc
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă
     val scope = rememberCoroutineScope()
@@ -146,6 +151,7 @@ fun Shell(
             }
         }
     }
+    LaunchedEffect(account) { account?.messages?.collect { note(it) } }
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
     // Starea vederii (`FIL`, `CALV`, `LIM` din site): a ecranului, nu a datelor; se păstrează la rotire, nu se scrie în `buzunar.v2`.
     var fil by rememberSaveable { mutableStateOf("all") }
@@ -296,8 +302,9 @@ fun Shell(
                 onClose = { moneyOpen = false; moneyCat = "" }, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE,
             )
             else if (tab == Tab.MORE) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)) {
-                // shortcut: din Mai mult e aici doar blocul Banii mei; grupurile (Familie, Cont și date, Setări, Ajutor) și rândul „Banii mei” din meniul barei vin la etapa 7
+                // shortcut: din Mai mult sunt aici doar blocurile Banii mei și contul; grupurile (Familie, Cont și date, Setări, Ajutor) și rândul „Banii mei” din meniul barei vin la etapa 7
                 MoneyBlock(Money.sum((state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()), { moneyOpen = true }, still)
+                if (account != null) AccountBlock(state["acct"] as? JsonObject, account.info.collectAsState().value, clock, canWrite, account::open)
                 Text(stringResource(tab.label), Modifier.fillMaxWidth().padding(top = 48.dp).testTag("tab_title"), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
             }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
@@ -329,6 +336,7 @@ fun Shell(
         EditSheet(state, draft, editing, today, onUpdate, onSaved = { note(if (editing) R.string.item_saved else R.string.item_added) }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
     }
+    if (account != null) AccountSheet(account)
     if (forecastOpen) ForecastSheet(state, today) { forecastOpen = false }
     if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onDismiss = { searchOpen = false })
     carSheet?.takeIf { canWrite }?.let { cid -> CarSheet(state, cid.takeIf { it.isNotEmpty() }, onUpdate, onDone = { note(it) }, onDismiss = { carSheet = null }) }

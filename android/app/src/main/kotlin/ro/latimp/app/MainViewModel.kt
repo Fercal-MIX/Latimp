@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import ro.latimp.app.account.AccountFlow
 import ro.latimp.app.cloud.CloudSync
 import ro.latimp.app.cloud.ConfigCache
 import ro.latimp.app.cloud.SessionStore
@@ -38,6 +39,7 @@ class MainViewModel(private val ctx: Application, store: StateStore) : ViewModel
     lateinit var supa: Supa; private set
     lateinit var config: ConfigCache; private set
     lateinit var sync: CloudSync; private set
+    lateinit var account: AccountFlow; private set
     val today: StateFlow<LocalDate> get() = _today
 
     private val network = ctx.getSystemService(ConnectivityManager::class.java)
@@ -57,6 +59,7 @@ class MainViewModel(private val ctx: Application, store: StateStore) : ViewModel
             _today.value = LocalDate.now()
             app.load(_today.value)
             sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), viewModelScope, System::currentTimeMillis, moveBase = import::moveBase)
+            account = AccountFlow(app, supa, sync, viewModelScope, System::currentTimeMillis)
             _loaded.value = true
             wake()
             runCatching {

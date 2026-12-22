@@ -257,7 +257,7 @@ internal fun decimalOnly(t: String): String {
 }
 
 @Composable
-internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false, modifier: Modifier = Modifier, search: Boolean = false, enabled: Boolean = true, onDone: (() -> Unit)? = null) {
+internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false, modifier: Modifier = Modifier, search: Boolean = false, enabled: Boolean = true, keyboard: KeyboardType = KeyboardType.Text, onDone: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     OutlinedTextField(
@@ -266,7 +266,7 @@ internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, pla
         onValueChange = { onChange((if (decimal) decimalOnly(it) else it).take(max)) },
         modifier = modifier.fillMaxWidth().testTag(tag), enabled = enabled, singleLine = true, shape = RoundedCornerShape(12.dp),
         placeholder = if (placeholder.isEmpty()) null else ({ Text(placeholder) }),
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text, imeAction = if (search) ImeAction.Search else if (onDone != null) ImeAction.Done else ImeAction.Default),
+        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else keyboard, imeAction = if (search) ImeAction.Search else if (onDone != null) ImeAction.Done else ImeAction.Default),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }, onDone = { onDone?.invoke(); focus.clearFocus() }), // Search și Gata închid tastatura
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,

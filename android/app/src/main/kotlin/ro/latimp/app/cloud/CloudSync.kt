@@ -89,6 +89,9 @@ class CloudSync(
         return (rev(rows) ?: throw SupaError(200, null)) to (row["state"] as? JsonObject ?: throw SupaError(200, null)) // un rând fără agendă nu e o agendă goală
     }
 
+    /** Există deja o versiune sincronizată de pe acest telefon cu utilizatorul conectat? Aruncă dacă nu se poate citi acum. */
+    suspend fun hasBase(): Boolean = supa.session.value?.let { base(it.userId).rev != 0L } ?: false
+
     /** `sbKeep`, pentru utilizatorul conectat. */
     fun keepBase(b: Sync.Base) { supa.session.value?.let { keep(it.userId, b) } }
 

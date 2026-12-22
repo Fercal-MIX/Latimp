@@ -137,10 +137,10 @@ internal fun SheetButton(label: String, primary: Boolean = false, danger: Boolea
     ) { Text(label, color = (if (brush != null) androidx.compose.ui.graphics.Color.White else if (primary) c.onPrimary else if (danger) c.error else c.onSurface).copy(alpha = if (enabled) 1f else 0.5f), fontWeight = FontWeight.W700) }
 }
 
-/** Foaia de jos a acțiunilor de pe card (Amână, Rezolvă, Cum anulezi): același înveliș ca la [EditSheet], fără câmpuri. */
+/** Foaia de jos a acțiunilor (Amână, Rezolvă, Cum anulezi, contul): același înveliș ca la [EditSheet]. */
 @Composable
 internal fun SheetScaffold(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     LtSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
     }
 }
