@@ -20,13 +20,13 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import ro.latimp.app.R
+import ro.latimp.app.agenda.truthy
 import ro.latimp.app.cloud.CloudSync
 import ro.latimp.app.cloud.Supa
 import ro.latimp.app.cloud.SupaError
 import ro.latimp.app.cloud.SyncInfo
 import ro.latimp.app.cloud.SyncStatus
 import ro.latimp.app.data.AppState
-import ro.latimp.core.LtState
 import ro.latimp.core.Sync
 
 /** Ce arată foaia contului (`AC.m` din q5c). [Choose]: câte termene are fiecare parte. */
@@ -77,7 +77,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
         if (!app.canWrite.value) return
         val acct = acct()
         error = null; confirm = null; code = ""
-        age = !LtState.isFalsy(app.state.value["age16"])
+        age = truthy(app.state.value["age16"])
         email = (acct?.mail() ?: supa.session.value?.email).orEmpty()
         step = if (acct != null && sync.info.value.status != SyncStatus.Expired) Step.Me else Step.Start
         if (pending()) run(R.string.sync_checking) { join() }
@@ -100,7 +100,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
             if (!EMAIL.matches(email)) return fail(R.string.acc_bad_email)
             // GDPR art. 8 (România: 16 ani): se păstrează doar data confirmării
             if (!age) return fail(R.string.acc_age_needed)
-            app.update { s -> if (LtState.isFalsy(s["age16"])) JsonObject(s + ("age16" to JsonPrimitive(now()))) else null }
+            app.update { s -> if (!truthy(s["age16"])) JsonObject(s + ("age16" to JsonPrimitive(now()))) else null }
         }
         if (pending()) return run(R.string.sync_checking) { join() }
         val wait = ceil((nextAt - now()) / 1000.0).toInt()
@@ -172,7 +172,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     private fun takeCloud(row: Pair<Long, JsonObject>) {
         val s = app.state.value
         val p = Sync.pulled(JsonObject(mapOf("fam" to (s["fam"] ?: JsonNull))), Sync.Base(-1, null), row.first, row.second, now())!! // `null` doar la aceeași versiune
-        val confirmed = s["age16"]?.takeIf { LtState.isFalsy(p.state["age16"]) }
+        val confirmed = s["age16"]?.takeIf { !truthy(p.state["age16"]) }
         finish(R.string.acc_in_cloud, p.base, if (confirmed == null) p.state else JsonObject(p.state + ("age16" to confirmed)))
     }
 
@@ -214,7 +214,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
                 JsonObject(buildMap {
                     putAll(s)
                     put("acct", JsonNull); put("fam", JsonNull); put("stats", JsonPrimitive(false))
-                    (s["inv"] as? JsonObject)?.let { put("inv", JsonNull); put("pro", JsonPrimitive(!LtState.isFalsy(it["was"]))) } // accesul prin invitație era al contului
+                    (s["inv"] as? JsonObject)?.let { put("inv", JsonNull); put("pro", JsonPrimitive(truthy(it["was"]))) } // accesul prin invitație era al contului
                 })
             }
         }
