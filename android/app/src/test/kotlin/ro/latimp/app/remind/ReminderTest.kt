@@ -200,6 +200,15 @@ class ReminderTest {
         assertTrue("nimic înainte de sfârșitul pauzei", alarms.single().triggerAtMs >= at("2027-04-01T00:00").toEpochMilli())
     }
 
+    // Pe 1 ale lunii programul nou nu mai are recapitularea lunii: cea programată rămâne, și după o repornire dimineața.
+    @Test fun monthlySummarySurvivesItsOwnMorning() {
+        imported(state(item("aaa1111", "2027-04-20"), nt = ""","mr":true""")); core.go(); alarmAt("2027-04-01T09:00")
+        time = at("2027-04-01T08:00"); restart().go(); alarmAt("2027-04-01T09:00")
+        time = at("2027-04-01T09:00"); restart().go()
+        assertEquals("Luna ta", title(shown.single())); assertEquals("În aprilie: un termen. Primul: aaa1111, pe 20.", body(shown.single()))
+        manager.cancelAll(); restart().go(); assertTrue(shown.isEmpty()); alarmAt("2027-04-13T09:00")
+    }
+
     // Primul termen e peste mai mult de 60 de zile: alarma tot există, altfel memento-ul lui n-ar mai fi programat niciodată fără să deschizi aplicația.
     @Test fun farItemIsPlannedWithoutOpeningTheApp() {
         imported(state(item("departe", "2027-07-01"))); core.go()

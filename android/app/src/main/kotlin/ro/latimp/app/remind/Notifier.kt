@@ -25,7 +25,7 @@ import ro.latimp.core.Reminders
 enum class PushState { On, Off, Denied }
 
 /** Notificările de pe acest telefon (q9n): dacă sunt pornite, dacă au voie să apară și cum arată. Nu cere niciodată permisiunea. */
-class Notifier(private val ctx: Context, private val state: () -> JsonObject) {
+class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
     private val manager get() = ctx.getSystemService(NotificationManager::class.java)
     private val prefs by lazy { ctx.getSharedPreferences("remind", Context.MODE_PRIVATE) }
 
@@ -38,7 +38,7 @@ class Notifier(private val ctx: Context, private val state: () -> JsonObject) {
     fun takeOver(old: () -> Boolean) { if (!prefs.contains(HERE)) runCatching(old).onSuccess { here = it } }
 
     /** `lnOn()&&S.nt.push`: utilizatorul le vrea aici, indiferent de permisiune. */
-    val wanted: Boolean get() = here && truthy((state()["nt"] as? JsonObject)?.get("push"))
+    val wanted: Boolean get() = here && truthy((agenda()["nt"] as? JsonObject)?.get("push"))
 
     /** Android le lasă să apară: permisiunea (Android 13+), comutatorul aplicației și canalul. */
     val allowed: Boolean get() = manager.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 || manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
@@ -46,7 +46,7 @@ class Notifier(private val ctx: Context, private val state: () -> JsonObject) {
     /** `pushState`; [PushState.Denied] = pornite, dar blocate din setările telefonului. */
     fun state(): PushState = if (!wanted) PushState.Off else if (allowed) PushState.On else PushState.Denied
 
-    val english get() = (state()["lang"] as? JsonPrimitive)?.contentOrNull == "en"
+    val english get() = (agenda()["lang"] as? JsonPrimitive)?.contentOrNull == "en"
 
     /** Resursele în limba aplicației (`S.lang`), care poate diferi de a telefonului. */
     fun texts(): Context = ctx.createConfigurationContext(Configuration(ctx.resources.configuration).apply { setLocale(Locale.forLanguageTag(if (english) "en" else "ro")) })

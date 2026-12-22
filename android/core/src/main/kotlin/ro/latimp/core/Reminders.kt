@@ -81,10 +81,10 @@ object Reminders {
     fun at(state: JsonObject, due: LocalDate, k: Int, zone: ZoneId): Instant = at(due, k, hour(state), zone)
     private fun at(due: LocalDate, k: Int, hour: LocalTime, zone: ZoneId): Instant = due.minusDays(k.toLong()).atTime(hour).atZone(zone).toInstant()
 
-    /** „Termenul e…”: [n] zile rămase, [more] = câte alte termene. */
+    /** „Termenul e…”: [n] zile rămase, [more] = câte alte termene. Și pentru un memento ratat, arătat în altă zi. */
     fun dueText(n: Int, due: LocalDate, more: Int, en: Boolean, enDate: Boolean = en): String {
         val nd = short(due, enDate).removeSuffix(".")
-        if (en) return (if (n == 0) "Due today." else "Due ${if (n == 1) "tomorrow" else "in $n days"}, on $nd.") + if (more > 0) " And $more more." else ""
+        if (en) return (if (n < 0) "Expired on $nd." else if (n == 0) "Due today." else "Due ${if (n == 1) "tomorrow" else "in $n days"}, on $nd.") + if (more > 0) " And $more more." else ""
         return (if (n < 0) "A expirat pe $nd." else if (n == 0) "Termenul e azi." else "Termenul e ${if (n == 1) "mâine" else "în $n zile"}, pe $nd.") +
             if (more > 0) " Și încă $more ${if (more == 1) "termen" else "termene"}." else ""
     }
