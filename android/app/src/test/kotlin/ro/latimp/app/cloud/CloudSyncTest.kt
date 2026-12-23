@@ -221,8 +221,9 @@ class CloudSyncTest {
                     if (i < 4) fire(wait * MIN)
                 }
                 assertEquals(setOf("a", "b"), ids(StateStore(folder.root).load())) // rămâne pe telefon
+                val before = pauses.single() // are și ea 5 minute: fără să le deosebim, testul putea porni reîncercarea veche, cu a șasea cerere încă în lucru
                 app.update { it.plusItem("c") }; fire(SAVE); until("salvare nouă") { calls().size == 6 } // nu așteaptă cele 5 minute
-                until("eșec") { pauses.map { it.ms } == listOf(5 * MIN) }
+                until("eșec") { pauses.singleOrNull()?.let { it !== before && it.ms == 5 * MIN } == true }
                 refuse = { null }; fire(5 * MIN); until("salvat") { sync.info.value.status == SyncStatus.Saved }
                 assertEquals("la $error", setOf("a", "b", "c"), ids(cloud)); until("fără pauze rămase") { pauses.isEmpty() }
                 until("baza pe drum") { File(baseFile.path + ".new").exists() }; assertEquals(5L, savedRev()) // „salvat” vine înaintea bazei de pe disc
