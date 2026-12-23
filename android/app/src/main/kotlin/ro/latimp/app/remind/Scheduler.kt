@@ -99,7 +99,7 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         if (ready == false) { ringOld(t, retry); return false }
         val link = if (ready == true) core.push else null
         val real = link?.now ?: t // alarma de aici merge după ceasul telefonului, programul trimis după al serverului
-        val stored = (book ?: withContext(Dispatchers.IO) { load() }.also { onDisk = it } ?: fromOldApp(t, zone)).inZone(zone)
+        val stored = (book ?: withContext(Dispatchers.IO) { load() }.also { onDisk = it } ?: if (ready == true) fromOldApp(t, zone) else Book(zone)).inZone(zone)
         // Ce a tăcut aici și i-a venit ora se socotește arătat, fiindcă îl trimite serverul. E o presupunere: nu aflăm dacă mesajul a ajuns, iar un telefon fără rețea la ora lui îl poate pierde.
         val old = stored.copy(shown = stored.shown.filterValues { it <= t }.plusMarks(stored.quiet.filter { it.at <= t }, zone) { it.at })
         val account = link?.account ?: stored.account

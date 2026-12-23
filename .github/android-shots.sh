@@ -94,9 +94,10 @@ adb forward --remove tcp:9222
 echo '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><boolean name="auto_init" value="true" /></map>' > init.tmp
 adb push init.tmp /data/local/tmp/init.xml >/dev/null; rm init.tmp
 adb shell "run-as ro.latimp.app sh -c 'mkdir -p shared_prefs && cat /data/local/tmp/init.xml > shared_prefs/com.google.firebase.messaging.xml'"
-firebase() { adb shell "run-as ro.latimp.app sh -c 'cat files/PersistedInstallation* 2>/dev/null | md5sum'"; } # scris de bibliotecă înainte de orice cerere spre Firebase
-firebase0=$(firebase)
-adb shell run-as ro.latimp.app ls files | grep -q '^PersistedInstallation' || { echo "aplicația veche nu a lăsat fișierul Firebase: verificarea de la sfârșit nu ar vedea nimic"; adb shell run-as ro.latimp.app ls files; exit 1; }
+# fișierul instalării Firebase, oriunde l-ar ține biblioteca; aplicația veche l-a scris (înregistrarea cerută de seed-webview.mjs, fără rețea), deci verificarea de la sfârșit are ce compara
+firebase() { adb shell "run-as ro.latimp.app find . -name 'PersistedInstallation*' -type f -exec md5sum {} +"; }
+firebase0=$(firebase); echo "Instalarea Firebase a aplicației vechi: $firebase0"
+if [ -z "$firebase0" ]; then echo "aplicația veche nu a scris fișierul Firebase"; adb shell run-as ro.latimp.app find . -type f | grep -v app_webview; exit 1; fi
 is_offline || { echo "rețeaua a revenit cât rula aplicația veche"; exit 1; }
 
 # 2. Aplicația Kotlin peste ea (actualizare), preia datele la prima pornire

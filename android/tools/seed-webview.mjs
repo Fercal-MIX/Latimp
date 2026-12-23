@@ -1,7 +1,7 @@
 // Scrie starea de test în localStorage-ul aplicației Capacitor prin DevTools: node seed-webview.mjs <port> <adresa serverului fals> <secunda memento-ului>
 // Cere `adb forward tcp:<port> localabstract:webview_devtools_remote_<pid>` făcut înainte.
 // Contul din aplicația veche: `latimp.auth` cu token expirat și baza de sincronizare; serverul fals primește rândul schimbat „în altă parte”.
-// Memento-urile le programează chiar aplicația veche (`natSched`, prin pluginul ei): „Buletin” e amânat până la secunda cerută, celelalte vin la ora 9.
+// Memento-urile le programează chiar aplicația veche (`natSched`, prin pluginul ei): „Buletin” e amânat până la secunda cerută, celelalte vin la ora 9. Înregistrarea la Firebase, cerută fără rețea, doar lasă pe telefon fișierul ei.
 const [port, fake, ring] = process.argv.slice(2);
 if (!port || !fake || !ring) { console.error("usage: seed-webview.mjs <port> <fake-url> <seconds>"); process.exit(2); }
 // Aceleași date ca android/docs/ref/refshots.py (date relative la azi), plus „Vaccin” (expirat), ca Agenda să se compare cu referința.
@@ -32,7 +32,7 @@ const auth = { access_token: "at-proba-veche", refresh_token: "rt-proba-semanat"
 const seeded = await fetch(`${fake}/_seed`, { method: "POST", body: JSON.stringify({ rev: 5, state: remote, refresh: auth.refresh_token }) });
 if (!seeded.ok) { console.error("serverul fals nu a primit rândul"); process.exit(1); }
 const entries = { "buzunar.v2": state, "latimp.auth": auth, "latimp.sbase:u-ana": { rev: 4, s: synced }, "latimp.proba": 1, "latimp.ln": 1 }; // latimp.ln: notificările pornite pe acest telefon
-const expr = `(async () => { ${Object.entries(entries).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))})`).join(";")}; S = mig(JSON.parse(localStorage.getItem("buzunar.v2"))); const n = await natSched(); if (!(n > 0)) throw new Error("natSched: " + n); return localStorage.getItem("buzunar.v2") })()`;
+const expr = `(async () => { ${Object.entries(entries).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))})`).join(";")}; S = mig(JSON.parse(localStorage.getItem("buzunar.v2"))); await Capacitor.Plugins.PushNotifications.register(); const n = await natSched(); if (!(n > 0)) throw new Error("natSched: " + n); return localStorage.getItem("buzunar.v2") })()`;
 
 let target;
 for (let i = 0; i < 60 && !target; i++) { // pagina Capacitor poate apărea târziu
