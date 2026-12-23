@@ -86,24 +86,28 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         val ready = try { core.ready() } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "state not loaded", e); null }
         if (ready == false) return false
         val link = if (ready == true) core.push else null
-        // Afișată de Android, o notificare de la server nu trece pe la noi: ce era al serverului și i-a venit ora se socotește arătat, din clipa aceea.
-        val old = (book ?: withContext(Dispatchers.IO) { load() }.also { onDisk = it } ?: Book(zone)).inZone(zone)
-            .let { b -> b.copy(shown = b.shown.filterValues { it <= t }.plusMarks(b.theirs.orEmpty().filter { it.at <= t }, zone) { it.at }) }
+        val real = link?.now ?: t // alarma de aici merge după ceasul telefonului, programul trimis după al serverului
+        val stored = (book ?: withContext(Dispatchers.IO) { load() }.also { onDisk = it } ?: Book(zone)).inZone(zone)
+        val old = stored.copy(shown = stored.shownBy(t))
         val on = if (ready == true) core.notifier.wanted else core.notifier.here
         if (!on && link?.sharing != true) {
             keep(old.copy(plan = emptyList(), theirs = emptyList()))
-            link?.follow(emptyList(), core.app.state.value)
+            link?.follow(emptyList(), core.app.state.value, real)
             if (link?.unfinished(emptyList()) == true) arm(t.plus(link.pause(emptyList()))) else alarms.cancel(alarm)
             return true
         }
         val recent = old.plan.filter { it.at > t.minus(1, ChronoUnit.DAYS) }
         val allowed = on && core.notifier.allowed
-        val saved = core.app.state.value; var state = saved
+        val saved = core.app.state.value; var state = saved; var share: List<Reminder>? = null
         val step = try {
             if (ready == null) null else {
-                state = withContext(Dispatchers.Default) { Agenda.roll(saved, t.atZone(zone).toLocalDate()) } // reînnoirea rămâne aici; o scrie doar un ecran
-                val p = Planner(state, zone, Config.rl(core.config.rules.value), typeNames(core.notifier.texts()), core.notifier.english)
-                withContext(Dispatchers.Default) { p.step(recent, t, old.shown.keys, allowed) }
+                val rl = Config.rl(core.config.rules.value); val names = typeNames(core.notifier.texts()); val english = core.notifier.english
+                fun rolled(at: Instant) = Agenda.roll(saved, at.atZone(zone).toLocalDate()) // reînnoirea rămâne aici; o scrie doar un ecran
+                withContext(Dispatchers.Default) {
+                    if (link?.sharing == true) share = Planner(rolled(real), zone, rl, names, english).step(stored.plan + stored.theirs.orEmpty(), real, stored.shownBy(real).keys, false).second
+                    state = rolled(t)
+                    Planner(state, zone, rl, names, english).step(recent, t, old.shown.keys, allowed)
+                }
             }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "plan failed", e); null }
         // fără calcul: programul salvat, din care iese doar ce se vede direct în stare că nu mai e; se reîncearcă cel târziu mâine
@@ -111,17 +115,18 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         // întâi arătat, apoi notat: un proces oprit între ele repetă memento-ul, nu îl pierde
         // cu altă etichetă dacă serverul are una la fel, dar mai săracă: mesajul lui, venit după, nu are voie să o înlocuiască
         val (done, failed) = due.partition { r -> runCatching { core.notifier.show(if (old.theirs.orEmpty().any { it.tag == r.tag }) r.copy(tag = r.tag + "+") else r) }.onFailure { Log.w(TAG, "not shown", it) }.isSuccess }
+        val sent = share ?: next
         val theirs = when {
             link == null -> old.theirs
-            !on -> next
-            link.linked -> link.accepted?.over(old.theirs.orEmpty().filter { it.at > t.minus(1, ChronoUnit.DAYS) }) ?: old.theirs ?: next // `null` doar la prima pornire după aplicația veche: serverul are programul trimis de ea
+            !on -> sent
+            link.linked -> link.accepted?.over(old.theirs.orEmpty().filter { it.at > minOf(t, real).minus(1, ChronoUnit.DAYS) }) ?: old.theirs ?: sent // `null` doar la prima pornire după aplicația veche: serverul are programul trimis de ea
             else -> emptyList()
         }
         // Programul acoperă 60 de zile: și când e gol, se reface singur înainte să apară ceva în el. Legătura cu serverul se reia mai des.
-        val latest = t.plus(minOf(if (step == null) RETRY else WINDOW, link?.pause(next) ?: WINDOW))
+        val latest = t.plus(minOf(if (step == null) RETRY else WINDOW, link?.pause(sent) ?: WINDOW))
         arm(minOf((if (on) next.firstOrNull { !theirs.orEmpty().covers(it) } else null)?.at ?: latest, if (failed.isEmpty()) latest else retry))
         keep(Book(zone, failed + next, old.shown.plusMarks(done, zone) { it.at.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant() }, theirs))
-        if (step != null) link?.follow(next, saved)
+        if (step != null) link?.follow(sent, saved, real)
         return true
     }
 
@@ -149,6 +154,9 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         internal val WINDOW = Duration.ofDays(30)
     }
 }
+
+/** Ce s-a arătat până la ora [now], cu ce era al serverului și i-a venit ora: afișată de Android, o notificare de la el nu trece pe la noi. */
+private fun Book.shownBy(now: Instant) = shown.filterValues { it <= now }.plusMarks(theirs.orEmpty().filter { it.at <= now }, zone) { it.at }
 
 /** Fus schimbat: aceeași oră locală, în fusul nou. Ce are serverul ([Book.theirs]) rămâne la clipa trimisă, până primește programul nou. */
 private fun Book.inZone(to: ZoneId) = if (to == zone) this else copy(zone = to, plan = plan.map { if (fixed(it.tag)) it else it.copy(at = it.at.atZone(zone).toLocalDateTime().atZone(to).toInstant()) }.sortedBy { it.at })

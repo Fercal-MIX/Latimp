@@ -44,7 +44,7 @@ interface TokenSource {
 /** [code]: numai un cod cunoscut. Mesajul primit de la Firebase nu merge mai departe: ar putea conține tokenul. */
 class TokenError(val code: String) : Exception("Firebase $code")
 
-/** Ce a primit serverul: [list], fără ce era înainte de [near], unde el păstrează rândurile pe care le avea deja. */
+/** Ce a primit serverul: [list], fără ce era înainte de [near], unde contează doar ce avea deja. */
 internal class Accepted(private val list: List<Reminder>, private val near: Instant) {
     fun over(before: List<Reminder>) = before.filter { it.at < near } + list.filter { it.at >= near }
 }
@@ -70,7 +70,7 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
     /** De ce nu s-a legat telefonul: un cod, fără token. */
     val error: StateFlow<String?> get() = _error
 
-    private var plan: Plan? = null // ultimul program, starea din care e făcut și ora de atunci
+    private var plan: Plan? = null // ultimul program, starea și ora ([now]) din care e făcut
     private var sent: Sent? = null // primit de server în acest proces
     private var registered: Pair<String, Instant>? = null // contul înregistrat în acest proces și când
     private var job: Job? = null
@@ -102,8 +102,10 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
         }
     }
 
-    private fun List<Reminder>.ahead() = AppCore.clock().let { now -> filter { it.at > now } }
-    private fun fresh(at: Instant) = Duration.between(at, AppCore.clock()).let { !it.isNegative && it < FRESH }
+    /** Ora serverului: după ea se face programul trimis, ca ceasul greșit al telefonului să nu-l atingă. Cât nu se știe (niciun răspuns în acest proces sau fără antetul `Date`), ora telefonului. */
+    val now: Instant get() = core.supa.serverNow ?: AppCore.clock()
+    private fun List<Reminder>.ahead() = now.let { t -> filter { it.at > t } }
+    private fun fresh(at: Instant) = Duration.between(at, now).let { !it.isNegative && it < FRESH }
     private val enrolled get() = registered.let { it != null && it.first == account && fresh(it.second) }
     private fun delivered(list: List<Reminder>): Boolean {
         val s = sent?.takeIf { it.account == account && fresh(it.at) } ?: return !sharing && prefs.getString(PLAN, null) != account // golit doar dacă l-am pus noi
@@ -118,9 +120,9 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
     fun pause(list: List<Reminder>): Duration =
         if (prefs.contains(WIPE) && !linkable) Duration.ofHours(1) else if (linked || unfinished(list)) Duration.ofDays(1) else Scheduler.WINDOW
 
-    /** Programul refăcut din [state]. */
-    fun follow(list: List<Reminder>, state: JsonObject) {
-        plan = Plan(list, state, AppCore.clock())
+    /** Programul refăcut din [state], de la ora [at] încolo. */
+    fun follow(list: List<Reminder>, state: JsonObject, at: Instant) {
+        plan = Plan(list, state, at)
         _active.value = linked
         if (!linkable) _error.value = null
         if (!refreshing) kick()
@@ -182,13 +184,12 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
         if (!delivered(plan!!.list)) again = true // programul s-a schimbat între timp; unul care nu s-a putut calcula rămâne cel dinainte, deci nu se repetă nimic
     }
 
-    /** Programul e din starea de acum și de la ora de acum: unul vechi are memento-uri trecute, iar unul făcut cu ceasul greșit, altele decât trebuie. */
-    private fun current() = plan!!.let { it.state === core.app.state.value && Duration.between(it.at, AppCore.clock()).let { d -> !d.isNegative && d < SKEW } }
+    /** Programul e din starea de acum și de la ora de acum: primul dintr-un proces e făcut după ora telefonului, înainte de orice răspuns. */
+    private fun current() = plan!!.let { it.state === core.app.state.value && Duration.between(it.at, now).abs() < Duration.ofMinutes(1) }
 
     /**
      * Programul pleacă doar dintr-o agendă la zi cu contul, altfel ar șterge memento-urile puse de alt telefon. De aceea agenda se aduce, se unește și se scrie și fără ecran;
      * ce a rămas netrimis pleacă și el. Datele nu se reînnoiesc însă aici niciodată: asta o face doar un ecran (`AppState.onResume`).
-     * Nici cu ceasul telefonului greșit nu pleacă: „de acum înainte” ar însemna altceva pentru server, care ar șterge memento-uri încă nesunate.
      */
     private suspend fun inStep(uid: String): Boolean {
         val sync = core.sync!!
@@ -196,19 +197,18 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
         if (!core.visible || sync.info.value.status != SyncStatus.Saved) { sync.kick(); sync.idle() }
         if (account != uid) { again = true; return false } // sesiune refuzată: telefonul se dezleagă
         if (sync.info.value.status != SyncStatus.Saved) { explain("server: sync"); return false }
-        if (core.supa.serverNow?.let { Duration.between(it, AppCore.clock()).abs() > SKEW } == true) { explain("server: clock"); return false }
         if (!current()) refresh()
         return current()
     }
 
     private suspend fun send(uid: String) {
-        val list = plan!!.list; val mail = asked("mail")
-        val near = (core.supa.serverNow ?: AppCore.clock()).plus(KEPT)
-        val taken = core.supa.rpc("set_reminders", buildJsonObject { put("p", JsonArray(list.map { r ->
+        val p = plan!!; val list = p.list; val mail = asked("mail"); val near = now.plus(KEPT)
+        val taken = (core.supa.rpc("set_reminders", buildJsonObject { put("p", JsonArray(list.map { r ->
             buildJsonObject { put("at", r.at.toString()); put("title", r.title); put("body", r.body); put("tag", r.tag); put("mail", mail) }
-        })) })
-        // Câte rânduri a pus, de la primul: peste plafonul lui, restul nu are cine să le trimită. Cele pe care le avea deja scad și ele numărul; atunci ultimele sună și de aici, până la trimiterea următoare.
-        sent = Sent(uid, list, mail, Accepted(list.take((taken as? JsonPrimitive)?.intOrNull ?: 0), near), AppCore.clock())
+        })) }) as? JsonPrimitive)?.intOrNull ?: 0
+        // Câte rânduri a pus. Toate: programul întreg e al lui. Mai puține: peste plafonul lui restul nu are cine să le trimită, iar din următoarele minute le-a păstrat pe cele vechi;
+        // acestea scad și ele numărul, atunci ultimele sună și de aici, până la trimiterea următoare.
+        sent = Sent(uid, list, mail, if (taken == list.size) Accepted(list, p.at) else Accepted(list.take(taken), near), now)
         prefs.edit { if (list.isEmpty()) remove(PLAN) else putString(PLAN, uid) }
         refresh()
     }
@@ -222,7 +222,7 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
         }
         core.supa.rpc("register_fcm", buildJsonObject { put("p_token", t); put("p_platform", "android"); put("p_lang", if (core.notifier.english) "en" else "ro") })
         prefs.edit { putString(ACCOUNT, uid); remove(WIPE) }
-        registered = uid to AppCore.clock()
+        registered = uid to now
         _error.value = null
         refresh() // de aici tac alarmele acoperite de server
         for (old in known - t) if (remove(old)) prefs.edit { putStringSet(TOKENS, known - old) }
@@ -269,8 +269,6 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
         const val DROP_MS = 5_000L
         /** Puțin sub o zi, ca alarma zilnică să le găsească sigur vechi. */
         val FRESH: Duration = Duration.ofHours(23)
-        /** `set_reminders` refuză ce e mai vechi de 5 minute și nu șterge nimic din următoarele 10: până la 5 minute diferență, ceasul telefonului nu poate strica programul. */
-        val SKEW: Duration = Duration.ofMinutes(5)
         /** Cele 10 minute în care serverul păstrează rândurile pe care le are, plus drumul cererii. */
         val KEPT: Duration = Duration.ofMinutes(11)
     }

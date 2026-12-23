@@ -553,7 +553,7 @@ internal class FcmTest : FcmHarness() {
     // Un răspuns fără antetul `Date`: rămâne ora telefonului.
     @Test fun withoutServerTimeThePhoneClockIsUsed() {
         server.date = null; imported(state(item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-25"))); ahead = Duration.ofDays(5); process().go()
-        assertEquals(listOf("bbb2222"), plans().single().map { it.text("title") })
+        assertEquals("după telefon e 15 martie", listOf("aaa1111" to "2027-03-16T07:00:00Z", "bbb2222" to "2027-03-18T07:00:00Z"), onServer())
     }
 
     // ---- secretul ----
