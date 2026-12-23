@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ActivityScenario
+import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.RemoteMessage
 import java.io.File
@@ -671,7 +672,7 @@ internal class FcmTest : FcmHarness() {
 
     // Biblioteca citește setarea salvată de aplicația veche la pornirea procesului, înainte de codul nostru; numele fișierului și al cheii sunt cele scrise chiar de ea.
     @Test fun probeBuildClearsTheOldAutoInit() {
-        FirebaseMessaging.getInstance().isAutoInitEnabled = false
+        val fb = FirebaseApp.initializeApp(ctx)!!; FirebaseMessaging.getInstance().isAutoInitEnabled = false; fb.delete() // oprit, deci fără rețea
         val saved = ctx.getSharedPreferences(AUTO_INIT_FILE, 0); assertEquals(mapOf(AUTO_INIT to false), saved.all)
         saved.edit().putBoolean(AUTO_INIT, true).commit(); stopAutoInit(ctx); assertEquals(mapOf(AUTO_INIT to false), saved.all)
     }
