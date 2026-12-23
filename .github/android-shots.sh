@@ -46,10 +46,10 @@ phone_now() { adb shell date +%s | tr -d '\r'; }
 app_pid() { adb shell pidof ro.latimp.app | tr -d '\r' || true; }
 # închisă ca de Android când are nevoie de memorie. Nu force-stop: acela oprește și alarmele. `am kill` nu atinge un receptor care încă lucrează, deci după el și treaba din fundal e gata
 closed() { adb shell input keyevent 3; for i in $(seq 40); do adb shell am kill ro.latimp.app; sleep 0.5; [ -n "$(app_pid)" ] || return 0; done; echo "aplicația nu s-a închis"; return 1; }
-# notes: notificările aplicației aflate acum pe telefon, câte una pe rând: „titlu: text”
+# notes: notificările aplicației aflate acum pe telefon, câte una pe rând: „titlu: text”; fără capul de grup pe care îl adaugă Android singur de la două în sus
 notes() { (set -o pipefail; adb shell dumpsys notification --noredact | node -e '
 const x=require("fs").readFileSync(0,"utf8");if(!/Current Notification Manager state/.test(x)){console.error("dumpsys notification nu a răspuns");process.exit(1)}
-const l=new Map(x.split("NotificationRecord(").slice(1).filter(r=>/^\S+ pkg=ro\.latimp\.app /.test(r)).map(r=>[(r.match(/ key=(\S+?):? /)||[])[1],["title","text"].map(k=>(r.match(new RegExp("android\\."+k+"=\\w+ \\((.*)\\)\\s*$","m"))||[])[1]).join(": ")]));
+const l=new Map(x.split("NotificationRecord(").slice(1).filter(r=>/^\S+ pkg=ro\.latimp\.app /.test(r)&&!/ key=\S+\|ranker_group\|/.test(r)).map(r=>[(r.match(/ key=(\S+?):? /)||[])[1],["title","text"].map(k=>(r.match(new RegExp("android\\."+k+"=\\w+ \\((.*)\\)\\s*$","m"))||[])[1]).join(": ")]));
 for(const v of l.values())console.log(v)' | LC_ALL=C sort); }
 notes_are() { local got; got=$(notes) || return 1; if [ "$got" != "$1" ]; then echo "NOTIFICĂRI: așteptam [$1], am găsit [$got]"; return 1; fi; }
 # woken: ultima pornire a procesului, după jurnalul lui Android, a făcut-o receptorul memento-urilor (nu un ecran, nu altă componentă)
@@ -112,7 +112,9 @@ rings_at $old_at Buletin "Ai cerut să-ți amintim acum."
 adb shell run-as ro.latimp.app ls files > files.tmp; if grep -qE 'buzunar|legacy|remind' files.tmp; then echo "ceva a fost preluat fără ecran"; cat files.tmp; exit 1; fi
 adb shell run-as ro.latimp.app cat shared_prefs/NOTIFICATION_STORE.xml | cmp - store.tmp; rm store.tmp files.tmp # doar citit
 adb shell cmd statusbar expand-notifications
-ui find Buletin >/dev/null; adb exec-out screencap -p > update-shade.png
+ui find Buletin >/dev/null
+ui tap '^Expand' --re; sleep 2 # grupul strâns, făcut de Android din memento și din cererea de deschidere: atingerea lui ar deschide doar aplicația
+adb exec-out screencap -p > update-shade.png
 ui tap Buletin
 ui find "Nume sau titlu" >/dev/null
 [ "$(ui edit 1 --text)" = Buletin ]
