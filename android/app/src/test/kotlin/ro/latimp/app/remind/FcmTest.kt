@@ -66,6 +66,8 @@ import ro.latimp.app.MainViewModel
 import ro.latimp.app.NoTokens
 import ro.latimp.app.cloud.FakeServer
 import ro.latimp.app.cloud.Req
+import ro.latimp.app.cloud.Session
+import ro.latimp.app.cloud.SessionStore
 import ro.latimp.app.cloud.aesKey
 import ro.latimp.app.cloud.allowPatch
 import ro.latimp.app.cloud.keystoreKey
@@ -131,7 +133,7 @@ internal abstract class FcmHarness {
         rows = kept + new
         return new.size
     }
-    /** Ce ar trimite serverul de acum înainte. */
+    /** Ce a trimis serverul (rândurile trecute rămân) și ce are de trimis. */
     protected fun onServer() = rows.map { it.text("title") to it.text("at") }
 
     @Before fun setUp() {
@@ -173,6 +175,7 @@ internal abstract class FcmHarness {
             if (ln) "latimp.ln" to "1" else null, old?.let { "latimp.fcm" to it },
         ).toMap())
     }
+    protected fun signIn(uid: String) = SessionStore(File(dir, "session.bin")) { key }.save(Session("acc", "ref", System.currentTimeMillis() / 1000 + 36_000, uid, "a@b.ro"))
     /** Alt proces, cu ce a rămas pe disc; cel dinainte se oprește. */
     protected fun process(screen: Boolean = true): AppCore {
         scope?.cancel()
@@ -548,6 +551,72 @@ internal class FcmTest : FcmHarness() {
     @Test fun lateReminderIsNotSentAgainWithTheClockBehind() {
         linked(item("tarziu1", "2027-03-14")); time = at("2027-03-11T10:00"); ahead = Duration.ofDays(-1)
         repeat(2) { process().go(); assertEquals(emptyList<JsonObject>(), plans().last()) }
+    }
+
+    // Telefonul nelegat sună singur, după ceasul lui, dar programul lui îl folosesc e-mailul și celelalte telefoane: ce a sunat aici devreme rămâne pe server până la ora adevărată.
+    private fun ringsEarly(by: Duration) {
+        imported(state(item("aaa1111", "2027-03-20"), item("amanat1", "2027-03-22", ""","snz":"2027-03-13T07:10:00.000Z""""), item("tarziu1", "2027-03-14", ""","rd":2"""), nt = """"push":true,"mail":true"""))
+        val c = process(); c.go(); assertFalse(c.push!!.active.value); val before = onServer().filter { it.second.startsWith("2027-03-13") }; assertEquals(2, before.size)
+        time = at("2027-03-13T07:20"); c.go(); ahead = by
+        repeat(2) { c.go() }; process(screen = false).go()
+        if (by < Duration.ofDays(1)) assertEquals(listOf("aaa1111", "amanat1"), shown.map(::title).sorted())
+        assertEquals("$by", before, onServer().filter { it.second.startsWith("2027-03-13") })
+        ahead = Duration.ZERO; time = at("2027-03-13T09:20"); process().go(); assertEquals(before, onServer().filter { it.second.startsWith("2027-03-13") })
+    }
+    @Test fun unlinkedPhoneTwoHoursAheadKeepsTheRows() { fcm = "false"; ringsEarly(Duration.ofHours(2)) }
+    @Test fun unlinkedPhoneTwoDaysAheadKeepsTheRows() { fcm = "false"; ringsEarly(Duration.ofDays(2)) }
+    @Test fun phoneThatCannotRegisterKeepsTheRows() { refuse = { if (it.path.contains("register_fcm")) 503 to "" else null }; ringsEarly(Duration.ofHours(2)) }
+
+    // Pe 1 ale lunii, la fel, recapitularea.
+    @Test fun monthlySummaryRungEarlyStaysOnTheServer() {
+        fcm = "false"; imported(state(item("aaa1111", "2027-04-20"), nt = """"push":true,"mail":true,"mr":true""")); val c = process(); c.go()
+        time = at("2027-04-01T07:20"); ahead = Duration.ofHours(2); repeat(2) { c.go() }; assertEquals(listOf("Luna ta"), shown.map(::title))
+        assertEquals(1, onServer().count { it == "Luna ta" to "2027-04-01T06:00:00Z" })
+    }
+
+    // Legat, cu ceasul înainte cu două zile, apoi ora memento-urilor mutată seara: rândul de seară rămâne și după 09:00.
+    @Test fun movedHourSurvivesAClockAhead() {
+        val c = linked(item("aaa1111", "2027-03-19")); ahead = Duration.ofDays(2); c.go()
+        c.edit { JsonObject(it + ("nt" to JsonObject(it["nt"]!!.jsonObject + ("h" to JsonPrimitive("20:00"))))) }; c.go()
+        for (by in listOf(Duration.ofDays(2), Duration.ZERO)) { real = at("2027-03-12T10:00"); ahead = by; c.go(); assertEquals("$by", listOf("aaa1111" to "2027-03-12T18:00:00Z"), onServer()) }
+    }
+
+    @Test fun snoozedItemSurvivesAWrongClock() {
+        val c = linked(item("amanat1", "2027-03-20", ""","snz":"2027-03-13T10:00:00.000Z"""")); val before = onServer(); assertEquals(listOf("amanat1" to "2027-03-13T10:00:00Z"), before)
+        for (by in listOf(Duration.ofHours(2), Duration.ofDays(4), Duration.ofDays(-4), Duration.ZERO)) { ahead = by; c.go(); assertEquals("$by", before, onServer()); assertTrue(shown.isEmpty()) }
+    }
+
+    // „Prea aproape”, pe un telefon nelegat: sună aici o dată și pleacă la server o dată, și cu ceasul în urmă.
+    @Test fun lateReminderOfAnUnlinkedPhoneIsSentOnce() {
+        fcm = "false"; imported(state(item("tarziu1", "2027-03-14"))); var c = process(); c.go(); val n = plans().size
+        time = at("2027-03-11T09:00"); c.go(); assertEquals(listOf("tarziu1"), shown.map(::title))
+        for (t in listOf("2027-03-11T10:00", "2027-03-12T10:00", "2027-03-13T10:00")) { time = at(t); c = process(); c.go() }
+        assertEquals(emptyList<JsonObject>(), plans().drop(n).flatten()); assertEquals(1, onServer().size); assertEquals(1, shown.size)
+    }
+    @Test fun lateReminderOfAnUnlinkedPhoneBehindIsSentOnce() {
+        fcm = "false"; imported(state(item("tarziu1", "2027-03-14"))); process().go()
+        for (t in listOf("2027-03-11T10:00", "2027-03-12T10:00", "2027-03-13T10:00")) { real = at(t); ahead = Duration.ofDays(-2); process().go() }
+        assertEquals(listOf("tarziu1" to "2027-03-11T07:00:00Z"), onServer())
+    }
+
+    // Nelegat, legat și înapoi: fiecare memento o dată, pe telefon sau de la server; serverul le trimite pe toate o dată, pentru ceilalți.
+    @Test fun switchingBetweenServerAndPhoneRingsOnce() {
+        fcm = "false"; imported(state(item("tarziu1", "2027-03-12"), item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-22"), item("ccc3333", "2027-03-25"))); var c = process(); c.go()
+        val heard = mutableListOf<String>(); fun hear(t: String) { time = at(t); c.go(); heard += shown.map(::title); manager.cancelAll() }
+        fun switch(t: String, on: String) { fcm = on; c = process(); hear(t); c.wake(); until("setările") { c.config.fcm.value == (on == "true") }; hear(t); assertEquals(on == "true", c.push!!.active.value) }
+        hear("2027-03-11T09:00"); switch("2027-03-11T10:00", "true"); hear("2027-03-13T09:00")
+        switch("2027-03-13T10:00", "false"); hear("2027-03-15T09:00"); switch("2027-03-15T10:00", "true"); hear("2027-03-18T09:00")
+        assertEquals("pe telefon", listOf("tarziu1", "bbb2222"), heard)
+        assertEquals("pe server", listOf("tarziu1" to "2027-03-11T07:00:00Z", "aaa1111" to "2027-03-13T07:00:00Z", "bbb2222" to "2027-03-15T07:00:00Z", "ccc3333" to "2027-03-18T07:00:00Z"), onServer())
+    }
+
+    // Ce a trimis serverul e al unui cont: același, conectat din nou, nu primește a doua oară; altul nu l-a primit niciodată.
+    @Test fun whatTheServerSentBelongsToTheAccount() {
+        linked(item("tarziu1", "2027-03-14")); time = at("2027-03-11T10:00"); process().go()
+        refuse = { if (it.path.contains("grant_type")) 400 to """{"error_code":"refresh_token_not_found"}""" else 401 to "" }
+        process().let { it.go(); assertNull(it.supa.session.value) }
+        refuse = { null }; signIn("u1"); process().go(); assertEquals(1, onServer().size)
+        signIn("u2"); process().go(); assertEquals(listOf("2027-03-11T07:00:00Z", "2027-03-12T07:00:00Z"), onServer().map { it.second })
     }
 
     // Un răspuns fără antetul `Date`: rămâne ora telefonului.
