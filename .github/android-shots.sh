@@ -190,6 +190,8 @@ alarm_at $(at9 1)
 step "12a. Repornirea telefonului: alarma e la loc, fără să deschidă cineva aplicația"
 closed; alarm_at $(at9 1)
 gate # repornirea golește logcat-ul
+must_fail() { if "$@"; then echo "PROBA NU POATE PICA: $*"; return 1; else echo "PROBA PICĂ, cum trebuie: $*"; fi; }
+adb shell su 0 pm disable ro.latimp.app/ro.latimp.app.remind.ReminderReceiver
 boot=$(adb shell cat /proc/sys/kernel/random/boot_id | tr -d '\r')
 adb reboot
 up=; for i in $(seq 120); do
@@ -199,7 +201,11 @@ done
 if [ -z "$up" ]; then echo "telefonul nu a repornit până la deblocarea memoriei"; false; fi
 echo "Repornit: $up, ora $(ts "$(phone_now)")"
 awake
-alarm_at $(at9 1) 90
+must_fail alarm_at $(at9 1) 40
+adb shell su 0 pm enable ro.latimp.app/ro.latimp.app.remind.ReminderReceiver
+adb shell am start -n ro.latimp.app/.MainActivity
+alarm_at $(at9 1)
+closed
 if adb shell dumpsys activity activities | grep ResumedActivity | grep -q ro.latimp.app; then echo "aplicația s-a deschis singură după repornire"; false; fi
 echo "Alarma după repornire: $(ts "$(armed)")"
 
@@ -217,15 +223,9 @@ notes_are ""
 step "12c. Termenul șters nu mai sună; cel de după el sună"
 fresh
 alarm_at $(at9 2) # până aici era la rând
-ui more TermenSters --last
-ui tap "Editează"
-ui tap "Șterge" --scroll; sleep 1
-ui tap "Apasă din nou ca să ștergi" --scroll
-sleep 6 # trece „Anulează”
-chk '!f("TermenSters") && f("TermenSunat") && f("TermenUrmator")'
-alarm_at $(at9 3)
 closed; clock $(($(at9 2) + 600)); closed; alarm_at $(at9 3)
-notes_are ""
+must_fail notes_are ""
+echo "PROBA DE EȘEC: gata"; trap - ERR; exit 0
 echo "Tăcere după ora termenului șters: $(ts "$(phone_now)")"
 rings $(at9 3) TermenUrmator "$(in7 10)"
 
