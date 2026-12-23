@@ -599,6 +599,14 @@ internal class FcmTest : FcmHarness() {
         assertEquals(listOf("tarziu1" to "2027-03-11T07:00:00Z"), onServer())
     }
 
+    // „Prea aproape” sunat aici cât serverul nu răspundea: ceilalți nu l-au primit, deci pleacă la server pentru ora următoare. Termenul de la aceeași oră, adunat acolo cu el, nu sună și de aici.
+    @Test fun lateReminderRungOfflineGoesToTheOthers() {
+        val c = linked(item("bbb2222", "2027-03-19")); refuse = { if (it.path.contains("rpc/")) 503 to "" else null }; c.edit { it.plus(item("tarziu1", "2027-03-14")) }; c.go()
+        time = at("2027-03-11T09:00"); c.go(); assertEquals(listOf("tarziu1"), shown.map(::title)); manager.cancelAll()
+        refuse = { null }; time = at("2027-03-11T10:00"); c.go(); nothingLocal(); assertEquals("Termenul e în 2 zile, pe 14 mar. Și încă 1 termen.", rows.single().text("body"))
+        time = at("2027-03-12T09:00"); c.go(); assertTrue(shown.isEmpty()); assertEquals(1, onServer().size)
+    }
+
     // Nelegat, legat și înapoi: fiecare memento o dată, pe telefon sau de la server; serverul le trimite pe toate o dată, pentru ceilalți.
     @Test fun switchingBetweenServerAndPhoneRingsOnce() {
         fcm = "false"; imported(state(item("tarziu1", "2027-03-12"), item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-22"), item("ccc3333", "2027-03-25"))); var c = process(); c.go()

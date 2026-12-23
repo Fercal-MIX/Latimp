@@ -45,12 +45,12 @@ interface TokenSource {
 /** [code]: numai un cod cunoscut. Mesajul primit de la Firebase nu merge mai departe: ar putea conține tokenul. */
 class TokenError(val code: String) : Exception("Firebase $code")
 
-/** Ce a primit serverul la ora [at]: [list], fără ce era înainte de [near], unde contează doar ce avea deja. */
+/** Ce a primit serverul la ora [at]: [list], fără ce era până la [near], unde contează doar ce avea deja. */
 internal class Accepted(private val list: List<Reminder>, private val at: Instant, private val near: Instant) {
     /** Cu ce avea sau trimisese deja, din [before]: cele trecute se țin minte o zi, iar cele cu termene, până trec termenele, ca „prea aproape” să nu plece din nou. */
     fun over(before: List<Reminder>): List<Reminder> {
         val today = at.atZone(ZoneId.systemDefault()).toLocalDate().toString()
-        return before.filter { r -> r.at < near && (r.at > at.minus(Duration.ofDays(1)) || r.items.any { it.due >= today }) } + list.filter { it.at >= near }
+        return before.filter { r -> r.at <= near && (r.at > at.minus(Duration.ofDays(1)) || r.items.any { it.due >= today }) } + list.filter { it.at > near }
     }
 }
 

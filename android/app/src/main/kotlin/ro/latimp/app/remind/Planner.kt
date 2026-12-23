@@ -62,7 +62,7 @@ private val MILLIS = Regex("\\d{13}")
 
 internal fun key(i: Item) = "${i.id}|${i.due}"
 /** Felul memento-ului: eticheta fără clipă și fără termen (`lt-`, `lt-rn-`, `lt-wk-`, `lt-tr-<id>-1`…). */
-private fun kind(tag: String) = tag.replace(MILLIS, "").substringBefore('~')
+internal fun kind(tag: String) = tag.replace(MILLIS, "").substringBefore('~')
 /** Clipe alese de utilizator, nu „ziua X la ora memento-urilor”: nu se mută cu fusul și pot fi mai multe într-o zi. */
 internal fun fixed(tag: String) = tag.startsWith("lt-sz-") || tag.startsWith("lt-test-")
 
