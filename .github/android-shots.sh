@@ -228,7 +228,6 @@ closed; clock $(($(at9 2) + 600)); closed; alarm_at $(at9 3)
 notes_are ""
 echo "Tăcere după ora termenului șters: $(ts "$(phone_now)")"
 rings $(at9 3) TermenUrmator "$(in7 10)"
-left="TermenUrmator: $(in7 10)" # rămâne pe ecran până la sfârșit
 
 step "12d. Cu cont: programul ajunge la server, dar telefonul sună singur cât serverul nu trimite"
 # json <cale> <expresie JS cu `x`>: la fel ca lchk, pe orice listă a serverului fals
@@ -260,7 +259,7 @@ ui find "Memento-urile vin de la server pe acest telefon, chiar și cu aplicați
 shot notif-server
 night notif-server-night "Memento-urile vin de la server"
 closed; clock $(($(at9 4) + 600)); closed; linked $(at9 5)
-notes_are "$left" # a trecut ora lui TermenServer: îl trimite serverul, de aici nu sună
+notes_are "" # a trecut ora lui TermenServer: îl trimite serverul, de aici nu sună (cele de dinainte au dispărut la force-stop-ul din `put` și `fresh`)
 json _reminders "$plan"
 
 step "12f. Deconectat: tokenul pleacă de pe server, memento-urile sună din nou de aici"
@@ -275,7 +274,7 @@ chk '!s.acct && f("TermenServer") && f("TermenLocal")'
 json _phones 'x.length===0'
 lchk "(a=>{const i=a.findIndex(x=>x.m==='DELETE'&&x.p==='/rest/v1/fcm_tokens'&&x.s===204),k=a.findIndex(x=>x.p==='/auth/v1/logout');return i>=0&&k>i})(l.slice($mark))"
 alarm_at $(at9 5)
-notes_are "$left"
+notes_are ""
 rings $(at9 5) TermenLocal "$(in7 12)"
 adb shell cmd statusbar expand-notifications
 ui find TermenLocal >/dev/null
