@@ -444,6 +444,7 @@ internal class FcmTest : FcmHarness() {
             "com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService", "com.google.android.gms.common.api.GoogleApiActivity", "com.google.firebase.components.ComponentDiscoveryService",
             "com.google.firebase.iid.FirebaseInstanceIdReceiver", "com.google.firebase.messaging.FirebaseMessagingService", "com.google.firebase.provider.FirebaseInitProvider"), all.map { it.name }.filter { it.startsWith("com.google") }.sorted())
         assertEquals(setOf("ro.latimp.app.MainActivity", "com.google.firebase.iid.FirebaseInstanceIdReceiver", "androidx.profileinstaller.ProfileInstallReceiver", "androidx.activity.ComponentActivity"), all.filter { it.exported }.map { it.name }.toSet())
+        assertEquals("singurul nou exportat e închis altor aplicații", "com.google.android.c2dm.permission.SEND", p.receivers!!.single { it.name == "com.google.firebase.iid.FirebaseInstanceIdReceiver" }.permission)
         assertFalse("fără Analytics", all.any { "measurement" in it.name || "analytics" in it.name })
         val meta = pm.getApplicationInfo(ctx.packageName, PackageManager.GET_META_DATA).metaData
         @Suppress("DEPRECATION") fun m(k: String) = meta.get("com.google.firebase.messaging.default_notification_$k")
