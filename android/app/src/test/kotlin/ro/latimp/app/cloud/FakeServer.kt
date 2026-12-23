@@ -4,6 +4,9 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Collections
 import kotlin.concurrent.thread
 
@@ -24,6 +27,8 @@ internal class FakeServer {
     val requests: MutableList<Req> = Collections.synchronizedList(mutableListOf<Req>())
     @Volatile var reply: (Req) -> Pair<Int, String> = { 200 to "{}" }
     @Volatile var raw: String? = null
+    /** Ora serverului, pentru antetul `Date`; `null` = fără antet. */
+    @Volatile var date: (() -> Instant)? = null
     private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).also { s ->
         thread(isDaemon = true) { while (!s.isClosed) { val x = runCatching { s.accept() }.getOrNull() ?: break; thread(isDaemon = true) { x.use(::serve) } } }
     }
@@ -46,6 +51,6 @@ internal class FakeServer {
         // 0 = cererea a fost primită, dar răspunsul se pierde pe drum
         if (status == 0) { x.getOutputStream().apply { write("HTTP/1.1 200 x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n10\r\n[{".toByteArray()); flush() }; return }
         val bytes = text.encodeToByteArray()
-        x.getOutputStream().apply { write("HTTP/1.1 $status x\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
+        x.getOutputStream().apply { write("HTTP/1.1 $status x\r\n${date?.let { "Date: ${DateTimeFormatter.RFC_1123_DATE_TIME.format(it().atOffset(ZoneOffset.UTC))}\r\n" }.orEmpty()}Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
     }
 }

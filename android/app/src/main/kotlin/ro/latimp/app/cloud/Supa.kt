@@ -1,8 +1,10 @@
 package ro.latimp.app.cloud
 
+import android.os.SystemClock
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +25,8 @@ import kotlinx.serialization.json.putJsonObject
 class SupaError(val status: Int, val code: String?) : IOException("Supabase $status ${code.orEmpty()}")
 
 /** Client pentru adresele folosite din Supabase. Constructorul citește sesiunea de pe disc: se creează în afara firului principal și după preluarea datelor vechi. */
-class Supa(private val url: String, private val key: String, private val store: SessionStore, private val now: () -> Long) {
+class Supa(private val url: String, private val key: String, private val store: SessionStore, private val elapsed: () -> Long = SystemClock::elapsedRealtime, private val now: () -> Long) {
+    val serverNow: Instant? get() = null
     private val state = MutableStateFlow(store.load())
     val session: StateFlow<Session?> = state
     private val lock = Mutex() // orice schimbare a sesiunii

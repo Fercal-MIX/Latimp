@@ -1,6 +1,7 @@
 package ro.latimp.app.cloud
 
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -45,6 +46,14 @@ class SupaTest {
     private fun failure(block: suspend () -> Unit): SupaError = try { runBlocking { block() }; fail("fără eroare"); error("") } catch (e: SupaError) { e }
 
     @After fun stop() = server.close()
+
+    // Ora serverului merge mai departe cu ceasul care nu se poate schimba; un răspuns fără antet o lasă cum era, unul refuzat o spune și el.
+    @Test fun serverTimeComesFromTheDateHeader() {
+        var up = 5_000L; val s = Supa(url, "pub-key", store, { up }) { now }
+        assertNull(s.serverNow); reply = { 200 to "[]" }; runBlocking { s.rest("GET", "t", null, null) }; assertNull(s.serverNow)
+        server.date = { Instant.parse("2027-03-10T08:00:00Z") }; reply = { 503 to "" }; failure { s.rest("GET", "t", null, null) }
+        up += 60_000; server.date = null; assertEquals(Instant.parse("2027-03-10T08:01:00Z"), s.serverNow)
+    }
 
     @Test fun sendCodeAndVerifyMatchSupabaseContract() {
         reply = { if (it.path == "/auth/v1/verify") 200 to tokens("acc", "ref") else 200 to "{}" }

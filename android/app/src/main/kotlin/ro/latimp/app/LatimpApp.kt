@@ -2,6 +2,7 @@ package ro.latimp.app
 
 import android.app.Application
 import android.content.Context
+import android.os.SystemClock
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -76,7 +77,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
         try { import.run(File(ctx.applicationInfo.dataDir, "app_webview")) { readWeb(ctx) } } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         if (sync != null && import.needed()) return false // eșuată din nou: rămân obiectele de la prima încercare
         withContext(Dispatchers.IO) { // sesiunea și copiile se citesc după preluare
-            supa = Supa(supaUrl, BuildConfig.SB_KEY, sessions, System::currentTimeMillis)
+            supa = Supa(supaUrl, BuildConfig.SB_KEY, sessions, elapsed, System::currentTimeMillis)
             config = ConfigCache(ctx.filesDir, supa)
         }
         app.load(if (screen) LocalDate.now() else null)
@@ -107,6 +108,8 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     companion object {
         /** Cusătură pentru teste: ceasul memento-urilor. */
         internal var clock: () -> Instant = Instant::now
+        /** Cusătură pentru teste: ceasul care merge și după ce ora telefonului se schimbă. */
+        internal var elapsed: () -> Long = SystemClock::elapsedRealtime
         /** Cusătură pentru teste și pentru proba cu serverul fals: ele nu ajung la Firebase. */
         internal var tokensFor: (Context) -> TokenSource = { if (BuildConfig.FIREBASE) FirebaseTokens else ProbeTokens }
         /** Cusătură pentru teste: niciun test nu ajunge la serverul adevărat. */
