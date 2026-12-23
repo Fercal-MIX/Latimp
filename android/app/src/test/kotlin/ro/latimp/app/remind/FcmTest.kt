@@ -532,6 +532,7 @@ internal class FcmTest : FcmHarness() {
         if (restart) c = process(screen = false); c.go(); assertEquals(what, before, onServer()); assertEquals("nimic nu sună de aici", emptyList<String>(), shown.map(::title))
         ahead = Duration.ZERO; refuse = { null }; if (restart) c = process(screen = false); c.go(); assertEquals(what, before, onServer())
         // și pentru telefon: trecut pe local, sună tot
+        if (restart) { c = process(); c.go() } // cel din fundal tocmai a citit setările, iar ele se citesc cel mult o dată la 5 minute
         fcm = "false"; c.wake(); until("setările") { c.config.fcm.value == false }; c.go()
         val heard = mutableListOf<String>(); for (t in listOf("2027-03-11T09:00", "2027-03-13T09:00", "2027-04-18T09:00")) { time = at(t); c.go(); heard += shown.map(::title); manager.cancelAll() }
         assertEquals(what, listOf("tarziu1", "aaa1111", "bbb2222"), heard)

@@ -494,7 +494,7 @@ class ReminderTest {
         time = at("2027-03-12T09:00"); assertFalse(restart().go()); assertEquals("Termenul e în 7 zile, pe 19 mar. Și încă 1 termen.", body(shown.single())); manager.cancelAll()
         time = at("2027-03-14T09:20") // alarma de la 09:00 întârzie, iar aplicația e deschisă înaintea ei
         core.scope.launch { core.ready(screen = true) }; until("preluat") { core.app.canWrite.value }
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); until("ce nu a sunat") { shown.isNotEmpty() }
+        until("ce nu a sunat") { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200)); shown.isNotEmpty() }
         untilAlarm("următorul", "2027-03-18T09:00"); assertEquals(listOf("ddd4444"), shown.map(::title)); manager.cancelAll()
         core.go(); restart().go(); assertTrue(shown.isEmpty()); alarmAt("2027-03-18T09:00")
         time = at("2027-03-18T09:00"); restart().go(); assertEquals(listOf("eee5555"), shown.map(::title))

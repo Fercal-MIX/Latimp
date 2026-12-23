@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 
 const URL_ = "http://127.0.0.1:8798", server = spawn(process.execPath, [new URL("fake-supabase.mjs", import.meta.url).pathname, "8798"]);
-before(() => new Promise((ok) => server.stdout.once("data", ok)));
+before(() => new Promise((ok, fail) => { server.stdout.once("data", ok); server.once("exit", (code) => fail(new Error(`serverul fals s-a oprit (${code})`))); }));
 after(() => server.kill());
 const T = Date.parse("2027-03-10T10:00:00Z"), at = (min) => new Date(T + min * 60_000).toISOString();
 let auth = "anon";
@@ -30,4 +30,14 @@ test("memento-urile și telefoanele", async () => {
   assert.deepEqual((await call("GET", "/_phones")).body, [{ token, platform: "android", lang: "ro" }]);
   assert.equal((await call("DELETE", `/rest/v1/fcm_tokens?token=eq.${encodeURIComponent(token)}`)).status, 204);
   assert.deepEqual((await call("GET", "/_phones")).body, []);
+});
+
+test("plafoanele programului", async () => {
+  await call("POST", "/_clock", { now: T / 1000 + 86_400 }); // tot ce era a trecut
+  auth = (await call("POST", "/auth/v1/verify", { email: "ana@test.ro", token: "12345678" })).body.access_token;
+  const day = 1440, many = (n, from) => Array.from({ length: n }, (_, i) => [day + from + i / 60, `m${from}-${i}`]);
+  assert.equal((await plan([401 * day - 1, "la limită"], [401 * day + 1, "prea departe"])).body, 1);
+  assert.equal((await plan(...many(201, 60))).body, 200); // cel mult 200 odată
+  assert.equal((await plan(...many(150, 5))).body, 150); // în următoarele 10 minute: rămân la trimiterea următoare
+  assert.equal((await plan(...many(200, 60))).body, 150); // cel mult 300 netrimise
 });
