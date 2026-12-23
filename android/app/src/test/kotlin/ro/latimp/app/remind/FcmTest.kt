@@ -223,6 +223,12 @@ internal class FcmTest : FcmHarness() {
         assertEquals(listOf("departe"), plans().last().map { it.text("title") }); nothingLocal(); assertTrue(shown.isEmpty())
     }
 
+    // Mutat în alt fus cu aplicația închisă: serverul primește orele de acolo, ca 09:00 să nu vină la 02:00.
+    @Test fun timeZoneChangeMovesTheServerPlan() {
+        linked(item("aaa1111", "2027-03-20")); TimeZone.setDefault(TimeZone.getTimeZone("America/New_York")); process(screen = false).go()
+        assertEquals(listOf("2027-03-13T14:00:00Z"), plans().last().map { it.text("at") }); nothingLocal()
+    }
+
     // ---- local sau de la server ----
 
     @Test fun localAlarmsStopOnlyAfterServerIsReady() {
@@ -431,13 +437,18 @@ internal class FcmTest : FcmHarness() {
         val pm = ctx.packageManager
         val p = pm.getPackageInfo(ctx.packageName, PackageManager.GET_ACTIVITIES or PackageManager.GET_RECEIVERS or PackageManager.GET_SERVICES or PackageManager.GET_PROVIDERS or PackageManager.GET_PERMISSIONS)
         val all = listOf(p.activities, p.receivers, p.services, p.providers).flatMap { it.orEmpty().toList() }
-        println("MANIFEST ${all.map { "${it.name} exported=${it.exported}" }} PERMISIUNI ${p.requestedPermissions?.toList()}")
+        // ce aduce biblioteca: la o versiune nouă, orice adaos se vede aici
+        assertEquals(listOf("android.permission.ACCESS_NETWORK_STATE", "android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.WAKE_LOCK",
+            "com.google.android.c2dm.permission.RECEIVE", "ro.latimp.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"), p.requestedPermissions!!.toSortedSet().toList())
+        assertEquals(listOf("com.google.android.datatransport.runtime.backends.TransportBackendDiscovery", "com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver",
+            "com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService", "com.google.android.gms.common.api.GoogleApiActivity", "com.google.firebase.components.ComponentDiscoveryService",
+            "com.google.firebase.iid.FirebaseInstanceIdReceiver", "com.google.firebase.messaging.FirebaseMessagingService", "com.google.firebase.provider.FirebaseInitProvider"), all.map { it.name }.filter { it.startsWith("com.google") }.sorted())
         assertEquals(setOf("ro.latimp.app.MainActivity", "com.google.firebase.iid.FirebaseInstanceIdReceiver", "androidx.profileinstaller.ProfileInstallReceiver", "androidx.activity.ComponentActivity"), all.filter { it.exported }.map { it.name }.toSet())
         assertFalse("fără Analytics", all.any { "measurement" in it.name || "analytics" in it.name })
         val meta = pm.getApplicationInfo(ctx.packageName, PackageManager.GET_META_DATA).metaData
-        fun m(k: String) = meta.get("com.google.firebase.messaging.default_notification_$k")
+        @Suppress("DEPRECATION") fun m(k: String) = meta.get("com.google.firebase.messaging.default_notification_$k")
         assertEquals(Notifier.CHANNEL, m("channel_id")); assertEquals(ro.latimp.app.R.drawable.ic_notif, m("icon")); assertEquals(0xFF1C7752.toInt(), ctx.getColor(m("color") as Int))
-        assertEquals(false, meta.get("firebase_messaging_auto_init_enabled"))
+        assertEquals(false, meta.getBoolean("firebase_messaging_auto_init_enabled", true))
         assertEquals(PushService::class.java.name, pm.queryIntentServices(Intent("com.google.firebase.MESSAGING_EVENT").setPackage(ctx.packageName), 0).maxBy { it.priority }.serviceInfo.name)
     }
 }
