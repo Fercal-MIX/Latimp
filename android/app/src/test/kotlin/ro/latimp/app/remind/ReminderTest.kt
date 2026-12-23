@@ -55,6 +55,7 @@ import ro.latimp.app.MainActivity
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
 import ro.latimp.core.LtState
+import ro.latimp.core.Reminders
 
 /** Sistemul refuză notificarea. */
 @Implements(NotificationManager::class)
@@ -456,7 +457,47 @@ class ReminderTest {
         assertNull(shadowOf(n.contentIntent).savedIntent.getStringExtra(Notifier.ITEM))
         assertEquals("doar citit", 4, ctx.getSharedPreferences("NOTIFICATION_STORE", Context.MODE_PRIVATE).all.size)
         manager.cancelAll(); send(Intent.ACTION_BOOT_COMPLETED); pump(200)
-        assertTrue(shown.isEmpty()); assertTrue(alarms.isEmpty())
+        assertTrue(shown.isEmpty()); alarmAt("2027-03-12T09:00")
+    }
+
+    private fun old(id: Int, title: String, at: String) = """{"id":$id,"title":"$title","body":"Text $title","schedule":{"at":"${at(at)}","allowWhileIdle":true},"extra":{"tag":"lt-${at(at).toEpochMilli()}~$title~g","it":"$title"}}"""
+
+    // Actualizată noaptea din Google Play și nedeschisă: memento-urile vechi vin la ora lor, cu textul lor, fără preluare.
+    @Test fun oldRemindersRingWithoutOpening() {
+        oldAppNotOpened(); val files = dir.list()!!.toSet()
+        oldAlarms("nu e json", 5, "[]", """{"id":4,"schedule":{"at":"maine"}}""", """{"id":5,"title":"x","schedule":{"at":7}}""", old(6, "vechi11", "2027-03-08T09:00"), old(7, "bbb2222", "2027-03-15T09:00"), old(8, "aaa1111", "2027-03-12T09:00"), old(9, "ratat11", "2027-03-16T09:00"), old(10, "ultim11", "2027-03-20T09:00"))
+        val store = ctx.getSharedPreferences("NOTIFICATION_STORE", Context.MODE_PRIVATE); val before = store.all.toMap()
+        send(Intent.ACTION_MY_PACKAGE_REPLACED); until("cererea") { shown.size == 1 }; alarmAt("2027-03-12T09:00"); manager.cancelAll()
+        time = at("2027-03-12T09:00"); send(Scheduler.FIRE); until("primul") { shown.size == 1 }
+        assertEquals("aaa1111", title(shown.single())); assertEquals("Text aaa1111", body(shown.single())); alarmAt("2027-03-15T09:00")
+        assertEquals("aaa1111", shadowOf(shown.single().contentIntent).savedIntent.getStringExtra(Notifier.ITEM))
+        manager.cancelAll(); send(Intent.ACTION_BOOT_COMPLETED); pump(200); assertFalse(restart().go()); assertTrue("o singură dată", shown.isEmpty())
+        time = at("2027-03-15T20:00"); assertFalse(restart().go()); assertEquals("telefon oprit la ora lui", "bbb2222", title(shown.single())); alarmAt("2027-03-16T09:00"); manager.cancelAll()
+        time = at("2027-03-17T09:30"); assertFalse(restart().go()); assertTrue("mai vechi de o zi", shown.isEmpty()); alarmAt("2027-03-20T09:00")
+        time = at("2027-03-20T09:00"); assertFalse(restart().go()); assertEquals("ultim11", title(shown.single())); assertTrue(alarms.isEmpty())
+        assertEquals("doar citit", before, store.all); assertEquals("nimic preluat", files, dir.list()!!.toSet())
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "ro", shadows = [FlakyNotifications::class]) fun failedOldReminderIsRetried() {
+        oldAppNotOpened(); oldAlarms(old(1, "aaa1111", "2027-03-12T09:00")); assertFalse(core.go())
+        time = at("2027-03-12T09:00"); FlakyNotifications.fail = true; assertFalse(core.go()); alarmAt("2027-03-12T09:15")
+        FlakyNotifications.fail = false; time = at("2027-03-12T09:15"); assertFalse(core.go()); assertEquals("aaa1111", title(shown.single()))
+    }
+
+    // Deschisă după câteva zile: ce a sunat fără ea nu mai vine (nici ca „prea aproape”, nici termenul al doilea din grup), iar ce nu apucase să sune vine acum.
+    @Test fun openingNeitherRepeatsNorLosesOldReminders() {
+        val s = state(item("aaa1111", "2027-03-19"), item("bbb2222", "2027-03-19"), item("scurt11", "2027-03-16"), item("ddd4444", "2027-03-21"), item("eee5555", "2027-03-25"))
+        val plan = Reminders.plan(s, time, ZoneId.systemDefault(), JsonObject(emptyMap()), emptyMap()) // programul site-ului, verificat cu oracolul
+        oldAppNotOpened(mapOf("buzunar.v2" to s.toString(), "latimp.ln" to "1"))
+        oldAlarms(*plan.map { """{"id":${Notifier.idOf(it.tag)},"title":"${it.title}","body":"${it.body}","schedule":{"at":"${it.at}","allowWhileIdle":true},"extra":{"tag":"${it.tag}","it":"${Reminders.itemId(it.tag)}"}}""" }.toTypedArray())
+        time = at("2027-03-11T09:00"); assertFalse(core.go()); assertEquals("scurt11", title(shown.single())); manager.cancelAll()
+        time = at("2027-03-12T09:00"); assertFalse(restart().go()); assertEquals("Termenul e în 7 zile, pe 19 mar. Și încă 1 termen.", body(shown.single())); manager.cancelAll()
+        time = at("2027-03-14T09:20") // alarma de la 09:00 întârzie, iar aplicația e deschisă înaintea ei
+        core.scope.launch { core.ready(screen = true) }; until("preluat") { core.app.canWrite.value }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); until("ce nu a sunat") { shown.isNotEmpty() }
+        untilAlarm("următorul", "2027-03-18T09:00"); assertEquals(listOf("ddd4444"), shown.map(::title)); manager.cancelAll()
+        core.go(); restart().go(); assertTrue(shown.isEmpty()); alarmAt("2027-03-18T09:00")
+        time = at("2027-03-18T09:00"); restart().go(); assertEquals(listOf("eee5555"), shown.map(::title))
     }
 
     @Test @Config(sdk = [35], qualifiers = "en") fun requestFollowsThePhoneLanguage() {

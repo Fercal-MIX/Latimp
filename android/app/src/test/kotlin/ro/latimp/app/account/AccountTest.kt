@@ -66,6 +66,7 @@ import ro.latimp.app.cloud.allowPatch
 import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
+import ro.latimp.app.remind.Notifier
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
 import ro.latimp.core.LtState
@@ -124,7 +125,9 @@ class AccountTest {
         val sync = CloudSync(app, supa, baseFile, scope, { time }, { if (it != 1_200L) awaitCancellation() })
         val flow = AccountFlow(app, supa, sync, scope, prefs) { time }
         val state get() = app.state.value
+        val notifier = if (bell) Notifier(RuntimeEnvironment.getApplication()) { app.state.value } else null
     }
+    private var bell = false // cu notificările telefonului
     private var phone by mutableStateOf<Phone?>(null)
     private var shown = false
     private var ui by mutableStateOf(0)
@@ -137,7 +140,7 @@ class AccountTest {
         if (local != null) { StateStore(folder.root).save(local); if (session != null) SessionStore(File(folder.root, "session.bin")) { key }.save(session) }
         val p = Phone(); phone = p; if (!sameUi) ui++
         if (!shown) restore.setContent {
-            LtTheme { phone?.let { x -> key(ui) { val s by x.app.state.collectAsState(); Shell(s, TODAY, onUpdate = x.app::update, clock = { time }, account = x.flow, mailRem = true) } } }
+            LtTheme { phone?.let { x -> key(ui) { val s by x.app.state.collectAsState(); Shell(s, TODAY, onUpdate = x.app::update, clock = { time }, account = x.flow, mailRem = true, notifier = x.notifier) } } }
         }
         shown = true
         settle(50)
@@ -299,6 +302,34 @@ class AccountTest {
         val p = start(agenda("a")); toCode(); enterCode(); signedIn(); message("Ești conectat. Agenda se salvează în cont.")
         until("trimis") { rev == 6L }
         for (s in listOf(p.state, cloud)) { assertEquals(setOf("a"), ids(s)); assertEquals(1, s["cars"]!!.jsonArray.size) }
+    }
+
+    // ---- memento-urile contului, pe un telefon care nu le are pornite ----
+
+    private val reminders = "nt" to Json.parseToJsonElement("""{"d":7,"h":"09:00","push":true,"ask":"2026-01-01"}""")
+    private fun question(): Boolean { rule.mainClock.advanceTimeBy(1000); idle(); return rule.onAllNodes(hasTestTag("prm_later")).fetchSemanticsNodes().isNotEmpty() }
+    private fun signIn(): Phone { time += 60_000; toCode(); enterCode(); signedIn(); return phone!! }
+    private fun signOut() { tap("acc_open"); tap("acc_out"); tapAgain("acc_out"); until("deconectat") { phone!!.state["acct"] == JsonNull && phone!!.flow.busy == null } }
+
+    @Test fun newPhoneIsAskedOnceAfterSignIn() {
+        bell = true; rev = 5; cloud = agenda("srv", more = mapOf(reminders))
+        start(agenda()); assertFalse(question()); val p = signIn(); assertTrue(question())
+        rule.onNodeWithText("Vrei să-ți amintim la timp?").assertExists(); rule.onNodeWithText("În contul tău memento-urile sunt pornite, dar pe acest telefon sunt oprite.").assertExists()
+        restore.emulateSavedInstanceStateRestore(); assertTrue("rămâne la rotire", question())
+        tap("prm_later"); assertFalse(question()); restore.emulateSavedInstanceStateRestore(); assertFalse(question())
+        assertFalse(p.notifier!!.here); signOut()
+        p.app.update { JsonObject(it + ("items" to JsonArray(emptyList()))) }; signIn(); assertFalse("refuzată o dată pe acest telefon", question())
+        start(); assertFalse(question())
+    }
+
+    @Test fun phoneWithRemindersOnIsNotAsked() {
+        bell = true; rev = 5; cloud = agenda("srv", more = mapOf(reminders))
+        val p = start(agenda()); p.notifier!!.here = true; signIn(); assertFalse(question())
+        signOut(); p.notifier.here = false; p.app.update { JsonObject(it + ("items" to JsonArray(emptyList()))) }; signIn(); assertFalse("oprite de utilizator pe acest telefon", question())
+    }
+
+    @Test fun accountWithoutRemindersDoesNotAsk() {
+        bell = true; rev = 5; cloud = agenda("srv"); start(agenda()); signIn(); assertFalse(question())
     }
 
     @Test fun signOutKeepsAgenda() {

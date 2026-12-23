@@ -281,6 +281,22 @@ internal class FcmTest : FcmHarness() {
         assertFalse(c.push!!.active.value); alarmAt("2027-03-13T09:00"); assertEquals(listOf("DELETE"), calls("fcm_tokens").map { it.method }); assertEquals(1, tokens.deleted)
     }
 
+    // Întrerupătorul de urgență ajunge și la telefoanele cu aplicația închisă, la trezirea zilnică.
+    @Test fun flagTurnedOffReachesAClosedPhone() {
+        linked(item("aaa1111", "2027-03-20")); fcm = "false"; time = at("2027-03-11T10:00")
+        val c = process(screen = false); c.go(); assertFalse(c.push!!.active.value); alarmAt("2027-03-13T09:00"); assertEquals(1, tokens.deleted)
+        time = at("2027-03-13T09:00"); process(screen = false).go(); assertEquals(listOf("aaa1111"), shown.map(::title))
+    }
+
+    // O citire eșuată a setărilor nu schimbă nimic: rămâne ultima valoare știută.
+    @Test fun failedSettingsKeepTheLastValue() {
+        linked(item("aaa1111", "2027-03-20")); fcm = "false"
+        for (status in listOf(503, 0)) {
+            refuse = { if (it.path.contains("app_config")) status to "" else null }; time = time.plus(Duration.ofDays(1)); server.requests.clear()
+            val c = process(screen = false); c.go(); assertEquals("a întrebat", 1, calls("app_config").size); assertTrue(c.push!!.active.value); nothingLocal(); assertEquals(0, tokens.deleted)
+        }
+    }
+
     // Un termen nou cât serverul nu răspunde: sună de aici; cel deja trimis rămâne al serverului.
     @Test fun unsentChangeRingsHere() {
         val c = linked(item("aaa1111", "2027-03-20")); refuse = { if (it.path.contains("rpc/")) 503 to "" else null }
