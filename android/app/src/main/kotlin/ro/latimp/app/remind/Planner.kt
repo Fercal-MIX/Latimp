@@ -22,7 +22,7 @@ internal class Planner(private val state: JsonObject, private val zone: ZoneId, 
         val kept = saved.filter { it.at <= now.plusSeconds(60) || (it.items.isEmpty() && it.at.atZone(zone).toLocalDate() == today) }
         val (due, soon) = kept.mapNotNull { still(it, shown) }.filterNot { seen(it, zone, shown) }.distinctBy { it.tag }.partition { it.at <= now }
         val show = if (allowed) due.map { asOf(it, today) } else emptyList()
-        val after = shown.plusMarks(show, zone)
+        val after = shown + show.flatMap { allMarks(it, zone) }
         return show to (soon + from(now) { key(it) in after }).filterNot { seen(it, zone, after) }.distinctBy { it.tag }.sortedBy { it.at }
     }
 
@@ -73,8 +73,11 @@ internal fun marks(r: Reminder, zone: ZoneId): List<String> {
     return if (r.items.isEmpty()) listOf(day) else r.items.map { "$day|${key(it)}" }
 }
 internal fun seen(r: Reminder, zone: ZoneId, shown: Set<String>) = shown.containsAll(marks(r, zone))
-/** Plus termenul cu data lui, după care memento-ul târziu nu mai vine; doar cele mai noi [MAX_SHOWN]. */
-internal fun Set<String>.plusMarks(l: List<Reminder>, zone: ZoneId): Set<String> {
-    val new = l.flatMap { r -> marks(r, zone) + r.items.map(::key) }.toSet()
-    return if (new.isEmpty()) this else (this - new + new).toList().takeLast(MAX_SHOWN).toSet()
+/** Plus termenul cu data lui, după care memento-ul târziu nu mai vine. */
+private fun allMarks(r: Reminder, zone: ZoneId) = marks(r, zone) + r.items.map(::key)
+
+/** Semnele memento-urilor din [l], fiecare cu clipa de la care e adevărat ([since]); doar cele mai noi [MAX_SHOWN]. Unul care era deja își păstrează clipa mai veche. */
+internal fun Map<String, Instant>.plusMarks(l: List<Reminder>, zone: ZoneId, since: (Reminder) -> Instant): Map<String, Instant> {
+    val new = l.flatMap { r -> allMarks(r, zone).map { it to minOf(since(r), this[it] ?: Instant.MAX) } }.toMap()
+    return if (new.isEmpty()) this else (this - new.keys + new).toList().takeLast(MAX_SHOWN).toMap()
 }

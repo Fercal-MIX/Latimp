@@ -10,11 +10,13 @@ import androidx.core.content.edit
 import java.io.IOException
 import kotlin.math.ceil
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -255,7 +257,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     fun signOut() {
         if (!confirmed(Confirm.Out)) return
         val deleted = deleting()
-        run(R.string.sync_checking) { ending { supa.signOut(localOnly = false) }; leave(R.string.acc_signed_out, deleted) }
+        run(R.string.sync_checking) { withContext(NonCancellable) { ending { supa.signOut(localOnly = false) }; leave(R.string.acc_signed_out, deleted) } } // confirmată, se termină și dacă ecranul dispare
     }
 
     fun delete() {
@@ -281,8 +283,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
                     else -> R.string.acc_del_failed
                 })
             }
-            ending { supa.forget() }
-            leave(R.string.acc_deleted, deleted = true)
+            withContext(NonCancellable) { ending { supa.forget() }; leave(R.string.acc_deleted, deleted = true) }
         }
     }
 

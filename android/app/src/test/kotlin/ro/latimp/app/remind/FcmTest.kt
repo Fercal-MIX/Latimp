@@ -501,6 +501,13 @@ internal class FcmTest : FcmHarness() {
     @Test fun clockMonthAheadInOtherProcesses() = wrongClock(Duration.ofDays(30), offline = false, restart = true)
     @Test fun clockHoursAhead() = wrongClock(Duration.ofHours(23).plusMinutes(30), offline = true, restart = true) // peste memento-ul de mâine
 
+    // Câteva ore, în aceeași zi: memento-ul de la 09:00 pare trecut la 08:00.
+    @Test fun clockHoursAheadTheSameDay() {
+        linked(item("aaa1111", "2027-03-20")); time = at("2027-03-13T08:00"); val c = process(); c.go(); ahead = Duration.ofHours(4); c.go()
+        ahead = Duration.ZERO; fcm = "false"; c.wake(); until("setările") { c.config.fcm.value == false }; c.go()
+        time = at("2027-03-13T09:00"); c.go(); assertEquals(listOf("aaa1111"), shown.map(::title))
+    }
+
     // Cu ceasul greșit telefonul nelegat sună după el, ca înainte; legat, nu se leagă din nou și nu trimite. Câteva minute nu contează.
     @Test fun wrongClockKeepsLocalAlarms() {
         imported(state(item("aaa1111", "2027-03-20"))); ahead = Duration.ofDays(2); var c = process(); c.go()

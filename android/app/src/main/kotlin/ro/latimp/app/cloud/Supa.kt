@@ -26,7 +26,10 @@ class SupaError(val status: Int, val code: String?) : IOException("Supabase $sta
 
 /** Client pentru adresele folosite din Supabase. Constructorul citește sesiunea de pe disc: se creează în afara firului principal și după preluarea datelor vechi. */
 class Supa(private val url: String, private val key: String, private val store: SessionStore, private val elapsed: () -> Long = SystemClock::elapsedRealtime, private val now: () -> Long) {
-    val serverNow: Instant? get() = null
+    @Volatile private var clock: Long? = null // ora serverului minus [elapsed], din antetul `Date`
+    /** Ora serverului după ultimul răspuns; `null` până la primul. Nu depinde de ora telefonului, care se poate schimba între timp. */
+    val serverNow: Instant? get() = clock?.let { Instant.ofEpochMilli(it + elapsed()) }
+
     private val state = MutableStateFlow(store.load())
     val session: StateFlow<Session?> = state
     private val lock = Mutex() // orice schimbare a sesiunii
@@ -123,6 +126,7 @@ class Supa(private val url: String, private val key: String, private val store: 
                 c.outputStream.use { it.write(body.toString().encodeToByteArray()) }
             }
             status = c.responseCode
+            c.date.let { if (it > 0) clock = it - elapsed() }
             val ok = status in 200..299
             val text = (if (ok) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
             if (!ok) throw SupaError(status, errorCode(text))
