@@ -555,7 +555,7 @@ internal class FcmTest : FcmHarness() {
 
     // Telefonul nelegat sună singur, după ceasul lui, dar programul lui îl folosesc e-mailul și celelalte telefoane: ce a sunat aici devreme rămâne pe server până la ora adevărată.
     private fun ringsEarly(by: Duration) {
-        imported(state(item("aaa1111", "2027-03-20"), item("amanat1", "2027-03-22", ""","snz":"2027-03-13T07:10:00.000Z""""), item("tarziu1", "2027-03-14", ""","rd":2"""), nt = """"push":true,"mail":true"""))
+        imported(state(item("aaa1111", "2027-03-20"), item("amanat1", "2027-03-22", ""","snz":"2027-03-13T07:10:00.000Z""""), nt = """"push":true,"mail":true"""))
         val c = process(); c.go(); assertFalse(c.push!!.active.value); val before = onServer().filter { it.second.startsWith("2027-03-13") }; assertEquals(2, before.size)
         time = at("2027-03-13T07:20"); c.go(); ahead = by
         repeat(2) { c.go() }; process(screen = false).go()
