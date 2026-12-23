@@ -35,7 +35,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true // android.util.Log.w en AppState.persist în teste JUnit simple
         // android-all pentru Robolectric, tot din oglinda Google (Maven Central dă 429)
-        unitTests.all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/"); it.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED", "-Xlog:gc:file=${layout.buildDirectory.get().asFile}/gc.log"); it.doLast { val l = layout.buildDirectory.file("gc.log").get().asFile.readLines(); println("GC: ${l.count { x -> "Pause Full" in x }} full din ${l.size}"); l.takeLast(6).forEach(::println) } } // SupaTest adaugă PATCH în HttpURLConnection prin reflecție
+        unitTests.all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/"); it.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED") } // SupaTest adaugă PATCH în HttpURLConnection prin reflecție
     }
 }
 

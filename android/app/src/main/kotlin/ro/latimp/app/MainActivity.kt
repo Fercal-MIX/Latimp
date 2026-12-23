@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
                     val rules by vm.config.rules.collectAsState()
                     val fx by vm.config.fx.collectAsState()
                     Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = rules, fx = fx, syncEvents = vm.sync.events, account = vm.account, unsaved = vm.app.unsaved,
-                        notifier = core.notifier, onPlan = core.scheduler::refresh, mailRem = vm.config.mailRem.collectAsState().value,
+                        clock = { AppCore.clock().toEpochMilli() }, notifier = core.notifier, onPlan = core.scheduler::refresh, mailRem = vm.config.mailRem.collectAsState().value,
                         openItem = vm.openItem.collectAsState().value, onItemOpened = { vm.openItem.value = null })
                 }
             }
