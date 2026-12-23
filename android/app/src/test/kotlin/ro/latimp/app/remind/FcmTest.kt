@@ -315,6 +315,16 @@ internal class FcmTest : FcmHarness() {
         assertEquals(2, plans().size); time = at("2027-03-13T09:00"); c.go(); assertTrue(shown.isEmpty())
     }
 
+    // Serverul a pus tot ce i s-a trimis: și memento-ul din următoarele minute e al lui, nu sună și de aici.
+    @Test fun lastMinuteReminderTheServerTookRingsOnce() {
+        time = at("2027-03-13T08:52"); val c = linked(item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-25")); nothingLocal() // legat chiar acum
+        time = at("2027-03-13T09:00"); c.go(); assertTrue(shown.isEmpty())
+    }
+    @Test fun lastMinuteReminderOfANewItemRingsOnce() {
+        time = at("2027-03-13T08:52"); val c = linked(item("bbb2222", "2027-03-25")); c.edit { it.plus(item("nou3333", "2027-03-20")) }; c.go()
+        assertEquals(2, rows.size); nothingLocal(); time = at("2027-03-13T09:00"); c.go(); assertTrue(shown.isEmpty())
+    }
+
     // Serverul are loc pentru 300 de rânduri: ce nu a primit sună de aici.
     @Test fun entriesTheServerDidNotTakeRingHere() {
         cap = 1; val c = linked(item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-25")); assertEquals(1, rows.size)
@@ -508,13 +518,42 @@ internal class FcmTest : FcmHarness() {
         time = at("2027-03-13T09:00"); c.go(); assertEquals(listOf("aaa1111"), shown.map(::title))
     }
 
-    // Cu ceasul greșit telefonul nelegat sună după el, ca înainte; legat, nu se leagă din nou și nu trimite. Câteva minute nu contează.
-    @Test fun wrongClockKeepsLocalAlarms() {
+    // Rămas în urmă: la fel.
+    @Test fun clockBehindOnline() { for (by in listOf(Duration.ofMinutes(-10), Duration.ofDays(-30))) { wrongClock(by, offline = false, restart = false); again() } }
+    @Test fun clockBehindOffline() = wrongClock(Duration.ofDays(-30), offline = true, restart = false)
+    @Test fun clockBehindInOtherProcesses() = wrongClock(Duration.ofDays(-2), offline = false, restart = true)
+    /** Telefonul de la început: alt set de date, aceeași oră. */
+    private fun again() { process(); pump(100); manager.cancelAll(); dir.listFiles()!!.forEach { it.deleteRecursively() }; for (p in listOf("fcm", "remind")) ctx.getSharedPreferences(p, 0).edit().clear().commit(); rows = emptyList(); rev = 5; fcm = "true"; time = at("2027-03-10T10:00") }
+
+    // Un ceas ținut greșit cu mâna: factura plătită, mutată pe luna viitoare, nu mai are memento-ul vechi pe server, pentru niciun telefon și niciun e-mail.
+    @Test fun wrongClockDoesNotFreezeThePlan() {
+        for (by in listOf(Duration.ofMinutes(10), Duration.ofDays(2), Duration.ofDays(30), Duration.ofMinutes(-10), Duration.ofDays(-2))) for (restart in listOf(false, true)) {
+            var c = linked(item("fact111", "2027-03-20"), item("aaa1111", "2027-03-25")); ahead = by
+            c.edit { s -> JsonObject(s + ("items" to JsonArray(listOf(item("fact111", "2027-04-20"), s["items"]!!.jsonArray[1])))) }
+            if (restart) c = process(screen = false); c.go()
+            assertEquals("$by, proces nou $restart", listOf("aaa1111" to "2027-03-18T07:00:00Z", "fact111" to "2027-04-13T06:00:00Z"), onServer()); assertTrue(c.push!!.active.value)
+            assertTrue(shown.isEmpty()); again()
+        }
+    }
+
+    // Legarea nu ține de ceas, iar ce nu a ajuns la server sună de aici, după ceasul telefonului.
+    @Test fun wrongClockLinksAndCoversTheRest() {
         imported(state(item("aaa1111", "2027-03-20"))); ahead = Duration.ofDays(2); var c = process(); c.go()
-        assertEquals(0, plans().size); assertEquals("server: clock", c.push!!.error.value); assertTrue(alarms.single().triggerAtMs in time.toEpochMilli()..at("2027-03-13T09:00").toEpochMilli())
-        ahead = Duration.ofDays(3); c.go(); assertEquals(listOf("aaa1111"), shown.map(::title)); manager.cancelAll()
-        ahead = Duration.ofMinutes(-6); c.go(); assertEquals(0, plans().size)
-        ahead = Duration.ofMinutes(4); c.go(); assertEquals(listOf("aaa1111"), plans().single().map { it.text("title") }); assertTrue(c.push!!.active.value)
+        assertTrue(c.push!!.active.value); assertNull(c.push!!.error.value); assertEquals(listOf("aaa1111" to "2027-03-13T07:00:00Z"), onServer())
+        refuse = { if (it.path.contains("rpc/")) 503 to "" else null }; c.edit { it.plus(item("nou2222", "2027-03-22")) }; c.go()
+        ahead = Duration.ofDays(5); c = process(screen = false); c.go(); assertEquals("15 martie, după telefon", listOf("nou2222"), shown.map(::title))
+    }
+
+    // „Prea aproape”, trimis deja: serverul nu îl primește încă o dată pentru că telefonul a rămas în urmă.
+    @Test fun lateReminderIsNotSentAgainWithTheClockBehind() {
+        linked(item("tarziu1", "2027-03-14")); time = at("2027-03-11T10:00"); ahead = Duration.ofDays(-1)
+        repeat(2) { process().go(); assertEquals(emptyList<JsonObject>(), plans().last()) }
+    }
+
+    // Un răspuns fără antetul `Date`: rămâne ora telefonului.
+    @Test fun withoutServerTimeThePhoneClockIsUsed() {
+        server.date = null; imported(state(item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-25"))); ahead = Duration.ofDays(5); process().go()
+        assertEquals(listOf("bbb2222"), plans().single().map { it.text("title") })
     }
 
     // ---- secretul ----
