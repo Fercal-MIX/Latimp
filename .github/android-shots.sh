@@ -209,7 +209,7 @@ adb shell cmd statusbar expand-notifications
 ui find TermenSunat >/dev/null
 shot remind-shade
 ui tap TermenSunat
-ui find "Nume" >/dev/null
+ui find "Nume sau titlu" >/dev/null
 if [ "$(ui edit 1 --text)" != TermenSunat ]; then echo "atingerea nu a deschis TermenSunat în editare"; false; fi
 hidekb; shot remind-tap
 notes_are ""
