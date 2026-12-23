@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -26,6 +28,7 @@ import org.robolectric.annotation.Config
 import ro.latimp.app.AppCore
 import ro.latimp.app.BuildConfig
 import ro.latimp.app.MainActivity
+import ro.latimp.app.cloud.keystoreKey
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
 
@@ -42,7 +45,7 @@ class NotificationTapTest {
         LegacyImport(ctx.filesDir, StateStore(ctx.filesDir)).apply(mapOf("latimp.ln" to "1", "buzunar.v2" to
             """{"at":1,"nt":{"push":true},"items":[{"id":"aaa1111","g":"per","t":"prog","n":"Dentist","d":"2099-03-20"},{"id":"bbb2222","g":"per","t":"prog","n":"Vaccin","d":"2099-03-21"}]}"""))
     }
-    @After fun stop() { scenario.close(); AppCore.supaUrl = BuildConfig.SB_URL }
+    @After fun stop() { scenario.close(); AppCore.supaUrl = BuildConfig.SB_URL; AppCore.sessionKey = ::keystoreKey }
 
     private fun tap(id: String?) = Intent(ctx, MainActivity::class.java).apply { if (id != null) putExtra(Notifier.ITEM, id) }
     private fun open(i: Intent) { scenario = ActivityScenario.launch(i); settle() }
@@ -59,6 +62,12 @@ class NotificationTapTest {
         rule.onNodeWithTag("tab_more").performClick()
         tapRunning("bbb2222"); sheetOf("Vaccin"); cancel()
         rule.onNodeWithTag("tab_agenda").assertIsSelected()
+    }
+
+    // Pornirea citește de pe disc pe alt fir, cât durează: termenul atins așteaptă.
+    @Test fun slowStartStillOpensTheItem() {
+        File(ctx.filesDir, "session.bin").writeBytes(ByteArray(64)); AppCore.sessionKey = { Thread.sleep(500); throw IOException("lent") }
+        open(tap("aaa1111")); sheetOf("Dentist")
     }
 
     @Test fun missingItemOpensAgenda() {

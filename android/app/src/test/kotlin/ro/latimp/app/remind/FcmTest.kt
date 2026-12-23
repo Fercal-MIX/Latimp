@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ActivityScenario
+import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.RemoteMessage
 import java.io.File
 import java.net.URLDecoder
@@ -328,6 +329,15 @@ internal class FcmTest : FcmHarness() {
         assertEquals(2, rows.size); nothingLocal(); time = at("2027-03-13T09:00"); c.go(); assertTrue(shown.isEmpty())
     }
 
+    // Două termene la aceeași oră, primul șters fără rețea: mesajul serverului îl numește pe el, deci al doilea sună de aici, pe numele lui.
+    @Test fun removedFirstItemDoesNotSilenceTheOther() {
+        val c = linked(item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-20")); assertEquals(1, rows.size)
+        refuse = { if (it.path.contains("rpc/") || it.path.contains("user_state")) 503 to "" else null }
+        c.edit { s -> JsonObject(s + ("items" to JsonArray(s["items"]!!.jsonArray.drop(1)))) }; c.go()
+        time = at("2027-03-13T09:00"); process(screen = false).go()
+        assertEquals(listOf("bbb2222"), shown.map(::title)); assertEquals("Termenul e în 7 zile, pe 20 mar.", body(shown.single()))
+    }
+
     // Serverul are loc pentru 300 de rânduri: ce nu a primit sună de aici.
     @Test fun entriesTheServerDidNotTakeRingHere() {
         cap = 1; val c = linked(item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-25")); assertEquals(1, rows.size)
@@ -599,6 +609,13 @@ internal class FcmTest : FcmHarness() {
         assertEquals(listOf("tarziu1" to "2027-03-11T07:00:00Z"), onServer())
     }
 
+    // Telefonul e cu câteva secunde înainte: a sunat deja, iar serverul e încă în minutul de dinainte. Nu e ratat acolo, deci nu pleacă încă o dată, pentru mâine.
+    @Test fun reminderThatJustRangIsNotSentForTomorrow() {
+        fcm = "false"; imported(state(item("aaa1111", "2027-03-20"))); val c = process(); c.go()
+        time = at("2027-03-13T09:00").minusSeconds(5); ahead = Duration.ofSeconds(5); c.go()
+        assertEquals(listOf("aaa1111"), shown.map(::title)); assertEquals(listOf("aaa1111" to "2027-03-13T07:00:00Z"), onServer())
+    }
+
     // „Prea aproape” sunat aici cât serverul nu răspundea: ceilalți nu l-au primit, deci pleacă la server pentru ora următoare. Termenul de la aceeași oră, adunat acolo cu el, nu sună și de aici.
     @Test fun lateReminderRungOfflineGoesToTheOthers() {
         val c = linked(item("bbb2222", "2027-03-19")); refuse = { if (it.path.contains("rpc/")) 503 to "" else null }; c.edit { it.plus(item("tarziu1", "2027-03-14")) }; c.go()
@@ -651,6 +668,13 @@ internal class FcmTest : FcmHarness() {
     }
 
     @Test fun testsNeverUseFirebase() { ro.latimp.app.TestApp(); assertSame(NoTokens, AppCore.tokensFor(ctx)) }
+
+    // Biblioteca citește setarea salvată de aplicația veche la pornirea procesului, înainte de codul nostru; numele fișierului și al cheii sunt cele scrise chiar de ea.
+    @Test fun probeBuildClearsTheOldAutoInit() {
+        FirebaseMessaging.getInstance().isAutoInitEnabled = false
+        val saved = ctx.getSharedPreferences(AUTO_INIT_FILE, 0); assertEquals(mapOf(AUTO_INIT to false), saved.all)
+        saved.edit().putBoolean(AUTO_INIT, true).commit(); stopAutoInit(ctx); assertEquals(mapOf(AUTO_INIT to false), saved.all)
+    }
 
     // ---- serviciul și manifestul ----
 

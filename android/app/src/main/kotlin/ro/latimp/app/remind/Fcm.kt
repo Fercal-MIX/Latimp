@@ -1,5 +1,6 @@
 package ro.latimp.app.remind
 
+import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
@@ -328,6 +329,12 @@ internal object ProbeTokens : TokenSource {
     override suspend fun token() = "proba-token-fals-0123456789"
     override suspend fun delete() { }
 }
+
+/** Unde ține biblioteca Firebase pornirea automată a tokenului (`FirebaseMessaging.isAutoInitEnabled`). */
+internal const val AUTO_INIT_FILE = "com.google.firebase.messaging"
+internal const val AUTO_INIT = "auto_init"
+
+internal fun stopAutoInit(ctx: Context) { }
 
 private val CODES = listOf("MISSING_INSTANCEID_SERVICE", "SERVICE_NOT_AVAILABLE", "AUTHENTICATION_FAILED", "FIS_AUTH_ERROR", "TOO_MANY_REGISTRATIONS", "INVALID_SENDER")
 /** [PushLink.error] pe un telefon fără serviciile Google. */
