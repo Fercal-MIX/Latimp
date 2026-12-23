@@ -28,6 +28,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -134,7 +135,7 @@ class NotifTest {
     }
     private fun asked(): Boolean { var r = false; rule.activityRule.scenario.onActivity { r = shadowOf(it).lastRequestedPermission?.requestedPermissions?.contains(Manifest.permission.POST_NOTIFICATIONS) == true }; return r }
     /** Rotire: alt ecran, cu starea salvată a celui vechi. */
-    private fun rotate() { rule.activityRule.scenario.recreate(); rule.activityRule.scenario.onActivity { it.setContent(content = content) }; settle() }
+    private fun rotate(ms: Long = 1000) { rule.activityRule.scenario.recreate(); rule.activityRule.scenario.onActivity { it.setContent(content = content) }; settle(ms) }
     /** Android mai poate întreba o dată. */
     private fun mayAskAgain() = shadowOf(ctx.packageManager).setShouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS, true)
     private fun inside(t: String, parent: String) = rule.onNode(hasText(t) and hasAnyAncestor(hasTestTag(parent)), useUnmergedTree = true)
@@ -165,8 +166,11 @@ class NotifTest {
     @Test fun chipBeatsTheNumberTypedBefore() {
         start(nt = ""","d":3,"rep":true,"i":2"""); open()
         for ((field, chip, key, saved) in listOf(listOf("nt_d", "nt_d_3", "d", "3"), listOf("nt_i", "nt_i_2", "i", "2"))) {
-            tag(field).performScrollTo().performTextReplacement("20"); tap(chip)
-            tag(field).assertTextContains(saved); tag(chip).assertIsSelected(); assertEquals(saved, nt(key))
+            for (turned in listOf(false, true)) { // după rotire câmpul nu mai are focus, deci alegerea singură renunță la ce era scris
+                tag(field).performScrollTo().performTextReplacement("20"); if (turned) rotate()
+                tap(chip)
+                tag(field).assertTextContains(saved); tag(chip).assertIsSelected(); assertEquals(saved, nt(key))
+            }
         }
         tap("ntf_back"); assertEquals("3", nt("d")); assertEquals("2", nt("i"))
     }
@@ -395,6 +399,14 @@ class NotifTest {
         openDayAndSave("Ana", wait = 100); tag("prm_later").assertDoesNotExist(); assertEquals("2026-12-16", nt("ask"))
         rotate(); rule.mainClock.autoAdvance = true; tag("prm_later").assertExists(); rotate(); tag("prm_later").assertExists()
         tap("prm_later"); rotate(); tag("prm_later").assertDoesNotExist()
+    }
+    // Întrebarea deja deschisă rămâne pe loc la rotire: fără cele 500 ms și fără a doua alunecare de jos.
+    @Test fun openPrimeStaysInPlaceOnRotation() {
+        start(items = EXAMPLE, nt = ""","ask":""""", on = false); openDayAndSave("Ana")
+        val top = tag("prm_later").getUnclippedBoundsInRoot().top
+        rule.mainClock.autoAdvance = false
+        rotate(ms = 50); tag("prm_later").assertExists()
+        assertEquals(top, tag("prm_later").getUnclippedBoundsInRoot().top)
     }
     @Test fun primeYesAsksPermission() {
         start(items = EXAMPLE, nt = ""","ask":""""", on = false); openDayAndSave("Ana")
