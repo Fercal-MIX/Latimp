@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rulează în emulator: proba de preluare peste aplicația Capacitor reală (import.json, import.png), apoi zi.png și noapte.png.
-set -e
+set -eE # E: diagnosticul de la eșec (trap ERR) vine și pentru o verificare picată într-o funcție
 kotlin_apk=$(ls "$PWD"/app-debug.apk 2>/dev/null || ls "$PWD"/*.apk | grep -v latimp.apk | head -1)
 
 # Nicio rulare pe emulator nu vorbește cu producția: APK-ul are serverul fals (-PsbUrl) și nu are adresa reală,
@@ -17,6 +17,7 @@ diag() {
   adb exec-out screencap -p > fail.png || true
   adb shell dumpsys alarm > fail-alarm.txt || true; adb shell dumpsys notification --noredact > fail-notification.txt || true
   adb shell run-as ro.latimp.app cat files/remind.json > fail-remind.txt || true; curl -s $FAKE/_reminders > fail-reminders.txt || true
+  adb logcat -d -b events | grep -E ' wm_.*ro\.latimp\.app|am_(proc_start|proc_died|kill|crash|anr).*ro\.latimp\.app' | tail -40 || true # pornirile, închiderile și refacerile ecranului
   adb logcat -d -t 80 | tail -80; curl -s $FAKE/_log
 }
 trap diag ERR

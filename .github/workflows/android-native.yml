@@ -93,7 +93,7 @@ jobs:
       - name: Capturile pe ramura kotlin-shots
         if: always()
         run: |
-          d=$(mktemp -d); cp *.png import.json $(ls fail-*.txt 2>/dev/null) "$d"; cd "$d" # toate capturile câte există (la eșec și fail.png, cu ce spunea telefonul despre alarme și notificări)
+          d=$(mktemp -d); cp $(ls *.png import.json fail-*.txt 2>/dev/null) "$d"; cd "$d" # toate capturile câte există (la eșec și fail.png, cu ce spunea telefonul despre alarme și notificări)
           git init -q && git checkout -q --orphan kotlin-shots && git add .
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Capturi run ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" kotlin-shots
