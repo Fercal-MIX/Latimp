@@ -6,11 +6,16 @@ import android.content.pm.PackageManager
 import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -61,6 +66,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowActivity.PermissionsRequest
 import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
@@ -69,6 +75,7 @@ import ro.latimp.app.ui.Shell
 import ro.latimp.core.LtState
 
 private val TODAY = LocalDate.of(2026, 12, 16)
+private const val LATE = "Poate veni și cu până la o oră mai târziu, când telefonul nu e folosit."
 private const val RCA = """{"id":"rca1111","g":"auto","t":"rca","n":"Dacia","d":"2027-01-25","rep":12}"""
 private const val EXAMPLE = """{"id":"exe1111","g":"sub","t":"sub","n":"Exemplu","p":1,"c":"m","d":"2026-12-28","ex":true}"""
 private const val DENTIST = """{"id":"den1111","g":"per","t":"prog","n":"Dentist","d":"2026-12-23"}"""
@@ -83,6 +90,8 @@ class NotifTest {
     private val manager get() = shadowOf(ctx.getSystemService(NotificationManager::class.java))
     private lateinit var app: AppState
     private lateinit var notifier: Notifier
+    private lateinit var content: @Composable () -> Unit
+    private var today by mutableStateOf(TODAY)
     private var writes = 0
     private var plans = 0
     private var time = LocalDateTime.of(2026, 12, 16, 10, 0).atZone(ZoneId.systemDefault()).toInstant()
@@ -96,10 +105,11 @@ class NotifTest {
         notifier = Notifier(ctx) { app.state.value }
         notifier.here = on
         if (on) shadowOf(ctx).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        rule.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font)) { LtTheme {
+        content = { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font)) { LtTheme {
             val s by app.state.collectAsState()
-            Shell(s, TODAY, true, 0, onUpdate = { f -> app.update { cur -> f(cur)?.also { writes++ } } }, clock = { time.toEpochMilli() }, notifier = notifier, onPlan = { plans++ }, mailRem = mail)
+            Shell(s, today, true, 0, onUpdate = { f -> app.update { cur -> f(cur)?.also { writes++ } } }, clock = { time.toEpochMilli() }, notifier = notifier, onPlan = { plans++ }, mailRem = mail)
         } } }
+        rule.setContent(content)
         settle(); writes = 0
     }
     private fun settle(ms: Long = 1000) { shadowOf(Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }
@@ -111,15 +121,20 @@ class NotifTest {
     private fun history() = app.state.value["nh"]!!.jsonArray.map { it.jsonObject }
     private fun back() { rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle(50) }
     @Suppress("DEPRECATION")
-    private fun answer(ok: Boolean) {
+    private fun answer(ok: Boolean, request: PermissionsRequest? = null) {
         rule.activityRule.scenario.onActivity { a ->
-            val r = shadowOf(a).lastRequestedPermission
+            val r = request ?: shadowOf(a).lastRequestedPermission
             if (ok) shadowOf(ctx).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
             a.onRequestPermissionsResult(r.requestCode, r.requestedPermissions, intArrayOf(if (ok) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED))
         }
         settle(100)
     }
     private fun asked(): Boolean { var r = false; rule.activityRule.scenario.onActivity { r = shadowOf(it).lastRequestedPermission?.requestedPermissions?.contains(Manifest.permission.POST_NOTIFICATIONS) == true }; return r }
+    /** Rotire: alt ecran, cu starea salvată a celui vechi. */
+    private fun rotate() { rule.activityRule.scenario.recreate(); rule.activityRule.scenario.onActivity { it.setContent(content = content) }; settle() }
+    /** Android mai poate întreba o dată. */
+    private fun mayAskAgain() = shadowOf(ctx.packageManager).setShouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS, true)
+    private fun inside(t: String, parent: String) = rule.onNode(hasText(t) and hasAnyAncestor(hasTestTag(parent)), useUnmergedTree = true)
     private fun comeBack() { rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED); rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED); settle() }
 
     @Test fun moreRowShowsTheSummary() {
@@ -141,6 +156,27 @@ class NotifTest {
         // ce e scris în câmp nu se pierde la ieșirea din ecran fără „Gata”
         tag("nt_d").performTextReplacement("400"); tap("ntf_back")
         assertEquals("365", nt("d")); assertEquals(5, writes)
+    }
+
+    // Ultima alegere câștigă: un număr scris și părăsit pentru pastila deja aleasă nu se întoarce la ieșirea din ecran.
+    @Test fun chipBeatsTheNumberTypedBefore() {
+        start(nt = ""","d":3,"rep":true,"i":2"""); open()
+        for ((field, chip, key, saved) in listOf(listOf("nt_d", "nt_d_3", "d", "3"), listOf("nt_i", "nt_i_2", "i", "2"))) {
+            tag(field).performScrollTo().performTextReplacement("20"); tap(chip)
+            tag(field).assertTextContains(saved); tag(chip).assertIsSelected(); assertEquals(saved, nt(key))
+        }
+        tap("ntf_back"); assertEquals("3", nt("d")); assertEquals("2", nt("i"))
+    }
+
+    // Rotirea nu e o confirmare: textul neterminat rămâne în câmp, nu ajunge în setări.
+    @Test fun rotationKeepsTheUnfinishedNumber() {
+        start(nt = ""","rep":true,"i":2"""); open()
+        tag("nt_d").performTextReplacement("1"); rotate()
+        assertEquals("7", nt("d")); tag("nt_d").assertTextContains("1")
+        tag("nt_d").performTextReplacement(""); rotate(); assertEquals("7", nt("d"))
+        tag("nt_d").performTextReplacement("14"); tag("nt_d").performImeAction(); settle(50); assertEquals("14", nt("d"))
+        tag("nt_i").performScrollTo().performTextReplacement("5"); rotate(); assertEquals("2", nt("i")); tag("nt_i").assertTextContains("5")
+        tap("ntf_back"); assertEquals("5", nt("i")); assertEquals("14", nt("d"))
     }
 
     // Ora vine din două liste, deci una greșită poate fi doar în datele preluate: se arată 09:00 și nu se scrie nimic până la o alegere.
@@ -184,6 +220,21 @@ class NotifTest {
         rule.runOnIdle { app.update { JsonObject(it + ("np" to JsonPrimitive("2026-12-15"))) } }; tag("ntf_resume").assertDoesNotExist()
     }
 
+    private fun day(t: String) = rule.onNode(hasText(t, substring = true) and hasClickAction())
+    @Test fun pauseCalendarOffersOnlyFutureDays() {
+        start(); open(); tap("ntf_until")
+        day("15 decembrie 2026").assertIsNotEnabled(); day("16 decembrie 2026").assertIsNotEnabled()
+        day("24 decembrie 2026").assertIsEnabled().performClick(); rule.onNodeWithText("OK").performClick(); settle(50)
+        assertEquals("2026-12-24", app.state.value["np"]!!.jsonPrimitive.content); text("Până la 24 dec. Cele de până atunci nu mai apar.").assertExists()
+    }
+    // Calendarul deschis peste miezul nopții: ziua aleasă poate fi deja trecută.
+    @Test fun pastPauseDateIsRefused() {
+        start(); open(); tap("ntf_until"); day("17 decembrie 2026").performClick()
+        rule.runOnIdle { today = TODAY.plusDays(4) }
+        rule.onNodeWithText("OK").performClick(); settle(50)
+        assertEquals("", app.state.value["np"]!!.jsonPrimitive.content); inside("Alege o dată din viitor", "island").assertExists()
+    }
+
     @Test fun historyShowsAndClears() {
         val ms = time.toEpochMilli()
         start(more = ""","nh":[{"t":"RCA · Dacia","b":"Termenul e mâine, pe 17 dec.","ts":${ms - 180_000}},{"t":"Dentist","b":"A expirat pe 1 dec. Și încă un lucru.","ts":${ms - 5 * 3_600_000}},{"t":"Vechi","b":"text","ts":${ms - 3 * 86_400_000}}]"""); open()
@@ -201,6 +252,18 @@ class NotifTest {
         comeBack(); tag("banner").assertDoesNotExist(); assertEquals(1, history().size)
         time = LocalDateTime.of(2026, 12, 16, 12, 0).atZone(ZoneId.systemDefault()).toInstant()
         comeBack(); tag("banner").assertDoesNotExist(); assertEquals(time.toEpochMilli().toString(), app.state.value["nl"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun bannerSurvivesRotationOnce() {
+        start(items = DENTIST, more = ""","nl":${time.minusSeconds(86_400).toEpochMilli()}""")
+        tag("banner").assertExists(); rotate(); tag("banner").assertTextContains("Dentist"); assertEquals(1, history().size)
+        settle(8000); tag("banner").assertDoesNotExist()
+        rotate(); tag("banner").assertDoesNotExist(); assertEquals(1, history().size)
+    }
+    // Ecran refăcut mult mai târziu (Android a oprit aplicația): bannerul vechi nu mai apare.
+    @Test fun oldBannerIsNotRestored() {
+        start(items = DENTIST, more = ""","nl":${time.minusSeconds(86_400).toEpochMilli()}"""); tag("banner").assertExists()
+        time = time.plusSeconds(3600); rotate(); tag("banner").assertDoesNotExist()
     }
 
     @Test fun bannerTapOpensAgenda() {
@@ -227,8 +290,29 @@ class NotifTest {
         answer(true)
         assertEquals(PushState.On, notifier.state()); assertEquals("true", nt("push")); assertEquals(1, plans)
         tag("ntf_phone_state").assertExists(); text("Memento-urile sunt programate pe acest telefon și sună chiar și fără internet.").assertExists()
-        tap("ntf_phone_off"); assertEquals("false", nt("push")); assertFalse(notifier.here); assertEquals(2, plans)
-        tag("ntf_phone_on").assertExists()
+    }
+
+    // „Pe acest telefon”: `nt.push` ajunge și pe celelalte telefoane din cont, deci oprirea de aici nu îl atinge.
+    @Test fun turningOffLeavesTheAccountAlone() {
+        start(); open(); val before = app.state.value
+        tap("ntf_phone_off"); assertFalse(notifier.here); assertEquals(PushState.Off, notifier.state()); assertEquals(1, plans)
+        assertEquals(before, app.state.value); assertEquals(0, writes); assertEquals("true", nt("push"))
+        tap("ntf_phone_on"); assertEquals(PushState.On, notifier.state()); assertEquals(2, plans)
+    }
+
+    @Test fun softRefusalCanBeAskedAgain() {
+        start(on = false); open(); mayAskAgain()
+        tap("ntf_phone_on"); answer(false)
+        inside("Notificările nu au fost pornite.", "island").assertExists(); tag("ntf_phone_settings").assertDoesNotExist()
+        tap("ntf_phone_on"); answer(true); assertEquals(PushState.On, notifier.state())
+    }
+
+    @Test fun rotationWhileTheDialogIsOpenKeepsTheAnswer() {
+        start(on = false); open(); tap("ntf_phone_on")
+        lateinit var request: PermissionsRequest
+        rule.activityRule.scenario.onActivity { request = shadowOf(it).lastRequestedPermission }
+        rotate(); assertEquals(PushState.Off, notifier.state())
+        answer(true, request); assertEquals(PushState.On, notifier.state()); tag("ntf_phone_state").assertExists()
     }
 
     @Test fun deniedLinksToSystemSettings() {
@@ -278,10 +362,21 @@ class NotifTest {
 
     @Test fun testInAnHourSchedulesAndCancels() {
         start(); open()
+        text("Verifici că memento-urile ajung, chiar și cu aplicația închisă. $LATE").assertExists()
         tap("ntf_hour_set")
-        assertEquals(time.plusSeconds(3600), Instant.parse(nt("test"))); text("Programat la 11:00. Închide aplicația și așteaptă-l.").assertExists()
+        assertEquals(time.plusSeconds(3600), Instant.parse(nt("test"))); text("Programat la 11:00. Închide aplicația și așteaptă-l. $LATE").assertExists()
         tap("ntf_hour_cancel"); assertNull(nt("test")); tag("ntf_hour_set").assertExists()
         tap("ntf_phone_off"); tag("ntf_hour_set").assertIsNotEnabled(); text("Pornește întâi notificările sau e-mailul, mai sus.").assertExists()
+    }
+    // Cu notificările oprite, testul programat nu mai vine: rândul nu îl mai promite. Repornite la timp, vine.
+    @Test fun scheduledTestIsNotPromisedWhenOff() {
+        start(); open(); tap("ntf_hour_set"); tap("ntf_phone_off")
+        text("Programat la 11:00", true).assertDoesNotExist(); text("Pornește întâi notificările sau e-mailul, mai sus.").assertExists(); tag("ntf_hour_set").assertIsNotEnabled()
+        tap("ntf_phone_on"); text("Programat la 11:00", true).assertExists()
+    }
+    // Până la Android 11 alarma e exactă.
+    @Test @Config(sdk = [30], qualifiers = "ro-w360dp-h3600dp") fun olderAndroidKeepsTheExactTime() {
+        start(); open(); tap("ntf_hour_set"); text("Programat la 11:00. Închide aplicația și așteaptă-l.").assertExists()
     }
 
     @Test fun primeAsksOnceAfterFirstItem() {
@@ -292,6 +387,12 @@ class NotifTest {
         rule.runOnIdle { app.update { JsonObject(it + ("items" to JsonArray(it["items"]!!.jsonArray.take(1)))) } } // rămâne doar exemplul
         openDayAndSave("Vlad", "2026-12-21"); assertEquals(2, app.state.value["items"]!!.jsonArray.size); tag("prm_later").assertDoesNotExist()
     }
+    @Test fun primeSurvivesRotationOnce() {
+        start(items = EXAMPLE, nt = ""","ask":""""", on = false)
+        openDayAndSave("Ana", wait = 100); tag("prm_later").assertDoesNotExist()
+        rotate(); tag("prm_later").assertExists(); rotate(); tag("prm_later").assertExists()
+        tap("prm_later"); rotate(); tag("prm_later").assertDoesNotExist()
+    }
     @Test fun primeYesAsksPermission() {
         start(items = EXAMPLE, nt = ""","ask":""""", on = false); openDayAndSave("Ana")
         assertFalse(asked()); tap("prm_yes"); assertTrue(asked()); answer(true); assertEquals(PushState.On, notifier.state())
@@ -299,10 +400,10 @@ class NotifTest {
     @Test fun primeStaysQuietWhenRemindersAreOn() { start(items = EXAMPLE, nt = ""","ask":"""""); openDayAndSave("Ana"); tag("prm_later").assertDoesNotExist(); assertEquals("", nt("ask")) }
 
     /** Termen nou din calendar, ca data să fie deja aleasă. */
-    private fun openDayAndSave(name: String, day: String = "2026-12-20") {
+    private fun openDayAndSave(name: String, day: String = "2026-12-20", wait: Long = 1500) {
         tap("tb_month"); tap("cday_$day"); tap("cal_empty_add"); settle(300)
         tag("f_n").performScrollTo().performTextReplacement(name); tag("f_p").performScrollTo().performTextReplacement("5")
-        rule.onNodeWithText("Salvează").performScrollTo().performClick(); settle(1500)
+        rule.onNodeWithText("Salvează").performScrollTo().performClick(); settle(wait)
     }
 
     @Test fun formLineTellsTheRoute() {
@@ -312,6 +413,23 @@ class NotifTest {
         tap("rem_line_on"); answer(true) // foaia rămâne deschisă, cu ce ai scris în ea
         text("Memento: notificare pe telefon, 30 zile înainte, 7 zile înainte, la 09:00.").assertExists(); tag("rem_line_on").assertDoesNotExist()
         tap("f_mu"); tag("rem_line").assertDoesNotExist()
+    }
+
+    // Insula e sub foaie: răspunsul stă în linie, lângă buton.
+    @Test fun refusalFromTheFormIsAnsweredThere() {
+        start(on = false); mayAskAgain()
+        rule.onNodeWithTag("more_rca1111").performScrollTo().performClick(); rule.onNodeWithTag("more_edit").performClick(); settle(300)
+        inside("Notificările nu au fost pornite.", "rem_line").assertDoesNotExist()
+        tap("rem_line_on"); answer(false); inside("Notificările nu au fost pornite.", "rem_line").assertExists()
+        shadowOf(ctx.packageManager).setShouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS, false)
+        tap("rem_line_on"); answer(false); inside("Notificările nu au fost pornite.", "rem_line").assertDoesNotExist()
+        inside("Notificările sunt blocate pentru LaTimp. Le pornești din setările telefonului.", "rem_line").assertExists(); tag("rem_line_settings").assertExists()
+    }
+
+    // `mT(x)`: zilele proprii ale termenului (`rd`) țin locul celor generale.
+    @Test fun cardTagFollowsTheItemsOwnDays() {
+        start(items = RCA.replace("}", ""","rd":60}"""), on = false)
+        text("memento doar în aplicație").assertExists()
     }
 
     @Test fun cardSaysWhenRemindersStayInTheApp() {
@@ -340,12 +458,35 @@ class NotifTest {
     }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun largeFontKeepsTextWhole() {
         full(1.3f)
-        val nodes = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and hasAnyAncestor(hasTestTag("ntf_screen")), useUnmergedTree = true)
-        val cut = (0 until nodes.fetchSemanticsNodes().size).map { nodes[it].layout() }.filter { l -> (0 until l.lineCount).any { l.isLineEllipsized(it) } || l.size.width > l.layoutInput.constraints.maxWidth || l.multiParagraph.didExceedMaxLines }
-        assertTrue(cut.joinToString { it.layoutInput.text.text }, cut.isEmpty())
+        whole(hasAnyAncestor(hasTestTag("ntf_screen")))
         // nimic nu iese din lățimea ecranului
         val out = rule.onAllNodes(hasAnyAncestor(hasTestTag("ntf_screen")), useUnmergedTree = true).fetchSemanticsNodes().filter { it.positionInRoot.x < 0 || it.positionInRoot.x + it.size.width > rule.onNodeWithTag("ntf_screen").fetchSemanticsNode().size.width }
         assertTrue(out.joinToString { "${it.config.getOrNull(SemanticsProperties.Text)}" }, out.isEmpty())
+    }
+    /** Niciun text din [where] nu e tăiat. */
+    private fun whole(where: SemanticsMatcher) {
+        val nodes = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and where, useUnmergedTree = true)
+        val all = (0 until nodes.fetchSemanticsNodes().size).map { nodes[it].layout() }
+        assertTrue("niciun text", all.isNotEmpty())
+        val cut = all.filter { l -> (0 until l.lineCount).any { l.isLineEllipsized(it) } || l.size.width > l.layoutInput.constraints.maxWidth || l.multiParagraph.didExceedMaxLines }
+        assertTrue(cut.joinToString { it.layoutInput.text.text }, cut.isEmpty())
+    }
+    /** Toată fereastra (foaia) în care e elementul cu eticheta [t]. */
+    private fun windowOf(t: String): SemanticsMatcher {
+        fun SemanticsNode.top() = generateSequence(this) { it.parent }.last().id
+        val top = rule.onNodeWithTag(t, useUnmergedTree = true).fetchSemanticsNode().top()
+        return SemanticsMatcher("în fereastra lui $t") { it.top() == top }
+    }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun largeFontQuestionIsWhole() {
+        start(items = EXAMPLE, nt = ""","ask":""""", on = false, font = 1.3f); openDayAndSave("Asigurarea de sănătate a familiei"); whole(windowOf("prm_later"))
+    }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun largeFontFormLineAndIslandRowAreWhole() {
+        start(items = DENTIST, nt = ""","rep":true,"n":4,"i":2""", on = false, font = 1.3f)
+        tag("island").performClick(); settle(300)
+        whole(hasText("Memento: 4 memento-uri", substring = true) and hasAnyAncestor(hasTestTag("island"))); whole(hasAnyAncestor(hasTestTag("island_reminder")))
+        tag("island").performClick(); settle(300)
+        rule.onNodeWithTag("more_den1111").performScrollTo().performClick(); rule.onNodeWithTag("more_edit").performClick(); settle(300)
+        whole(hasAnyAncestor(hasTestTag("rem_line")))
     }
     private fun SemanticsNodeInteraction.layout(): TextLayoutResult = mutableListOf<TextLayoutResult>().also { fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(it) }.single()
 }
