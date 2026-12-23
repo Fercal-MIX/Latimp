@@ -1,6 +1,7 @@
 package ro.latimp.app.remind
 
 import android.Manifest
+import android.app.Activity
 import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.os.Looper
@@ -67,6 +68,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowActivity.PermissionsRequest
+import org.robolectric.util.ReflectionHelpers
 import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
@@ -125,6 +127,7 @@ class NotifTest {
         rule.activityRule.scenario.onActivity { a ->
             val r = request ?: shadowOf(a).lastRequestedPermission
             if (ok) shadowOf(ctx).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+            ReflectionHelpers.setField(Activity::class.java, a, "mHasCurrentPermissionsRequest", false) // o face sistemul înainte de răspuns; altfel a doua cerere ar fi anulată
             a.onRequestPermissionsResult(r.requestCode, r.requestedPermissions, intArrayOf(if (ok) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED))
         }
         settle(100)
@@ -389,8 +392,8 @@ class NotifTest {
     }
     @Test fun primeSurvivesRotationOnce() {
         start(items = EXAMPLE, nt = ""","ask":""""", on = false)
-        openDayAndSave("Ana", wait = 100); tag("prm_later").assertDoesNotExist()
-        rotate(); tag("prm_later").assertExists(); rotate(); tag("prm_later").assertExists()
+        openDayAndSave("Ana", wait = 100); tag("prm_later").assertDoesNotExist(); assertEquals("2026-12-16", nt("ask"))
+        rotate(); rule.mainClock.autoAdvance = true; tag("prm_later").assertExists(); rotate(); tag("prm_later").assertExists()
         tap("prm_later"); rotate(); tag("prm_later").assertDoesNotExist()
     }
     @Test fun primeYesAsksPermission() {
@@ -403,6 +406,7 @@ class NotifTest {
     private fun openDayAndSave(name: String, day: String = "2026-12-20", wait: Long = 1500) {
         tap("tb_month"); tap("cday_$day"); tap("cal_empty_add"); settle(300)
         tag("f_n").performScrollTo().performTextReplacement(name); tag("f_p").performScrollTo().performTextReplacement("5")
+        if (wait < 500) rule.mainClock.autoAdvance = false // altfel ceasul merge cu închiderea foii și trece de cele 500 ms
         rule.onNodeWithText("Salvează").performScrollTo().performClick(); settle(wait)
     }
 

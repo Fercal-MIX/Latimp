@@ -22,8 +22,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -106,21 +109,31 @@ private fun Notice(title: String, body: String, modifier: Modifier) {
     }
 }
 
+/** Bannerul arătat la [at]. Trece peste rotire cu timpul rămas; `nl` s-a mutat deja, deci altfel s-ar pierde. */
+internal class ShownBanner(val title: String, val body: String, val at: Long) {
+    companion object {
+        val Saver = listSaver<ShownBanner?, Any>({ b -> if (b == null) emptyList() else listOf(b.title, b.body, b.at) }, { l -> if (l.isEmpty()) null else ShownBanner(l[0] as String, l[1] as String, l[2] as Long) })
+    }
+}
+
 /** Bannerul din aplicație (`pushBanner`, q5c, cu intrarea din q8i): stă 6,5 s, mai mult dacă telefonul cere timp în plus pentru citit; atingerea duce la Agendă. */
 @Composable
-internal fun ReminderBanner(b: Reminders.Banner, still: Boolean, top: Dp, modifier: Modifier, onOpen: () -> Unit, onGone: () -> Unit) {
+internal fun ReminderBanner(b: ShownBanner, clock: () -> Long, still: Boolean, top: Dp, modifier: Modifier, onOpen: () -> Unit, onGone: () -> Unit) {
     val ctx = LocalContext.current; val en = appLocale().language != "ro"
     val a11y = LocalAccessibilityManager.current
     val gone by rememberUpdatedState(onGone)
-    val p = remember(b) { Animatable(if (still) 1f else 0f) }
+    val left = remember(b) { (a11y?.calculateRecommendedTimeoutMillis(6500, containsIcons = false, containsText = true, containsControls = true) ?: 6500) - (clock() - b.at).coerceAtLeast(0) }
+    val p = remember(b) { Animatable(if (left > 0 && (still || clock() - b.at > 1000)) 1f else 0f) } // după rotire e deja intrat
     LaunchedEffect(b) {
+        if (left <= 0) return@LaunchedEffect gone() // ecran refăcut mult mai târziu
         launch { p.animateTo(1f, spring(.55f, 260f)) }
-        delay(a11y?.calculateRecommendedTimeoutMillis(6500, containsIcons = false, containsText = true, containsControls = true) ?: 6500)
+        delay(left)
         if (!still) p.animateTo(0f, tween(300))
         gone()
     }
     val shape = RoundedCornerShape(20.dp)
-    Notice(historyTitle(ctx, b.title), historyBody(ctx, b.body, en), modifier.padding(start = 12.dp, end = 12.dp, top = top + 10.dp).widthIn(max = 440.dp)
+    val (title, body) = remember(b, ctx) { historyTitle(ctx, b.title) to historyBody(ctx, b.body, en) }
+    Notice(title, body, modifier.padding(start = 12.dp, end = 12.dp, top = top + 10.dp).widthIn(max = 440.dp)
         .graphicsLayer { translationY = -30.dp.toPx() * (1 - p.value); scaleX = .86f + .14f * p.value; scaleY = scaleX; alpha = p.value.coerceIn(0f, 1f) }
         .shadow(18.dp, shape).clip(shape).clickable(role = Role.Button, onClick = onOpen).semantics { liveRegion = LiveRegionMode.Polite }.testTag("banner"))
 }
@@ -152,6 +165,7 @@ internal fun PrimeSheet(state: JsonObject, x: JsonObject, today: LocalDate, phon
 @Composable
 internal fun ReminderLine(state: JsonObject, x: JsonObject, phone: PhoneSwitch) {
     val cs = MaterialTheme.colorScheme
+    var tapped by remember { mutableStateOf(false) } // un refuz mai vechi, din altă parte, nu se arată aici
     val on = phone.push == PushState.On; val mail = truthy(state.nt["mail"])
     val how = stringResource(if (on && mail) R.string.rem_by_both else if (on) R.string.rem_by_phone else if (mail) R.string.rem_by_mail else R.string.rem_by_app)
     val days = Reminders.days(state, x, LocalRl.current).first.sortedDescending().map { if (it < 2) dayWords(it) else stringResource(R.string.rem_n_before, it) }
@@ -161,8 +175,11 @@ internal fun ReminderLine(state: JsonObject, x: JsonObject, phone: PhoneSwitch) 
             Icon(IC_BELL, null, Modifier.size(20.dp))
             Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.W700)) { append(stringResource(R.string.rem_line)) }; append(" $whole") }, Modifier.weight(1f), fontSize = 14.sp)
         }
+        // insula e sub foaie, deci răspunsul stă aici
+        val declined = tapped && phone.declined
+        if (!on && !mail && (declined || phone.push == PushState.Denied)) Text(stringResource(if (declined) R.string.ntf_not_on else R.string.ntf_blocked), Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, fontSize = 14.sp, fontWeight = FontWeight.W700)
         if (!on && !mail) Box(Modifier.align(Alignment.End)) {
-            if (phone.push == PushState.Denied) Action("rem_line_settings", R.string.ntf_open_settings, onClick = phone.openSettings) else Action("rem_line_on", R.string.ntf_turn_on, onClick = phone.turnOn)
+            if (phone.push == PushState.Denied) Action("rem_line_settings", R.string.ntf_open_settings, onClick = phone.openSettings) else Action("rem_line_on", R.string.ntf_turn_on) { tapped = true; phone.turnOn() }
         }
     }
 }

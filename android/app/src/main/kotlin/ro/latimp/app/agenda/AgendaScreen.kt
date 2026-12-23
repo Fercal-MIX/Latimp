@@ -472,7 +472,8 @@ private fun CardTags(x: JsonObject, d: LocalDate, today: LocalDate, g: String?) 
     val rl = LocalRl.current
     val ex = Agenda.isEx(x)
     if (!ex) Config.guide(x.s("t"), rl)?.let { gd -> val n = Agenda.left(x.date!!, today); if (n in 0..gd.lead) Tag(stringResource(R.string.tag_get_ready), false, cs.tertiary) }
-    if (!ex && !truthy(x["mu"]) && Agenda.left(x.date!!, today) in 0..LocalInAppDays.current) Tag(stringResource(R.string.tag_app_only), false, cs.tertiary)
+    val inApp = LocalInAppDays.current
+    if (inApp >= 0 && !ex && !truthy(x["mu"]) && Agenda.left(x.date!!, today).let { it >= 0 && it <= maxOf(x.s("rd")?.toDoubleOrNull()?.takeIf(Double::isFinite) ?: inApp.toDouble(), 7.0) }) Tag(stringResource(R.string.tag_app_only), false, cs.tertiary)
     if (g == "sub") {
         x.s("tr")?.takeIf { Agenda.okDate(it) }?.let { tr ->
             val n = Agenda.left(tr, today)

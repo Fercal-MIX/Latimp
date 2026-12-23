@@ -80,7 +80,7 @@ internal fun JsonObject.with(k: String, v: JsonElement) = JsonObject(this + (k t
 /** `RL()` al site-ului: implicitele cu `content.rules` din panou deasupra; pusă de `Shell`. */
 internal val LocalRl = androidx.compose.runtime.staticCompositionLocalOf { ro.latimp.core.Config.rl(null) }
 
-/** Cu cel mult câte zile rămase un card poartă „memento doar în aplicație” (q8b); -1 = memento-urile ajung pe telefon sau pe e-mail. */
+/** Zilele generale ale primului memento (`maxT`), cât timp memento-urile rămân doar în aplicație; -1 = ajung pe telefon sau pe e-mail. După ele un card poartă „memento doar în aplicație” (q8b). */
 internal val LocalInAppDays = androidx.compose.runtime.staticCompositionLocalOf { -1 }
 
 /** Deschide un link; fără aplicație care să-l poată deschide (profil de serviciu, fără browser) nu face nimic, ca un link mort pe site. */

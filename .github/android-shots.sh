@@ -516,11 +516,17 @@ ui tap "Pornește-le acum"
 chk 's.np===""'
 ui tap "Programează" --scroll
 chk 'Date.parse(s.nt.test)>Date.now()+50*60000'
+sleep 4; shot notif-test # mesajul din insulă a trecut
 ui tap "Anulează"
 chk '!("test" in s.nt)'
 adb shell input swipe 540 900 540 1500 300
 ui tap "Oprește"
-chk 's.nt.push===false'
+# ln <true|false>: preferința acestui telefon; `nt.push`, care merge și în cont, nu se schimbă la oprire
+ln() { for i in $(seq 10); do adb shell run-as ro.latimp.app cat shared_prefs/remind.xml | grep -q "name=\"ln\" value=\"$1\"" && return 0; sleep 1; done; echo "PREFERINȚA NU E $1"; return 1; }
+ln false
+chk 's.nt.push===true'
+ui find "Pornește întâi notificările sau e-mailul, mai sus." --scroll >/dev/null
+shot notif-off
 adb shell input keyevent 4
 ui find "e-mail · ana@test.ro" --has --scroll >/dev/null # Înapoi: Mai mult
 # put '<expresie JS care schimbă s>': starea de pe disc, cu aplicația oprită
@@ -552,6 +558,7 @@ ui tap "Da, trimite-mi notificări"
 ui find '^A(llow|LLOW)$' --re >/dev/null # emulatorul îl scrie cu majuscule
 shot permission
 ui tap '^A(llow|LLOW)$' --re
+ln true
 chk 's.nt.push===true'
 
 # 8. Poarta: ANR sau crash al LaTimp de la instalarea APK-ului Kotlin încoace pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)

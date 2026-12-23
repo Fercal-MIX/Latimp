@@ -591,6 +591,7 @@
     <string name="ntf_hour_test_off">Pornește întâi notificările sau e-mailul, mai sus.</string>
     <string name="ntf_hour_test_at">Programat la %1$s. Închide aplicația și așteaptă-l.</string>
     <string name="ntf_hour_test_set">Programat la %1$s. Poți închide aplicația.</string>
+    <string name="ntf_hour_test_late">Poate veni și cu până la o oră mai târziu, când telefonul nu e folosit.</string>
     <string name="ntf_schedule">Programează</string>
     <string name="ntf_cancel">Anulează</string>
     <string name="ntf_now">LaTimp · acum</string>

@@ -1,5 +1,7 @@
 package ro.latimp.app.remind
 
+import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -259,20 +262,23 @@ internal fun NotifScreen(
                     Text(stringResource(R.string.ntf_pause_ask), color = cs.onSurfaceVariant)
                     Pills { for ((n, l) in listOf(3 to stringResource(R.string.ntf_days, 3), 7 to stringResource(R.string.ntf_pause_week), 14 to stringResource(R.string.ntf_pause_2weeks))) Pill(l, false, "ntf_pause_$n", 48.dp) { pause(today.plusDays(n.toLong())) } }
                     FieldLabel(stringResource(R.string.ntf_until))
-                    DateBox("ntf_until", "", stringResource(R.string.ntf_until)) { d -> pause(LocalDate.parse(d)) }
+                    DateBox("ntf_until", "", stringResource(R.string.ntf_until), from = today.plusDays(1)) { d -> pause(LocalDate.parse(d)) }
                 }
             }
 
             Group(R.string.ntf_history)
-            val past = (state["nh"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().take(15)
+            // titlul, textul și clipa, traduse o dată, nu la fiecare redesenare
+            val past = remember(state["nh"], ctx) { (state["nh"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().take(15).map { h ->
+                Triple(historyTitle(ctx, h.str("t").orEmpty()), historyBody(ctx, h.str("b").orEmpty(), loc.language != "ro"), h.str("ts")?.toDoubleOrNull()?.toLong() ?: 0)
+            } }
             if (past.isEmpty()) Card { Text(stringResource(R.string.ntf_history_none), color = cs.onSurfaceVariant) }
             else {
                 Rows {
-                    past.forEachIndexed { i, h ->
+                    past.forEachIndexed { i, (title, body, ts) ->
                         if (i > 0) Line()
                         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                            Texts(historyTitle(ctx, h.str("t").orEmpty()), historyBody(ctx, h.str("b").orEmpty(), loc.language != "ro"))
-                            Text(ago(h.str("ts")?.toDoubleOrNull()?.toLong() ?: 0, clock()), color = cs.onSurfaceVariant, fontSize = 13.sp)
+                            Texts(title, body)
+                            Text(ago(ts, clock()), color = cs.onSurfaceVariant, fontSize = 13.sp)
                         }
                     }
                 }
@@ -282,9 +288,10 @@ internal fun NotifScreen(
             Group(R.string.ntf_check)
             Rows {
                 Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {
-                    val at = nt.str("test")?.let { runCatching { Instant.parse(it) }.getOrNull() }?.takeIf { it.toEpochMilli() > clock() }
                     val reach = phone.push == PushState.On || truthy(nt["mail"]) // `chOn`
-                    Texts(stringResource(R.string.ntf_hour_test), if (at != null) stringResource(R.string.ntf_hour_test_at, clockTime(at)) else stringResource(if (reach) R.string.ntf_hour_test_sub else R.string.ntf_hour_test_off))
+                    val at = nt.str("test")?.let { runCatching { Instant.parse(it) }.getOrNull() }?.takeIf { reach && it.toEpochMilli() > clock() } // deviere: cu memento-urile oprite, cel programat nu mai vine și nu se mai promite
+                    val late = if (phone.push == PushState.On && Build.VERSION.SDK_INT >= 31) " " + stringResource(R.string.ntf_hour_test_late) else "" // alarma inexactă ([Scheduler])
+                    Texts(stringResource(R.string.ntf_hour_test), if (at != null) stringResource(R.string.ntf_hour_test_at, clockTime(at)) + late else if (reach) stringResource(R.string.ntf_hour_test_sub) + late else stringResource(R.string.ntf_hour_test_off))
                     if (at != null) Action("ntf_hour_cancel", R.string.ntf_cancel, enabled, quiet = true) { onUpdate { cur -> cur.with("nt", JsonObject(cur.nt - "test")) } }
                     else Action("ntf_hour_set", R.string.ntf_schedule, enabled && reach) {
                         val t = Instant.ofEpochMilli(clock()).plus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MINUTES)
@@ -353,19 +360,24 @@ private fun Step(tag: String, sign: String, @StringRes label: Int, enabled: Bool
     }
 }
 
-/** Câmpul de zile (`onchange`): scrie la „Gata”, la pierderea focusului și la ieșirea din ecran, cu valoarea adusă în limite de `ntSet`. */
+/** Câmpul de zile (`onchange`): scrie la „Gata”, la pierderea focusului și la ieșirea din ecran, cu valoarea adusă în limite de `ntSet`. Rotirea nu e o confirmare: textul neterminat trece în ecranul nou. */
 @Composable
 private fun DaysField(key: String, value: Int, label: String, enabled: Boolean, onSet: (String) -> Unit) {
-    var text by remember(value) { mutableStateOf("$value") }
+    var typed by rememberSaveable { mutableStateOf<String?>(null) } // doar ce nu s-a salvat; `null` = valoarea din stare
     var had by remember { mutableStateOf(false) }
+    val activity = LocalActivity.current
     val commit = {
-        text = (Reminders.set(EMPTY, key, text)!!.getValue(key) as JsonPrimitive).content
-        if (text != "$value") onSet(text)
+        val t = typed
+        if (t != null && activity?.isChangingConfigurations != true) {
+            typed = null
+            val v = (Reminders.set(EMPTY, key, t)!!.getValue(key) as JsonPrimitive).content
+            if (v != "$value") onSet(v)
+        }
     }
     val last by rememberUpdatedState(commit)
     DisposableEffect(Unit) { onDispose { last() } }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextBox("nt_$key", text, { t -> text = t.filter { it in '0'..'9' }.take(3) }, enabled = enabled, keyboard = KeyboardType.Number, onDone = commit,
+        TextBox("nt_$key", typed ?: "$value", { t -> typed = t.filter { it in '0'..'9' }.take(3) }, enabled = enabled, keyboard = KeyboardType.Number, onDone = commit,
             modifier = Modifier.width(128.dp).semantics { contentDescription = label }.onFocusChanged { if (had && !it.isFocused) last(); had = it.isFocused })
         Text(stringResource(R.string.unit_days), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

@@ -110,6 +110,7 @@ import ro.latimp.app.remind.PrimeSheet
 import ro.latimp.app.remind.PushState
 import ro.latimp.app.remind.ReminderBanner
 import ro.latimp.app.remind.ReminderLine
+import ro.latimp.app.remind.ShownBanner
 import ro.latimp.app.remind.nt
 import ro.latimp.app.remind.reminderSummary
 import ro.latimp.app.remind.rememberPhoneSwitch
@@ -280,12 +281,14 @@ fun Shell(
     val phone = rememberPhoneSwitch(notifier, state, canWrite, { f -> if (canWrite) onUpdate { cur -> f(cur.nt).takeIf { it != cur.nt }?.let { cur.with("nt", it) } } }, onPlan) { note(it) }
     val reached = phone.push == PushState.On || truthy(state.nt["mail"]) // `chOn`: memento-urile ajung și în afara aplicației
     val rl = remember(rules) { Config.rl(rules) }
-    var banner by remember { mutableStateOf<Reminders.Banner?>(null) }
-    var prime by rememberSaveable { mutableStateOf(false) }
+    var banner by rememberSaveable(stateSaver = ShownBanner.Saver) { mutableStateOf<ShownBanner?>(null) }
+    var prime by rememberSaveable { mutableStateOf(false) } // întrebarea e datorată; trece peste rotire
+    var primeShown by remember { mutableStateOf(false) }
+    LaunchedEffect(prime) { if (prime) delay(500); primeShown = prime }
     if (notifier != null) LifecycleResumeEffect(canWrite, rl) { // `remCheck` (q5b, q5c): la pornire și la fiecare revenire
         val job = scope.launch {
             delay(700)
-            if (canWrite) onUpdate { cur -> Reminders.banner(cur, Instant.ofEpochMilli(clock()), ZoneId.systemDefault(), rl, typeNames(roContext(ctx))).let { (next, b) -> if (b != null) banner = b; next.takeIf { it !== cur } } }
+            if (canWrite) onUpdate { cur -> Reminders.banner(cur, Instant.ofEpochMilli(clock()), ZoneId.systemDefault(), rl, typeNames(roContext(ctx))).let { (next, b) -> if (b != null) banner = ShownBanner(b.title, b.body, clock()); next.takeIf { it !== cur } } }
         }
         onPauseOrDispose { job.cancel() }
     }
@@ -337,7 +340,7 @@ fun Shell(
         else if (t == Tab.MORE) { moneyOpen = false; moneyCat = ""; notifOpen = false } // `tab()` (q2): atingerea filei Mai mult te întoarce la vederea principală
         else if (t == Tab.AGENDA) navOpen = true // shortcut: meniurile Timp liber și Mai mult vin la etapele 5 și 7; până atunci atingerea filei active nu face nimic
     }
-    CompositionLocalProvider(LocalRl provides rl, LocalBackdrop provides backdrop, LocalInAppDays provides if (reached) -1 else maxOf(maxT, 7)) {
+    CompositionLocalProvider(LocalRl provides rl, LocalBackdrop provides backdrop, LocalInAppDays provides if (reached) -1 else maxT) {
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     BackHandler(enabled = navOpen) { navOpen = false }
@@ -394,16 +397,14 @@ fun Shell(
             clock, { pointer }, { hapticFor(view, it) }, onDone = { x -> act(doneButton((x["g"] as? JsonPrimitive)?.content), x) }, onOpen = ::openFromIsland,
             reminder = reminderSummary(state, today), onReminder = ::openNotif,
         )
-        banner?.let { ReminderBanner(it, still, statusTop, Modifier.align(Alignment.TopCenter), onOpen = { banner = null; tab = Tab.AGENDA }, onGone = { banner = null }) }
+        banner?.let { ReminderBanner(it, clock, still, statusTop, Modifier.align(Alignment.TopCenter), onOpen = { banner = null; tab = Tab.AGENDA }, onGone = { banner = null }) }
     }
     sheet?.takeIf { canWrite }?.let { (draft, editing) ->
         val first = remember { booleanArrayOf(false) } // salvarea a adus primul termen adevărat (`saveItem`, q8b)
         EditSheet(state, draft, editing, today, { f -> onUpdate(f).also { s -> first[0] = !editing && s != null && Sync.realCount(state) == 0 && Sync.realCount(s) == 1 } }, onSaved = {
             note(if (editing) R.string.item_saved else R.string.item_added)
-            if (notifier != null && first[0] && !reached && !truthy(latest.nt["ask"])) scope.launch { // `primeOpen`, o singură dată
-                delay(500)
-                if (onUpdate { cur -> cur.with("nt", cur.nt.with("ask", JsonPrimitive(today.toString()))) } != null) prime = true
-            }
+            // `primeOpen`, o singură dată: semnul se pune acum, nu după cele 500 ms, ca o rotire între ele să nu piardă întrebarea
+            if (notifier != null && first[0] && !reached && !truthy(latest.nt["ask"])) prime = onUpdate { cur -> cur.with("nt", cur.nt.with("ask", JsonPrimitive(today.toString()))) } != null
         }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             reminder = { d -> if (notifier != null) ReminderLine(state, d, phone) },
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
@@ -417,7 +418,7 @@ fun Shell(
         }
         AccountSheet(account)
     }
-    if (prime) (state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().firstOrNull { !Agenda.isEx(it) }?.let { PrimeSheet(state, it, today, phone, still, if (mailRem) ::mailTog else null) { prime = false } }
+    if (prime && primeShown) (state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().firstOrNull { !Agenda.isEx(it) }?.let { PrimeSheet(state, it, today, phone, still, if (mailRem) ::mailTog else null) { prime = false } }
     if (forecastOpen) ForecastSheet(state, today) { forecastOpen = false }
     if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onDismiss = { searchOpen = false })
     carSheet?.takeIf { canWrite }?.let { cid -> CarSheet(state, cid.takeIf { it.isNotEmpty() }, onUpdate, onDone = { note(it) }, onDismiss = { carSheet = null }) }

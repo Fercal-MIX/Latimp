@@ -29,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -299,10 +300,10 @@ internal fun Select(tag: String, options: List<Pair<String, String>>, value: Str
     }
 }
 
-/** Data `AAAA-LL-ZZ`, aleasă cu `DatePickerDialog`. */
+/** Data `AAAA-LL-ZZ`, aleasă cu `DatePickerDialog`; [from] = prima zi care se poate alege. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DateBox(tag: String, value: String, label: String? = null, onPick: (String) -> Unit) {
+internal fun DateBox(tag: String, value: String, label: String? = null, from: LocalDate? = null, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -314,7 +315,11 @@ internal fun DateBox(tag: String, value: String, label: String? = null, onPick: 
     }
     if (open) {
         val init = value.takeIf { Agenda.okDate(it) }?.let { LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
-        val st = rememberDatePickerState(initialSelectedDateMillis = init)
+        val min = from?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+        val st = if (min == null) rememberDatePickerState(initialSelectedDateMillis = init) else rememberDatePickerState(init, initialDisplayedMonthMillis = init ?: min, selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= min
+            override fun isSelectableYear(year: Int) = year >= from.year
+        })
         DatePickerDialog(
             onDismissRequest = { open = false },
             confirmButton = {

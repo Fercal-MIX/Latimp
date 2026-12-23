@@ -591,6 +591,7 @@
     <string name="ntf_hour_test_off">Turn on notifications or email above first.</string>
     <string name="ntf_hour_test_at">Scheduled for %1$s. Close the app and wait for it.</string>
     <string name="ntf_hour_test_set">Scheduled for %1$s. You can close the app.</string>
+    <string name="ntf_hour_test_late">It may come up to an hour later when the phone is idle.</string>
     <string name="ntf_schedule">Schedule</string>
     <string name="ntf_cancel">Cancel</string>
     <string name="ntf_now">LaTimp · now</string>
