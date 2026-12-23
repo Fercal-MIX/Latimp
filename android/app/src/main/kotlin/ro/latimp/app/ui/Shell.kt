@@ -283,7 +283,7 @@ fun Shell(
     val rl = remember(rules) { Config.rl(rules) }
     var banner by rememberSaveable(stateSaver = ShownBanner.Saver) { mutableStateOf<ShownBanner?>(null) }
     var prime by rememberSaveable { mutableStateOf(false) } // întrebarea e datorată; trece peste rotire
-    var primeShown by remember { mutableStateOf(false) }
+    var primeShown by rememberSaveable { mutableStateOf(false) } // deschisă o dată, după rotire revine pe loc
     LaunchedEffect(prime) { if (prime) delay(500); primeShown = prime }
     if (notifier != null) LifecycleResumeEffect(canWrite, rl) { // `remCheck` (q5b, q5c): la pornire și la fiecare revenire
         val job = scope.launch {

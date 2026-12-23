@@ -28,6 +28,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -145,7 +146,10 @@ internal fun NotifScreen(
     val ok = cs.primary // `--ok`; pe fila Mai mult accentul e culoarea textului, ca în foaia contului
     val nt = state.nt
     fun put(k: String, v: String) { onUpdate { cur -> Reminders.set(cur.nt, k, v)?.takeIf { it != cur.nt }?.let { cur.with("nt", it) } } }
-    fun pick(k: String, v: String = "") { focus.clearFocus(); put(k, v) } // întâi câmpul în care se scria, apoi alegerea
+    // ce s-a scris în câmpurile de zile și nu s-a salvat; `null` = valoarea din stare
+    val typed = mapOf("d" to rememberSaveable { mutableStateOf<String?>(null) }, "i" to rememberSaveable { mutableStateOf<String?>(null) })
+    // alegerea câștigă în fața câmpului ei (după rotire el nu mai are focus); celălalt câmp în care se scria se salvează întâi
+    fun pick(k: String, v: String = "") { typed[k]?.value = null; focus.clearFocus(); put(k, v) }
     fun flip(k: String) { focus.clearFocus(); onUpdate { cur -> cur.with("nt", cur.nt.with(k, JsonPrimitive(!cur.nt.notOff(k)))) } }
     fun num(k: String) = (Reminders.set(EMPTY, k, nt.str(k).orEmpty())!!.getValue(k) as JsonPrimitive).content.toInt()
 
@@ -162,7 +166,7 @@ internal fun NotifScreen(
             Card {
                 val first = num("d")
                 Text(stringResource(R.string.ntf_days_label), Modifier.padding(bottom = 6.dp), color = cs.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.W700)
-                DaysField("d", first, stringResource(R.string.ntf_days_label), enabled) { put("d", it) }
+                DaysField("d", typed.getValue("d"), first, stringResource(R.string.ntf_days_label), enabled) { put("d", it) }
                 Pills { for (v in listOf(1, 3, 7, 14, 30)) Pill(if (v == 1) stringResource(R.string.ntf_day_one) else stringResource(R.string.ntf_days, v), first == v, "nt_d_$v", 48.dp) { pick("d", "$v") } }
                 FieldLabel(stringResource(R.string.ntf_time))
                 TimePick(Reminders.hour(state).toString()) { pick("h", it) }
@@ -187,7 +191,7 @@ internal fun NotifScreen(
                     Line()
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                         Text(stringResource(R.string.ntf_every), Modifier.padding(bottom = 6.dp), fontSize = 15.sp, fontWeight = FontWeight.W700)
-                        DaysField("i", i, stringResource(R.string.ntf_interval), enabled) { put("i", it) }
+                        DaysField("i", typed.getValue("i"), i, stringResource(R.string.ntf_interval), enabled) { put("i", it) }
                         Pills { for (v in listOf(1, 2, 3, 7)) Pill(when (v) { 1 -> stringResource(R.string.ntf_every_1); 7 -> stringResource(R.string.ntf_every_7); else -> stringResource(R.string.ntf_every_n, v) }, i == v, "nt_i_$v", 48.dp) { pick("i", "$v") } }
                     }
                 }
@@ -362,8 +366,8 @@ private fun Step(tag: String, sign: String, @StringRes label: Int, enabled: Bool
 
 /** Câmpul de zile (`onchange`): scrie la „Gata”, la pierderea focusului și la ieșirea din ecran, cu valoarea adusă în limite de `ntSet`. Rotirea nu e o confirmare: textul neterminat trece în ecranul nou. */
 @Composable
-private fun DaysField(key: String, value: Int, label: String, enabled: Boolean, onSet: (String) -> Unit) {
-    var typed by rememberSaveable { mutableStateOf<String?>(null) } // doar ce nu s-a salvat; `null` = valoarea din stare
+private fun DaysField(key: String, unsaved: MutableState<String?>, value: Int, label: String, enabled: Boolean, onSet: (String) -> Unit) {
+    var typed by unsaved
     var had by remember { mutableStateOf(false) }
     val activity = LocalActivity.current
     val commit = {
