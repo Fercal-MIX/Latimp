@@ -1,8 +1,9 @@
 // Supabase fals pentru proba pe emulator: node fake-supabase.mjs <port>. Imită doar ce folosesc cloud/Supa.kt și CloudSync.kt.
 // Un singur cont. Codul bun e 12345678. Refresh tokenul se rotește: a doua folosire dă 400. Token de acces necunoscut sau expirat: 401.
 // Un rând `user_state`: `rev` crește la fiecare UPDATE (ca triggerul real); spre deosebire de el, `fam` NU e șters, ca proba să arate că aplicația nu-l trimite.
+// Memento-urile: `set_reminders` cu regulile din private.set_reminders, `register_fcm` și ștergerea tokenului. Nimic nu se trimite: cele ajunse la oră trec doar drept trimise.
 // Fără date reale: nimic din producție nu ajunge aici.
-// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, GET /_row, /_log, /_tokens.
+// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, POST /_fcm {on}, POST /_clock {now}, GET /_row, /_log, /_tokens, /_reminders, /_phones.
 import http from "node:http";
 
 const port = Number(process.argv[2] || 8799);
@@ -17,7 +18,25 @@ const access = new Map(); // token -> expiră la (s)
 const refresh = new Map(); // token -> folosit deja?
 const issued = []; // tokenurile emise sau semănate, ca scriptul să verifice că nu sunt în clar pe telefon
 const log = [];
-const now = () => Math.floor(Date.now() / 1000);
+let ahead = 0; // ora serverului față de a mașinii: proba mută ora telefonului, iar aplicația face programul trimis după antetul `Date`
+const ms = () => Date.now() + ahead;
+const now = () => Math.floor(ms() / 1000);
+let reminders = []; // {at, title, body, tag, mail, sent}
+let phones = []; // {token, platform, lang}
+
+/** private.set_reminders: rândurile din următoarele 10 minute rămân, aceeași oră și etichetă netrimisă nu se pune de două ori, cel mult 200 odată și 300 netrimise; întoarce câte a pus. */
+function setReminders(p) {
+  if (!Array.isArray(p ?? [])) return [400, { code: "22023" }];
+  const t = ms(), at = (r) => Date.parse(r.at);
+  for (const r of reminders) r.sent ||= at(r) <= t;
+  reminders = reminders.filter((r) => r.sent || at(r) <= t + 600_000);
+  const waiting = reminders.filter((r) => !r.sent);
+  const fresh = (p ?? []).slice(0, Math.min(200, Math.max(0, 300 - waiting.length)))
+    .map((e) => ({ at: e.at, title: (e.title?.trim() || "LaTimp").slice(0, 120), body: (e.body ?? "").slice(0, 300), tag: e.tag?.slice(0, 60) ?? null, mail: e.mail ?? false, sent: false }))
+    .filter((e) => at(e) > t - 300_000 && at(e) < t + 400 * 86_400_000 && !waiting.some((r) => at(r) === at(e) && r.tag === e.tag));
+  reminders.push(...fresh);
+  return [200, fresh.length];
+}
 
 function session() {
   n++;
@@ -44,6 +63,20 @@ function api(method, url, body, headers) {
   const anon = bearer === headers.apikey;
   if (!anon && !(access.get(bearer) > now())) return [401, { code: "PGRST301" }];
   if (path === "/rest/v1/app_config") return [200, Object.entries(CONFIG).map(([key, value]) => ({ key, value }))];
+  if (path === "/rest/v1/rpc/set_reminders") return anon ? [401, { code: "28000" }] : setReminders(body?.p);
+  if (path === "/rest/v1/rpc/register_fcm") {
+    const { p_token: token, p_platform: platform, p_lang: lang } = body ?? {};
+    if (anon) return [401, { code: "28000" }];
+    if (!(token?.length >= 20 && token.length <= 4096) || !["android", "ios"].includes(platform) || !["ro", "en"].includes(lang)) return [400, { code: "23514" }];
+    phones = [...phones.filter((x) => x.token !== token), { token, platform, lang }];
+    return [204, null];
+  }
+  if (path === "/rest/v1/fcm_tokens" && method === "DELETE") {
+    if (anon) return [401, { code: "42501" }];
+    if (!q.get("token")?.startsWith("eq.")) return [400, { code: "21000" }];
+    phones = phones.filter((x) => `eq.${x.token}` !== q.get("token"));
+    return [204, null];
+  }
   if (path === "/rest/v1/user_state") {
     if (anon) return [401, { code: "42501" }];
     const back = (headers.prefer || "").includes("return=representation");
@@ -69,6 +102,10 @@ function control(method, path, body) {
   if (path === "/_row") return row;
   if (path === "/_log") return log;
   if (path === "/_tokens") return issued;
+  if (path === "/_reminders") return reminders;
+  if (path === "/_phones") return phones;
+  if (path === "/_fcm") CONFIG.app = { flags: { fcm: body.on } };
+  if (path === "/_clock") ahead = body.now * 1000 - Date.now();
   if (path === "/_seed") { row = { rev: body.rev, state: body.state }; refresh.set(body.refresh, false); issued.push(body.refresh); }
   if (path === "/_edit") { // „alt telefon”: {add:[…], remove:[nume], rename:{vechi:nou}}
     const { add = [], remove = [], rename = {} } = body;
@@ -97,6 +134,7 @@ http.createServer((req, res) => {
       console.error(e);
       status = 500; out = {};
     }
+    res.setHeader("Date", new Date(ms()).toUTCString());
     res.writeHead(status, out == null ? {} : { "Content-Type": "application/json" });
     res.end(out == null ? undefined : JSON.stringify(out));
   });

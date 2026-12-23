@@ -25,6 +25,8 @@ jobs:
           node-version: 22
       - name: Oracolele sunt la zi cu site-ul
         run: node android/tools/web-fixtures.mjs && git diff --exit-code android/core/src/test/resources/web/ android/core/src/main/resources/web/
+      - name: Serverul fals al probei ține regulile celui adevărat
+        run: node --test android/tools/fake-supabase.test.mjs
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
@@ -85,7 +87,9 @@ jobs:
         if: always()
         with:
           name: capturi
-          path: "*.png"
+          path: |
+            *.png
+            fail-*.txt
       - name: Capturile pe ramura kotlin-shots
         if: always()
         run: |
