@@ -138,7 +138,8 @@ adb shell run-as ro.latimp.app cat shared_prefs/com.google.firebase.messaging.xm
 night() { adb shell cmd uimode night yes; sleep 4; ui find "$2" --has >/dev/null; adb exec-out screencap -p > $1.png; adb shell cmd uimode night no; sleep 3; }
 fresh() { adb shell am force-stop ro.latimp.app; adb shell am start -n ro.latimp.app/.MainActivity; }
 # Prezent / absent în toată agenda, nu doar pe ecranul vizibil: prin căutarea aplicației.
-search() { fresh; ui tap "Caută în aplicație"; ui edit 1; adb shell input text "${1// /%s}"; hidekb; }
+# Tastatura emulatorului a pus o dată o literă în plus: se citește ce s-a scris și se ia de la capăt.
+search() { local i; for i in 1 2 3; do fresh; ui tap "Caută în aplicație"; ui edit 1; adb shell input text "${1// /%s}"; hidekb; if [ "$(ui edit 1 --text)" = "$1" ]; then return 0; fi; done; echo "CĂUTAREA nu a primit textul „$1”"; return 1; }
 found() { search "${1%??}"; ui find "$1" >/dev/null; } # fără ultimele două litere, ca titlul întreg să fie doar în rezultat
 missing() { search "$1"; ui find "Nimic găsit pentru „$1”." >/dev/null; }
 rchk 'rev>5 && f("Buletin nou") && !f("Buletin") && !f("Pasaport") && f("Netflix") && !("fam" in s)'
