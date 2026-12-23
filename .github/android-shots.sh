@@ -41,6 +41,36 @@ alarm_at() {
   local got; for i in $(seq ${2:-30}); do got=$(armed); if [ "$got" = "$1" ]; then sleep 2; got=$(armed); if [ "$got" = "$1" ]; then return 0; fi; fi; sleep 1; done
   echo "ALARMA: așteptam una singură la $(ts $1), am găsit [$(ts "$got")]"; return 1
 }
+phone_now() { adb shell date +%s | tr -d '\r'; }
+app_pid() { adb shell pidof ro.latimp.app | tr -d '\r' || true; }
+# închisă ca de Android când are nevoie de memorie. Nu force-stop: acela oprește și alarmele. `am kill` nu atinge un receptor care încă lucrează, deci după el și treaba din fundal e gata
+closed() { adb shell input keyevent 3; for i in $(seq 40); do adb shell am kill ro.latimp.app; sleep 0.5; [ -n "$(app_pid)" ] || return 0; done; echo "aplicația nu s-a închis"; return 1; }
+# notes: notificările aplicației aflate acum pe telefon, câte una pe rând: „titlu: text”
+notes() { (set -o pipefail; adb shell dumpsys notification --noredact | node -e '
+const x=require("fs").readFileSync(0,"utf8");if(!/Current Notification Manager state/.test(x)){console.error("dumpsys notification nu a răspuns");process.exit(1)}
+const l=new Map(x.split("NotificationRecord(").slice(1).filter(r=>/^\S+ pkg=ro\.latimp\.app /.test(r)).map(r=>[(r.match(/ key=(\S+?):? /)||[])[1],["title","text"].map(k=>(r.match(new RegExp("android\\."+k+"=\\w+ \\((.*)\\)\\s*$","m"))||[])[1]).join(": ")]));
+for(const v of l.values())console.log(v)' | LC_ALL=C sort); }
+notes_are() { local got; got=$(notes) || return 1; if [ "$got" != "$1" ]; then echo "NOTIFICĂRI: așteptam [$1], am găsit [$got]"; return 1; fi; }
+# woken: ultima pornire a procesului, după jurnalul lui Android, a făcut-o receptorul memento-urilor (nu un ecran, nu altă componentă)
+woken() { local l; l=$(adb logcat -d -b events | grep 'am_proc_start.*,ro\.latimp\.app,' | tail -1 | tr -d '\r'); echo "Pornit de: ${l#*: }"; if [[ "$l" != *",broadcast,{ro.latimp.app/ro.latimp.app.remind.ReminderReceiver}"* ]]; then echo "PROCESUL NU A FOST PORNIT DE ALARMĂ SAU DE REPORNIRE: [$l]"; return 1; fi; }
+# Doze poate amâna o alarmă inexactă până la o oră; proba nu are ce învăța din așteptare, deci îl oprește (adb documentat pentru teste) și ține ecranul aprins. Întârzierea rămâne de văzut pe un telefon adevărat.
+awake() { adb shell dumpsys deviceidle disable all; adb shell svc power stayon true; adb shell wm dismiss-keyguard; }
+# rings_at <secunde> <titlu> <text>: cu aplicația închisă și ora aproape de memento, alarma adevărată aduce exact această notificare, nu înainte de ora ei
+rings_at() {
+  local before now=; alarm_at $1; before=$(notes)
+  if grep -qF "$2: " <<<"$before"; then echo "„$2” era deja arătat înainte de ora lui"; return 1; fi
+  if [ -n "$(app_pid)" ]; then echo "aplicația nu mai e închisă înainte de alarmă"; return 1; fi
+  if [ "$(phone_now)" -ge $1 ]; then echo "proba a mers prea încet: ora $(ts $1) a trecut înainte de verificare"; return 1; fi
+  while [ "$(phone_now)" -lt $(($1 + 180)) ]; do now=$(notes); if [ "$now" != "$before" ]; then break; fi; sleep 2; done
+  if [ "$now" != "$(printf '%s\n' "$before" "$2: $3" | sed '/^$/d' | LC_ALL=C sort)" ]; then echo "LA $(ts $1) așteptam „$2: $3” lângă [$before], am găsit [$now]"; return 1; fi
+  if [ "$(phone_now)" -lt $1 ]; then echo "„$2” a venit înainte de ora lui"; return 1; fi
+  woken
+  echo "A sunat, cu aplicația închisă, pentru $(ts $1), văzut la $(ts "$(phone_now)"): $2: $3"
+}
+ui() { node android/tools/ui.mjs "$@"; }
+hidekb() { adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4 || true; } # tastatura moale acoperă câmpurile și blochează derularea foii
+# ln <true|false>: preferința acestui telefon; `nt.push`, care merge și în cont, nu se schimbă la oprire
+ln() { for i in $(seq 10); do adb shell run-as ro.latimp.app cat shared_prefs/remind.xml | grep -q "name=\"ln\" value=\"$1\"" && return 0; sleep 1; done; echo "PREFERINȚA NU E $1"; return 1; }
 refreshed_once='l.filter(x=>x.p==="/auth/v1/token").length===1 && l.filter(x=>x.p==="/auth/v1/token"&&x.s===200).length===1'
 
 # 1. Aplicația Capacitor de test (debuggable, aceeași cheie), cu date semănate în localStorage
@@ -49,13 +79,16 @@ gh release download ota-latest -p latimp.apk -R "$GITHUB_REPOSITORY" --clobber
 for a in latimp.apk "$kotlin_apk"; do [ -f "$a" ] && "$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs "$a" | grep 'SHA-256'; done || true
 offline # aplicația veche are adresa de producție: fără rețea verificată nu pornește
 adb install latimp.apk
+adb shell pm grant ro.latimp.app android.permission.POST_NOTIFICATIONS # ca la cine primea memento-uri; trece peste actualizare
 adb shell am start -n ro.latimp.app/.MainActivity
 for i in $(seq 60); do pid=$(adb shell pidof ro.latimp.app | tr -d '\r') && [ -n "$pid" ] && break; sleep 1; done
 adb forward tcp:9222 localabstract:webview_devtools_remote_$pid
 # DevTools a expirat o dată: până la 3 încercări
-for t in 1 2 3; do node android/tools/seed-webview.mjs 9222 $FAKE && break; [ $t = 3 ] && exit 1; sleep 5; done
+for t in 1 2 3; do old_at=$(($(phone_now) + 75)); node android/tools/seed-webview.mjs 9222 $FAKE $old_at && break; [ $t = 3 ] && exit 1; sleep 5; done
 sleep 3 # lasă WebView-ul să scrie pe disc înainte de oprire
-adb shell am force-stop ro.latimp.app
+closed # nu force-stop: Android nu mai anunță actualizarea unei aplicații oprite așa, iar Google Play nu oprește aplicația înainte
+adb shell run-as ro.latimp.app cat shared_prefs/NOTIFICATION_STORE.xml > store.tmp # scris chiar de pluginul ei, la programare
+grep -q "lt-sz-${old_at}000~bul9999~g" store.tmp; echo "Programate de aplicația veche: $(grep -c '<string' store.tmp)"
 adb forward --remove tcp:9222
 # o setare Firebase lăsată de aplicația veche: cu ea, biblioteca ar cere singură un token adevărat la prima pornire a celei noi
 echo '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><boolean name="auto_init" value="true" /></map>' > init.tmp
@@ -63,6 +96,7 @@ adb push init.tmp /data/local/tmp/init.xml >/dev/null; rm init.tmp
 adb shell "run-as ro.latimp.app sh -c 'mkdir -p shared_prefs && cat /data/local/tmp/init.xml > shared_prefs/com.google.firebase.messaging.xml'"
 firebase() { adb shell "run-as ro.latimp.app sh -c 'cat files/PersistedInstallation* 2>/dev/null | md5sum'"; } # scris de bibliotecă înainte de orice cerere spre Firebase
 firebase0=$(firebase)
+adb shell run-as ro.latimp.app ls files | grep -q '^PersistedInstallation' || { echo "aplicația veche nu a lăsat fișierul Firebase: verificarea de la sfârșit nu ar vedea nimic"; adb shell run-as ro.latimp.app ls files; exit 1; }
 is_offline || { echo "rețeaua a revenit cât rula aplicația veche"; exit 1; }
 
 # 2. Aplicația Kotlin peste ea (actualizare), preia datele la prima pornire
@@ -70,7 +104,17 @@ adb install -r "$kotlin_apk"
 online # aplicația veche e înlocuită; de aici doar APK-ul cu serverul fals
 adb logcat -c # poarta de la final (ANR/crash LaTimp) numără doar de aici, nu faza de semănare Capacitor
 adb shell cmd locale set-app-locales ro.latimp.app --locales ro-RO # Agenda în română, ca referința
-adb shell am start -n ro.latimp.app/.MainActivity
+# 2a. Înainte de prima deschidere: memento-ul programat de aplicația veche vine la ora lui, cu textul ei; atingerea lui deschide aplicația, care preia datele, iar el nu mai vine o dată
+awake; closed
+rings_at $old_at Buletin "Ai cerut să-ți amintim acum."
+adb shell run-as ro.latimp.app ls files > files.tmp; if grep -qE 'buzunar|legacy|remind' files.tmp; then echo "ceva a fost preluat fără ecran"; cat files.tmp; exit 1; fi
+adb shell run-as ro.latimp.app cat shared_prefs/NOTIFICATION_STORE.xml | cmp - store.tmp; rm store.tmp files.tmp # doar citit
+adb shell cmd statusbar expand-notifications
+ui find Buletin >/dev/null; adb exec-out screencap -p > update-shade.png
+ui tap Buletin
+ui find "Nume sau titlu" >/dev/null
+[ "$(ui edit 1 --text)" = Buletin ]
+hidekb; adb shell input keyevent 4 # înapoi la Agendă
 sleep 8
 adb shell run-as ro.latimp.app cat files/buzunar.v2.json > import.json
 adb exec-out screencap -p > import.png
@@ -81,14 +125,13 @@ adb shell run-as ro.latimp.app cat files/legacy-localstorage.json | grep -q lati
 # 3b: notificările pornite în aplicația veche rămân pornite, fără nicio apăsare: o singură alarmă a memento-urilor
 first=$(adb shell run-as ro.latimp.app cat files/remind.json | node -e 'const b=JSON.parse(require("fs").readFileSync(0,"utf8"));console.error("program:",b.zone,b.plan.length,"primul",b.plan[0].at,b.plan[0].title);console.log(Date.parse(b.plan[0].at)/1000)')
 alarm_at "$first"; echo "Alarma după actualizare, fără nicio apăsare: $(ts "$first")"
+notes_are "" # nici memento-ul de dinainte, nici cererea de deschidere
 adb shell run-as ro.latimp.app cat shared_prefs/com.google.firebase.messaging.xml | grep -q 'name="auto_init" value="false"'
 
 # 2b. 3a, preluarea contului: tokenul expirat se reîmprospătează o singură dată, baza veche se preia,
 # schimbarea din cont rămâne, iar termenul șters din cont rămâne șters (server, disc, ecran)
-ui() { node android/tools/ui.mjs "$@"; }
 # night <nume> <text de pe ecran>: același ecran pe tema întunecată, apoi înapoi pe zi
 night() { adb shell cmd uimode night yes; sleep 4; ui find "$2" --has >/dev/null; adb exec-out screencap -p > $1.png; adb shell cmd uimode night no; sleep 3; }
-hidekb() { adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4 || true; } # tastatura moale acoperă câmpurile și blochează derularea foii
 fresh() { adb shell am force-stop ro.latimp.app; adb shell am start -n ro.latimp.app/.MainActivity; }
 # Prezent / absent în toată agenda, nu doar pe ecranul vizibil: prin căutarea aplicației.
 search() { fresh; ui tap "Caută în aplicație"; ui edit 1; adb shell input text "${1// /%s}"; hidekb; }
@@ -483,6 +526,7 @@ ui find "Ai deja o agendă în cont" >/dev/null
 shot account-choose
 # 10g. Proces oprit între cod și alegere: foaia reluată ajunge tot la alegere, fără să fi trimis nimic
 adb shell am force-stop ro.latimp.app
+adb shell "run-as ro.latimp.app sed -i 's/name=\"ln\" value=\"true\"/name=\"ln\" value=\"false\"/' shared_prefs/remind.xml"; ln false # ca un telefon nou, pe care nu le-a pornit nimeni
 lchk "$writes===$before"
 adb shell am start -n ro.latimp.app/.MainActivity
 ui tap "Mai mult" --last
@@ -493,6 +537,11 @@ chk '!s.acct && f("DoarAici") && !f("DoarInCont")'
 rchk '!f("DoarAici")'
 ui tap "Folosește agenda din cont" --scroll
 chk 's.acct.e==="ana@test.ro" && f("DoarInCont") && !f("DoarAici")'
+# contul vrea memento-uri, telefonul le are oprite: întrebarea vine o dată
+ui find "În contul tău memento-urile sunt pornite, dar pe acest telefon sunt oprite." >/dev/null
+shot prime-account
+ui tap "Da, trimite-mi notificări"
+ln true
 rchk 'f("DoarInCont") && !f("DoarAici") && !("fam" in s)'
 found DoarInCont
 missing DoarAici
@@ -509,7 +558,6 @@ lchk "$refreshed_once"
 lchk 'l.every(x=>!x.fam)'
 
 # 11. 3b: Notificări. Proba întreagă a memento-urilor (alarma, notificarea) e separată; aici ecranul, bannerul, prima întrebare și cererea de permisiune.
-adb shell pm grant ro.latimp.app android.permission.POST_NOTIFICATIONS # datele preluate au notificările pornite; permisiunea n-a fost dată niciodată pe emulator
 fresh
 ui tap "Mai mult" --last
 ui find "Notificări" --has --scroll >/dev/null
@@ -543,8 +591,6 @@ ui tap "Anulează"
 chk '!("test" in s.nt)'
 adb shell input swipe 540 900 540 1500 300
 ui tap "Oprește"
-# ln <true|false>: preferința acestui telefon; `nt.push`, care merge și în cont, nu se schimbă la oprire
-ln() { for i in $(seq 10); do adb shell run-as ro.latimp.app cat shared_prefs/remind.xml | grep -q "name=\"ln\" value=\"$1\"" && return 0; sleep 1; done; echo "PREFERINȚA NU E $1"; return 1; }
 ln false
 chk 's.nt.push===true'
 ui find "Pornește întâi notificările sau e-mailul, mai sus." --scroll >/dev/null
@@ -593,10 +639,6 @@ gate() { # Poarta: ANR sau crash al LaTimp pică jobul (hide_error_dialogs ascun
   if [ -n "$anr$fatal" ]; then echo "$log" | grep -E "ANR in ro\.latimp\.app|FATAL EXCEPTION|Process: ro\.latimp\.app" | head -20; return 1; fi
   echo "Poarta logcat: curat"
 }
-phone_now() { adb shell date +%s | tr -d '\r'; }
-app_pid() { adb shell pidof ro.latimp.app | tr -d '\r' || true; }
-# închisă ca de Android când are nevoie de memorie. Nu force-stop: acela oprește și alarmele. `am kill` nu atinge un receptor care încă lucrează, deci după el și treaba din fundal e gata
-closed() { adb shell input keyevent 3; for i in $(seq 40); do adb shell am kill ro.latimp.app; sleep 0.5; [ -n "$(app_pid)" ] || return 0; done; echo "aplicația nu s-a închis"; return 1; }
 # clock <secunde>: aceeași oră la serverul fals (programul trimis se face după antetul lui `Date`) și pe telefon; aplicația, închisă, află de la Android
 clock() {
   curl -sf -X POST $FAKE/_clock -d "{\"now\":$1}" >/dev/null
@@ -604,28 +646,7 @@ clock() {
   local d=$(($(phone_now) - $1)); if [ $d -lt 0 ] || [ $d -gt 10 ]; then echo "ora telefonului nu s-a mutat: diferență $d s"; return 1; fi
   for i in $(seq 40); do if [ -n "$(app_pid)" ]; then return 0; fi; sleep 0.5; done; echo "schimbarea orei nu a ajuns la aplicație"; return 1
 }
-# notes: notificările aplicației aflate acum pe telefon, câte una pe rând: „titlu: text”
-notes() { (set -o pipefail; adb shell dumpsys notification --noredact | node -e '
-const x=require("fs").readFileSync(0,"utf8");if(!/Current Notification Manager state/.test(x)){console.error("dumpsys notification nu a răspuns");process.exit(1)}
-const l=new Map(x.split("NotificationRecord(").slice(1).filter(r=>/^\S+ pkg=ro\.latimp\.app /.test(r)).map(r=>[(r.match(/ key=(\S+?):? /)||[])[1],["title","text"].map(k=>(r.match(new RegExp("android\\."+k+"=\\w+ \\((.*)\\)\\s*$","m"))||[])[1]).join(": ")]));
-for(const v of l.values())console.log(v)' | LC_ALL=C sort); }
-notes_are() { local got; got=$(notes) || return 1; if [ "$got" != "$1" ]; then echo "NOTIFICĂRI: așteptam [$1], am găsit [$got]"; return 1; fi; }
-# woken: ultima pornire a procesului, după jurnalul lui Android, a făcut-o receptorul memento-urilor (nu un ecran, nu altă componentă)
-woken() { local l; l=$(adb logcat -d -b events | grep 'am_proc_start.*,ro\.latimp\.app,' | tail -1 | tr -d '\r'); echo "Pornit de: ${l#*: }"; if [[ "$l" != *",broadcast,{ro.latimp.app/ro.latimp.app.remind.ReminderReceiver}"* ]]; then echo "PROCESUL NU A FOST PORNIT DE ALARMĂ SAU DE REPORNIRE: [$l]"; return 1; fi; }
-# rings <secunde> <titlu> <text>: cu aplicația închisă, alarma adevărată aduce exact această notificare, nu înainte de ora ei
-rings() {
-  local before now=; closed; clock $(($1 - 60)); closed; alarm_at $1; before=$(notes)
-  if grep -qF "$2: " <<<"$before"; then echo "„$2” era deja arătat înainte de ora lui"; return 1; fi
-  if [ -n "$(app_pid)" ]; then echo "aplicația nu mai e închisă înainte de alarmă"; return 1; fi
-  if [ "$(phone_now)" -ge $1 ]; then echo "proba a mers prea încet: ora $(ts $1) a trecut înainte de verificare"; return 1; fi
-  while [ "$(phone_now)" -lt $(($1 + 180)) ]; do now=$(notes); if [ "$now" != "$before" ]; then break; fi; sleep 2; done
-  if [ "$now" != "$(printf '%s\n' "$before" "$2: $3" | sed '/^$/d' | LC_ALL=C sort)" ]; then echo "LA $(ts $1) așteptam „$2: $3” lângă [$before], am găsit [$now]"; return 1; fi
-  if [ "$(phone_now)" -lt $1 ]; then echo "„$2” a venit înainte de ora lui"; return 1; fi
-  woken
-  echo "A sunat, cu aplicația închisă, pentru $(ts $1), văzut la $(ts "$(phone_now)"): $2: $3"
-}
-# Doze poate amâna o alarmă inexactă până la o oră; proba nu are ce învăța din așteptare, deci îl oprește (adb documentat pentru teste) și ține ecranul aprins. Întârzierea rămâne de văzut pe un telefon adevărat.
-awake() { adb shell dumpsys deviceidle disable all; adb shell svc power stayon true; adb shell wm dismiss-keyguard; }
+rings() { closed; clock $(($1 - 60)); closed; rings_at "$@"; } # la fel, cu ora mutată la un minut înainte
 
 step "12. Pregătirea: trei termene, notificările pornite, ora automată oprită"
 adb shell settings put global auto_time 0; adb shell settings put global auto_time_zone 0
@@ -659,6 +680,7 @@ echo "Alarma după repornire: $(ts "$(armed)")"
 
 step "12b. Alarma sună cu aplicația închisă, iar atingerea notificării deschide termenul"
 rings $(at9 1) TermenSunat "$(in7 8)"
+closed # atingerea pornește aplicația de la zero
 adb shell cmd statusbar expand-notifications
 ui find TermenSunat >/dev/null
 shot remind-shade
@@ -704,7 +726,7 @@ json _phones 'JSON.stringify(x)===JSON.stringify([{token:"proba-token-fals-01234
 json _reminders "$plan"
 lchk "(a=>{const i=a.findIndex(x=>x.p.endsWith('/set_reminders')&&x.s===200),k=a.findIndex(x=>x.p.endsWith('/register_fcm')&&x.s===204);return i>=0&&k>i})(l.slice($mark))" # întâi programul, apoi telefonul
 # linked: singura alarmă rămasă e cea care reia legătura, la o zi după acum; niciun memento nu mai e pus aici
-linked() { local a n; for i in $(seq 30); do a=$(armed); n=$(phone_now); if [[ "$a" =~ ^[0-9]+$ ]] && [ $a -gt $((n + 82800)) ] && [ $a -le $((n + 86400)) ]; then echo "Legat: alarma locală de la $(ts $1) nu mai e, rămâne reluarea de la $(ts $a)"; return 0; fi; sleep 1; done; echo "ALARMA LOCALĂ e tot aici: [$(ts "$a")]"; return 1; }
+linked() { local a n; for i in $(seq 30); do a=$(armed); n=$(phone_now); if [[ "$a" =~ ^[0-9]+$ ]] && [ $a -gt $((n + 82800)) ] && [ $a -le $((n + 86400)) ] && [ "$a" != "$1" ]; then echo "Legat: alarma locală de la $(ts $1) nu mai e, rămâne reluarea de la $(ts $a)"; return 0; fi; sleep 1; done; echo "ALARMA LOCALĂ e tot aici: [$(ts "$a")]"; return 1; }
 linked $(at9 4)
 ui tap "Mai mult" --last
 ui tap "Notificări" --has --scroll
