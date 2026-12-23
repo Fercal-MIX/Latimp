@@ -53,7 +53,10 @@ data class Msg(@StringRes val id: Int, val n: Int = 0, val bad: Boolean = true)
  *
  * [prefs] ține doar ce trebuie să treacă de oprirea aplicației: adresa și ora ultimului cod trimis (nu codul), și ora la care s-a cerut ștergerea contului, cât nu a venit un răspuns sigur.
  */
-class AccountFlow(private val app: AppState, private val supa: Supa, private val sync: CloudSync, private val scope: CoroutineScope, private val prefs: SharedPreferences, private val now: () -> Long) {
+class AccountFlow(private val app: AppState, private val supa: Supa, private val sync: CloudSync, private val scope: CoroutineScope, private val prefs: SharedPreferences,
+    private val ending: suspend (suspend () -> Unit) -> Unit = { it() }, // în jurul sfârșitului sesiunii: `PushLink.drop`, ca memento-urile contului să nu mai vină pe acest telefon
+    private val now: () -> Long,
+) {
     enum class Confirm { Out, Delete }
 
     var step by mutableStateOf<Step?>(null); private set // `null` = foaia e închisă
@@ -119,7 +122,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     /** Închisă înainte de sfârșitul conectării, foaia o anulează, imediat sau când se termină cererea în lucru ([run]). */
     fun close() {
         step = null
-        if (busy != null) closed = true else if (unfinished()) run(R.string.sync_checking) { cancel() }
+        if (busy != null) closed = true else if (unfinished()) run(R.string.sync_checking) { cancel() } else { choice = null; restore() } // sesiune refuzată cu alegerea deschisă: nu mai e nimic de anulat, dar contul expirat trebuie pus la loc
     }
 
     /** Sesiunea se încheie; agenda și contul expirat rămân cum erau. */
@@ -252,7 +255,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     fun signOut() {
         if (!confirmed(Confirm.Out)) return
         val deleted = deleting()
-        run(R.string.sync_checking) { supa.signOut(localOnly = false); leave(R.string.acc_signed_out, deleted) }
+        run(R.string.sync_checking) { ending { supa.signOut(localOnly = false) }; leave(R.string.acc_signed_out, deleted) }
     }
 
     fun delete() {
@@ -278,7 +281,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
                     else -> R.string.acc_del_failed
                 })
             }
-            supa.forget()
+            ending { supa.forget() }
             leave(R.string.acc_deleted, deleted = true)
         }
     }

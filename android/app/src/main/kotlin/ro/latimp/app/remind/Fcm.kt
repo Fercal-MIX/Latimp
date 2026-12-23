@@ -1,16 +1,35 @@
 package ro.latimp.app.remind
 
 import android.content.SharedPreferences
+import android.util.Log
+import androidx.core.content.edit
 import com.google.android.gms.tasks.Task
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import java.net.URLEncoder
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import ro.latimp.app.AppCore
+import ro.latimp.app.LatimpApp
+import ro.latimp.app.agenda.truthy
+import ro.latimp.app.cloud.SupaError
+import ro.latimp.app.cloud.SyncStatus
+import ro.latimp.core.Reminders
 import ro.latimp.core.Reminders.Reminder
 
 /** Adresa telefonului la Firebase. */
@@ -22,16 +41,234 @@ interface TokenSource {
 /** [code]: numai un cod cunoscut. Mesajul primit de la Firebase nu merge mai departe: ar putea conține tokenul. */
 class TokenError(val code: String) : Exception("Firebase $code")
 
+/**
+ * Memento-urile de la server (q7p, q9n): îi trimite programul făcut de [Scheduler] și îi spune unde e telefonul. Totul pe firul principal, un singur lucru odată ([work]).
+ *
+ * Ordinea: agenda la zi cu contul, programul, abia apoi înregistrarea. Telefonul e [linked] după toate trei, iar [Scheduler] sună în continuare de aici ce nu e în [accepted].
+ * Când nu mai are voie să fie legat (oprit, deconectat, sesiune refuzată, oprit din panou), alarmele locale pornesc întâi, apoi pleacă tokenul: rândul de pe server și cel de la Firebase.
+ *
+ * [prefs]: tokenurile pe care serverul le poate avea ([TOKENS]), contul legat ([ACCOUNT]), o ștergere la Firebase încă nereușită ([WIPE]) și contul al cărui program l-am pus noi ([PLAN]).
+ */
 class PushLink(private val core: AppCore, private val tokens: TokenSource, private val prefs: SharedPreferences) {
-    val active: StateFlow<Boolean> = MutableStateFlow(false)
-    val error: StateFlow<String?> = MutableStateFlow(null)
-    fun follow(list: List<Reminder>, state: JsonObject) { }
-    fun kick() { }
-    fun retry() { }
-    fun renew(token: String) { }
-    suspend fun idle() { }
-    suspend fun drop(end: suspend () -> Unit) = end()
+    private class Sent(val account: String, val list: List<Reminder>, val mail: Boolean)
+
+    private val _active = MutableStateFlow(false)
+    private val _error = MutableStateFlow<String?>(null)
+    /** Memento-urile vin de la server pe acest telefon. */
+    val active: StateFlow<Boolean> get() = _active
+    /** De ce nu s-a legat telefonul: un cod, fără token. */
+    val error: StateFlow<String?> get() = _error
+
+    private var plan: Pair<List<Reminder>, JsonObject>? = null // ultimul program și starea din care e făcut
+    private var sent: Sent? = null // primit de server în acest proces
+    private var registered: String? = null // contul înregistrat în acest proces: serverul poate uita tokenul fără să ne spună
+    private var job: Job? = null
+    private var again = false
+    private var refreshing = false
+    private var closing = false
+
+    private val account: String? get() = core.supa.session.value?.userId?.takeIf { core.sync?.signedIn == true }
+    private fun asked(k: String) = truthy((core.app.state.value["nt"] as? JsonObject)?.get(k))
+    private val known: Set<String> get() = prefs.getStringSet(TOKENS, null).orEmpty()
+    private val wanted get() = account != null && core.notifier.wanted
+    /** Setările din panou necunoscute încă (`null`) nu leagă telefonul, dar nici nu-l dezleagă. */
+    private val linkable get() = wanted && core.config.fcm.value == true
+    private val keeps get() = wanted && core.config.fcm.value != false
+
+    /** Serverul trimite memento-urile din [accepted] pe acest telefon. */
+    val linked: Boolean get() = keeps && prefs.getString(ACCOUNT, null) == account
+    /** Programul are cui să-i folosească pe server: notificările (și ale altor telefoane) sau e-mailul. */
+    val sharing: Boolean get() = account != null && (asked("push") || asked("mail"))
+    /** Programul primit de server în acest proces. */
+    val accepted: List<Reminder>? get() = sent?.takeIf { it.account == account }?.list
+
+    /** `latimp.fcm`, o singură dată: cu sesiunea preluată, telefonul e deja înregistrat, iar serverul are programul aplicației vechi. Fără sesiune, tokenul doar se șterge. */
+    fun takeOver(old: () -> String?) {
+        if (prefs.contains(TAKEN)) return
+        runCatching(old).onSuccess { t ->
+            prefs.edit { putBoolean(TAKEN, true); if (t != null) { putStringSet(TOKENS, setOf(t)); putString(ACCOUNT, core.supa.session.value?.userId) } }
+        }
+    }
+
+    private fun List<Reminder>.ahead() = AppCore.clock().let { now -> filter { it.at > now } }
+    private fun delivered(list: List<Reminder>): Boolean {
+        val s = sent?.takeIf { it.account == account } ?: return !sharing && prefs.getString(PLAN, null) != account // la fiecare pornire o dată, ca pe site; golit doar dacă l-am pus noi
+        return s.mail == asked("mail") && s.list.ahead() == list.ahead()
+    }
+
+    /** Mai e ceva de făcut pentru [list]; atunci alarma următoare vine cel târziu peste o zi, ca reîncercare. */
+    fun unfinished(list: List<Reminder>): Boolean =
+        prefs.contains(WIPE) && !linkable || known.isNotEmpty() && !keeps || account != null && (!delivered(list) || linkable && registered != account)
+
+    /** Programul refăcut din [state]. */
+    fun follow(list: List<Reminder>, state: JsonObject) {
+        plan = list to state
+        _active.value = linked
+        if (!linkable) _error.value = null
+        if (!refreshing) kick()
+    }
+
+    /** Face ce a rămas de făcut; o eroare se reia la următoarea chemare (revenire, rețea, schimbare, alarmă). */
+    fun kick() {
+        if (closing || !unfinished(plan?.first ?: return)) return
+        if (job?.isActive == true) { again = true; return }
+        job = core.scope.launch(Dispatchers.Main) { // nu `immediate`: [job] trebuie să existe înainte să înceapă
+            do { again = false; try { work() } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) } } while (again)
+        }
+    }
+
+    /** „Încearcă din nou”. */
+    fun retry() { _error.value = null; kick() }
+
+    /** Așteaptă să se termine ce e în lucru. */
+    suspend fun idle() { job?.join() }
+
+    /** Firebase a dat alt token: cel vechi nu mai primește nimic, deci până la înregistrare sună de aici. */
+    fun renew(token: String) {
+        if (token in known || !prefs.contains(ACCOUNT)) return
+        registered = null
+        prefs.edit { remove(ACCOUNT) }
+    }
+
+    /** Sfârșitul sesiunii ([end]): rândul de pe server se șterge înainte, cât mai avem voie, dar cel mult [DROP_MS]; tokenul de la Firebase, după. */
+    suspend fun drop(end: suspend () -> Unit) {
+        closing = true
+        job?.cancel()
+        try {
+            if (account != null && known.isNotEmpty()) {
+                registered = null
+                val row = core.scope.launch { known.forEach { remove(it) } } // separat: o cerere pornită nu se poate opri la mijloc
+                withTimeoutOrNull(DROP_MS) { row.join() }
+            }
+            end()
+        } finally { closing = false; kick() }
+    }
+
+    // ---- lucrul ----
+
+    private suspend fun work() {
+        val uid = account
+        if (known.isNotEmpty() && !keeps) {
+            val old = known
+            prefs.edit { remove(TOKENS); remove(ACCOUNT); putBoolean(WIPE, true) }
+            registered = null
+            refresh() // alarmele de aici, înainte de rețea
+            if (uid != null) old.forEach { remove(it) }
+        }
+        if (prefs.contains(WIPE) && !linkable) wipe()
+        if (uid != account) { again = true; return }
+        if (uid == null) { sent = null; registered = null; return }
+        val list = plan!!.first
+        if (delivered(list) && (!linkable || registered == uid)) return
+        if (!inStep(uid)) return
+        if (!delivered(plan!!.first)) send(uid)
+        if (linkable && registered != uid) register(uid)
+    }
+
+    /** Programul de pe server e unul pe cont, făcut de cine a scris ultimul: pleacă doar dintr-o agendă la zi cu contul, altfel ar șterge memento-urile puse de alt telefon. */
+    private suspend fun inStep(uid: String): Boolean {
+        val sync = core.sync!!
+        sync.idle()
+        if (!core.visible || sync.info.value.status != SyncStatus.Saved) { sync.kick(); sync.idle() }
+        if (account != uid) { again = true; return false } // sesiune refuzată: telefonul se dezleagă
+        if (sync.info.value.status != SyncStatus.Saved) { explain("server: sync"); return false }
+        if (plan!!.second !== core.app.state.value) refresh()
+        return plan!!.second === core.app.state.value
+    }
+
+    private suspend fun send(uid: String) {
+        val list = plan!!.first; val mail = asked("mail")
+        core.supa.rpc("set_reminders", buildJsonObject { put("p", JsonArray(list.map { r ->
+            buildJsonObject { put("at", r.at.toString()); put("title", r.title); put("body", r.body); put("tag", r.tag); put("mail", mail) }
+        })) })
+        sent = Sent(uid, list, mail)
+        prefs.edit { if (list.isEmpty()) remove(PLAN) else putString(PLAN, uid) }
+        refresh()
+    }
+
+    private suspend fun register(uid: String) {
+        val t = withTimeoutOrNull(TOKEN_MS) { tokens.token() } ?: throw TokenError("TIMEOUT")
+        if (t !in known) prefs.edit { putStringSet(TOKENS, known + t); remove(ACCOUNT) } // înainte de cerere: orice s-ar întâmpla cu ea, știm ce e de șters
+        core.supa.rpc("register_fcm", buildJsonObject { put("p_token", t); put("p_platform", "android"); put("p_lang", if (core.notifier.english) "en" else "ro") })
+        prefs.edit { putString(ACCOUNT, uid); remove(WIPE) }
+        registered = uid
+        _error.value = null
+        refresh() // de aici tac alarmele acoperite de server
+        for (old in known - t) if (remove(old)) prefs.edit { putStringSet(TOKENS, known - old) }
+    }
+
+    private suspend fun remove(token: String): Boolean =
+        try { core.supa.rest("DELETE", "fcm_tokens?token=eq.${URLEncoder.encode(token, "UTF-8")}", null, null); true } catch (_: SupaError) { false }
+
+    /** Fără rețea nu merge; [WIPE] rămâne și se reia. Fără tokenul de la Firebase, serverul nu mai are unde trimite, chiar dacă rândul lui a rămas. */
+    private suspend fun wipe() {
+        try { withTimeoutOrNull(TOKEN_MS) { tokens.delete(); true } ?: return } catch (e: CancellationException) { throw e } catch (_: Exception) { return }
+        prefs.edit { remove(WIPE) }
+        refresh()
+    }
+
+    /** Programul refăcut acum, cu ce s-a schimbat aici. */
+    private suspend fun refresh() {
+        refreshing = true
+        try { core.scope.launch { core.scheduler.fire() }.join() } finally { refreshing = false } // separat: [drop] nu are voie să o oprească la mijloc
+        if (!delivered(plan!!.first)) again = true
+    }
+
+    private fun failed(e: Exception) {
+        if (e is SupaError && account == null) again = true // refuzată chiar la această cerere
+        explain(when (e) {
+            is TokenError -> "Firebase: ${e.code}"
+            is SupaError -> "server: " + if (e.status == 0) "offline" else listOfNotNull(e.status, e.code).joinToString(" ")
+            else -> tokenError(e).let { "Firebase: ${it.code}" }
+        })
+    }
+
+    private fun explain(why: String) {
+        Log.w(TAG, "not finished: $why")
+        if (linkable && !linked) _error.value = why
+    }
+
+    private companion object {
+        const val TAG = "PushLink"
+        const val TOKENS = "tokens"
+        const val ACCOUNT = "account"
+        const val WIPE = "wipe"
+        const val PLAN = "plan"
+        const val TAKEN = "taken"
+        const val TOKEN_MS = 30_000L
+        const val DROP_MS = 5_000L
+    }
 }
+
+/** Mesajele Firebase. Cu aplicația închisă, notificarea o afișează Android singur, iar atingerea ei pornește [ro.latimp.app.MainActivity] cu datele mesajului. */
+class PushService : FirebaseMessagingService() {
+    private val core get() = (application as LatimpApp).core
+
+    /** Înainte de orice mesaj, și cu preluarea din aplicația veche încă nefăcută: altfel notificarea ar cădea în canalul „Miscellaneous”. */
+    override fun onCreate() { super.onCreate(); runCatching { core.notifier.channel() } }
+
+    override fun onNewToken(token: String) = work { it.renew(token); core.scheduler.fire(); it.idle() }
+
+    /** Doar cu aplicația deschisă. Telefonul nelegat sună singur, deci un mesaj întârziat ar fi al doilea. */
+    override fun onMessageReceived(m: RemoteMessage) = work { link ->
+        val n = m.notification
+        if (n != null && link.linked) core.notifier.show(Reminder(AppCore.clock(), (n.title ?: "LaTimp").take(120), n.body.orEmpty().take(300), (n.tag ?: "fcm").take(60)))
+    }
+
+    /** Pe firul serviciului, cu așteptare: după ce metoda se termină, Android poate opri procesul. */
+    private fun work(block: suspend (PushLink) -> Unit) {
+        runBlocking {
+            withTimeoutOrNull(WAIT_MS) {
+                core.scope.launch {
+                    try { if (core.ready()) core.push?.let { block(it) } } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("PushService", e.javaClass.simpleName) }
+                }.join()
+            }
+        }
+    }
+}
+
+/** Cât ține Android de obicei treaz un receptor sau un mesaj, cu o rezervă. */
+internal const val WAIT_MS = 8_000L
 
 /** Firebase, fără Analytics. Oprește și pornirea automată a tokenului, pe care aplicația veche o lăsa pornită. */
 internal object FirebaseTokens : TokenSource {
@@ -61,5 +298,3 @@ internal fun tokenError(e: Throwable?): TokenError {
     val text = generateSequence(e) { it.cause }.take(5).joinToString { it.message.orEmpty() }
     return TokenError(CODES.firstOrNull { it in text } ?: e?.javaClass?.simpleName ?: "?")
 }
-
-class PushService : FirebaseMessagingService()

@@ -233,8 +233,15 @@ internal fun NotifScreen(
                 }
                 Line()
                 Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {
-                    // Aici intră la Task 5 textul „de la server”, motivul pentru care telefonul nu s-a legat și „Încearcă din nou” (q9n); acum memento-urile sunt doar cele de pe telefon.
-                    Texts(stringResource(R.string.ntf_phone), stringResource(when (phone.push) { PushState.On -> R.string.ntf_phone_on; PushState.Off -> R.string.ntf_phone_off; PushState.Denied -> R.string.ntf_blocked }))
+                    Texts(stringResource(R.string.ntf_phone), stringResource(when (phone.push) { PushState.On -> if (phone.server) R.string.ntf_phone_server else R.string.ntf_phone_on; PushState.Off -> R.string.ntf_phone_off; PushState.Denied -> R.string.ntf_blocked }))
+                    // `fcmWhy` (q9n)
+                    if (phone.push == PushState.On && !phone.server && phone.why != null) {
+                        Text(stringResource(if (phone.why == NO_GOOGLE) R.string.ntf_link_google else R.string.ntf_link_not), Modifier.padding(top = 6.dp), color = cs.onSurfaceVariant)
+                        if (phone.why != NO_GOOGLE) {
+                            Text(phone.why, color = cs.onSurfaceVariant, fontSize = 12.sp)
+                            Action("ntf_link_retry", R.string.ntf_link_retry, onClick = phone.retry)
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (phone.push) {
                             PushState.On -> { Active(ok, Modifier.testTag("ntf_phone_state")); Action("ntf_phone_off", R.string.ntf_turn_off, enabled, quiet = true, onClick = phone.turnOff) }
@@ -294,7 +301,7 @@ internal fun NotifScreen(
                 Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {
                     val reach = phone.push == PushState.On || truthy(nt["mail"]) // `chOn`
                     val at = nt.str("test")?.let { runCatching { Instant.parse(it) }.getOrNull() }?.takeIf { reach && it.toEpochMilli() > clock() } // deviere: cu memento-urile oprite, cel programat nu mai vine și nu se mai promite
-                    val late = if (phone.push == PushState.On && Build.VERSION.SDK_INT >= 31) " " + stringResource(R.string.ntf_hour_test_late) else "" // alarma inexactă ([Scheduler])
+                    val late = if (phone.push == PushState.On && !phone.server && Build.VERSION.SDK_INT >= 31) " " + stringResource(R.string.ntf_hour_test_late) else "" // alarma inexactă ([Scheduler])
                     Texts(stringResource(R.string.ntf_hour_test), if (at != null) stringResource(R.string.ntf_hour_test_at, clockTime(at)) + late else if (reach) stringResource(R.string.ntf_hour_test_sub) + late else stringResource(R.string.ntf_hour_test_off))
                     if (at != null) Action("ntf_hour_cancel", R.string.ntf_cancel, enabled, quiet = true) { onUpdate { cur -> cur.with("nt", JsonObject(cur.nt - "test")) } }
                     else Action("ntf_hour_set", R.string.ntf_schedule, enabled && reach) {

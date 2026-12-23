@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
@@ -37,10 +38,16 @@ import ro.latimp.core.Reminders
 import ro.latimp.core.Reminders.Item
 import ro.latimp.core.Reminders.Reminder
 
-/** Ce s-a programat (cu fusul în care s-a calculat) și ce s-a arătat deja pe acest telefon. Pe disc, ca alarma să sune și după oprirea procesului. */
-private data class Book(val zone: ZoneId, val plan: List<Reminder> = emptyList(), val shown: Set<String> = emptySet())
+/**
+ * Programul (cu fusul în care s-a calculat) și ce s-a arătat deja pe acest telefon. Pe disc, ca alarma să sune și după oprirea procesului.
+ * [theirs]: ce nu sună de aici, deși e în program: ce a primit serverul, cât telefonul e legat ([PushLink]), sau tot, cât notificările sunt oprite pe acest telefon. `null` = nu se știe.
+ */
+private data class Book(val zone: ZoneId, val plan: List<Reminder> = emptyList(), val shown: Set<String> = emptySet(), val theirs: List<Reminder>? = null)
 
-/** Memento-urile locale: o singură alarmă, pentru cel mai apropiat. Când sună, arată ce a ajuns la termen și starea mai cere, apoi o pune pe următoarea. */
+/** Serverul trimite chiar acest memento, cu toate termenele din el. Unul nou sau schimbat, încă netrimis, sună deci de aici. */
+private fun List<Reminder>.covers(r: Reminder) = any { it.at == r.at && it.tag == r.tag && it.items.map(::key).containsAll(r.items.map(::key)) }
+
+/** Programul memento-urilor și alarma locală, una singură, pentru cel mai apropiat. Când sună, arată ce a ajuns la termen și starea mai cere, apoi o pune pe următoarea. */
 class Scheduler(private val ctx: Context, private val core: AppCore, private val now: () -> Instant = Instant::now) {
     private val file by lazy { AtomicFile(File(ctx.filesDir, "remind.json")) }
     private val alarms get() = ctx.getSystemService(AlarmManager::class.java)
@@ -50,8 +57,8 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
     private var onDisk: Book? = null
     private var wait: Job? = null
 
-    /** Din [AppCore], după încărcare: orice schimbare a stării (și cele venite din cont, care nu trec prin `onSaved`) sau a regulilor din panou reface programul. */
-    fun start() { core.scope.launch { merge(core.app.state, core.config.rules).collect { refresh() } } }
+    /** Din [AppCore], după încărcare: orice schimbare a stării (și cele venite din cont, care nu trec prin `onSaved`), a setărilor din panou sau a sesiunii reface programul. */
+    fun start() { core.scope.launch { merge(core.app.state, core.config.rules, core.config.fcm, core.supa.session).collect { refresh() } } }
 
     /** `later()` (q9n): programul se reface la 1,5 s după ultima cerere. Pe firul principal. */
     fun refresh() {
@@ -76,14 +83,18 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         if (core.notifier.here) arm(retry) // cea care a sunat e consumată, iar procesul poate fi oprit oricând până la alarma adevărată
         val ready = try { core.ready() } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "state not loaded", e); null }
         if (ready == false) return false
-        val old = (book ?: withContext(Dispatchers.IO) { load() }.also { onDisk = it } ?: Book(zone)).inZone(zone)
-        if (!(if (ready == true) core.notifier.wanted else core.notifier.here)) {
-            alarms.cancel(alarm)
-            keep(old.copy(plan = emptyList()))
+        val link = if (ready == true) core.push else null
+        // Afișată de Android, o notificare de la server nu trece pe la noi: ce era al serverului și i-a venit ora se socotește arătat.
+        val old = (book ?: withContext(Dispatchers.IO) { load() }.also { onDisk = it } ?: Book(zone)).inZone(zone).let { it.copy(shown = it.shown.plusMarks(it.theirs.orEmpty().filter { r -> r.at <= t }, zone)) }
+        val on = if (ready == true) core.notifier.wanted else core.notifier.here
+        if (!on && link?.sharing != true) {
+            keep(old.copy(plan = emptyList(), theirs = emptyList()))
+            link?.follow(emptyList(), core.app.state.value)
+            if (link?.unfinished(emptyList()) == true) arm(t.plus(1, ChronoUnit.DAYS)) else alarms.cancel(alarm)
             return true
         }
         val recent = old.plan.filter { it.at > t.minus(1, ChronoUnit.DAYS) }
-        val allowed = core.notifier.allowed
+        val allowed = on && core.notifier.allowed
         val saved = core.app.state.value; var state = saved
         val step = try {
             if (ready == null) null else {
@@ -95,10 +106,19 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         // fără calcul: programul salvat, din care iese doar ce se vede direct în stare că nu mai e; se reîncearcă cel târziu mâine
         val (due, next) = step ?: recent.filter { ready == null || stillThere(state, it, zone) }.partition { it.at <= t }.let { (d, n) -> d.filter { allowed && !seen(it, zone, old.shown) } to n }
         // întâi arătat, apoi notat: un proces oprit între ele repetă memento-ul, nu îl pierde
-        val (done, failed) = due.partition { r -> runCatching { core.notifier.show(r) }.onFailure { Log.w(TAG, "not shown", it) }.isSuccess }
-        val latest = t.plus(if (step == null) 1 else 30, ChronoUnit.DAYS) // programul acoperă 60 de zile: și când e gol, se reface singur înainte să apară ceva în el
-        arm(minOf(next.firstOrNull()?.at ?: latest, if (failed.isEmpty()) latest else retry))
-        keep(Book(zone, failed + next, old.shown.plusMarks(done, zone)))
+        // cu altă etichetă dacă serverul are una la fel, dar mai săracă: mesajul lui, venit după, nu are voie să o înlocuiască
+        val (done, failed) = due.partition { r -> runCatching { core.notifier.show(if (old.theirs.orEmpty().any { it.tag == r.tag }) r.copy(tag = r.tag + "+") else r) }.onFailure { Log.w(TAG, "not shown", it) }.isSuccess }
+        val theirs = when {
+            link == null -> old.theirs
+            !on -> next
+            link.linked -> link.accepted ?: old.theirs ?: next // `null` doar la prima pornire după aplicația veche: serverul are programul trimis de ea
+            else -> emptyList()
+        }
+        // Programul acoperă 60 de zile: și când e gol, și când sună serverul, se reface singur înainte să se termine. Ce nu a ajuns încă la server se reia a doua zi.
+        val latest = t.plus(if (step == null || link?.unfinished(next) == true) 1 else 30, ChronoUnit.DAYS)
+        arm(minOf((if (on) next.firstOrNull { !theirs.orEmpty().covers(it) } else null)?.at ?: latest, if (failed.isEmpty()) latest else retry))
+        keep(Book(zone, failed + next, old.shown.plusMarks(done, zone), theirs))
+        if (step != null) link?.follow(next, saved)
         return true
     }
 
@@ -125,26 +145,27 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
     }
 }
 
-/** Fus schimbat: aceeași oră locală, în fusul nou. */
+/** Fus schimbat: aceeași oră locală, în fusul nou. Ce are serverul ([Book.theirs]) rămâne la clipa trimisă, până primește programul nou. */
 private fun Book.inZone(to: ZoneId) = if (to == zone) this else copy(zone = to, plan = plan.map { if (fixed(it.tag)) it else it.copy(at = it.at.atZone(zone).toLocalDateTime().atZone(to).toInstant()) }.sortedBy { it.at })
 
 // ---- pe disc ----
 
+private fun encode(l: List<Reminder>) = JsonArray(l.map { r -> JsonObject(mapOf(
+    "at" to JsonPrimitive(r.at.toString()), "title" to JsonPrimitive(r.title), "body" to JsonPrimitive(r.body), "tag" to JsonPrimitive(r.tag), "late" to JsonPrimitive(r.late),
+    "items" to JsonArray(r.items.map { JsonArray(listOf(JsonPrimitive(it.id), JsonPrimitive(it.due), JsonPrimitive(it.late))) }),
+)) })
+
 private fun encode(b: Book): String = JsonObject(mapOf(
-    "zone" to JsonPrimitive(b.zone.id),
-    "plan" to JsonArray(b.plan.map { r -> JsonObject(mapOf(
-        "at" to JsonPrimitive(r.at.toString()), "title" to JsonPrimitive(r.title), "body" to JsonPrimitive(r.body), "tag" to JsonPrimitive(r.tag), "late" to JsonPrimitive(r.late),
-        "items" to JsonArray(r.items.map { JsonArray(listOf(JsonPrimitive(it.id), JsonPrimitive(it.due), JsonPrimitive(it.late))) }),
-    )) }),
-    "shown" to JsonArray(b.shown.map(::JsonPrimitive)),
+    "zone" to JsonPrimitive(b.zone.id), "plan" to encode(b.plan), "shown" to JsonArray(b.shown.map(::JsonPrimitive)), "theirs" to (b.theirs?.let(::encode) ?: JsonNull),
 )).toString()
 
 private fun decode(s: String): Book {
     val o = Json.parseToJsonElement(s).jsonObject
-    return Book(ZoneId.of(o["zone"]!!.jsonPrimitive.content), o["plan"]!!.jsonArray.map { e ->
+    fun list(a: JsonArray) = a.map { e ->
         val r = e.jsonObject
         fun t(k: String) = r[k]!!.jsonPrimitive
         Reminder(Instant.parse(t("at").content), t("title").content, t("body").content, t("tag").content, t("late").boolean,
             r["items"]!!.jsonArray.map { i -> i.jsonArray.let { Item(it[0].jsonPrimitive.content, it[1].jsonPrimitive.content, it[2].jsonPrimitive.boolean) } })
-    }, o["shown"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet())
+    }
+    return Book(ZoneId.of(o["zone"]!!.jsonPrimitive.content), list(o["plan"]!!.jsonArray), o["shown"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet(), (o["theirs"] as? JsonArray)?.let(::list))
 }

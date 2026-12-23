@@ -56,7 +56,8 @@ class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
     /** Resursele în limba aplicației (`S.lang`), care poate diferi de a telefonului. */
     fun texts(): Context = ctx.createConfigurationContext(Configuration(ctx.resources.configuration).apply { setLocale(Locale.forLanguageTag(if (english) "en" else "ro")) })
 
-    fun show(r: Reminders.Reminder) = post(idOf(r.tag), texts(), r.title, r.body, Reminders.itemId(r.tag), r.at)
+    /** Cu eticheta și numărul 0, ca FCM: același memento venit și de la server se înlocuiește, nu apare de două ori. */
+    fun show(r: Reminders.Reminder) = post(0, texts(), r.title, r.body, Reminders.itemId(r.tag), r.at, r.tag)
 
     /** „Trimite o notificare de test”: cea dinainte dispare întâi, altfel a doua ar veni fără sunet. */
     fun test() { manager.cancel(TEST_ID); texts().let { post(TEST_ID, it, it.getString(R.string.ntf_test_title), it.getString(R.string.ntf_test_body), null, null) } }
@@ -78,15 +79,15 @@ class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
         }
     }.getOrDefault(false)
 
-    /** Canalul aplicației vechi dispare; dacă era oprit sau pe silențios, rămâne așa și aici. */
-    private fun channel(c: Context) {
+    /** Canalele aplicației vechi (cel al alarmelor și cel al mesajelor de la server) dispar; dacă erau oprite sau pe silențios, rămâne așa și aici. */
+    fun channel(c: Context = texts()) {
         if (Build.VERSION.SDK_INT < 26) return
-        val old = manager.getNotificationChannel("default")
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.rem_channel), old?.importance ?: NotificationManager.IMPORTANCE_DEFAULT))
-        if (old != null) manager.deleteNotificationChannel("default")
+        val old = listOfNotNull(manager.getNotificationChannel("default"), manager.getNotificationChannel("fcm_fallback_notification_channel"))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.rem_channel), old.minOfOrNull { it.importance } ?: NotificationManager.IMPORTANCE_DEFAULT))
+        old.forEach { manager.deleteNotificationChannel(it.id) }
     }
 
-    private fun post(id: Int, c: Context, title: String, body: String, item: String?, at: Instant?) {
+    private fun post(id: Int, c: Context, title: String, body: String, item: String?, at: Instant?, tag: String? = null) {
         channel(c)
         val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (item != null) open.putExtra(ITEM, item)
@@ -94,15 +95,15 @@ class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
             .setContentTitle(title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(id != ASK_ID).setOnlyAlertOnce(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setShowWhen(true).setWhen((at ?: Instant.now()).toEpochMilli())
-            .setContentIntent(PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()
-        manager.notify(id, n)
+            .setContentIntent(PendingIntent.getActivity(ctx, if (tag != null) idOf(tag) else id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()
+        manager.notify(tag, id, n)
     }
 
     companion object {
         /** Extra din intentul notificării: id-ul termenului de deschis. */
         const val ITEM = "item"
         const val CHANNEL = "reminders"
-        internal const val ASK_ID = 0 // `idOf` începe de la 1
+        internal const val ASK_ID = -2
         private const val TEST_ID = -1
         private const val HERE = "ln"
         private const val ASKED = "asked"

@@ -107,6 +107,7 @@ import ro.latimp.app.agenda.typeNames
 import ro.latimp.app.remind.NotifBlock
 import ro.latimp.app.remind.NotifScreen
 import ro.latimp.app.remind.PrimeSheet
+import ro.latimp.app.remind.PushLink
 import ro.latimp.app.remind.PushState
 import ro.latimp.app.remind.ReminderBanner
 import ro.latimp.app.remind.ReminderLine
@@ -148,7 +149,7 @@ fun Shell(
     syncEvents: Flow<CloudSync.Event> = emptyFlow(), // mesajele sincronizării, în insulă
     account: AccountFlow? = null, // contul din Mai mult; lipsește doar în testele care nu îl privesc
     openItem: String? = null, onItemOpened: () -> Unit = {}, // termenul din notificarea atinsă
-    notifier: Notifier? = null, onPlan: () -> Unit = {}, // notificările telefonului și refacerea programului lor; lipsesc doar în testele care nu le privesc
+    notifier: Notifier? = null, push: PushLink? = null, onPlan: () -> Unit = {}, // notificările telefonului, legătura cu serverul și refacerea programului lor; lipsesc doar în testele care nu le privesc
     mailRem: Boolean = false, // `app.mail_rem.on` din panou: memento-urile pe e-mail
     unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
@@ -278,7 +279,7 @@ fun Shell(
     // `ltiGo` (q9i:137), „Deschide” din insulă: doar trece pe Agendă și duce la card, fără să schimbe filtrul sau vederea; cardul care nu e desenat nu face nimic.
     fun openFromIsland(id: String) { tab = Tab.AGENDA; jumpId = id; jumpSeq++ }
     // Notificările (3b): telefonul, bannerul cu ce s-a ratat și întrebarea de după primul termen
-    val phone = rememberPhoneSwitch(notifier, state, canWrite, { f -> if (canWrite) onUpdate { cur -> f(cur.nt).takeIf { it != cur.nt }?.let { cur.with("nt", it) } } }, onPlan) { note(it) }
+    val phone = rememberPhoneSwitch(notifier, push, state, canWrite, { f -> if (canWrite) onUpdate { cur -> f(cur.nt).takeIf { it != cur.nt }?.let { cur.with("nt", it) } } }, onPlan) { note(it) }
     val reached = phone.push == PushState.On || truthy(state.nt["mail"]) // `chOn`: memento-urile ajung și în afara aplicației
     val rl = remember(rules) { Config.rl(rules) }
     var banner by rememberSaveable(stateSaver = ShownBanner.Saver) { mutableStateOf<ShownBanner?>(null) }
@@ -293,7 +294,7 @@ fun Shell(
         onPauseOrDispose { job.cancel() }
     }
     fun openNotif() { tab = Tab.MORE; moneyOpen = false; notifOpen = true } // `notifGo`
-    // `mailTog` (q7y). shortcut: aici se scrie doar alegerea; trimiterea programului la server vine la Task 5
+    // `mailTog` (q7y): alegerea pleacă la server cu programul ([PushLink]), care se reface la orice schimbare a stării
     fun mailTog() {
         if (latest["acct"] !is JsonObject) { account?.open(R.string.ntf_mail_why); return }
         if (!canWrite) return

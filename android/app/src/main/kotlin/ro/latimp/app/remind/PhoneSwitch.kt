@@ -9,6 +9,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,8 @@ internal class PhoneSwitch(
     val push: PushState, val turnOn: () -> Unit, val turnOff: () -> Unit, val openSettings: () -> Unit, val test: () -> Unit,
     /** Ultima cerere a fost refuzată, dar Android mai poate întreba: pentru foile care acoperă insula. */
     val declined: Boolean = false,
+    /** Memento-urile vin de la server pe acest telefon; altfel [why] = de ce nu s-a legat ([PushLink.error]). */
+    val server: Boolean = false, val why: String? = null, val retry: () -> Unit = {},
 )
 
 /**
@@ -37,13 +40,13 @@ internal class PhoneSwitch(
  * O cerere închisă fără răspuns arată la fel ca una refuzată definitiv (Android nu le deosebește); setările merg în ambele cazuri.
  */
 @Composable
-internal fun rememberPhoneSwitch(notifier: Notifier?, state: JsonObject, enabled: Boolean, onNt: ((JsonObject) -> JsonObject) -> Unit, onPlan: () -> Unit, note: (Int) -> Unit): PhoneSwitch {
+internal fun rememberPhoneSwitch(notifier: Notifier?, push: PushLink?, state: JsonObject, enabled: Boolean, onNt: ((JsonObject) -> JsonObject) -> Unit, onPlan: () -> Unit, note: (Int) -> Unit): PhoneSwitch {
     if (notifier == null) return remember { PhoneSwitch(PushState.On, {}, {}, {}, {}) }
     val ctx = LocalContext.current; val activity = LocalActivity.current
     var refused by rememberSaveable { mutableStateOf(false) }
     var declined by remember { mutableStateOf(false) }
     var read by remember { mutableIntStateOf(0) } // preferința și setările telefonului nu se pot urmări: se citesc din nou după fiecare schimbare și revenire
-    val push = remember(state, read, refused) { notifier.state().let { if (it == PushState.Off && refused) PushState.Denied else it } }
+    val now = remember(state, read, refused) { notifier.state().let { if (it == PushState.Off && refused) PushState.Denied else it } }
     val set: (Boolean) -> Unit = { on ->
         refused = false; declined = false
         notifier.here = on
@@ -65,7 +68,7 @@ internal fun rememberPhoneSwitch(notifier: Notifier?, state: JsonObject, enabled
         if (refused && notifier.granted && notifier.allowed) setNow(true)
         onPauseOrDispose { }
     }
-    return PhoneSwitch(push,
+    return PhoneSwitch(now,
         turnOn = {
             declined = false
             if (enabled) when {
@@ -80,7 +83,8 @@ internal fun rememberPhoneSwitch(notifier: Notifier?, state: JsonObject, enabled
                 else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
             runCatching { ctx.startActivity(i) }
         },
-        test = { note(if (push != PushState.On) R.string.ntf_test_off else if (runCatching { notifier.test() }.isSuccess) R.string.ntf_test_sent else R.string.ntf_test_failed) },
-        declined = declined,
+        test = { note(if (now != PushState.On) R.string.ntf_test_off else if (runCatching { notifier.test() }.isSuccess) R.string.ntf_test_sent else R.string.ntf_test_failed) },
+        declined = declined, server = push?.active?.collectAsState()?.value == true, why = push?.error?.collectAsState()?.value,
+        retry = { note(R.string.ntf_link_trying); push?.retry() },
     )
 }

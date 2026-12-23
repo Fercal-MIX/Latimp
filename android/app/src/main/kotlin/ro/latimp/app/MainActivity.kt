@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import ro.latimp.app.remind.Notifier
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
+import ro.latimp.core.Reminders
 
 class MainActivity : ComponentActivity() {
     private val core get() = (application as LatimpApp).core
@@ -27,8 +28,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); openFrom(intent) }
 
-    /** Notificarea atinsă ([Notifier]). Ecranul e pornit și de alte aplicații: extra stricate se ignoră. */
-    private fun openFrom(intent: Intent) { runCatching { intent.getStringExtra(Notifier.ITEM) }.getOrNull()?.let { vm.openItem.value = it } }
+    /** Notificarea atinsă: a noastră ([Notifier]) sau afișată de Android dintr-un mesaj de la server (`data.it`). Ecranul e pornit și de alte aplicații: orice altceva decât un id se ignoră. */
+    private fun openFrom(intent: Intent) {
+        runCatching { intent.getStringExtra(Notifier.ITEM) ?: intent.getStringExtra("it") }.getOrNull()?.takeIf { Reminders.itemId("~$it") == it }?.let { vm.openItem.value = it }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,7 +51,7 @@ class MainActivity : ComponentActivity() {
                     val rules by vm.config.rules.collectAsState()
                     val fx by vm.config.fx.collectAsState()
                     Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = rules, fx = fx, syncEvents = vm.sync.events, account = vm.account, unsaved = vm.app.unsaved,
-                        clock = { AppCore.clock().toEpochMilli() }, notifier = core.notifier, onPlan = core.scheduler::refresh, mailRem = vm.config.mailRem.collectAsState().value,
+                        clock = { AppCore.clock().toEpochMilli() }, notifier = core.notifier, push = core.push, onPlan = core.scheduler::refresh, mailRem = vm.config.mailRem.collectAsState().value,
                         openItem = vm.openItem.collectAsState().value, onItemOpened = { vm.openItem.value = null })
                 }
             }

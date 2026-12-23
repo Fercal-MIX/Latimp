@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import ro.latimp.app.LatimpApp
 
 /** Alarma memento-urilor și momentele în care Android o pierde sau o lasă la ora greșită: repornire, actualizare, ora sau fusul schimbat. */
@@ -15,7 +16,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val core = (ctx.applicationContext as LatimpApp).core
         val result = goAsync()
         core.scope.launch {
-            try { if (!core.scheduler.fire() && restart) core.notifier.askToOpen() } catch (e: Exception) { Log.w("ReminderReceiver", "failed", e) } finally { result.finish() }
+            try { if (core.scheduler.fire()) withTimeoutOrNull(WAIT_MS) { core.push?.idle() } else if (restart) core.notifier.askToOpen() } catch (e: Exception) { Log.w("ReminderReceiver", "failed", e) } finally { result.finish() }
         }
     }
 }

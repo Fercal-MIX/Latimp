@@ -84,7 +84,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
         push = PushLink(this, tokensFor(ctx), ctx.getSharedPreferences("fcm", Context.MODE_PRIVATE))
         complete = app.canWrite.value
         if (complete) {
-            withContext(Dispatchers.IO) { notifier.takeOver(import::remindersOn) }
+            withContext(Dispatchers.IO) { notifier.takeOver(import::remindersOn); push!!.takeOver(import::pushToken) }
             notifier.ready()
             scheduler.start()
         }
@@ -100,6 +100,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
             // `fxApply` (q8a) abia după sincronizare (reușită sau nu): altfel prețurile recalculate ar părea editate aici și ar acoperi ce s-a schimbat în cont
             sync.idle()
             if (app.canWrite.value) app.update { cur -> Actions.fxApply(cur, config.fx.value, Config.rl(config.rules.value)).takeIf { it !== cur } }
+            push?.kick()
         }
     }
 
