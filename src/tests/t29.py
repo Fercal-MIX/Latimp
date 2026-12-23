@@ -115,6 +115,8 @@ async def main():
         chk("reload after server lock: PIN asked",await p.evaluate("document.getElementById('lock').classList.contains('on')"))
         await p.fill("#lk_pin","1234");await p.click("#lk_go");await p.wait_for_timeout(800)
         # ieșire
+        # pe telefon contul (e-mail, Ieși) e doar pe Rezumat
+        if not await p.locator("#who_out").is_visible(): await p.evaluate("go('rezumat')");await p.wait_for_timeout(300)
         await p.click("#who_out");await p.wait_for_timeout(1200)
         chk("sign out returns to login",await p.evaluate("document.getElementById('login').classList.contains('on')"))
         chk("no page errors (PIN)",not e,e);await c.close()
