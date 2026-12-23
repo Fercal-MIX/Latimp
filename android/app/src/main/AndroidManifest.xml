@@ -19,6 +19,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- mesajele de la server (FCM); biblioteca are și receptorul ei, exportat, dar închis cu permisiunea serviciilor Google -->
+        <service android:name=".remind.PushService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- fără token până când utilizatorul pornește notificările -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <!-- cu aplicația închisă, notificarea o afișează Android, cu acestea; canalul e Notifier.CHANNEL -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="reminders" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notif" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/lt_notif" />
         <!-- neexportat: sistemul ajunge oricum la el, alte aplicații nu -->
         <receiver android:name=".remind.ReminderReceiver" android:exported="false">
             <intent-filter>

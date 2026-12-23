@@ -50,6 +50,17 @@ class ConfigCacheTest {
         }
     }
 
+    // `CFG.flags.fcm===true`; fără nicio copie nu se știe (`null`), ceea ce nu înseamnă oprit.
+    @Test fun serverRemindersFollowTheFlag() {
+        assertNull(cache().fcm.value)
+        for ((on, want) in listOf("true" to true, "false" to false, "\"true\"" to false)) {
+            server.reply = { 200 to """[{"key":"app","value":{"flags":{"fcm":$on}}}]""" }
+            val c = cache(); runBlocking { c.refresh() }
+            for (x in listOf(c, cache())) assertEquals(on, want, x.fcm.value)
+        }
+        server.reply = { 200 to """[{"key":"app","value":{}}]""" }; assertEquals(false, cache().also { runBlocking { it.refresh() } }.fcm.value)
+    }
+
     @Test fun configFailureKeepsCache() {
         legacy(); val c = cache()
         for (r in listOf(503 to "", 200 to "nu e json", 200 to "[]", 200 to "{}", 200 to """[{"key":"fx","value":{"EUR":0}},{"key":"content","value":null}]""")) {

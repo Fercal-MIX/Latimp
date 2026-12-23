@@ -85,6 +85,17 @@ class NotificationTapTest {
         open(tap("aaa1111").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)); noSheet() // din Recente
     }
 
+    // Afișată de Android dintr-un mesaj FCM: datele mesajului vin ca extra ale intentului de pornire.
+    @Test fun tapOnServerNotificationOpensItOnce() {
+        fun fcm(id: String) = Intent(Intent.ACTION_MAIN).setClass(ctx, MainActivity::class.java).addCategory(Intent.CATEGORY_LAUNCHER).putExtra("google.message_id", "0:1").putExtra("tag", "lt-1~$id~g").putExtra("it", id)
+        open(fcm("aaa1111")); sheetOf("Dentist"); cancel(); noSheet()
+        scenario.recreate(); settle(); noSheet()
+        scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, fcm("bbb2222")) }; settle(); sheetOf("Vaccin"); cancel(); noSheet()
+        // rezumatele nu au termen; orice altceva nu e un id
+        rule.onNodeWithTag("tab_more").performClick()
+        for (bad in listOf("", "a", "../aaa1111", "aaa1111 ", "x".repeat(5000))) { scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, fcm(bad)) }; settle(); noSheet(); rule.onNodeWithTag("tab_more").assertIsSelected() }
+    }
+
     // Ecranul e pornit și de alte aplicații: extra stricate nu au voie să-l închidă.
     @Test fun malformedExtrasAreIgnored() {
         open(tap(null))

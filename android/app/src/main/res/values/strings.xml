@@ -555,6 +555,11 @@
     <string name="ntf_phone">Pe telefon</string>
     <string name="ntf_phone_off">Memento-urile vin ca notificări, chiar și cu aplicația închisă.</string>
     <string name="ntf_phone_on">Memento-urile sunt programate pe acest telefon și sună chiar și fără internet.</string>
+    <string name="ntf_phone_server">Memento-urile vin de la server pe acest telefon, chiar și cu aplicația închisă.</string>
+    <string name="ntf_link_not">Legătura cu serverul de notificări nu s-a făcut încă.</string>
+    <string name="ntf_link_retry">Încearcă din nou</string>
+    <string name="ntf_link_trying">Încerc legătura cu serverul…</string>
+    <string name="ntf_link_google">Telefonul acesta nu are serviciile Google, așa că memento-urile rămân programate pe el.</string>
     <string name="ntf_blocked">Notificările sunt blocate pentru LaTimp. Le pornești din setările telefonului.</string>
     <string name="ntf_turn_on">Pornește</string>
     <string name="ntf_turn_off">Oprește</string>

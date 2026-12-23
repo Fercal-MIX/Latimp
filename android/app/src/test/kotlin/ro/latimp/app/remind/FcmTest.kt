@@ -1,0 +1,474 @@
+package ro.latimp.app.remind
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.Looper
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.test.core.app.ActivityScenario
+import com.google.firebase.messaging.RemoteMessage
+import java.io.File
+import java.net.URLDecoder
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.TimeZone
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
+import ro.latimp.app.AppCore
+import ro.latimp.app.BuildConfig
+import ro.latimp.app.LatimpApp
+import ro.latimp.app.MainActivity
+import ro.latimp.app.MainViewModel
+import ro.latimp.app.NoTokens
+import ro.latimp.app.cloud.FakeServer
+import ro.latimp.app.cloud.Req
+import ro.latimp.app.cloud.aesKey
+import ro.latimp.app.cloud.allowPatch
+import ro.latimp.app.cloud.keystoreKey
+import ro.latimp.app.data.LegacyImport
+import ro.latimp.app.data.StateStore
+import ro.latimp.core.LtState
+
+private const val TOKEN = "tokenSecret:APA91b-telefonul_acesta-0123456789"
+
+/** Firebase fals: tokenul se schimbă după ștergere. */
+internal class FakeTokens : TokenSource {
+    @Volatile var token = TOKEN
+    @Volatile var fail: Exception? = null
+    @Volatile var failDelete = false
+    @Volatile var asked = 0
+    @Volatile var deleted = 0
+    override suspend fun token(): String { asked++; fail?.let { throw it }; return token }
+    override suspend fun delete() { if (failDelete) throw TokenError("SERVICE_NOT_AVAILABLE"); deleted++; token += "n" }
+}
+
+/** Un telefon cu un cont, un server local și ceasul în [time]; un proces nou = [process]. */
+internal abstract class FcmHarness {
+    protected val server = FakeServer()
+    protected val tokens = FakeTokens()
+    protected val ctx get() = RuntimeEnvironment.getApplication()
+    protected val dir: File get() = ctx.filesDir
+    private val key = aesKey()
+    private val zone0 = TimeZone.getDefault()
+    @Volatile protected var time = at("2027-03-10T10:00")
+    private var scope: CoroutineScope? = null
+    protected val alarms get() = shadowOf(ctx.getSystemService(AlarmManager::class.java)).scheduledAlarms
+    protected val manager get() = ctx.getSystemService(NotificationManager::class.java)
+    protected val shown: List<Notification> get() = shadowOf(manager).allNotifications
+
+    @Volatile protected var fcm = "true"
+    @Volatile protected var rev = 5L
+    @Volatile protected var cloud = LtState.fresh()
+    /** Răspunsul în locul celui obișnuit; `null` = răspunde normal. */
+    @Volatile protected var refuse: (Req) -> Pair<Int, String>? = { null }
+
+    private fun answer(r: Req): Pair<Int, String> = refuse(r) ?: synchronized(this) {
+        when {
+            r.path.startsWith("/rest/v1/app_config") -> 200 to """[{"key":"app","value":{"flags":{"fcm":$fcm}}}]"""
+            r.path.startsWith("/rest/v1/user_state") -> if (r.method == "GET") 200 to """[{"state":$cloud,"rev":$rev}]"""
+                else if (!r.path.contains("rev=eq.$rev&")) 200 to "[]" else { cloud = json(r.body)["state"]!!.jsonObject; rev++; 200 to """[{"rev":$rev}]""" }
+            r.path.startsWith("/rest/v1/rpc/set_reminders") -> 200 to "1"
+            r.path.startsWith("/rest/v1/rpc/register_fcm") || r.path.startsWith("/rest/v1/fcm_tokens") || r.path.startsWith("/auth/v1/logout") -> 204 to ""
+            else -> 404 to ""
+        }
+    }
+
+    @Before fun setUp() {
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Bucharest")); allowPatch(); server.reply = ::answer
+        AppCore.clock = { time }; AppCore.supaUrl = server.url; AppCore.sessionKey = { key }; AppCore.tokensFor = { tokens }
+    }
+    @After fun tearDown() {
+        scope?.cancel(); (ctx as LatimpApp).core.scope.cancel(); server.close(); TimeZone.setDefault(zone0)
+        AppCore.clock = Instant::now; AppCore.supaUrl = BuildConfig.SB_URL; AppCore.sessionKey = ::keystoreKey
+    }
+
+    protected fun at(s: String): Instant = LocalDateTime.parse(s).atZone(ZoneId.of("Europe/Bucharest")).toInstant()
+    protected fun json(s: String) = Json.parseToJsonElement(s).jsonObject
+    protected fun until(what: String, c: () -> Boolean) {
+        val end = System.nanoTime() + 8_000_000_000
+        while (true) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (c()) return
+            if (System.nanoTime() > end) throw AssertionError("așteptat: $what; alarme ${alarms.map { Instant.ofEpochMilli(it.triggerAtMs) }}, cereri ${server.requests.map { it.method + " " + it.path }}")
+            Thread.sleep(5)
+        }
+    }
+    protected fun pump(ms: Long) { val end = System.nanoTime() + ms * 1_000_000; while (System.nanoTime() < end) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) } }
+    protected fun later(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    protected fun calls(path: String) = synchronized(server.requests) { server.requests.filter { it.path.contains(path) } }
+    /** Programele trimise, în ordine. */
+    protected fun plans() = calls("set_reminders").map { r -> json(r.body)["p"]!!.jsonArray.map { it.jsonObject } }
+    protected fun JsonObject.text(k: String) = this[k]!!.jsonPrimitive.content
+
+    protected fun item(id: String, d: String, more: String = "") = json("""{"id":"$id","g":"per","t":"prog","n":"$id","d":"$d"$more}""")
+    protected fun state(vararg items: JsonObject, nt: String = """"push":true""", more: String = "") = LtState.migrate(json(
+        """{"at":1,"onb":true,"nl":${time.toEpochMilli()},"nt":{"d":7,"h":"09:00","mr":false,"smart":false,"ask":"x",$nt},"acct":{"p":"email","e":"a@b.ro","n":"","at":1,"v":true},"items":${JsonArray(items.toList())}$more}"""))
+    /** Preluat din aplicația veche, cu contul conectat și sincronizat; [old] = `latimp.fcm`, [ln] = notificările pornite aici. */
+    protected fun imported(s: JsonObject, old: String? = null, ln: Boolean = true) {
+        cloud = s
+        LegacyImport(dir, StateStore(dir)).apply(listOfNotNull(
+            "buzunar.v2" to s.toString(), "latimp.sbase:u1" to """{"rev":5,"s":$s}""", "latimp.cfg" to """{"flags":{"fcm":$fcm}}""",
+            "latimp.auth" to """{"access_token":"acc","refresh_token":"ref","expires_at":${System.currentTimeMillis() / 1000 + 36_000},"user":{"id":"u1","email":"a@b.ro"}}""",
+            if (ln) "latimp.ln" to "1" else null, old?.let { "latimp.fcm" to it },
+        ).toMap())
+    }
+    /** Alt proces, cu ce a rămas pe disc; cel dinainte se oprește. */
+    protected fun process(screen: Boolean = true): AppCore {
+        scope?.cancel()
+        return CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).let { scope = it; AppCore(ctx, it).also { c -> c.screens = if (screen) 1 else 0 } }
+    }
+    /** Refacerea programului și tot ce pornește ea spre server. */
+    protected fun AppCore.go() { var done = false; scope.launch { scheduler.fire(); push?.idle(); done = true }; until("programul") { done } }
+    protected fun AppCore.edit(f: (JsonObject) -> JsonObject) { app.update(f) }
+    protected fun JsonObject.plus(x: JsonObject) = JsonObject(this + ("items" to JsonArray(this["items"]!!.jsonArray + x)))
+    protected fun JsonObject.nt(k: String, v: Boolean) = JsonObject(this + ("nt" to JsonObject(this["nt"]!!.jsonObject + (k to JsonPrimitive(v)))))
+
+    protected fun title(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+    protected fun body(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+    protected fun alarmAt(s: String) = assertEquals(listOf(at(s)), alarms.map { Instant.ofEpochMilli(it.triggerAtMs) })
+    /** Memento-urile vin de la server: aici rămâne doar alarma care prelungește programul, peste 30 de zile. */
+    protected fun nothingLocal() = assertEquals(listOf(time.plus(Duration.ofDays(30))), alarms.map { Instant.ofEpochMilli(it.triggerAtMs) })
+    protected fun linked(vararg items: JsonObject, nt: String = """"push":true""", more: String = ""): AppCore {
+        imported(state(*items, nt = nt, more = more)); return process().also { it.go(); assertTrue("legat", it.push!!.active.value) }
+    }
+}
+
+/** Memento-urile de la server: programul trimis, înregistrarea telefonului și trecerea între server și alarma locală. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "ro")
+internal class FcmTest : FcmHarness() {
+
+    // ---- programul ----
+
+    @Test fun planIsSentWhenItChanges() {
+        val c = linked(item("aaa1111", "2027-03-20"), item("sters11", "2027-03-22"))
+        assertEquals(1, plans().size)
+        plans()[0][0].let { r ->
+            assertEquals(setOf("at", "title", "body", "tag", "mail"), r.keys)
+            assertEquals("2027-03-13T07:00:00Z", r.text("at")); assertEquals("aaa1111", r.text("title")); assertEquals("Termenul e în 7 zile, pe 20 mar.", r.text("body"))
+            assertEquals("lt-${at("2027-03-13T09:00").toEpochMilli()}~aaa1111~g", r.text("tag")); assertEquals("false", r.text("mail"))
+        }
+        c.go(); later(5_000); pump(200); assertEquals("neschimbat, nu se retrimite", 1, plans().size)
+        c.edit { s -> JsonObject(s + ("items" to JsonArray(listOf(s["items"]!!.jsonArray[0], item("nou2222", "2027-03-25"))))) }
+        later(1_400); pump(100); assertEquals(1, plans().size)
+        later(200); until("programul nou") { plans().size == 2 }
+        assertEquals(listOf("aaa1111", "nou2222"), plans()[1].map { it.text("title") })
+        c.edit { JsonObject(it + ("ui" to json("""{"fs":"l"}"""))) }; c.go(); assertEquals("altă schimbare, același program", 2, plans().size)
+    }
+
+    // Regulile alarmei locale: termenul amânat tace, limba e a aplicației.
+    @Test fun serverPlanFollowsTheLocalRules() {
+        linked(item("aaa1111", "2027-03-20"), item("amanat1", "2027-03-20", ""","snz":"2027-03-15T10:00:00.000Z""""), item("mut1111", "2027-03-20", ""","mu":true"""), more = ""","lang":"en"""")
+        assertEquals(listOf("Due in 7 days, on 20 Mar.", "You asked to be reminded now."), plans()[0].map { it.text("body") })
+        assertEquals("en", json(calls("register_fcm").single().body).text("p_lang"))
+    }
+
+    // Programul de pe server e unul pe cont: din fundal, întâi se aduce agenda, altfel cel vechi de aici ar șterge memento-urile puse de alt telefon.
+    @Test fun planIsMadeFromTheAccountsAgenda() {
+        linked(item("aaa1111", "2027-03-20"))
+        synchronized(this) { rev = 6; cloud = cloud.plus(item("altul22", "2027-03-22")) }
+        val c = process(screen = false); c.go()
+        assertEquals(listOf("aaa1111", "altul22"), plans().last().map { it.text("title") }); assertEquals(2, plans().size); nothingLocal()
+        refuse = { if (it.path.contains("user_state")) 503 to "" else null }
+        c.edit { it.plus(item("ultim33", "2027-03-25")) }; c.go()
+        assertEquals("agenda nu s-a putut aduce, deci nici programul nu pleacă", 2, plans().size)
+    }
+
+    // Aplicația nu mai e deschisă: programul de pe server acoperă 60 de zile și trebuie prelungit de aici.
+    @Test fun serverPlanIsExtendedWithoutOpeningTheApp() {
+        linked(item("departe", "2027-06-01")); assertEquals(emptyList<JsonObject>(), plans()[0]); nothingLocal()
+        time = Instant.ofEpochMilli(alarms.single().triggerAtMs); process(screen = false).go()
+        assertEquals(listOf("departe"), plans().last().map { it.text("title") }); nothingLocal(); assertTrue(shown.isEmpty())
+    }
+
+    // ---- local sau de la server ----
+
+    @Test fun localAlarmsStopOnlyAfterServerIsReady() {
+        imported(state(item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-21")))
+        fun local(c: AppCore) { assertFalse(c.push!!.active.value); assertTrue(alarms.single().triggerAtMs <= at("2027-03-13T09:00").toEpochMilli()) }
+        refuse = { if (it.path.contains("set_reminders")) 503 to "" else null }
+        var c = process(); c.go(); local(c); assertEquals("fără program, telefonul nu se înregistrează", 0, calls("register_fcm").size)
+        refuse = { if (it.path.contains("register_fcm")) 503 to "" else null }
+        c = process(); c.go(); local(c); assertEquals("server: 503", c.push!!.error.value)
+        time = at("2027-03-13T09:00"); c.go(); assertEquals(listOf("aaa1111"), shown.map(::title)); manager.cancelAll()
+        refuse = { null }; c = process(); c.go()
+        assertTrue(c.push!!.active.value); assertNull(c.push!!.error.value); nothingLocal()
+        time = at("2027-03-14T09:00"); c.go(); assertTrue("doar de la server", shown.isEmpty())
+    }
+
+    @Test fun flagOffKeepsLocal() {
+        fcm = "false"; imported(state(item("aaa1111", "2027-03-20"))); val c = process(); c.go()
+        alarmAt("2027-03-13T09:00"); assertEquals(0, tokens.asked); assertEquals(0, calls("fcm").size); assertFalse(c.push!!.active.value); assertNull(c.push!!.error.value)
+        assertEquals("notificările din browser și e-mailul au tot nevoie de program", 1, plans().size)
+    }
+
+    // Oprit din panou după ce telefonul era legat: serverul ar trimite în continuare, deci tokenul pleacă.
+    @Test fun flagTurnedOffUnlinks() {
+        val c = linked(item("aaa1111", "2027-03-20")); fcm = "false"
+        c.wake(); until("setările") { c.config.fcm.value == false }; c.go()
+        assertFalse(c.push!!.active.value); alarmAt("2027-03-13T09:00"); assertEquals(listOf("DELETE"), calls("fcm_tokens").map { it.method }); assertEquals(1, tokens.deleted)
+    }
+
+    // Un termen nou cât serverul nu răspunde: sună de aici; cel deja trimis rămâne al serverului.
+    @Test fun unsentChangeRingsHere() {
+        val c = linked(item("aaa1111", "2027-03-20")); refuse = { if (it.path.contains("rpc/")) 503 to "" else null }
+        c.edit { it.plus(item("nou2222", "2027-03-18")) }; c.go(); assertTrue(alarms.single().triggerAtMs <= at("2027-03-11T09:00").toEpochMilli())
+        time = at("2027-03-11T09:00"); process(screen = false).go(); assertEquals(listOf("nou2222"), shown.map(::title))
+        time = at("2027-03-13T09:00"); process(screen = false).go(); assertEquals(1, shown.size)
+        refuse = { null }; process().go(); nothingLocal()
+    }
+
+    // Termenul nou are aceeași oră cu unul trimis: pe server memento-ul are aceeași etichetă, dar nu știe de el. Al nostru nu are voie să fie înlocuit de cel vechi.
+    @Test fun unsentItemInTheSameHourIsNotLost() {
+        val c = linked(item("aaa1111", "2027-03-20")); refuse = { if (it.path.contains("rpc/")) 503 to "" else null }
+        c.edit { it.plus(item("nou2222", "2027-03-20")) }; c.go()
+        time = at("2027-03-13T09:00"); c.go()
+        assertEquals("Termenul e în 7 zile, pe 20 mar. Și încă 1 termen.", body(shown.single()))
+        assertNull(shadowOf(manager).getNotification("lt-${time.toEpochMilli()}~aaa1111~g", 0))
+    }
+
+    // Memento-ul „adăugat prea aproape” vine o dată, deși telefonul nu află că a fost arătat; nici trecerea pe local nu îl repetă.
+    @Test fun passedServerRemindersCountAsShown() {
+        linked(item("tarziu1", "2027-03-14")); assertEquals(listOf("2027-03-11T07:00:00Z"), plans()[0].map { it.text("at") })
+        time = at("2027-03-11T10:00"); val c = process(); c.go()
+        assertEquals("nu încă o dată mâine", emptyList<JsonObject>(), plans().last())
+        c.notifier.here = false; c.go(); c.notifier.here = true; fcm = "false"; c.wake(); until("setările") { c.config.fcm.value == false }; c.go()
+        assertTrue(shown.isEmpty()); assertTrue(alarms.single().triggerAtMs > at("2027-03-14T23:00").toEpochMilli())
+    }
+
+    // ---- înregistrarea ----
+
+    // Serverul poate uita tokenul fără să ne spună: o înregistrare la fiecare pornire.
+    @Test fun registersOncePerProcess() {
+        val c = linked(item("aaa1111", "2027-03-20")); c.go(); c.wake(); pump(200); assertEquals(1, calls("register_fcm").size)
+        assertEquals(json("""{"p_token":"$TOKEN","p_platform":"android","p_lang":"ro"}"""), json(calls("register_fcm")[0].body))
+        process().go(); assertEquals(2, calls("register_fcm").size)
+    }
+
+    @Test fun tokenRefreshRegistersAgain() {
+        val c = linked(item("aaa1111", "2027-03-20"))
+        c.push!!.renew(TOKEN); c.go(); assertEquals("același token", 1, calls("register_fcm").size)
+        tokens.token = "altTokenNou:APA91b-0123456789"; refuse = { if (it.path.contains("register_fcm")) 503 to "" else null }
+        c.push!!.renew(tokens.token); c.go(); assertTrue("până la înregistrare sună de aici", alarms.single().triggerAtMs <= at("2027-03-13T09:00").toEpochMilli())
+        refuse = { null }; c.push!!.kick(); c.go()
+        assertEquals(tokens.token, json(calls("register_fcm").last().body).text("p_token")); nothingLocal()
+        assertEquals("rândul vechi", "eq.$TOKEN", URLDecoder.decode(calls("fcm_tokens").single().path.substringAfter("token="), "UTF-8"))
+    }
+
+    // Aplicația veche avea telefonul înregistrat: în primele minute, chiar fără rețea, nimic nu sună de două ori.
+    @Test fun oldAppTokenMeansNoDoubles() {
+        imported(state(item("aaa1111", "2027-03-20")), old = TOKEN); refuse = { 503 to "" }
+        var c = process(); c.go(); assertTrue(c.push!!.active.value); time = at("2027-03-13T09:00"); c.go(); assertTrue(shown.isEmpty())
+        refuse = { null }; c = process(); c.go(); assertEquals(1, calls("register_fcm").size); assertEquals(0, calls("fcm_tokens").size); nothingLocal()
+    }
+
+    // Tokenul aplicației vechi, dar contul ei a expirat: serverul mai trimite, deci tokenul se șterge.
+    @Test fun oldAppTokenWithoutSessionIsDropped() {
+        LegacyImport(dir, StateStore(dir)).apply(mapOf("buzunar.v2" to state(item("aaa1111", "2027-03-20")).toString(), "latimp.ln" to "1", "latimp.fcm" to TOKEN))
+        val c = process(); c.go(); alarmAt("2027-03-13T09:00"); assertEquals(1, tokens.deleted); assertEquals(0, server.requests.size); assertFalse(c.push!!.active.value)
+    }
+
+    @Test fun refusedSessionTurnsLocalAtOnce() {
+        linked(item("aaa1111", "2027-03-20")); tokens.failDelete = true
+        refuse = { if (it.path.contains("grant_type")) 400 to """{"error_code":"refresh_token_not_found"}""" else 401 to "" }
+        var c = process(screen = false); c.go()
+        assertNull(c.supa.session.value); assertFalse(c.push!!.active.value); assertTrue(alarms.single().triggerAtMs <= at("2027-03-13T09:00").toEpochMilli())
+        assertEquals(0, tokens.deleted); tokens.failDelete = false // fără rețea; se reia mai târziu
+        c = process(screen = false); c.go(); assertEquals(1, tokens.deleted); alarmAt("2027-03-13T09:00")
+        process(screen = false).go(); assertEquals("o singură dată", 1, tokens.deleted)
+    }
+
+    @Test fun phoneWithoutGoogleStaysLocal() {
+        tokens.fail = tokenError(java.io.IOException(java.util.concurrent.ExecutionException(java.io.IOException("MISSING_INSTANCEID_SERVICE"))))
+        imported(state(item("aaa1111", "2027-03-20"))); val c = process(); c.go()
+        assertEquals(NO_GOOGLE, c.push!!.error.value); time = at("2027-03-13T09:00"); c.go(); assertEquals(1, shown.size)
+    }
+
+    // ---- oprirea ----
+
+    @Test fun pushOffWithMailKeepsServerPlan() {
+        val c = linked(item("aaa1111", "2027-03-20"), nt = """"push":true,"mail":true"""); assertEquals("true", plans()[0][0].text("mail"))
+        c.notifier.here = false; c.go()
+        assertEquals("DELETE", calls("fcm_tokens").single().method); assertEquals(1, tokens.deleted); assertFalse(c.push!!.active.value)
+        c.edit { it.nt("push", false) }; c.go(); assertEquals("programul rămâne pentru e-mail", 1, plans().size)
+        c.edit { it.plus(item("nou2222", "2027-03-25")) }; c.go(); assertEquals(2, plans().last().size)
+        c.edit { it.nt("mail", false) }; c.go(); assertEquals("nu-l mai cere nimeni", emptyList<JsonObject>(), plans().last()); assertEquals(3, plans().size)
+        process().go(); assertEquals(3, plans().size); assertTrue(shown.isEmpty())
+    }
+
+    // „Oprește” privește doar telefonul acesta: `nt.push` rămâne pornit, iar programul celorlalte telefoane se ține la zi și de aici.
+    @Test fun phoneThatIsOffStillKeepsThePlanForTheOthers() {
+        val c = linked(item("aaa1111", "2027-03-20")); c.notifier.here = false; c.go()
+        c.edit { it.plus(item("nou2222", "2027-03-25")) }; c.go()
+        assertEquals(listOf("aaa1111", "nou2222"), plans().last().map { it.text("title") }); assertEquals(1, calls("register_fcm").size)
+        time = at("2027-03-13T09:00"); c.go(); assertTrue(shown.isEmpty())
+        c.notifier.here = true; c.go(); assertTrue("pornirea nu arată ce a trecut", shown.isEmpty()); assertTrue(c.push!!.active.value)
+    }
+
+    @Test fun emailSwitchSendsThePlan() {
+        fcm = "false"; imported(state(item("aaa1111", "2027-03-20"), nt = """"push":false"""), ln = false); val c = process(); c.go(); assertEquals(0, plans().size)
+        c.edit { it.nt("mail", true) }; c.go(); assertEquals(listOf("true"), plans().single().map { it.text("mail") })
+    }
+
+    private fun signOut(c: AppCore): MainViewModel {
+        val vm = ViewModelProvider(ViewModelStore(), viewModelFactory { initializer { MainViewModel(ctx, c) } })[MainViewModel::class.java]
+        until("ecranul") { vm.loaded.value }; vm.account.open(); vm.account.signOut(); Thread.sleep(700); vm.account.signOut(); return vm
+    }
+
+    @Test fun signOutRemovesTokenFirst() {
+        val c = linked(item("aaa1111", "2027-03-20")); val vm = signOut(c)
+        until("deconectat") { c.supa.session.value == null && vm.account.busy == null }; until("tokenul șters") { tokens.deleted == 1 }; c.go()
+        val order = server.requests.map { it.path }.filter { "fcm_tokens" in it || "logout" in it }
+        assertEquals(listOf("/rest/v1/fcm_tokens?token=eq.tokenSecret%3AAPA91b-telefonul_acesta-0123456789", "/auth/v1/logout?scope=global"), order)
+        assertEquals(1, calls("register_fcm").size); alarmAt("2027-03-13T09:00"); assertFalse(c.push!!.active.value)
+    }
+
+    @Test fun signOutOfflineStillWorks() {
+        val c = linked(item("aaa1111", "2027-03-20")); tokens.failDelete = true
+        val hold = CountDownLatch(1); refuse = { if (it.path.contains("fcm_tokens")) { hold.await(30, TimeUnit.SECONDS); 503 to "" } else null }
+        val vm = signOut(c); until("cererea") { calls("fcm_tokens").size == 1 }; pump(200); assertEquals(0, calls("logout").size)
+        later(6_000); until("deconectat") { c.supa.session.value == null && vm.account.busy == null }; hold.countDown(); c.go()
+        assertTrue(alarms.single().triggerAtMs <= at("2027-03-13T09:00").toEpochMilli()); assertEquals(0, tokens.deleted)
+        tokens.failDelete = false; process(screen = false).go(); assertEquals(1, tokens.deleted); assertEquals(1, calls("register_fcm").size)
+    }
+
+    // ---- secretul ----
+
+    @Test fun tokenNeverLogged() {
+        ShadowLog.clear()
+        tokens.fail = java.io.IOException("refuzat: $TOKEN"); imported(state(item("aaa1111", "2027-03-20"))); var c = process(); c.go()
+        val errors = mutableListOf(c.push!!.error.value); assertEquals("Firebase: IOException", errors[0])
+        tokens.fail = null; refuse = { if (it.path.contains("fcm")) 400 to """{"code":"$TOKEN","message":"$TOKEN"}""" else null }
+        c = process(); c.go(); errors += c.push!!.error.value; assertEquals("server: 400", errors[1])
+        refuse = { null }; c = process(); c.go(); c.push!!.renew("altTokenNou:$TOKEN"); c.go(); c.notifier.here = false; c.go()
+        errors += tokenError(java.io.IOException(TOKEN)).toString()
+        for (secret in listOf(TOKEN, "APA91b")) {
+            assertFalse(ShadowLog.getLogs().any { secret in it.msg.orEmpty() || secret in it.throwable?.stackTraceToString().orEmpty() }); assertFalse(errors.any { secret in it.orEmpty() })
+            for (f in listOf("remind.json", "buzunar.v2.json")) assertFalse(f, secret in File(dir, f).readText())
+        }
+        assertEquals("tokenul pleacă numai spre `register_fcm` și `fcm_tokens`", emptyList<String>(), server.requests.filter { ("APA91b" in it.path || "APA91b" in it.body) && "fcm" !in it.path }.map { it.path })
+    }
+
+    @Test fun testsNeverUseFirebase() { ro.latimp.app.TestApp(); assertSame(NoTokens, AppCore.tokensFor(ctx)) }
+
+    // ---- serviciul și manifestul ----
+
+    private fun message(tag: String, title: String) = RemoteMessage(Bundle().apply {
+        for ((k, v) in mapOf("gcm.n.e" to "1", "gcm.n.title" to title, "gcm.n.body" to "Termenul e mâine", "gcm.n.tag" to tag, "tag" to tag, "it" to "aaa1111")) putString(k, v)
+    })
+    /** Firebase cheamă serviciul de pe firul lui. */
+    private fun service(f: (PushService) -> Unit) { val s = Robolectric.buildService(PushService::class.java).create().get(); val t = thread { f(s) }; until("serviciul") { !t.isAlive } }
+
+    @Test fun messageInTheOpenAppIsShownOnce() {
+        imported(state(item("aaa1111", "2027-03-20"))); val c = (ctx as LatimpApp).core; c.screens = 1
+        service { it.onMessageReceived(message("lt-1~aaa1111~g", "Prea devreme")) }; assertTrue("nelegat: sună alarma de aici", shown.isEmpty())
+        c.go(); val tag = "lt-${at("2027-03-13T09:00").toEpochMilli()}~aaa1111~g"
+        // ce a afișat deja Android pentru același memento: FCM folosește eticheta și numărul 0
+        manager.notify(tag, 0, Notification.Builder(ctx, Notifier.CHANNEL).setSmallIcon(ro.latimp.app.R.drawable.ic_notif).setContentTitle("de la sistem").build())
+        service { it.onMessageReceived(message(tag, "Dentist")) }
+        assertEquals("Dentist", title(shown.single())); assertEquals("aaa1111", shadowOf(shown.single().contentIntent).savedIntent.getStringExtra(Notifier.ITEM)); assertEquals(Notifier.CHANNEL, shown.single().channelId)
+    }
+
+    // Reînnoit cu aplicația închisă: tokenul vechi e mort, deci înregistrarea nu așteaptă deschiderea ei.
+    @Test fun tokenRenewedInBackgroundRegisters() {
+        linked(item("aaa1111", "2027-03-20")); process(); tokens.token = "altTokenNou:APA91b-0123456789"
+        service { it.onNewToken(tokens.token) }; until("înregistrat") { calls("register_fcm").size == 2 }
+        assertEquals(tokens.token, json(calls("register_fcm").last().body).text("p_token"))
+    }
+
+    // Actualizată peste aplicația veche și încă nedeschisă: mesajele vin deja de la server, deci canalul trebuie să existe; altceva nu se atinge.
+    @Test fun channelExistsBeforeTheFirstMessage() {
+        File(ctx.applicationInfo.dataDir, "app_webview").mkdirs(); AppCore.readWeb = { null }
+        manager.createNotificationChannel(android.app.NotificationChannel("fcm_fallback_notification_channel", "Miscellaneous", NotificationManager.IMPORTANCE_LOW))
+        service { it.onNewToken("x") }
+        assertEquals(listOf(Notifier.CHANNEL to NotificationManager.IMPORTANCE_LOW), manager.notificationChannels.map { it.id to it.importance })
+        assertEquals(0, server.requests.size); assertEquals(0, tokens.asked); AppCore.readWeb = { LegacyImport.readWebStorage(it) }
+    }
+
+    @Test fun manifestIsWhatWeExpect() {
+        val pm = ctx.packageManager
+        val p = pm.getPackageInfo(ctx.packageName, PackageManager.GET_ACTIVITIES or PackageManager.GET_RECEIVERS or PackageManager.GET_SERVICES or PackageManager.GET_PROVIDERS or PackageManager.GET_PERMISSIONS)
+        val all = listOf(p.activities, p.receivers, p.services, p.providers).flatMap { it.orEmpty().toList() }
+        println("MANIFEST ${all.map { "${it.name} exported=${it.exported}" }} PERMISIUNI ${p.requestedPermissions?.toList()}")
+        assertEquals(setOf("ro.latimp.app.MainActivity", "com.google.firebase.iid.FirebaseInstanceIdReceiver", "androidx.profileinstaller.ProfileInstallReceiver", "androidx.activity.ComponentActivity"), all.filter { it.exported }.map { it.name }.toSet())
+        assertFalse("fără Analytics", all.any { "measurement" in it.name || "analytics" in it.name })
+        val meta = pm.getApplicationInfo(ctx.packageName, PackageManager.GET_META_DATA).metaData
+        fun m(k: String) = meta.get("com.google.firebase.messaging.default_notification_$k")
+        assertEquals(Notifier.CHANNEL, m("channel_id")); assertEquals(ro.latimp.app.R.drawable.ic_notif, m("icon")); assertEquals(0xFF1C7752.toInt(), ctx.getColor(m("color") as Int))
+        assertEquals(false, meta.get("firebase_messaging_auto_init_enabled"))
+        assertEquals(PushService::class.java.name, pm.queryIntentServices(Intent("com.google.firebase.MESSAGING_EVENT").setPackage(ctx.packageName), 0).maxBy { it.priority }.serviceInfo.name)
+    }
+}
+
+/** Rândul „Pe telefon” din Notificări: de unde vin memento-urile și de ce telefonul nu s-a legat. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "ro-w360dp-h3600dp")
+internal class FcmScreenTest : FcmHarness() {
+    @get:Rule val rule = createEmptyComposeRule()
+    private val push get() = (ctx as LatimpApp).core.push!!
+    private fun open(): ActivityScenario<MainActivity> = ActivityScenario.launch(MainActivity::class.java).also {
+        until("pornit") { (ctx as LatimpApp).core.push != null }
+        until("legătura") { later(200); push.error.value != null || push.active.value }; rule.waitForIdle()
+        rule.onNodeWithTag("tab_more").performClick(); rule.onNodeWithTag("ntf_open").performScrollTo().performClick(); rule.waitForIdle()
+    }
+    private fun text(t: String) = rule.onNodeWithText(t, substring = true, useUnmergedTree = true)
+    private val late = "Poate veni și cu până la o oră mai târziu"
+
+    @Test fun failedRegistrationKeepsLocalAndExplains() {
+        tokens.fail = TokenError("SERVICE_NOT_AVAILABLE"); imported(state(item("aaa1111", "2027-03-20")))
+        open().use {
+            text("Memento-urile sunt programate pe acest telefon și sună chiar și fără internet.").assertExists(); text("Legătura cu serverul de notificări nu s-a făcut încă.").assertExists()
+            text("Firebase: SERVICE_NOT_AVAILABLE").assertExists(); text(late).assertExists(); assertTrue(alarms.single().triggerAtMs <= at("2027-03-13T09:00").toEpochMilli())
+            tokens.fail = null; rule.onNodeWithTag("ntf_link_retry").performScrollTo().performClick()
+            until("legat") { later(200); push.active.value }; rule.waitForIdle()
+            text("Memento-urile vin de la server pe acest telefon, chiar și cu aplicația închisă.").assertExists(); rule.onNodeWithTag("ntf_link_retry").assertDoesNotExist(); text(late).assertDoesNotExist()
+        }
+    }
+
+    @Test fun phoneWithoutGoogleIsToldSo() {
+        tokens.fail = TokenError("MISSING_INSTANCEID_SERVICE"); imported(state(item("aaa1111", "2027-03-20")))
+        open().use { text("Telefonul acesta nu are serviciile Google, așa că memento-urile rămân programate pe el.").assertExists(); rule.onNodeWithTag("ntf_link_retry").assertDoesNotExist() }
+    }
+}

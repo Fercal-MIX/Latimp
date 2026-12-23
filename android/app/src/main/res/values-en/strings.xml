@@ -555,6 +555,11 @@
     <string name="ntf_phone">On your phone</string>
     <string name="ntf_phone_off">Reminders arrive as notifications, even with the app closed.</string>
     <string name="ntf_phone_on">Reminders are scheduled on this phone and ring even without internet.</string>
+    <string name="ntf_phone_server">Reminders come from the server on this phone, even with the app closed.</string>
+    <string name="ntf_link_not">This phone isn\'t linked to the notification server yet.</string>
+    <string name="ntf_link_retry">Try again</string>
+    <string name="ntf_link_trying">Linking to the server…</string>
+    <string name="ntf_link_google">This phone doesn\'t have Google services, so reminders stay scheduled on it.</string>
     <string name="ntf_blocked">Notifications are blocked for LaTimp. Turn them on in your phone\'s settings.</string>
     <string name="ntf_turn_on">Turn on</string>
     <string name="ntf_turn_off">Turn off</string>

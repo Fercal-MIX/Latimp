@@ -9,6 +9,9 @@ robolectric = "4.15.1"
 desugar = "2.1.5"
 coreKtx = "1.16.0"
 webkit = "1.14.0"
+# ultima dinaintea lui 25.1, care declară depășite `getToken` și `onNewToken`: serverul trimite pe tokenuri
+firebaseMessaging = "25.0.2"
+googleServices = "4.4.4"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -22,6 +25,7 @@ junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
 
 [plugins]
@@ -30,3 +34,4 @@ kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }

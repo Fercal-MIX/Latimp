@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="lt_notif">#1c7752</color>
     <color name="lt_paper">#f4f2ea</color>
 </resources>

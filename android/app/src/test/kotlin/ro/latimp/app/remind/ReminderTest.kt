@@ -142,7 +142,7 @@ class ReminderTest {
         send(Scheduler.FIRE); until("notificarea") { shown.size == 1 }
         val n = shown.single()
         assertEquals("Curent · Enel", title(n)); assertEquals("Termenul e în 7 zile, pe 20 mar.", body(n))
-        assertEquals(n, shadowOf(manager).getNotification(Notifier.idOf("lt-${at("2027-03-13T09:00").toEpochMilli()}~aaa1111~p")))
+        assertEquals(n, shadowOf(manager).getNotification("lt-${at("2027-03-13T09:00").toEpochMilli()}~aaa1111~p", 0)) // ca FCM: aceeași etichetă se înlocuiește, nu se dublează
         assertEquals("Memento-uri", manager.getNotificationChannel(n.channelId).name.toString())
         assertTrue(shadowOf(n.contentIntent).flags and PendingIntent.FLAG_IMMUTABLE != 0)
         core.go(); alarmAt("2027-03-18T09:00"); assertEquals(1, shown.size)

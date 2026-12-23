@@ -24,12 +24,16 @@ import ro.latimp.app.cloud.keystoreKey
 import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
+import ro.latimp.app.remind.FirebaseTokens
 import ro.latimp.app.remind.Notifier
+import ro.latimp.app.remind.ProbeTokens
+import ro.latimp.app.remind.PushLink
 import ro.latimp.app.remind.Scheduler
+import ro.latimp.app.remind.TokenSource
 import ro.latimp.core.Actions
 import ro.latimp.core.Config
 
-class LatimpApp : Application() {
+open class LatimpApp : Application() {
     val core: AppCore by lazy { AppCore(this, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
 }
 
@@ -45,6 +49,8 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     lateinit var supa: Supa; private set
     lateinit var config: ConfigCache; private set
     var sync: CloudSync? = null; private set
+    /** Memento-urile de la server; ca [sync], există abia după [ready]. */
+    var push: PushLink? = null; private set
     val notifier = Notifier(ctx) { app.state.value }
     val scheduler = Scheduler(ctx, this) { clock() }
 
@@ -75,6 +81,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
         }
         app.load(if (screen) LocalDate.now() else null)
         sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), scope, System::currentTimeMillis, moveBase = import::moveBase, visible = { visible })
+        push = PushLink(this, tokensFor(ctx), ctx.getSharedPreferences("fcm", Context.MODE_PRIVATE))
         complete = app.canWrite.value
         if (complete) {
             withContext(Dispatchers.IO) { notifier.takeOver(import::remindersOn) }
@@ -99,6 +106,8 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     companion object {
         /** Cusătură pentru teste: ceasul memento-urilor. */
         internal var clock: () -> Instant = Instant::now
+        /** Cusătură pentru teste și pentru proba cu serverul fals: ele nu ajung la Firebase. */
+        internal var tokensFor: (Context) -> TokenSource = { if (BuildConfig.FIREBASE) FirebaseTokens else ProbeTokens }
         /** Cusătură pentru teste: niciun test nu ajunge la serverul adevărat. */
         internal var supaUrl = BuildConfig.SB_URL
         /** Cusătură pentru teste: în JVM nu există Keystore. */

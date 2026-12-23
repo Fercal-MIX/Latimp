@@ -517,6 +517,18 @@ class AccountTest {
         assertNull(p.state["acct"] as? JsonObject); assertEquals(setOf("a"), ids(p.state)); assertEquals(0, writes().size); assertFalse(baseFile.exists())
     }
 
+    // La fel, dar foaia se închide fără nicio alegere: contul expirat rămâne în agendă, altfel următoarea conectare cu el ar întreba ce agendă rămâne.
+    @Test fun closingRefusedChoiceKeepsExpiredAccount() {
+        val old = agenda("a", "loc", more = mapOf(acct)); baseFile.writeText("""{"uid":"u1","rev":5,"s":${agenda("a")}}"""); rev = 6; cloud = agenda("a", "srv")
+        val p = start(old); refuse = { if (it.path.contains("/verify")) 200 to """{"access_token":"acc","refresh_token":"ref","expires_in":36000,"user":{"id":"u2","email":"alt@b.ro"}}""" else null }
+        tap("acc_open"); type("acc_email", "alt@b.ro"); tap("acc_age"); tap("acc_send"); until("foaia cu codul") { p.flow.step == Step.Code }; enterCode(); chooser()
+        runBlocking { p.supa.forget() }; back()
+        for (s in listOf(p.state, disk())) { assertEquals(acct.second, s["acct"]); assertEquals(setOf("a", "loc"), ids(s)) }
+        refuse = { null }; time += 61_000; tap("acc_open"); assertEquals(EMAIL, p.flow.email); toCodeAgain(); enterCode(); signedIn(); until("unit") { rev == 7L }
+        for (s in listOf(p.state, cloud)) assertEquals(setOf("a", "loc", "srv"), ids(s))
+    }
+    private fun toCodeAgain() { if (!phone!!.flow.age) tap("acc_age"); tap("acc_send"); until("foaia cu codul") { phone!!.flow.step == Step.Code && phone!!.flow.busy == null } }
+
     // O ștergere cerută fără rețea și abandonată: contul s-a sincronizat mai târziu, deci există.
     @Test fun laterSyncForgetsAbandonedDelete() {
         val a = agenda("a", more = signedInMore); baseFor(a); rev = 5; cloud = a

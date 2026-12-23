@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.services) // app/google-services.json e o legătură spre mobile/google-services.json
 }
 
 android {
@@ -23,6 +24,8 @@ android {
         val sbUrl = findProperty("sbUrl") as String? ?: "https://jzcwmucmxxedvwbtzrvp.supabase.co"
         buildConfigField("String", "SB_URL", "\"$sbUrl\"")
         buildConfigField("String", "SB_KEY", "\"sb_publishable_qZDRrfEWVRhr9xeDBmME9A_y_7wIg5k\"")
+        // Cu serverul fals, tokenul de notificări e și el fals: proba nu ajunge la Firebase.
+        buildConfigField("boolean", "FIREBASE", "${findProperty("sbUrl") == null}")
         manifestPlaceholders["usesCleartext"] = sbUrl.startsWith("http://10.0.2.2:")
     }
     compileOptions {
@@ -50,6 +53,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
     implementation(libs.webkit)
+    implementation(libs.firebase.messaging)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test)
     debugImplementation(platform(libs.compose.bom))

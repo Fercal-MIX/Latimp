@@ -30,12 +30,15 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
     private val _fx = MutableStateFlow(rows["fx"])
     private val _rules = MutableStateFlow(rules())
     private val _mailRem = MutableStateFlow(mail())
+    private val _fcm = MutableStateFlow(fcm())
     /** Cursul valutar; `null` fără copie. */
     val fx: StateFlow<JsonObject?> get() = _fx
     /** `content.rules`; `null` fără copie (atunci implicitele). */
     val rules: StateFlow<JsonObject?> get() = _rules
     /** `app.mail_rem.on`: serverul trimite memento-uri și pe e-mail. */
     val mailRem: StateFlow<Boolean> get() = _mailRem
+    /** `app.flags.fcm`: memento-urile vin de la server; `null` = fără copie, nu se știe. */
+    val fcm: StateFlow<Boolean?> get() = _fcm
 
     /** Cel mult o citire reușită la 5 minute; o citire eșuată păstrează copia. */
     suspend fun refresh() {
@@ -51,12 +54,14 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
             readAt = now()
             rows = rows + new
             withContext(Dispatchers.IO) { write() }
-            _fx.value = rows["fx"]; _rules.value = rules(); _mailRem.value = mail()
+            _fx.value = rows["fx"]; _rules.value = rules(); _mailRem.value = mail(); _fcm.value = fcm()
         }
     }
 
     private fun rules() = rows["content"]?.get("rules") as? JsonObject
     private fun mail() = (rows["app"]?.get("mail_rem") as? JsonObject)?.get("on") == JsonPrimitive(true)
+
+    private fun fcm() = rows["app"]?.let { (it["flags"] as? JsonObject)?.get("fcm") == JsonPrimitive(true) }
 
     private fun read(): Map<String, JsonObject>? = runCatching {
         (Json.parseToJsonElement(file.readFully().decodeToString()) as JsonObject).mapValues { it.value as JsonObject }
