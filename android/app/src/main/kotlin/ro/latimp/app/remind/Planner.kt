@@ -23,7 +23,8 @@ internal class Planner(private val state: JsonObject, private val zone: ZoneId, 
         val (due, soon) = kept.mapNotNull { still(it, shown) }.filterNot { seen(it, zone, shown) }.distinctBy { it.tag }.partition { it.at <= now }
         val show = if (allowed) due.map { asOf(it, today) } else emptyList()
         val after = shown + show.flatMap { allMarks(it, zone) }
-        return show to (soon + from(now) { key(it) in after }).filterNot { seen(it, zone, after) }.distinctBy { it.tag }.sortedBy { it.at }
+        val coming = soon.flatMap { it.items }.map(::key) // sună în minutul următor: nu e ratat, deci nu primește și unul „prea aproape”
+        return show to (soon + from(now) { key(it) in after || key(it) in coming }).filterNot { seen(it, zone, after) }.distinctBy { it.tag }.sortedBy { it.at }
     }
 
     private fun from(now: Instant, skipLate: (Item) -> Boolean) = Reminders.plan(state, now, zone, rl, names, skipLate, quiet = true)

@@ -55,8 +55,11 @@ private data class Book(
     val account: String? = null, val sent: List<Reminder>? = null,
 )
 
-/** Serverul trimite acest memento, cu toate termenele din el, poate lângă altele. Unul nou sau schimbat, încă netrimis, sună deci de aici. */
-private fun List<Reminder>.covers(r: Reminder) = any { it.at == r.at && kind(it.tag) == kind(r.tag) && it.items.map(::key).containsAll(r.items.map(::key)) }
+/**
+ * Serverul trimite acest memento, cu toate termenele din el. Unul nou sau schimbat, încă netrimis, sună deci de aici.
+ * Mesajul lui numește doar primul termen: cu altul în față acoperă doar dacă acela e „prea aproape” (a sunat deja aici); altfel a fost șters sau rezolvat între timp.
+ */
+private fun List<Reminder>.covers(r: Reminder) = any { it.at == r.at && (it.tag == r.tag || kind(it.tag) == kind(r.tag) && it.items.firstOrNull()?.late == true) && it.items.map(::key).containsAll(r.items.map(::key)) }
 
 /** Programul memento-urilor și alarma locală, una singură, pentru cel mai apropiat. Când sună, arată ce a ajuns la termen și starea mai cere, apoi o pune pe următoarea. */
 class Scheduler(private val ctx: Context, private val core: AppCore, private val now: () -> Instant = Instant::now) {

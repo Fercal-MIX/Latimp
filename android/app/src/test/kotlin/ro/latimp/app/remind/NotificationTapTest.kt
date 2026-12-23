@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,6 +18,7 @@ import java.io.File
 import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -48,8 +50,14 @@ class NotificationTapTest {
     @After fun stop() { scenario.close(); AppCore.supaUrl = BuildConfig.SB_URL; AppCore.sessionKey = ::keystoreKey }
 
     private fun tap(id: String?) = Intent(ctx, MainActivity::class.java).apply { if (id != null) putExtra(Notifier.ITEM, id) }
-    private fun open(i: Intent) { scenario = ActivityScenario.launch(i); settle() }
-    private fun settle() { repeat(20) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) }; rule.waitForIdle() }
+    /** Doar încărcarea trece pe alt fir; după ea totul e pe cel principal. */
+    private fun open(i: Intent) {
+        scenario = ActivityScenario.launch(i)
+        val end = System.nanoTime() + 10_000_000_000
+        while (rule.onAllNodesWithTag("tab_agenda").fetchSemanticsNodes(false).isEmpty()) { assertTrue("aplicația nu s-a încărcat", System.nanoTime() < end); shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) }
+        settle()
+    }
+    private fun settle() { shadowOf(Looper.getMainLooper()).idle(); rule.waitForIdle() }
     /** Cu aplicația pornită: singleTask, deci `onNewIntent`. */
     private fun tapRunning(id: String) { scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, tap(id)) }; settle() }
     private fun sheetOf(name: String) = rule.onNodeWithTag("f_n").assertTextContains(name)

@@ -31,11 +31,15 @@ import ro.latimp.app.remind.ProbeTokens
 import ro.latimp.app.remind.PushLink
 import ro.latimp.app.remind.Scheduler
 import ro.latimp.app.remind.TokenSource
+import ro.latimp.app.remind.stopAutoInit
 import ro.latimp.core.Actions
 import ro.latimp.core.Config
 
 open class LatimpApp : Application() {
     val core: AppCore by lazy { AppCore(this, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
+
+    /** Rulează înaintea furnizorului prin care pornește Firebase. */
+    override fun attachBaseContext(base: Context) { super.attachBaseContext(base); if (!BuildConfig.FIREBASE) stopAutoInit(base) }
 }
 
 /**
