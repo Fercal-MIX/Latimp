@@ -237,7 +237,8 @@ sent() { echo "{at:$1000,title:'$2',body:'$3',tag:'lt-$1000~$4~g',mail:false}"; 
 closed; clock $(($(at9 3) + 39600)); online
 put "s.acct={p:'email',e:'ana@test.ro',n:'',at:Date.now(),v:true};s.items=[$(due srv4444 TermenServer 11),$(due loc5555 TermenLocal 12)]"
 adb shell am start -n ro.latimp.app/.MainActivity
-plan="JSON.stringify(x.map(r=>({at:Date.parse(r.at),title:r.title,body:r.body,tag:r.tag,mail:r.mail})))===JSON.stringify([$(sent $(at9 4) TermenServer "$(in7 11)" srv4444),$(sent $(at9 5) TermenLocal "$(in7 12)" loc5555)])"
+# de la ora lui TermenServer încolo (rândurile mai vechi, trimise deja, sunt ale agendei de dinainte)
+plan="JSON.stringify(x.filter(r=>Date.parse(r.at)>=$(at9 4)000).map(r=>({at:Date.parse(r.at),title:r.title,body:r.body,tag:r.tag,mail:r.mail})))===JSON.stringify([$(sent $(at9 4) TermenServer "$(in7 11)" srv4444),$(sent $(at9 5) TermenLocal "$(in7 12)" loc5555)])"
 json _reminders "$plan"
 json _phones 'x.length===0'
 alarm_at $(at9 4)
