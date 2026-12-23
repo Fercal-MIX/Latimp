@@ -27,6 +27,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -40,11 +41,19 @@ import ro.latimp.core.Reminders.Item
 import ro.latimp.core.Reminders.Reminder
 
 /**
- * Programul (cu fusul în care s-a calculat) și ce s-a arătat deja pe acest telefon. Pe disc, ca alarma să sune și după oprirea procesului.
- * [shown]: semnele a ce s-a arătat, cu clipa de la care sunt adevărate. Unul din viitor vine dintr-un ceas dat înainte și între timp pus la loc, deci nu mai contează.
- * [theirs]: ce nu sună de aici, deși e în program: ce a primit serverul, cât telefonul e legat ([PushLink]), sau tot, cât notificările sunt oprite pe acest telefon. `null` = nu se știe.
+ * Două evidențe, care nu se amestecă, pe disc ca să treacă de oprirea procesului.
+ *
+ * A telefonului, după ceasul lui; doar alarma de aici se uită la ea:
+ * - [plan], programul, calculat în fusul [zone], și [quiet], ce nu sună de aici din el: ce trimite serverul pe un telefon legat ([PushLink]) sau tot, cu notificările oprite;
+ * - [shown]: semnele a ce s-a arătat, cu clipa de la care sunt adevărate. Unul din viitor vine dintr-un ceas dat înainte și între timp pus la loc, deci nu mai contează.
+ *
+ * A serverului, după ceasul lui; doar programul trimis se uită la ea. [sent]: ultimul program primit de el de la acest telefon, legat sau nu, pentru contul [account],
+ * plus ce a trimis dinainte. Un memento e trimis când i-a trecut ora, oricând ar fi sunat pe acest telefon. `null` = nimic încă.
  */
-private data class Book(val zone: ZoneId, val plan: List<Reminder> = emptyList(), val shown: Map<String, Instant> = emptyMap(), val theirs: List<Reminder>? = null)
+private data class Book(
+    val zone: ZoneId, val plan: List<Reminder> = emptyList(), val quiet: List<Reminder> = emptyList(), val shown: Map<String, Instant> = emptyMap(),
+    val account: String? = null, val sent: List<Reminder>? = null,
+)
 
 /** Serverul trimite chiar acest memento, cu toate termenele din el. Unul nou sau schimbat, încă netrimis, sună deci de aici. */
 private fun List<Reminder>.covers(r: Reminder) = any { it.at == r.at && it.tag == r.tag && it.items.map(::key).containsAll(r.items.map(::key)) }
@@ -88,10 +97,13 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         val link = if (ready == true) core.push else null
         val real = link?.now ?: t // alarma de aici merge după ceasul telefonului, programul trimis după al serverului
         val stored = (book ?: withContext(Dispatchers.IO) { load() }.also { onDisk = it } ?: Book(zone)).inZone(zone)
-        val old = stored.copy(shown = stored.shownBy(t))
+        // ce a tăcut aici și i-a venit ora se socotește arătat: o notificare de la server o afișează Android, fără să treacă pe la noi
+        val old = stored.copy(shown = stored.shown.filterValues { it <= t }.plusMarks(stored.quiet.filter { it.at <= t }, zone) { it.at })
+        val account = link?.account ?: stored.account
+        val had = stored.sent.takeIf { account == stored.account }.let { link?.accepted?.over(it.orEmpty()) ?: it }
         val on = if (ready == true) core.notifier.wanted else core.notifier.here
         if (!on && link?.sharing != true) {
-            keep(old.copy(plan = emptyList(), theirs = emptyList()))
+            keep(old.copy(plan = emptyList(), quiet = emptyList(), account = account, sent = had))
             link?.follow(emptyList(), core.app.state.value, real)
             if (link?.unfinished(emptyList()) == true) arm(t.plus(link.pause(emptyList()))) else alarms.cancel(alarm)
             return true
@@ -104,7 +116,7 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
                 val rl = Config.rl(core.config.rules.value); val names = typeNames(core.notifier.texts()); val english = core.notifier.english
                 fun rolled(at: Instant) = Agenda.roll(saved, at.atZone(zone).toLocalDate()) // reînnoirea rămâne aici; o scrie doar un ecran
                 withContext(Dispatchers.Default) {
-                    if (link?.sharing == true) share = Planner(rolled(real), zone, rl, names, english).step(stored.plan + stored.theirs.orEmpty(), real, stored.shownBy(real).keys, false).second
+                    if (link?.sharing == true) share = Planner(rolled(real), zone, rl, names, english).step(stored.plan + had.orEmpty(), real, had.orEmpty().filter { it.at <= real }.flatMap { allMarks(it, zone) }.toSet(), false).second
                     state = rolled(t)
                     Planner(state, zone, rl, names, english).step(recent, t, old.shown.keys, allowed)
                 }
@@ -114,19 +126,15 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         val (due, next) = step ?: recent.filter { ready == null || stillThere(state, it, zone) }.partition { it.at <= t }.let { (d, n) -> d.filter { allowed && !seen(it, zone, old.shown.keys) } to n }
         // întâi arătat, apoi notat: un proces oprit între ele repetă memento-ul, nu îl pierde
         // cu altă etichetă dacă serverul are una la fel, dar mai săracă: mesajul lui, venit după, nu are voie să o înlocuiască
-        val (done, failed) = due.partition { r -> runCatching { core.notifier.show(if (old.theirs.orEmpty().any { it.tag == r.tag }) r.copy(tag = r.tag + "+") else r) }.onFailure { Log.w(TAG, "not shown", it) }.isSuccess }
-        val sent = share ?: next
-        val theirs = when {
-            link == null -> old.theirs
-            !on -> sent
-            link.linked -> link.accepted?.over(old.theirs.orEmpty().filter { it.at > minOf(t, real).minus(1, ChronoUnit.DAYS) }) ?: old.theirs ?: sent // `null` doar la prima pornire după aplicația veche: serverul are programul trimis de ea
-            else -> emptyList()
-        }
+        val (done, failed) = due.partition { r -> runCatching { core.notifier.show(if (link?.linked != false && had.orEmpty().any { it.tag == r.tag }) r.copy(tag = r.tag + "+") else r) }.onFailure { Log.w(TAG, "not shown", it) }.isSuccess }
+        val forServer = share ?: next
+        val sent = had ?: forServer.takeIf { link?.linked == true } // legat fără să fi trimis nimic: prima pornire după aplicația veche, iar serverul are programul ei
+        val quiet = if (link == null) old.quiet else if (!on) next else if (link.linked) next.filter { sent.orEmpty().covers(it) } else emptyList()
         // Programul acoperă 60 de zile: și când e gol, se reface singur înainte să apară ceva în el. Legătura cu serverul se reia mai des.
-        val latest = t.plus(minOf(if (step == null) RETRY else WINDOW, link?.pause(sent) ?: WINDOW))
-        arm(minOf((if (on) next.firstOrNull { !theirs.orEmpty().covers(it) } else null)?.at ?: latest, if (failed.isEmpty()) latest else retry))
-        keep(Book(zone, failed + next, old.shown.plusMarks(done, zone) { it.at.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant() }, theirs))
-        if (step != null) link?.follow(sent, saved, real)
+        val latest = t.plus(minOf(if (step == null) RETRY else WINDOW, link?.pause(forServer) ?: WINDOW))
+        arm(minOf(next.firstOrNull { it !in quiet }?.at ?: latest, if (failed.isEmpty()) latest else retry))
+        keep(Book(zone, failed + next, quiet, old.shown.plusMarks(done, zone) { it.at.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant() }, account, sent))
+        if (step != null) link?.follow(forServer, saved, real)
         return true
     }
 
@@ -155,10 +163,7 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
     }
 }
 
-/** Ce s-a arătat până la ora [now], cu ce era al serverului și i-a venit ora: afișată de Android, o notificare de la el nu trece pe la noi. */
-private fun Book.shownBy(now: Instant) = shown.filterValues { it <= now }.plusMarks(theirs.orEmpty().filter { it.at <= now }, zone) { it.at }
-
-/** Fus schimbat: aceeași oră locală, în fusul nou. Ce are serverul ([Book.theirs]) rămâne la clipa trimisă, până primește programul nou. */
+/** Fus schimbat: aceeași oră locală, în fusul nou. Ce are serverul rămâne la clipa trimisă, până primește programul nou. */
 private fun Book.inZone(to: ZoneId) = if (to == zone) this else copy(zone = to, plan = plan.map { if (fixed(it.tag)) it else it.copy(at = it.at.atZone(zone).toLocalDateTime().atZone(to).toInstant()) }.sortedBy { it.at })
 
 // ---- pe disc ----
@@ -169,7 +174,7 @@ private fun encode(l: List<Reminder>) = JsonArray(l.map { r -> JsonObject(mapOf(
 )) })
 
 private fun encode(b: Book): String = JsonObject(mapOf(
-    "zone" to JsonPrimitive(b.zone.id), "plan" to encode(b.plan), "shown" to JsonObject(b.shown.mapValues { JsonPrimitive(it.value.toString()) }), "theirs" to (b.theirs?.let(::encode) ?: JsonNull),
+    "zone" to JsonPrimitive(b.zone.id), "plan" to encode(b.plan), "quiet" to encode(b.quiet), "shown" to JsonObject(b.shown.mapValues { JsonPrimitive(it.value.toString()) }), "account" to JsonPrimitive(b.account), "sent" to (b.sent?.let(::encode) ?: JsonNull),
 )).toString()
 
 private fun decode(s: String): Book {
@@ -180,5 +185,5 @@ private fun decode(s: String): Book {
         Reminder(Instant.parse(t("at").content), t("title").content, t("body").content, t("tag").content, t("late").boolean,
             r["items"]!!.jsonArray.map { i -> i.jsonArray.let { Item(it[0].jsonPrimitive.content, it[1].jsonPrimitive.content, it[2].jsonPrimitive.boolean) } })
     }
-    return Book(ZoneId.of(o["zone"]!!.jsonPrimitive.content), list(o["plan"]!!.jsonArray), o["shown"]!!.jsonObject.mapValues { Instant.parse(it.value.jsonPrimitive.content) }, (o["theirs"] as? JsonArray)?.let(::list))
+    return Book(ZoneId.of(o["zone"]!!.jsonPrimitive.content), list(o["plan"]!!.jsonArray), list(o["quiet"]!!.jsonArray), o["shown"]!!.jsonObject.mapValues { Instant.parse(it.value.jsonPrimitive.content) }, o["account"]!!.jsonPrimitive.contentOrNull, (o["sent"] as? JsonArray)?.let(::list))
 }

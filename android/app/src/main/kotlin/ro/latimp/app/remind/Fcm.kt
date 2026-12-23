@@ -10,6 +10,7 @@ import com.google.firebase.messaging.RemoteMessage
 import java.net.URLEncoder
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
@@ -44,9 +45,13 @@ interface TokenSource {
 /** [code]: numai un cod cunoscut. Mesajul primit de la Firebase nu merge mai departe: ar putea conține tokenul. */
 class TokenError(val code: String) : Exception("Firebase $code")
 
-/** Ce a primit serverul: [list], fără ce era înainte de [near], unde contează doar ce avea deja. */
-internal class Accepted(private val list: List<Reminder>, private val near: Instant) {
-    fun over(before: List<Reminder>) = before.filter { it.at < near } + list.filter { it.at >= near }
+/** Ce a primit serverul la ora [at]: [list], fără ce era înainte de [near], unde contează doar ce avea deja. */
+internal class Accepted(private val list: List<Reminder>, private val at: Instant, private val near: Instant) {
+    /** Cu ce avea sau trimisese deja, din [before]: cele trecute se țin minte o zi, iar cele cu termene, până trec termenele, ca „prea aproape” să nu plece din nou. */
+    fun over(before: List<Reminder>): List<Reminder> {
+        val today = at.atZone(ZoneId.systemDefault()).toLocalDate().toString()
+        return before.filter { r -> r.at < near && (r.at > at.minus(Duration.ofDays(1)) || r.items.any { it.due >= today }) } + list.filter { it.at >= near }
+    }
 }
 
 /**
@@ -78,7 +83,8 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
     private var refreshing = false
     private var closing = false
 
-    private val account: String? get() = core.supa.session.value?.userId?.takeIf { core.sync?.signedIn == true }
+    /** Contul conectat, același cu al agendei. */
+    val account: String? get() = core.supa.session.value?.userId?.takeIf { core.sync?.signedIn == true }
     private fun asked(k: String) = truthy((core.app.state.value["nt"] as? JsonObject)?.get(k))
     private val known: Set<String> get() = prefs.getStringSet(TOKENS, null).orEmpty()
     /** Blocate din setările Androidului, serverul le-ar socoti primite: telefonul nu se leagă, iar unul legat se dezleagă. */
@@ -208,7 +214,7 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
         })) }) as? JsonPrimitive)?.intOrNull ?: 0
         // Câte rânduri a pus. Toate: programul întreg e al lui. Mai puține: peste plafonul lui restul nu are cine să le trimită, iar din următoarele minute le-a păstrat pe cele vechi;
         // acestea scad și ele numărul, atunci ultimele sună și de aici, până la trimiterea următoare.
-        sent = Sent(uid, list, mail, if (taken == list.size) Accepted(list, p.at) else Accepted(list.take(taken), near), now)
+        sent = Sent(uid, list, mail, if (taken == list.size) Accepted(list, p.at, p.at) else Accepted(list.take(taken), p.at, near), now)
         prefs.edit { if (list.isEmpty()) remove(PLAN) else putString(PLAN, uid) }
         refresh()
     }

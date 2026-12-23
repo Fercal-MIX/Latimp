@@ -74,7 +74,7 @@ internal fun marks(r: Reminder, zone: ZoneId): List<String> {
 }
 internal fun seen(r: Reminder, zone: ZoneId, shown: Set<String>) = shown.containsAll(marks(r, zone))
 /** Plus termenul cu data lui, după care memento-ul târziu nu mai vine. */
-private fun allMarks(r: Reminder, zone: ZoneId) = marks(r, zone) + r.items.map(::key)
+internal fun allMarks(r: Reminder, zone: ZoneId) = marks(r, zone) + r.items.map(::key)
 
 /** Semnele memento-urilor din [l], fiecare cu clipa de la care e adevărat ([since]); doar cele mai noi [MAX_SHOWN]. Unul care era deja își păstrează clipa mai veche. */
 internal fun Map<String, Instant>.plusMarks(l: List<Reminder>, zone: ZoneId, since: (Reminder) -> Instant): Map<String, Instant> {
