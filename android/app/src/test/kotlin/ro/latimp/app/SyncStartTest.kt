@@ -8,6 +8,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ActivityScenario
 import java.io.File
+import java.time.ZoneId
+import java.time.LocalDate
+import java.time.Instant
 import java.time.Duration
 import java.util.Collections
 import kotlinx.coroutines.CompletableDeferred
@@ -93,10 +96,13 @@ class SyncStartTest {
         }
     }
 
-    @Before fun start() { allowPatch(); AppCore.supaUrl = server.url; AppCore.sessionKey = { key }; server.reply = ::answer }
+    /** Ora ecranului. Noaptea fața insulei doarme, cu o animație fără sfârșit: aici, fără regula Compose, `idle()` nu s-ar mai întoarce. */
+    private val noon = LocalDate.now().atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant()
+
+    @Before fun start() { AppCore.clock = { noon }; allowPatch(); AppCore.supaUrl = server.url; AppCore.sessionKey = { key }; server.reply = ::answer }
     @After fun stop() {
         hold = false; owner.clear(); scope.cancel(); server.close()
-        AppCore.supaUrl = BuildConfig.SB_URL; AppCore.sessionKey = ::keystoreKey; AppCore.readWeb = { LegacyImport.readWebStorage(it) }; AppCore.storeFor = { StateStore(it) }
+        AppCore.clock = Instant::now; AppCore.supaUrl = BuildConfig.SB_URL; AppCore.sessionKey = ::keystoreKey; AppCore.readWeb = { LegacyImport.readWebStorage(it) }; AppCore.storeFor = { StateStore(it) }
     }
 
     private fun open(o: ViewModelStore = owner) = ViewModelProvider(o, viewModelFactory { initializer { MainViewModel(ctx, core) } })[MainViewModel::class.java]
@@ -303,6 +309,25 @@ class SyncStartTest {
             until("trimis") { savedRev() == 7L }
             assertEquals(listOf("GET", "PATCH"), stateCalls().take(2)); assertEquals(setOf("x", "srv", "loc"), items(cloud).keys)
             screen.moveToState(Lifecycle.State.CREATED); assertFalse(core.visible)
+        }
+    }
+
+    // Bannerul scrie `nh` (se trimite) și `nl` (doar al telefonului), iar `nl` la fiecare revenire: o singură trimitere, fără altele după ea.
+    @Test fun bannerIsUploadedOnce() {
+        val s = JsonObject(agenda(JsonObject(item("x") + ("d" to JsonPrimitive(LocalDate.now().plusDays(7).toString())))) + mapOf("onb" to JsonPrimitive(true), "nl" to JsonPrimitive(noon.toEpochMilli() - 86_400_000)))
+        cloud = s
+        LegacyImport(dir, StateStore(dir)).apply(mapOf(legacyAuth(), legacyBase(s), "buzunar.v2" to s.toString()))
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            val core = (ctx as LatimpApp).core
+            fun history() = (core.app.state.value["nh"] as JsonArray).size
+            until("bannerul") { history() == 1 }; until("trimis") { savedRev() == 6L }
+            repeat(3) {
+                AppCore.clock = { noon.plusSeconds(it + 1L) }
+                screen.moveToState(Lifecycle.State.STARTED); screen.moveToState(Lifecycle.State.RESUMED)
+                until("verificat din nou") { core.app.state.value["nl"].toString() == "${noon.toEpochMilli() + (it + 1) * 1000}" }
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(10)); pump(300)
+            }
+            assertEquals(1, history()); assertEquals(1, stateCalls().count { it == "PATCH" }); assertEquals(6L, rev)
         }
     }
 

@@ -28,9 +28,6 @@ import ro.latimp.core.LtState
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ro-w400dp-h2400dp-night")
 class ThemeNightTest {
-    @get:Rule(order = -1) val probe = org.junit.rules.TestRule { base, _ -> object : org.junit.runners.model.Statement() { override fun evaluate() { // DIAGNOSTIC
-        try { base.evaluate() } catch (t: Throwable) { throw AssertionError("PROBE " + (listOf(t) + t.suppressed).joinToString("\n") { it.stackTraceToString().lines().take(14).joinToString("\n") + (it.cause?.let { c -> "\nCAUSE " + c.stackTraceToString().lines().take(14).joinToString("\n") } ?: "") }) }
-    } } }
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun SemanticsNodeInteraction.color(): Color {
