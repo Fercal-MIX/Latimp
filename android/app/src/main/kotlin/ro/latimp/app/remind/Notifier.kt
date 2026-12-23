@@ -16,13 +16,14 @@ import java.time.Instant
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import ro.latimp.app.MainActivity
 import ro.latimp.app.R
 import ro.latimp.app.agenda.truthy
 import ro.latimp.core.Reminders
+import ro.latimp.core.Reminders.Reminder
 
 enum class PushState { On, Off, Denied }
 
@@ -34,13 +35,22 @@ class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
     /** `latimp.ln`: pornite pe acest telefon. După schimbare se cheamă [Scheduler.refresh]. */
     var here: Boolean
         get() = prefs.getBoolean(HERE, false)
-        set(v) = prefs.edit { putBoolean(HERE, v) }
+        set(v) = prefs.edit { putBoolean(HERE, v); putBoolean(CHOSEN, true) }
+
+    /** Întrebat ([PrimeSheet]) sau ales de utilizator pe acest telefon: conectarea nu mai întreabă. */
+    var chosen: Boolean
+        get() = prefs.getBoolean(CHOSEN, false)
+        set(v) = prefs.edit { putBoolean(CHOSEN, v) }
 
     /** Alegerea din aplicația veche, o singură dată; dacă nu se poate citi acum, se încearcă la pornirea următoare. */
-    fun takeOver(old: () -> Boolean) { if (!prefs.contains(HERE)) runCatching(old).onSuccess { here = it } }
+    fun takeOver(old: () -> Boolean) { if (!prefs.contains(HERE)) runCatching(old).onSuccess { prefs.edit { putBoolean(HERE, it) } } }
 
     /** `lnOn()&&S.nt.push`: utilizatorul le vrea aici, indiferent de permisiune. */
-    val wanted: Boolean get() = here && truthy((agenda()["nt"] as? JsonObject)?.get("push"))
+    val wanted: Boolean get() = here && push
+    private val push get() = truthy((agenda()["nt"] as? JsonObject)?.get("push"))
+
+    /** După conectare: contul vrea memento-uri, dar pe acest telefon nu sunt pornite și nimeni nu a fost întrebat. */
+    val unasked: Boolean get() = push && !here && !chosen
 
     /** Android le lasă să apară: permisiunea (Android 13+), comutatorul aplicației și canalul. */
     val allowed: Boolean get() = manager.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 || manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
@@ -51,20 +61,20 @@ class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
     /** `pushState`; [PushState.Denied] = pornite, dar blocate din setările telefonului. */
     fun state(): PushState = if (!wanted) PushState.Off else if (allowed) PushState.On else PushState.Denied
 
-    val english get() = (agenda()["lang"] as? JsonPrimitive)?.contentOrNull == "en"
+    val english get() = Reminders.english(agenda())
 
     /** Resursele în limba aplicației (`S.lang`), care poate diferi de a telefonului. */
     fun texts(): Context = ctx.createConfigurationContext(Configuration(ctx.resources.configuration).apply { setLocale(Locale.forLanguageTag(if (english) "en" else "ro")) })
 
     /** Cu eticheta și numărul 0, ca FCM: același memento venit și de la server se înlocuiește, nu apare de două ori. */
-    fun show(r: Reminders.Reminder) = post(0, texts(), r.title, r.body, Reminders.itemId(r.tag), r.at, r.tag)
+    fun show(r: Reminder) = post(0, texts(), r.title, r.body, Reminders.itemId(r.tag), r.at, r.tag)
 
     /** „Trimite o notificare de test”: cea dinainte dispare întâi, altfel a doua ar veni fără sunet. */
     fun test() { manager.cancel(TEST_ID); texts().let { post(TEST_ID, it, it.getString(R.string.ntf_test_title), it.getString(R.string.ntf_test_body), null, null) } }
 
-    /** După actualizarea de la aplicația veche, cât timp preluarea așteaptă un ecran: alarmele ei nu mai sună, deci cerem o dată deschiderea. Limba e a telefonului, cea aleasă nu se știe încă. */
+    /** După actualizarea de la aplicația veche, cât timp preluarea așteaptă un ecran: cerem o dată deschiderea, fiindcă până atunci vin doar memento-urile programate deja ([oldReminders]). Limba e a telefonului, cea aleasă nu se știe încă. */
     fun askToOpen() {
-        if (prefs.getBoolean(ASKED, false) || !allowed || !oldReminders()) return
+        if (prefs.getBoolean(ASKED, false) || !allowed || oldReminders().isEmpty()) return
         post(ASK_ID, ctx, ctx.getString(R.string.upd_title), ctx.getString(R.string.upd_body), null, null)
         prefs.edit { putBoolean(ASKED, true) }
     }
@@ -72,12 +82,18 @@ class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
     /** Preluarea s-a făcut: cererea de deschidere dispare, iar canalul apare în setările telefonului. */
     fun ready() { manager.cancel(ASK_ID); channel(texts()) }
 
-    /** Ce avea programat pluginul LocalNotifications 7.0.7: `NOTIFICATION_STORE`, id -> JSON-ul notificării, șters când sună sau se anulează. Doar citit. */
-    private fun oldReminders(): Boolean = runCatching {
-        ctx.getSharedPreferences("NOTIFICATION_STORE", Context.MODE_PRIVATE).all.values.any { v ->
-            runCatching { ((Json.parseToJsonElement(v as String) as JsonObject)["schedule"] as JsonObject)["at"].let { it is JsonPrimitive && it.isString } }.getOrDefault(false)
-        }
-    }.getOrDefault(false)
+    /** Ce avea programat pluginul LocalNotifications 7.0.7, în ordinea orei: `NOTIFICATION_STORE`, id -> JSON-ul notificării, șters când sună sau se anulează. Doar citit; o intrare stricată se sare. */
+    fun oldReminders(): List<Reminder> = runCatching { ctx.getSharedPreferences("NOTIFICATION_STORE", Context.MODE_PRIVATE).all }.getOrDefault(emptyMap<String, Any>()).mapNotNull { (id, v) ->
+        runCatching {
+            val n = Json.parseToJsonElement(v as String) as JsonObject
+            fun text(o: JsonElement?, k: String) = ((o as? JsonObject)?.get(k) as? JsonPrimitive)?.takeIf { it.isString }?.content
+            Reminder(Instant.parse(text(n["schedule"], "at")!!), text(n, "title") ?: "LaTimp", text(n, "body").orEmpty(), text(n["extra"], "tag") ?: "old-$id")
+        }.getOrNull()
+    }.sortedBy { it.at }
+
+    /** Etichetele din [oldReminders] arătate deja de noi. */
+    val oldShown: Set<String> get() = prefs.getStringSet(OLD_SHOWN, null).orEmpty()
+    fun showOld(r: Reminder) { show(r); prefs.edit { putStringSet(OLD_SHOWN, oldShown + r.tag) } }
 
     /** Canalele aplicației vechi (cel al alarmelor și cel al mesajelor de la server) dispar; dacă erau oprite sau pe silențios, rămâne așa și aici. */
     fun channel(c: Context = texts()) {
@@ -106,7 +122,9 @@ class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
         internal const val ASK_ID = -2
         private const val TEST_ID = -1
         private const val HERE = "ln"
+        private const val CHOSEN = "chosen"
         private const val ASKED = "asked"
+        private const val OLD_SHOWN = "oldShown"
 
         /** `nid` (q9n): `hashCode` e aceeași sumă ca acolo. */
         internal fun idOf(tag: String): Int = (abs(tag.hashCode().toLong()) % 2_000_000_000 + 1).toInt()

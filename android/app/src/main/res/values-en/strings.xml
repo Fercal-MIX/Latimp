@@ -604,6 +604,7 @@
     <string name="prm_what_0">We\'ll send you a notification on the day of “%1$s”, at %2$s, even with the app closed.</string>
     <string name="prm_what_1">We\'ll send you a notification 1 day before “%1$s”, at %2$s, even with the app closed.</string>
     <string name="prm_what_n">We\'ll send you a notification %3$d days before “%1$s”, at %2$s, even with the app closed.</string>
+    <string name="prm_account">Reminders are on in your account, but off on this phone.</string>
     <string name="prm_yes">Yes, send me notifications</string>
     <string name="prm_mail">Get them by email</string>
     <string name="prm_later">Later</string>

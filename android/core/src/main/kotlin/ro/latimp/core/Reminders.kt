@@ -48,7 +48,8 @@ object Reminders {
     private fun nt(state: JsonObject) = state["nt"] as? JsonObject ?: NT0
     private fun items(state: JsonObject) = (state["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
     private fun date(x: JsonObject, k: String = "d"): LocalDate? = text(x, k)?.takeIf { Agenda.okDate(it) }?.let(Agenda::pd)
-    private fun english(state: JsonObject) = text(state, "lang") == "en"
+    /** Limba memento-urilor: cea a aplicației (`S.lang`). */
+    fun english(state: JsonObject) = text(state, "lang") == "en"
     private fun short(d: LocalDate, en: Boolean) = "${d.dayOfMonth} ${(if (en) SHORT_EN else SHORT_RO)[d.monthValue - 1]}"
     /** `ntH`: ora memento-urilor; una stricată devine 09:00. */
     fun hour(state: JsonObject): LocalTime = LocalTime.parse(text(nt(state), "h")?.takeIf { HM.matches(it) } ?: "09:00")

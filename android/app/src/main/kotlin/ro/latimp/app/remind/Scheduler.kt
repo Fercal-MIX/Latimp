@@ -62,7 +62,7 @@ private data class Book(
 private fun List<Reminder>.covers(r: Reminder) = any { it.at == r.at && (it.tag == r.tag || kind(it.tag) == kind(r.tag) && it.items.firstOrNull()?.late == true) && it.items.map(::key).containsAll(r.items.map(::key)) }
 
 /** Programul memento-urilor și alarma locală, una singură, pentru cel mai apropiat. Când sună, arată ce a ajuns la termen și starea mai cere, apoi o pune pe următoarea. */
-class Scheduler(private val ctx: Context, private val core: AppCore, private val now: () -> Instant = Instant::now) {
+class Scheduler(private val ctx: Context, private val core: AppCore, private val now: () -> Instant) {
     private val file by lazy { AtomicFile(File(ctx.filesDir, "remind.json")) }
     private val alarms get() = ctx.getSystemService(AlarmManager::class.java)
     private val alarm get() = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, ReminderReceiver::class.java).setAction(FIRE), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -85,22 +85,22 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
 
     /**
      * Arată ce a ajuns la termen în ultimele 24 de ore (o dată), reface programul și pune alarma următoare. Nicio eroare nu lasă telefonul fără alarmă.
-     * Agenda doar o citește: rulează și fără ecran, când ora telefonului poate fi greșită. `false` = preluarea din aplicația veche nu s-a făcut: nu s-a atins nimic.
+     * Agenda doar o citește: rulează și fără ecran, când ora telefonului poate fi greșită. `false` = preluarea din aplicația veche nu s-a făcut: sună doar ce programase ea ([ringOld]).
      */
     suspend fun fire(): Boolean = withContext(Dispatchers.Main.immediate) { lock.withLock {
-        try { run() } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "reminders failed", e); true }
+        try { run() } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "reminders failed: ${e.javaClass.simpleName}"); true }
     } }
 
     private suspend fun run(): Boolean {
         val t = now(); val zone = ZoneId.systemDefault()
         val retry = t.plus(15, ChronoUnit.MINUTES)
         if (core.notifier.here) arm(retry) // cea care a sunat e consumată, iar procesul poate fi oprit oricând până la alarma adevărată
-        val ready = try { core.ready() } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "state not loaded", e); null }
-        if (ready == false) return false
+        val ready = try { core.ready() } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "state not loaded: ${e.javaClass.simpleName}"); null }
+        if (ready == false) { ringOld(t, retry); return false }
         val link = if (ready == true) core.push else null
         val real = link?.now ?: t // alarma de aici merge după ceasul telefonului, programul trimis după al serverului
-        val stored = (book ?: withContext(Dispatchers.IO) { load() }.also { onDisk = it } ?: Book(zone)).inZone(zone)
-        // ce a tăcut aici și i-a venit ora se socotește arătat: o notificare de la server o afișează Android, fără să treacă pe la noi
+        val stored = (book ?: withContext(Dispatchers.IO) { load() }.also { onDisk = it } ?: fromOldApp(t, zone)).inZone(zone)
+        // Ce a tăcut aici și i-a venit ora se socotește arătat, fiindcă îl trimite serverul. E o presupunere: nu aflăm dacă mesajul a ajuns, iar un telefon fără rețea la ora lui îl poate pierde.
         val old = stored.copy(shown = stored.shown.filterValues { it <= t }.plusMarks(stored.quiet.filter { it.at <= t }, zone) { it.at })
         val account = link?.account ?: stored.account
         val had = stored.sent.takeIf { account == stored.account }.let { link?.accepted?.over(it.orEmpty()) ?: it }
@@ -116,15 +116,15 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         val saved = core.app.state.value; var state = saved; var share: List<Reminder>? = null
         val step = try {
             if (ready == null) null else {
-                val rl = Config.rl(core.config.rules.value); val names = typeNames(core.notifier.texts()); val english = core.notifier.english
+                val rl = Config.rl(core.config.rules.value); val names = typeNames(core.notifier.texts())
                 fun rolled(at: Instant) = Agenda.roll(saved, at.atZone(zone).toLocalDate()) // reînnoirea rămâne aici; o scrie doar un ecran
                 withContext(Dispatchers.Default) {
-                    if (link?.sharing == true) share = Planner(rolled(real), zone, rl, names, english).step(stored.plan + had.orEmpty(), real, had.orEmpty().filter { it.at <= real }.flatMap { allMarks(it, zone) }.toSet(), false).second
+                    if (link?.sharing == true) share = Planner(rolled(real), zone, rl, names).step(stored.plan + had.orEmpty(), real, had.orEmpty().filter { it.at <= real }.flatMap { allMarks(it, zone) }.toSet(), false).second
                     state = rolled(t)
-                    Planner(state, zone, rl, names, english).step(recent, t, old.shown.keys, allowed)
+                    Planner(state, zone, rl, names).step(recent, t, old.shown.keys, allowed)
                 }
             }
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "plan failed", e); null }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "plan failed: ${e.javaClass.simpleName}"); null }
         // fără calcul: programul salvat, din care iese doar ce se vede direct în stare că nu mai e; se reîncearcă cel târziu mâine
         val (due, next) = step ?: recent.filter { ready == null || stillThere(state, it, zone) }.partition { it.at <= t }.let { (d, n) -> d.filter { allowed && !seen(it, zone, old.shown.keys) } to n }
         // întâi arătat, apoi notat: un proces oprit între ele repetă memento-ul, nu îl pierde
@@ -136,9 +136,39 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         // Programul acoperă 60 de zile: și când e gol, se reface singur înainte să apară ceva în el. Legătura cu serverul se reia mai des.
         val latest = t.plus(minOf(if (step == null) RETRY else WINDOW, link?.pause(forServer) ?: WINDOW))
         arm(minOf(next.firstOrNull { it !in quiet }?.at ?: latest, if (failed.isEmpty()) latest else retry))
-        keep(Book(zone, failed + next, quiet, old.shown.plusMarks(done, zone) { it.at.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant() }, account, sent))
+        keep(Book(zone, failed + next, quiet, old.shown.plusMarks(done, zone) { it.dayStart(zone) }, account, sent))
         if (step != null) link?.follow(forServer, saved, real)
         return true
+    }
+
+    /**
+     * Cât preluarea așteaptă un ecran, alarmele aplicației vechi nu mai sună: arătăm noi ce programase, cu textele ei, ce a ajuns la termen în ultimele 24 de ore, o dată.
+     * Alarma întâi: un proces oprit la mijloc nu rupe șirul.
+     */
+    private suspend fun ringOld(t: Instant, retry: Instant) {
+        val shown = core.notifier.oldShown
+        val (due, next) = withContext(Dispatchers.IO) { core.notifier.oldReminders() }.filter { it.at > t.minus(1, ChronoUnit.DAYS) && it.tag !in shown }.partition { it.at <= t }
+        val at = next.firstOrNull()?.at
+        if (at != null) arm(at) else alarms.cancel(alarm)
+        if (!core.notifier.allowed) return
+        val failed = due.filter { r -> runCatching { core.notifier.showOld(r) }.onFailure { Log.w(TAG, "not shown", it) }.isFailure }
+        if (failed.isNotEmpty()) arm(minOf(retry, at ?: retry))
+    }
+
+    /**
+     * Prima refacere de după preluare: ce avea programat aplicația veche până acum, ca unul care nu a apucat să sune să vină, iar cele arătate de [ringOld] să nu se repete, nici ca „prea aproape”.
+     * Depozitul ei nu spune termenele din spatele unui memento; le știe programul site-ului, refăcut pentru clipa dinaintea primului rămas.
+     */
+    private suspend fun fromOldApp(t: Instant, zone: ZoneId): Book {
+        val old = withContext(Dispatchers.IO) { if (file.baseFile.exists()) emptyList() else core.notifier.oldReminders() }.filter { it.at <= t.plusSeconds(60) }
+        if (old.isEmpty()) return Book(zone)
+        val rung = old.filter { it.tag in core.notifier.oldShown }
+        val state = core.app.state.value; val rl = Config.rl(core.config.rules.value); val names = typeNames(core.notifier.texts())
+        return withContext(Dispatchers.Default) { runCatching {
+            fun List<Reminder>.has(r: Reminder) = any { it.at == r.at && kind(it.tag) == kind(r.tag) }
+            val plan = Reminders.plan(state, old.first().at.minusSeconds(61), zone, rl, names).filter { old.has(it) }
+            Book(zone, plan, shown = emptyMap<String, Instant>().plusMarks(plan.filter { rung.has(it) }, zone) { it.dayStart(zone) })
+        }.onFailure { Log.w(TAG, "old plan failed: ${it.javaClass.simpleName}") }.getOrDefault(Book(zone)) }
     }
 
     /** Până la Android 11 alarma exactă nu cere permisiune, ca în aplicația veche; de la 12 ar arunca fără ea, iar cea inexactă poate întârzia până la o oră. */
@@ -165,6 +195,8 @@ class Scheduler(private val ctx: Context, private val core: AppCore, private val
         internal val WINDOW = Duration.ofDays(30)
     }
 }
+
+private fun Reminder.dayStart(zone: ZoneId) = at.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
 
 /** Fus schimbat: aceeași oră locală, în fusul nou. Ce are serverul rămâne la clipa trimisă, până primește programul nou. */
 private fun Book.inZone(to: ZoneId) = if (to == zone) this else copy(zone = to, plan = plan.map { if (fixed(it.tag)) it else it.copy(at = it.at.atZone(zone).toLocalDateTime().atZone(to).toInstant()) }.sortedBy { it.at })

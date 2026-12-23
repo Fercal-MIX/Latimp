@@ -128,6 +128,7 @@ import ro.latimp.app.agenda.toggleCheck
 
 private const val FADE_MS = 240
 private const val UNDO_MS = 5000L
+private val SIGNED_IN = setOf(R.string.acc_in_saved, R.string.acc_in_phone, R.string.acc_in_cloud)
 private val OPENERS = setOf(Btn.EDIT, Btn.DETAILS, Btn.SNOOZE, Btn.SOLVE, Btn.CANCEL_HOW) // deschid o foaie, nu scriu: fără gardă de atingere dublă
 
 /** Foile acțiunilor de pe card; [String] = id-ul termenului. */
@@ -174,7 +175,6 @@ fun Shell(
             }
         }
     }
-    LaunchedEffect(account) { account?.messages?.collect { note(it) } }
     var tab by rememberSaveable { mutableStateOf(Tab.AGENDA) }
     // Starea vederii (`FIL`, `CALV`, `LIM` din site): a ecranului, nu a datelor; se păstrează la rotire, nu se scrie în `buzunar.v2`.
     var fil by rememberSaveable { mutableStateOf("all") }
@@ -284,8 +284,14 @@ fun Shell(
     val rl = remember(rules) { Config.rl(rules) }
     var banner by rememberSaveable(stateSaver = ShownBanner.Saver) { mutableStateOf<ShownBanner?>(null) }
     var prime by rememberSaveable { mutableStateOf(false) } // întrebarea e datorată; trece peste rotire
+    var primeJoined by rememberSaveable { mutableStateOf(false) } // datorată conectării, nu primului termen
     var primeShown by rememberSaveable { mutableStateOf(false) } // deschisă o dată, după rotire revine pe loc
     LaunchedEffect(prime) { if (prime) delay(500); primeShown = prime }
+    LaunchedEffect(account) { account?.messages?.collect {
+        note(it)
+        // telefon nou, cont care vrea memento-uri: altfel ar tăcea fără să știe nimeni
+        if (it in SIGNED_IN && notifier?.unasked == true) { notifier.chosen = true; primeJoined = true; prime = true }
+    } }
     if (notifier != null) LifecycleResumeEffect(canWrite, rl) { // `remCheck` (q5b, q5c): la pornire și la fiecare revenire
         val job = scope.launch {
             delay(700)
@@ -405,7 +411,7 @@ fun Shell(
         EditSheet(state, draft, editing, today, { f -> onUpdate(f).also { s -> first[0] = !editing && s != null && Sync.realCount(state) == 0 && Sync.realCount(s) == 1 } }, onSaved = {
             note(if (editing) R.string.item_saved else R.string.item_added)
             // `primeOpen`, o singură dată: semnul se pune acum, nu după cele 500 ms, ca o rotire între ele să nu piardă întrebarea
-            if (notifier != null && first[0] && !reached && !truthy(latest.nt["ask"])) prime = onUpdate { cur -> cur.with("nt", cur.nt.with("ask", JsonPrimitive(today.toString()))) } != null
+            if (notifier != null && first[0] && !reached && !truthy(latest.nt["ask"])) { notifier.chosen = true; primeJoined = false; prime = onUpdate { cur -> cur.with("nt", cur.nt.with("ask", JsonPrimitive(today.toString()))) } != null }
         }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             reminder = { d -> if (notifier != null) ReminderLine(state, d, phone) },
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
@@ -419,7 +425,10 @@ fun Shell(
         }
         AccountSheet(account)
     }
-    if (prime && primeShown) (state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().firstOrNull { !Agenda.isEx(it) }?.let { PrimeSheet(state, it, today, phone, still, if (mailRem) ::mailTog else null) { prime = false } }
+    if (prime && primeShown) {
+        val first = if (primeJoined) null else (state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().firstOrNull { !Agenda.isEx(it) }
+        if (primeJoined || first != null) PrimeSheet(state, first, today, phone, still, if (mailRem && !truthy(state.nt["mail"])) ::mailTog else null) { prime = false }
+    }
     if (forecastOpen) ForecastSheet(state, today) { forecastOpen = false }
     if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onDismiss = { searchOpen = false })
     carSheet?.takeIf { canWrite }?.let { cid -> CarSheet(state, cid.takeIf { it.isNotEmpty() }, onUpdate, onDone = { note(it) }, onDismiss = { carSheet = null }) }

@@ -14,7 +14,7 @@ import ro.latimp.core.Reminders.Item
 import ro.latimp.core.Reminders.Reminder
 
 /** Memento-urile cerute de [state], cu datele deja reînnoite; un termen amânat tace până la clipa aleasă. */
-internal class Planner(private val state: JsonObject, private val zone: ZoneId, private val rl: JsonObject, private val names: Map<String, String>, private val english: Boolean) {
+internal class Planner(private val state: JsonObject, private val zone: ZoneId, private val rl: JsonObject, private val names: Map<String, String>) {
     /** Ce se arată acum (din [saved], ce a ajuns la termen și starea mai cere) și programul de după. */
     fun step(saved: List<Reminder>, now: Instant, shown: Set<String>, allowed: Boolean): Pair<List<Reminder>, List<Reminder>> {
         val today = now.atZone(zone).toLocalDate()
@@ -41,7 +41,7 @@ internal class Planner(private val state: JsonObject, private val zone: ZoneId, 
     private fun asOf(r: Reminder, today: LocalDate): Reminder {
         if (kind(r.tag) != "lt-" || r.items.isEmpty() || r.at.atZone(zone).toLocalDate() == today) return r
         val due = LocalDate.parse(r.items[0].due)
-        return r.copy(body = Reminders.dueText(ChronoUnit.DAYS.between(today, due).toInt(), due, r.items.size - 1, english))
+        return r.copy(body = Reminders.dueText(ChronoUnit.DAYS.between(today, due).toInt(), due, r.items.size - 1, Reminders.english(state)))
     }
 }
 

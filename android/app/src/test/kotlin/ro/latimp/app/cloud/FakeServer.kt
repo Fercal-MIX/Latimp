@@ -7,7 +7,7 @@ import java.net.Socket
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
 internal class Req(val method: String, val path: String, val headers: Map<String, String>, val body: String) {
@@ -24,7 +24,7 @@ internal fun allowPatch() {
 
 /** Server HTTP minimal pe ServerSocket: com.sun.net.httpserver nu e vizibil la compilarea testelor Android. */
 internal class FakeServer {
-    val requests: MutableList<Req> = Collections.synchronizedList(mutableListOf<Req>())
+    val requests: MutableList<Req> = CopyOnWriteArrayList() // testele o parcurg cât firele serverului adaugă
     @Volatile var reply: (Req) -> Pair<Int, String> = { 200 to "{}" }
     @Volatile var raw: String? = null
     /** Ora serverului, pentru antetul `Date`; `null` = fără antet. */

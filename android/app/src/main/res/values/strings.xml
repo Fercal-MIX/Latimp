@@ -604,6 +604,7 @@
     <string name="prm_what_0">Îți trimitem o notificare chiar în ziua „%1$s”, la %2$s, chiar și cu aplicația închisă.</string>
     <string name="prm_what_1">Îți trimitem o notificare cu o zi înainte de „%1$s”, la %2$s, chiar și cu aplicația închisă.</string>
     <string name="prm_what_n">Îți trimitem o notificare cu %3$d zile înainte de „%1$s”, la %2$s, chiar și cu aplicația închisă.</string>
+    <string name="prm_account">În contul tău memento-urile sunt pornite, dar pe acest telefon sunt oprite.</string>
     <string name="prm_yes">Da, trimite-mi notificări</string>
     <string name="prm_mail">Primește-le pe e-mail</string>
     <string name="prm_later">Mai târziu</string>

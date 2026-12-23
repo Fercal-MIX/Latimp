@@ -60,7 +60,7 @@ internal class Accepted(private val list: List<Reminder>, private val at: Instan
  *
  * Serverul are un singur program pe cont, făcut de cine a scris ultimul, și nu ne spune când îl înlocuiește altcineva sau când uită tokenul: ce am trimis se retrimite după [FRESH], oricum ar fi.
  *
- * Ordinea: agenda la zi cu contul, programul, abia apoi înregistrarea. Telefonul e [linked] după toate trei, iar [Scheduler] sună în continuare de aici ce nu e în [accepted].
+ * Ordinea: agenda la zi cu contul, programul, abia apoi înregistrarea. Telefonul e [linked] după toate trei, iar [Scheduler] sună în continuare de aici ce nu e în evidența lui cu ce are serverul (`Book.sent`).
  * Când nu mai are voie să fie legat (oprit, deconectat, sesiune refuzată, oprit din panou), alarmele locale pornesc întâi, apoi pleacă tokenul: rândul de pe server și cel de la Firebase.
  *
  * [prefs]: tokenurile pe care serverul le poate avea ([TOKENS]), contul legat ([ACCOUNT]), o ștergere la Firebase încă nereușită ([WIPE]) și contul al cărui program l-am pus noi ([PLAN]).
@@ -94,7 +94,7 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
     private val linkable get() = wanted && core.config.fcm.value == true
     private val keeps get() = wanted && core.config.fcm.value != false
 
-    /** Serverul trimite memento-urile din [accepted] pe acest telefon. */
+    /** Serverul trimite pe acest telefon memento-urile pe care le are de la el (`Book.sent` din [Scheduler]). */
     val linked: Boolean get() = keeps && prefs.getString(ACCOUNT, null) == account
     /** Programul are cui să-i folosească pe server: notificările (și ale altor telefoane) sau e-mailul. */
     val sharing: Boolean get() = account != null && (asked("push") || asked("mail"))
@@ -174,6 +174,7 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
     // ---- lucrul ----
 
     private suspend fun work() {
+        if (!core.visible) core.config.refresh() // cu ecran o face [AppCore.wake]; fără, oprirea din panou nu ar ajunge la un telefon cu aplicația închisă
         val uid = account
         if (known.isNotEmpty() && !keeps) {
             val old = known
