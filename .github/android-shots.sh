@@ -158,6 +158,8 @@ const x=require("fs").readFileSync(0,"utf8");if(!/Current Notification Manager s
 const l=new Map(x.split("NotificationRecord(").slice(1).filter(r=>/^\S+ pkg=ro\.latimp\.app /.test(r)).map(r=>[(r.match(/ key=(\S+?):? /)||[])[1],["title","text"].map(k=>(r.match(new RegExp("android\\."+k+"=\\w+ \\((.*)\\)\\s*$","m"))||[])[1]).join(": ")]));
 for(const v of l.values())console.log(v)' | LC_ALL=C sort); }
 notes_are() { local got; got=$(notes) || return 1; if [ "$got" != "$1" ]; then echo "NOTIFICĂRI: așteptam [$1], am găsit [$got]"; return 1; fi; }
+# woken: ultima pornire a procesului, după jurnalul lui Android, a făcut-o receptorul memento-urilor (nu un ecran, nu altă componentă)
+woken() { local l; l=$(adb logcat -d -b events | grep 'am_proc_start.*,ro\.latimp\.app,' | tail -1 | tr -d '\r'); echo "Pornit de: ${l#*: }"; if [[ "$l" != *",broadcast,{ro.latimp.app/ro.latimp.app.remind.ReminderReceiver}"* ]]; then echo "PROCESUL NU A FOST PORNIT DE ALARMĂ SAU DE REPORNIRE: [$l]"; return 1; fi; }
 # rings <secunde> <titlu> <text>: cu aplicația închisă, alarma adevărată aduce exact această notificare, nu înainte de ora ei
 rings() {
   local before now=; closed; clock $(($1 - 60)); closed; alarm_at $1; before=$(notes)
@@ -167,6 +169,7 @@ rings() {
   while [ "$(phone_now)" -lt $(($1 + 180)) ]; do now=$(notes); if [ "$now" != "$before" ]; then break; fi; sleep 2; done
   if [ "$now" != "$(printf '%s\n' "$before" "$2: $3" | sed '/^$/d' | LC_ALL=C sort)" ]; then echo "LA $(ts $1) așteptam „$2: $3” lângă [$before], am găsit [$now]"; return 1; fi
   if [ "$(phone_now)" -lt $1 ]; then echo "„$2” a venit înainte de ora lui"; return 1; fi
+  woken
   echo "A sunat, cu aplicația închisă, pentru $(ts $1), văzut la $(ts "$(phone_now)"): $2: $3"
 }
 # Doze poate amâna o alarmă inexactă până la o oră; proba nu are ce învăța din așteptare, deci îl oprește (adb documentat pentru teste) și ține ecranul aprins. Întârzierea rămâne de văzut pe un telefon adevărat.
@@ -192,6 +195,7 @@ closed; alarm_at $(at9 1)
 gate # repornirea golește logcat-ul
 must_fail() { if "$@"; then echo "PROBA NU POATE PICA: $*"; return 1; else echo "PROBA PICĂ, cum trebuie: $*"; fi; }
 adb shell su 0 pm disable ro.latimp.app/ro.latimp.app.remind.ReminderReceiver
+sleep 20 # `pm disable` ajunge pe disc abia după vreo 10 s
 boot=$(adb shell cat /proc/sys/kernel/random/boot_id | tr -d '\r')
 adb reboot
 up=; for i in $(seq 120); do
@@ -201,12 +205,14 @@ done
 if [ -z "$up" ]; then echo "telefonul nu a repornit până la deblocarea memoriei"; false; fi
 echo "Repornit: $up, ora $(ts "$(phone_now)")"
 awake
-must_fail alarm_at $(at9 1) 40
+adb shell dumpsys package ro.latimp.app | grep -A3 disabledComponents
+must_fail alarm_at $(at9 1) 60
+adb logcat -d -b events | grep am_proc_start | grep latimp || echo "aplicația nu a fost pornită de nimic"
 adb shell su 0 pm enable ro.latimp.app/ro.latimp.app.remind.ReminderReceiver
 adb shell am start -n ro.latimp.app/.MainActivity
 alarm_at $(at9 1)
 closed
-if adb shell dumpsys activity activities | grep ResumedActivity | grep -q ro.latimp.app; then echo "aplicația s-a deschis singură după repornire"; false; fi
+must_fail woken
 echo "Alarma după repornire: $(ts "$(armed)")"
 
 step "12b. Alarma sună cu aplicația închisă, iar atingerea notificării deschide termenul"
