@@ -94,6 +94,7 @@ class InboxShareTest {
     private fun island(t: String) = rule.onNode(hasText(t) and hasAnyAncestor(hasTestTag("island")), useUnmergedTree = true)
     private fun state() = (ctx as LatimpApp).core.app.state.value
     private fun items() = state()["items"]!!.jsonArray.map { it.jsonObject }
+    private fun filesWith(t: String) = ctx.dataDir.walkTopDown().filter { it.isFile && t in it.readBytes().decodeToString() }.toList()
     private fun JsonObject.s(k: String) = get(k)?.jsonPrimitive?.content
 
     @Test fun sharedTextOpensOnce() {
@@ -125,7 +126,7 @@ class InboxShareTest {
     @Test fun emptyShareIsIgnored() {
         open(share(" \n ")); noInbox()
         rule.onNodeWithTag("tab_more").performClick()
-        for (i in listOf(share(null), share("", ""), share(BILL, type = "image/png"), Intent(ctx, MainActivity::class.java).putExtra(Intent.EXTRA_TEXT, BILL))) {
+        for (i in listOf(share(null), share("", ""), share("\u0000 "), share(BILL, type = "image/png"), Intent(ctx, MainActivity::class.java).putExtra(Intent.EXTRA_TEXT, BILL))) {
             send(i); noInbox(); rule.onNodeWithTag("tab_more").assertIsSelected()
         }
     }
@@ -161,6 +162,12 @@ class InboxShareTest {
         val x = items().last()
         assertFalse("p" in x); assertEquals(state()["cars"]!!.jsonArray.single().jsonObject.s("id"), x.s("car"))
         island("Am adăugat RCA · Mașina mea").assertExists()
+    }
+
+    // Serverul nu primește NUL în stare: un singur termen cu el ar opri copia întregii agende.
+    @Test fun savedTermHasNoNul() {
+        open(share("Vizita\u0000 la notar\nhttps://a.ro/\u0000x 15.12.2099\u0000")); press("Salvează")
+        assertEquals(listOf("Vizita la notar", "https://a.ro/x"), items().last().let { listOf(it.s("n"), it.s("note")) })
     }
 
     @Test fun editOpensPrefilledForm() {
@@ -207,6 +214,35 @@ class InboxShareTest {
     @Test fun shareAfterFailedImportWritesNothing() {
         oldAppWaiting { null }; open(share(BILL)); noInbox()
         rule.onNodeWithText("Se încarcă…").assertExists()
+        island("Nu am putut încărca agenda. Repornește aplicația și trimite textul din nou.").assertExists()
+        assertFalse(StateStore(ctx.filesDir).exists()); assertEquals(emptyList<File>(), filesWith("Enel"))
+    }
+
+    // Bara „Anulează” e sub foi: cât se vede, textul nu se pune peste ea.
+    @Test fun shareWaitsForUndo() {
+        fun deleteWhileSharing() {
+            send(tap("aaa1111")); send(share(BILL))
+            press("Șterge"); press("Apasă din nou ca să ștergi"); noInbox()
+            rule.mainClock.advanceTimeBy(400); settle()
+            assertEquals(listOf("bbb2222", "eee3333"), items().map { it.s("id") }); noInbox()
+        }
+        open(); deleteWhileSharing()
+        rule.onNodeWithText("Anulează").performClick(); settle()
+        assertEquals("aaa1111", items().first().s("id")); assertEquals(BILL, fieldText()); press("Renunță")
+        deleteWhileSharing()
+        rule.mainClock.advanceTimeBy(6000); settle()
+        rule.onNodeWithText("Anulează").assertDoesNotExist(); assertEquals(BILL, fieldText())
+    }
+
+    @Test fun shareWaitsForNotificationQuestion() {
+        ctx.filesDir.listFiles()!!.forEach { it.deleteRecursively() }
+        LegacyImport(ctx.filesDir, StateStore(ctx.filesDir)).apply(mapOf("buzunar.v2" to """{"at":1,"items":[]}"""))
+        open(share(BILL)); press("Modifică"); send(share(OTHER))
+        press("Salvează"); assertEquals("Enel", items().single().s("n")); noInbox()
+        rule.mainClock.advanceTimeBy(600); settle()
+        rule.onNodeWithText("Vrei să-ți amintim la timp?").assertExists(); noInbox(); rule.onNodeWithTag("sheet_note").assertTextContains(WAIT)
+        rule.onNodeWithTag("prm_later").performScrollTo().performClick(); settle()
+        rule.onNodeWithTag("prm_later").assertDoesNotExist(); assertEquals(OTHER, fieldText())
     }
 
     @Test fun menuOpensEmptySheet() {
@@ -220,8 +256,7 @@ class InboxShareTest {
         open(share("$secret 15.12.2099")); assertEquals("$secret 15.12.2099", fieldText())
         val saved = Bundle(); scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, saved) }
         assertTrue("starea salvată trebuia să se poată citi: $saved", "AGENDA" in saved.toString()); assertFalse(secret in saved.toString())
-        val files = ctx.dataDir.walkTopDown().filter { it.isFile }.toList(); assertTrue(files.isNotEmpty())
-        assertEquals(emptyList<File>(), files.filter { secret in it.readBytes().decodeToString() })
+        assertTrue(filesWith("Dentist").isNotEmpty()); assertEquals(emptyList<File>(), filesWith(secret))
         assertEquals(emptyList<String>(), ShadowLog.getLogs().filter { secret in "${it.msg} ${it.throwable}" }.map { it.tag })
     }
 }
