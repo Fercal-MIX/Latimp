@@ -59,6 +59,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     val notifier = Notifier(ctx) { app.state.value }
     val scheduler = Scheduler(ctx, this) { clock() }
     val widget = WidgetData(ctx, this) { clock() }
+    val lock = ro.latimp.app.lock.Lock(ctx.filesDir, import, { elapsed() }) { clock().toEpochMilli() }
 
     /** Ecranele pornite. Numărate, nu un semn: la o redeschidere rapidă `onStop` al celui vechi vine după `onStart` al celui nou. */
     var screens = 0

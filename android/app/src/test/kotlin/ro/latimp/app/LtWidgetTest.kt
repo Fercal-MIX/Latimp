@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -106,6 +107,8 @@ class LtWidgetTest {
     private fun state(vararg items: JsonObject, more: String = "") = LtState.migrate(json("""{"at":1,"onb":true,"nt":{"d":7,"h":"09:00","push":true},"items":${JsonArray(items.toList())}$more}"""))
     private fun imported(s: JsonObject, vararg more: Pair<String, String>) = LegacyImport(dir, StateStore(dir)).apply(mapOf("buzunar.v2" to s.toString(), *more))
     private val pin = "latimp.lock" to """{"s":"${"a".repeat(32)}","h":"${"b".repeat(64)}","b":false,"t":0}"""
+    /** Ca înainte de prima pornire a aplicației acesteia: PIN-ul se caută în copie. */
+    private fun noLock() { File(dir, "lock.json").delete() }
     private fun oldAppNotOpened() { File(ctx.applicationInfo.dataDir, "app_webview").mkdirs(); AppCore.readWeb = { null } }
 
     /** Ce scria `LtNative.setWidget`: `{"lang":…,"items":[{"t":titlu,"d":miezul nopții,"l":data}]}`. */
@@ -161,17 +164,25 @@ class LtWidgetTest {
         imported(s, pin); oldData(Triple("Dentist", "2027-03-12", "12 mar.")); val w = place()
         core.write()
         assertEquals(listOf("2", "zile", "Termen", "12 mar."), first(w)); assertFalse(data.contains("Dentist"))
+        assertFalse("latimp.lock" in File(dir, "legacy-localstorage.json").readText()); oldData(Triple("Dentist", "2027-03-12", "12 mar.")); restart().write()
+        assertEquals("și după ce a ieșit din copie", "Termen", text(w, R.id.lt_t)); assertFalse(data.contains("Dentist"))
         // copia din care se află nu se poate citi
-        File(dir, "legacy-localstorage.json").writeText("{rupt"); oldData(Triple("Dentist", "2027-03-12", "12 mar.")); restart().write()
+        noLock(); File(dir, "legacy-localstorage.json").writeText("{rupt"); oldData(Triple("Dentist", "2027-03-12", "12 mar.")); restart().write()
         assertEquals("Termen", text(w, R.id.lt_t)); assertFalse(data.contains("Dentist"))
         // nici reînnoirea care eșuează nu lasă titlurile pe ecran
         StateStore(dir).save(state(item("aaa1111", "2027-03-12", "Dentist"), json("""{"id":"stricat","g":"per","t":"prog","n":"x","auto":true,"rep":-2147483647,"d":"2020-01-10"}""")))
         oldData(Triple("Dentist", "2027-03-12", "12 mar.")); restart().write()
         assertEquals("Termen", text(w, R.id.lt_t)); assertFalse(data.contains("Dentist"))
         // fără PIN în copie
-        imported(s); restart().write(); assertEquals("Dentist", text(w, R.id.lt_t))
+        noLock(); imported(s); restart().write(); assertEquals("Dentist", text(w, R.id.lt_t))
         // preluarea încă nefăcută
         File(dir, "legacy-import.done").delete(); assertTrue(restart().locked())
+    }
+
+    @Test fun widgetFollowsPin() {
+        imported(state(item("aaa1111", "2027-03-12", "Dentist"))); val w = place(); core.write(); later(1000); pump(100); assertEquals("Dentist", text(w, R.id.lt_t))
+        runBlocking { core.lock.set("7391") }; until("pornit") { later(300); text(w, R.id.lt_t) == "Termen" }; assertFalse(data.contains("Dentist"))
+        core.lock.clear(); until("oprit") { later(300); text(w, R.id.lt_t) == "Dentist" }
     }
 
     // Venit din cont: `adopt` nu trece prin `onSaved`.
@@ -264,7 +275,7 @@ class LtWidgetTest {
         assertEquals("LaTimp · Coming up", text(w, R.id.lt_h)); assertEquals(listOf("1", "day", "Electricity · Enel", "11 Mar"), first(w))
         assertEquals(listOf("Dentist" to "tomorrow", "ccc3333" to "in 5 days", "ddd4444" to "in 190 days"), rows(w))
         time = at("2027-03-15T10:00"); assertEquals("0" to "days", place().let { text(it, R.id.lt_n) to text(it, R.id.lt_u) })
-        imported(StateStore(dir).load(), pin); restart().write(); assertEquals("Deadline", text(place(), R.id.lt_t))
+        noLock(); imported(StateStore(dir).load(), pin); restart().write(); assertEquals("Deadline", text(place(), R.id.lt_t))
         put("""{"lang":"en","items":[]}"""); assertEquals(listOf("–", "", "Nothing coming up", "Open LaTimp to add a date"), first(place()))
     }
 
