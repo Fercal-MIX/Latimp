@@ -421,16 +421,29 @@ class LockTest {
         rule.onNodeWithTag("lock_dots").assertContentDescriptionEquals("1 din 4 cifre")
     }
 
+    private fun colours(w: Window) = w.decorView.let { v -> Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) } }.let { b -> IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }.toSet() }
+
     // Fiecare fereastră se acoperă singură, din primul cadru: cea cu PIN-ul apare abia după el.
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun lockedWindowsDrawNothing() {
-        fun colours(w: Window) = w.decorView.let { v -> Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) } }.let { b -> IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }.toSet() }
         var screen: Window? = null
         old(); open(); unlock(); send(tap("aaa1111")); scenario!!.onActivity { screen = it.window }; val form = ShadowDialog.getLatestDialog().window!!
         assertTrue(colours(screen!!).size > 5); assertTrue(colours(form).size > 5)
         leave(); back(); assertCovered()
         assertEquals("ecranul", 1, colours(screen!!).size); assertEquals("formularul", 1, colours(form).size)
         assertTrue("fereastra cu PIN-ul e opacă", colours(ShadowDialog.getLatestDialog().window!!).all { it ushr 24 == 255 })
+    }
+
+    // La întoarcere ferestrele se desenează înainte să apuce să se recompună: pe emulator, formularul deschis se vedea câteva cadre.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun returningWindowsAreCoveredBeforeRecomposition() {
+        old(); open(); unlock(); send(tap("aaa1111")); val form = ShadowDialog.getLatestDialog().window!!
+        assertTrue(colours(form).size > 5); leave()
+        scenario!!.onActivity { a ->
+            InstrumentationRegistry.getInstrumentation().callActivityOnStart(a)
+            assertTrue(lock.locked); assertEquals("ecranul", 1, colours(a.window).size); assertEquals("formularul", 1, colours(form).size)
+            InstrumentationRegistry.getInstrumentation().callActivityOnStop(a)
+        }
     }
 
     @OptIn(ExperimentalTestApi::class)
