@@ -226,7 +226,7 @@ try reset_code "PIN uitat: codul prin e-mail, și după oprirea procesului"
 no_pin() {
   closed; start; ui find "Adaugă un termen" >/dev/null; sleep 5; shot agenda-no-pin
   home; snap recents-snap-no-pin; adb shell input keyevent 187; sleep 3; shot recents-no-pin; home
-  if px blank recents-snap-no-pin.png; then echo "verificarea Recentelor nu ar prinde nimic"; false; fi
+  echo "Fără PIN, rândul următor trebuie să fie PICAT:"; if px blank recents-snap-no-pin.png; then echo "verificarea Recentelor nu ar prinde nimic"; false; fi
   on_home Dentist; ui find 'Curent · Enel' >/dev/null; shot widget-new
   film open start; px seen agenda-no-pin.png open.mp4 # fără PIN se vede: filmul de mai sus ar fi prins agenda
 }
