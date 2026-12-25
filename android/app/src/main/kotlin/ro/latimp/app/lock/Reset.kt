@@ -22,9 +22,10 @@ import ro.latimp.app.cloud.SupaError
 /**
  * „Am uitat PIN-ul” (`lockForgot`, `lockSend`, `lockVerify`, `lockWipe`, q5c): codul pe e-mailul contului sau ștergerea datelor de pe telefon.
  * O singură dată pe proces, în [AppCore] și în scope-ul lui: un cod folosit sau o ștergere confirmată se termină și dacă ecranul dispare. Pe firul principal, după [AppCore.ready].
+ * [elapsed]: ceasul care nu se poate muta, ca în [Lock]; [now]: ora telefonului.
  * [prefs] ține doar ora ultimului cod trimis: dacă aplicația e oprită cât se citește e-mailul, la redeschidere se ajunge la câmpul codului.
  */
-class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private val now: () -> Long) {
+class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private val elapsed: () -> Long, private val now: () -> Long) {
     enum class Step { ASK, CODE }
 
     var step by mutableStateOf<Step?>(null); private set // `null` = se cere PIN-ul
@@ -40,12 +41,12 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
 
     private val prefs by lazy(prefs)
     private val guard = TapGuard(now) // o atingere dublă din greșeală nu confirmă
-    private var passed = false // codul a fost acceptat, dar PIN-ul nu s-a putut șterge de pe disc
+    private var passed: Long? = null // când a fost acceptat codul, dacă PIN-ul nu s-a putut șterge de pe disc
     /** Adresa contului, de la deschidere; `null` = fără cont. */
     var mail by mutableStateOf<String?>(null); private set
 
     fun open() {
-        line = null; sure = false; code = ""; passed = false
+        line = null; sure = false; code = ""; passed = null
         // o conectare neîncheiată are doar sesiune: contul intră în agendă la sfârșitul ei
         mail = (((core.app.state.value["acct"] as? JsonObject)?.get("e") as? JsonPrimitive)?.contentOrNull ?: core.supa.session.value?.email)?.ifEmpty { null }
         step = if (mail != null && now() - prefs.getLong(SENT, 0) in 0 until CODE_MS) Step.CODE else Step.ASK
@@ -76,7 +77,7 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
                 })
             }
             prefs.edit { putLong(SENT, now()) }
-            code = ""; passed = false
+            code = ""; passed = null
             if (step != null) step = Step.CODE // închisă între timp, rămâne închisă; [open] duce la cod
             if (again) line = Msg(R.string.lock_code_resent, bad = false)
         }
@@ -86,12 +87,14 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
     fun verify() {
         val to = mail ?: return
         sure = false
+        // eliberarea spațiului cere ieșirea din aplicație, dar cine ia telefonul mai târziu nu are voie să scoată PIN-ul cu o atingere
+        if (passed.let { it != null && elapsed() - it >= PASSED_MS }) { passed = null; code = ""; return fail(R.string.acc_code_bad) }
         if (code.length < 6) return fail(R.string.acc_code_short)
         run {
-            if (!passed) try {
+            if (passed == null) try {
                 val owner = core.sync!!.owner()
                 core.supa.verify(to, code) { if (owner != null) it.userId == owner else it.email.equals(to, ignoreCase = true) }
-                passed = true
+                passed = elapsed()
             } catch (e: SupaError) {
                 return@run fail(when {
                     e.code == "other_user" -> R.string.lock_code_other
@@ -101,7 +104,7 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
                 })
             }
             if (runCatching { core.lock.clear() }.isFailure) return@run fail(R.string.lock_not_saved)
-            code = ""; step = null; passed = false
+            code = ""; step = null; passed = null
             prefs.edit { clear() }
             said.trySend(R.string.lock_cleared)
             core.wake() // cu sesiunea nouă, un cont expirat se sincronizează iar
@@ -125,6 +128,7 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
     private companion object {
         const val SENT = "sent"
         const val RESEND_MS = 60_000L
+        const val PASSED_MS = 300_000L
         const val CODE_MS = 3_600_000L // cât e bun un cod Supabase, ca în `AccountFlow`
     }
 }

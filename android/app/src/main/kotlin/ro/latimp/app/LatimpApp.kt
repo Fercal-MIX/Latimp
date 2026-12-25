@@ -64,7 +64,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     val scheduler = Scheduler(ctx, this) { clock() }
     val widget = WidgetData(ctx, this) { clock() }
     val lock = Lock(ctx.filesDir, import, { elapsed() }) { clock().toEpochMilli() }
-    val reset = Reset(this, { ctx.getSharedPreferences("lock", Context.MODE_PRIVATE) }) { clock().toEpochMilli() }
+    val reset = Reset(this, { ctx.getSharedPreferences("lock", Context.MODE_PRIVATE) }, { elapsed() }) { clock().toEpochMilli() }
 
     /** Ecranele pornite. Numărate, nu un semn: la o redeschidere rapidă `onStop` al celui vechi vine după `onStart` al celui nou. */
     var screens = 0
