@@ -30,7 +30,8 @@ if (cmd === "blank") {
 } else if (cmd === "hidden" || cmd === "seen") {
   const ref = frames(a)[0], marks = ink(ref), film = frames(b);
   if (marks.length < area.length / 50) throw new Error(`${a} e aproape goală, nu dovedește nimic`);
-  const x = film.map((f) => marks.filter((i) => far(f, i, ref, i) <= 40).length / marks.length), max = Math.max(...x);
+  // un cadru de o singură culoare (voalul gol de sub foaie) nu arată nimic, chiar dacă nimerește griul tastaturii
+  const x = film.map((f) => ink(f).length < area.length / 200 ? 0 : marks.filter((i) => far(f, i, ref, i) <= 40).length / marks.length), max = Math.max(...x);
   ok = cmd === "hidden" ? max <= Number(lim ?? 4) / 100 : max > 0.9; said = `${b}: ${film.length} cadre, cel mult ${pct(max)} din ${a} la vedere (cadrul ${x.indexOf(max) + 1}); toate: ${x.map((v) => Math.round(100 * v)).join(" ")}`;
 } else { console.error("usage: px.mjs same|hidden|seen|blank …"); process.exit(2); }
 console.log(`${ok ? "bun" : "PICAT"}: ${said}`);
