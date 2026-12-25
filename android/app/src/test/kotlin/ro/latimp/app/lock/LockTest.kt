@@ -434,16 +434,19 @@ class LockTest {
         assertTrue("fereastra cu PIN-ul e opacă", colours(ShadowDialog.getLatestDialog().window!!).all { it ushr 24 == 255 })
     }
 
-    // La întoarcere ferestrele se desenează înainte să apuce să se recompună: pe emulator, formularul deschis se vedea câteva cadre.
+    // La întoarcere Android desenează ferestrele încă oprite, înainte de `onStart` și de recompunere: pe emulator, formularul deschis se vedea câteva cadre.
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Test fun returningWindowsAreCoveredBeforeRecomposition() {
-        old(); open(); unlock(); send(tap("aaa1111")); val form = ShadowDialog.getLatestDialog().window!!
+    @Test fun returningWindowsAreCoveredFromTheFirstFrame() {
+        old(OLD.replace("\"t\":0", "\"t\":1")); open(); unlock(); send(tap("aaa1111")); val form = ShadowDialog.getLatestDialog().window!!
+        fun shown(a: Activity) = colours(a.window).size > 1 || colours(form).size > 1
+        val os = InstrumentationRegistry.getInstrumentation()
         assertTrue(colours(form).size > 5); leave()
         scenario!!.onActivity { a ->
-            InstrumentationRegistry.getInstrumentation().callActivityOnStart(a)
-            assertTrue(lock.locked); assertEquals("ecranul", 1, colours(a.window).size); assertEquals("formularul", 1, colours(form).size)
-            InstrumentationRegistry.getInstrumentation().callActivityOnStop(a)
+            assertFalse("oprit, cu PIN", shown(a)); now += 59_000; os.callActivityOnStart(a); assertFalse(lock.locked); assertTrue("întors în timpul ales", shown(a))
+            os.callActivityOnStop(a); assertFalse("oprit din nou", shown(a)); now += 60_000; os.callActivityOnStart(a); assertTrue(lock.locked); assertFalse("blocat", shown(a)); os.callActivityOnStop(a)
         }
+        back(); unlock(); lock.clear(); settle(); leave()
+        scenario!!.onActivity { a -> assertTrue("fără PIN nu se ascunde nimic", shown(a)) }
     }
 
     @OptIn(ExperimentalTestApi::class)
