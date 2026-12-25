@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -128,15 +129,15 @@ internal fun groupLabel(g: String): Int = when (g) {
     "san" -> R.string.gn_san; "doc" -> R.string.gn_doc; "fis" -> R.string.gn_fis; else -> R.string.gn_per
 }
 
-/** `.btn` din q1.html: plin cu accentul (principal), pe fundal (secundar) sau cu text roșu (ștergere). */
+/** `.btn` din q1.html: plin cu accentul (principal), pe fundal (secundar) sau cu text roșu (ștergere); oprit, pălește tot (`.btn:disabled`). */
 @Composable
 internal fun SheetButton(label: String, primary: Boolean = false, danger: Boolean = false, card: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, brush: androidx.compose.ui.graphics.Brush? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).then(if (brush != null) Modifier.background(brush) else Modifier.background(if (primary) c.primary else if (card) c.surfaceVariant else c.surface)).then(if (card) Modifier.border(1.dp, c.outline, RoundedCornerShape(16.dp)) else Modifier) // card: `.btn.alt` (q1) = --card cu inel --ln
+        modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (enabled) 1f else 0.6f).clip(RoundedCornerShape(16.dp)).then(if (brush != null) Modifier.background(brush) else Modifier.background(if (primary) c.primary else if (card) c.surfaceVariant else c.surface)).then(if (card) Modifier.border(1.dp, c.outline, RoundedCornerShape(16.dp)) else Modifier) // card: `.btn.alt` (q1) = --card cu inel --ln
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = (if (brush != null) androidx.compose.ui.graphics.Color.White else if (primary) c.onPrimary else if (danger) c.error else c.onSurface).copy(alpha = if (enabled) 1f else 0.5f), fontWeight = FontWeight.W700) }
+    ) { Text(label, color = if (brush != null) androidx.compose.ui.graphics.Color.White else if (primary) c.onPrimary else if (danger) c.error else c.onSurface, fontWeight = FontWeight.W700) }
 }
 
 /** Foaia de jos a acțiunilor (Amână, Rezolvă, Cum anulezi, contul): același înveliș ca la [EditSheet]. */

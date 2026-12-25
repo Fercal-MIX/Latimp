@@ -634,4 +634,5 @@
     <string name="inb_edit">Edit</string>
     <string name="inb_added">Added %1$s</string>
     <string name="inb_wait">Got your text. I\'ll open it when you\'re done here.</string>
+    <string name="inb_no_agenda">Couldn\'t load your agenda. Restart the app and send the text again.</string>
 </resources>

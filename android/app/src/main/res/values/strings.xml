@@ -634,4 +634,5 @@
     <string name="inb_edit">Modifică</string>
     <string name="inb_added">Am adăugat %1$s</string>
     <string name="inb_wait">Am primit textul. Îl deschid după ce termini aici.</string>
+    <string name="inb_no_agenda">Nu am putut încărca agenda. Repornește aplicația și trimite textul din nou.</string>
 </resources>

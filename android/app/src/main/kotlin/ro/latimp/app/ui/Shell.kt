@@ -212,8 +212,8 @@ fun Shell(
     val deletedMsg = stringResource(R.string.deleted); val undoLbl = stringResource(R.string.undo)
     fun delete(id: String) {
         sheet = null
+        fadingId = id // înainte de `launch`: între foaia închisă și ștergere nu are voie să se strecoare un text partajat
         scope.launch {
-            fadingId = id
             if (fadeMs > 0) delay(fadeMs.toLong())
             var out: Pair<Int, JsonObject>? = null
             onUpdate { cur -> val (gone, r) = ItemRules.remove(cur, id); out = r; gone.takeIf { r != null } }
@@ -327,11 +327,13 @@ fun Shell(
         }
         onItemOpened()
     }
-    // Textul partajat (`ltShare`, q9x) așteaptă aici: preluarea datelor vechi, termenul din notificarea atinsă și orice foaie în care s-a scris. Peste un mesaj neatins se pune cel nou, ca pe site.
-    val busy = form || inbox.typed
+    // Textul partajat (`ltShare`, q9x) așteaptă aici: preluarea datelor vechi, termenul din notificarea atinsă, orice foaie în care s-a scris, bara „Anulează” (ar sta sub foaie) și întrebarea despre notificări (nu mai revine).
+    // Peste un mesaj neatins se pune cel nou, ca pe site.
+    val busy = form || inbox.typed || fadingId != null || undoOpen > 0 || prime
     LaunchedEffect(inbox.shared, busy, openItem, canWrite) {
         val text = inbox.shared
-        if (text == null || !canWrite) return@LaunchedEffect
+        if (text == null) return@LaunchedEffect
+        if (!canWrite) { note(R.string.inb_no_agenda); return@LaunchedEffect } // ecranul apare abia după preluare: fără scriere înseamnă că ea a eșuat
         if (busy) { note(R.string.inb_wait); return@LaunchedEffect }
         if (openItem != null && !inbox.isOpen) return@LaunchedEffect
         closeOthers(); inbox.shared = null; inbox.open(text)
@@ -453,6 +455,7 @@ fun Shell(
     if (prime && primeShown) {
         val first = if (primeJoined) null else (state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().firstOrNull { !Agenda.isEx(it) }
         if (primeJoined || first != null) PrimeSheet(state, first, today, phone, still, if (mailRem && !truthy(state.nt["mail"])) ::mailTog else null) { prime = false }
+        else LaunchedEffect(Unit) { prime = false } // termenul a dispărut între timp: întrebarea nearătată ar ține pe loc textul partajat
     }
     if (forecastOpen) ForecastSheet(state, today) { forecastOpen = false }
     if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onDismiss = { searchOpen = false })

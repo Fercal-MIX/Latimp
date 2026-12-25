@@ -19,6 +19,28 @@ class InboxTest {
         assertEquals("${wrong.size} din ${cases.size}:\n${wrong.take(15).joinToString("\n")}", 0, wrong.size)
     }
 
+    // Diferență voită față de site, care îl păstrează (de aceea nu e în oracol): serverul nu primește NUL în stare și agenda nu s-ar mai salva în cont.
+    @Test fun nulIsDropped() {
+        val today = LocalDate.of(2026, 12, 16)
+        val clean = Inbox.parse("Vizita la notar\nhttps://a.ro/x 15.12.2027", today)
+        assertEquals("Vizita la notar", str(clean["n"])); assertEquals("https://a.ro/x", str(clean["note"]))
+        for (t in listOf("Vizita la notar\nhttps://a.ro/x 15.12.2027\u0000", "Vizita\u0000 la notar\u0000\nhttps://a.ro/\u0000x 15.12.\u00002027")) assertEquals(clean, Inbox.parse(t, today))
+        assertEquals("Vizita", str(Inbox.parse("Vizita\u0000", today)["n"]))
+    }
+
+    // `ex` ca în JavaScript: 0 și false nu sunt exemple. Restul agendei rămâne neatins.
+    @Test fun addDropsOnlyExamples() {
+        val today = LocalDate.of(2026, 12, 16)
+        fun items(s: JsonObject) = s["items"]!!.jsonArray
+        val kept = """{"id":"a","g":"per","t":"prog","n":"Dentist","d":"2027-03-20","x":[1]},{"id":"b","g":"per","t":"alt","n":"B","d":"rea","ex":0},{"id":"c","g":"sub","t":"sub","n":"C","p":5,"c":"m","d":"2027-01-02","ex":false},7,null"""
+        val state = Json.parseToJsonElement("""{"at":3,"cars":[],"alt":{"k":1},"items":[$kept,{"id":"d","g":"sub","t":"sub","n":"D","d":"2027-01-02","ex":1},{"id":"e","g":"per","t":"alt","n":"E","d":"2027-01-02","ex":true}]}""").jsonObject
+        val out = Inbox.add(state, Inbox.parse("Vizita la notar 15.12.2027", today), "nou", today)
+        assertEquals(Json.parseToJsonElement("[$kept]").jsonArray.toList(), items(out).dropLast(1))
+        assertEquals(state - "items", out - "items")
+        assertEquals(Json.parseToJsonElement("""{"id":"nou","g":"per","t":"alt","n":"Vizita la notar 15.12.2027","d":"2027-12-15","rep":0,"note":""}"""), items(out).last())
+        assertEquals("nou", str(items(Inbox.add(JsonObject(emptyMap()), Inbox.parse("Vizita 15.12.2027", today), "nou", today)).single().jsonObject["id"])) // stare fără termene
+    }
+
     // Textul vine din orice aplicație: cele mai rele repetări și un text uriaș se citesc repede (un telefon e de zeci de ori mai lent decât mașina asta).
     @Test fun hostileTextIsFast() {
         val today = LocalDate.of(2026, 12, 16)

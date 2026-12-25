@@ -81,9 +81,9 @@ object Inbox {
         n?.takeIf { it > 0 && it < 1e6 }?.let { m.range.first to it }
     }.toList(), NEAR_AMOUNT.find(low))?.let { ItemRules.round(it * 100) / 100 }
 
-    /** `ltParse`: propunerea de termen din [raw] (cel mult 4000 de caractere). `d` și `p` sunt "" când lipsesc; ca pe site, `d` poate fi o dată pe care [Agenda.okDate] o refuză (anul 126). */
+    /** `ltParse`: propunerea de termen din [raw] (cel mult 4000 de caractere). `d` și `p` sunt "" când lipsesc; ca pe site, `d` poate fi o dată pe care [Agenda.okDate] o refuză (anul 126). NUL se scoate (site-ul îl păstrează): serverul îl refuză în stare, deci un singur termen cu el ar opri copia întregii agende. */
     fun parse(raw: String, today: LocalDate): JsonObject {
-        val s = raw.take(MAX); val low = fold(s)
+        val s = raw.replace("\u0000", "").take(MAX); val low = fold(s)
         var g = "per"; var t = "alt"; var n = ""; var rep = 0; var d = date(low, today)
         val more = mutableMapOf<String, JsonPrimitive>()
         val sub = LSUB.find(low)
@@ -108,7 +108,10 @@ object Inbox {
         ) + more)
     }
 
-    /** `inboxSave`: propunerea [o] devine termen (fără sumă goală), iar exemplele ies. Apoi `roll`, ca la desenarea de pe site: un termen auto primește mașina, o dată trecută care se repetă merge înainte. */
+    /**
+     * `inboxSave`: propunerea [o] devine termen (fără sumă goală), iar exemplele ies. Apoi `roll`, ca la desenarea de pe site: un termen auto primește mașina, o dată trecută care se repetă merge înainte.
+     * shortcut: `inboxSave` are și limita FREE_ITEMS și gate("cat_extra"); aici sunt deschise, ca în `ItemRules.save`; etapa 6.
+     */
     fun add(state: JsonObject, o: JsonObject, id: String, today: LocalDate): JsonObject {
         val x = JsonObject(mapOf("id" to JsonPrimitive(id)) + o.filterNot { (k, v) -> k == "p" && v == JsonPrimitive("") })
         val items = (state["items"] as? JsonArray).orEmpty().filterNot { it is JsonObject && Agenda.isEx(it) }

@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
 
     /** `LtNative.handle`: subiectul și corpul, cel mult cât citește [ro.latimp.core.Inbox]; `CharSequence`, fiindcă unele aplicații trimit text formatat. */
     private fun sharedText(i: Intent): String? = if (i.type?.startsWith("text/") != true) null
-        else listOfNotNull(i.getCharSequenceExtra(Intent.EXTRA_SUBJECT), i.getCharSequenceExtra(Intent.EXTRA_TEXT)).joinToString("\n").trim().take(Inbox.MAX).ifEmpty { null }
+        else listOfNotNull(i.getCharSequenceExtra(Intent.EXTRA_SUBJECT), i.getCharSequenceExtra(Intent.EXTRA_TEXT)).joinToString("\n").trim { it <= ' ' || it.isWhitespace() }.take(Inbox.MAX).ifEmpty { null }
 
     /** Pictogramele barelor sistemului, după temă. */
     private fun bars() {
