@@ -1,5 +1,6 @@
 package ro.latimp.app
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.os.SystemClock
@@ -26,6 +27,7 @@ import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
 import ro.latimp.app.lock.Lock
+import ro.latimp.app.lock.Reset
 import ro.latimp.app.remind.FirebaseTokens
 import ro.latimp.app.remind.Notifier
 import ro.latimp.app.remind.ProbeTokens
@@ -61,6 +63,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     val scheduler = Scheduler(ctx, this) { clock() }
     val widget = WidgetData(ctx, this) { clock() }
     val lock = Lock(ctx.filesDir, import, { elapsed() }) { clock().toEpochMilli() }
+    val reset = Reset(this, { ctx.getSharedPreferences("lock", Context.MODE_PRIVATE) }) { clock().toEpochMilli() }
 
     /** Ecranele pornite. Numărate, nu un semn: la o redeschidere rapidă `onStop` al celui vechi vine după `onStart` al celui nou. */
     var screens = 0
@@ -104,6 +107,15 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
 
     /** Titlurile nu au voie pe ecranul principal: PIN pornit sau nu se știe încă. */
     internal fun locked(): Boolean = import.needed() || lock.on.value
+
+    /**
+     * „Șterge datele de pe telefon”: sistemul golește tot ce ține aplicația, cu alarmele, permisiunile și WebView-ul din care s-ar prelua din nou datele vechi, și o închide.
+     * `false` = a refuzat și totul a rămas cum era. Se cheamă din [scope]: anulată la mijloc, ar lăsa widgetul gol.
+     */
+    internal suspend fun wipe(): Boolean {
+        widget.clear()
+        return runCatching { ctx.getSystemService(ActivityManager::class.java).clearApplicationUserData() }.getOrDefault(false).also { if (!it) widget.restore() }
+    }
 
     /** După [ready], când există un ecran: la pornire, la revenirea în prim-plan și la revenirea rețelei. */
     fun wake() {

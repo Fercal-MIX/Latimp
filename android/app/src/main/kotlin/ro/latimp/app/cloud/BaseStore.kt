@@ -27,6 +27,9 @@ class BaseStore(path: File) {
         }.getOrNull()
     }
 
+    /** Al cui e baza; `null` dacă lipsește sau nu se poate citi. */
+    fun owner(): String? = runCatching { ((Json.parseToJsonElement(file.readFully().decodeToString()) as JsonObject)["uid"] as JsonPrimitive).content }.getOrNull()
+
     /** Aruncă dacă baza nu a ajuns pe disc. */
     fun save(uid: String, b: Sync.Base) =
         file.save(buildJsonObject { put("uid", uid); put("rev", b.rev); put("s", b.s ?: JsonNull) }.toString().encodeToByteArray())

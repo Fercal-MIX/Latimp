@@ -659,7 +659,7 @@
     <string name="lock_delete">Delete a digit</string>
     <string name="lock_wrong">Wrong PIN.</string>
     <string name="lock_mismatch">The PINs don\'t match. Try again.</string>
-    <string name="lock_unreadable">Couldn\'t read the saved PIN. Restart your phone and try again.</string>
+    <string name="lock_unreadable">Couldn\'t read the saved PIN. Restart your phone; if it still doesn\'t work, tap “I forgot my PIN”.</string>
     <string name="lock_not_saved">Couldn\'t save. Try again.</string>
     <string name="lock_is_on">PIN lock is on</string>
     <string name="lock_is_off">PIN lock is off</string>
@@ -671,4 +671,36 @@
         <item quantity="one">Too many attempts. Wait a minute.</item>
         <item quantity="other">Too many attempts. Wait %1$d more minutes.</item>
     </plurals>
+    <string name="lock_bio">Unlock with fingerprint or face</string>
+    <string name="lock_bio_sub">Uses the phone\'s sensor. The PIN stays as the backup.</string>
+    <string name="lock_bio_none">Not available: the phone has no sensor, or you haven\'t added a fingerprint or your face in its settings yet.</string>
+    <string name="lock_bio_on">Fingerprint or face unlock is on</string>
+    <string name="lock_bio_off">Fingerprint or face unlock is off</string>
+    <string name="lock_bio_not_on">Couldn\'t turn on unlocking. Try again.</string>
+    <string name="lock_bio_key">Fingerprint or face</string>
+    <string name="lock_bio_failed">Couldn\'t verify. Enter your PIN.</string>
+    <string name="lock_bio_title">Unlock LaTimp</string>
+    <string name="lock_bio_pin">Use the PIN</string>
+    <string name="lock_forgot">I forgot my PIN</string>
+    <string name="lock_forgot_title">Forgot your PIN?</string>
+    <string name="lock_reset_mail">We\'ll email a code to your account address (%1$s). Use it to remove the PIN.</string>
+    <string name="lock_code_send">Send the code</string>
+    <string name="lock_code_body">Enter the code from the email. The link in it opens the website and doesn\'t remove the PIN here.</string>
+    <string name="lock_code_clear">Remove PIN</string>
+    <string name="lock_code_resend">Send another code</string>
+    <string name="lock_code_resent">New code sent</string>
+    <string name="lock_code_many">You\'ve asked for too many codes. Try again in a minute.</string>
+    <string name="lock_code_failed">Couldn\'t send the code. Try again.</string>
+    <string name="lock_code_offline">Couldn\'t send the code. Check your internet connection.</string>
+    <plurals name="lock_code_wait">
+        <item quantity="one">You can ask for another code in one second.</item>
+        <item quantity="other">You can ask for another code in %1$d seconds.</item>
+    </plurals>
+    <string name="lock_cleared">PIN removed. You can set it again in More.</string>
+    <string name="lock_wipe_body">Without an account, the PIN can\'t be reset. You can delete all data on this phone and start again. The app closes, and you open it again.</string>
+    <string name="lock_wipe_account">Can\'t get to your email anymore? You can delete all data on this phone. What is already saved in your account stays there. The app closes, and you open it again.</string>
+    <string name="lock_wipe">Delete data on this phone</string>
+    <string name="lock_wipe_again">Tap again: everything will be deleted</string>
+    <string name="lock_wipe_failed">Couldn\'t delete the data. Try again.</string>
+    <string name="lock_back">Back</string>
 </resources>

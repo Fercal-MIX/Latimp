@@ -108,6 +108,12 @@ class Lock(dir: File, private val old: LegacyImport, private val clock: () -> Lo
         Result.Ok
     }
 
+    /** Senzorul telefonului a recunoscut persoana ([bioCheck]): ca după un PIN corect, și în timpul pauzei, ca pe site. */
+    fun unlock() {
+        if (tries.n > 0 || tries.k > 0) { tries = Tries(); runCatching { writeTries() } }
+        locked = false
+    }
+
     /** Secundele rămase din pauză. */
     fun waiting(): Long = tries.let { ((it.wait - (clock() - it.at)).coerceIn(0, it.wait) + 999) / 1000 }
 

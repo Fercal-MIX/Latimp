@@ -99,6 +99,9 @@ class CloudSync(
     /** Sesiunea e a contului din agendă și încă valabilă. */
     val signedIn: Boolean get() = session() != null
 
+    /** Id-ul contului din agendă; cu sesiunea pierdută, cel al ultimei versiuni sincronizate. `null` = nu se știe. */
+    suspend fun owner(): String? = session()?.userId ?: base?.first ?: disk.withLock { withContext(Dispatchers.IO) { bases.owner() } }
+
     /** `sbKeep`, pentru utilizatorul conectat acum; ora copiei și eșecurile erau ale celui dinainte. */
     fun keepBase(b: Sync.Base) { supa.session.value?.let { reset(); keep(it.userId, b); publish() } }
 

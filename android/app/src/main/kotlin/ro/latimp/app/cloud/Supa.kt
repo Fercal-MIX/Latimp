@@ -36,15 +36,17 @@ class Supa(private val url: String, private val key: String, private val store: 
 
     // shortcut: cererea de cod pleacă fără token CAPTCHA, ca pe site când verificarea nu merge;
     // înainte de a porni CAPTCHA în Supabase, aplicația are nevoie de widget (după lansare, ramura captcha-diag).
-    suspend fun sendCode(email: String): Unit = io {
-        auth("otp", buildJsonObject { put("email", email); putJsonObject("data") {}; put("create_user", true); putJsonObject("gotrue_meta_security") {} })
+    // [create] = `false`: doar pentru un cont care există deja.
+    suspend fun sendCode(email: String, create: Boolean = true): Unit = io {
+        auth("otp", buildJsonObject { put("email", email); putJsonObject("data") {}; put("create_user", create); putJsonObject("gotrue_meta_security") {} })
     }
 
-    suspend fun verify(email: String, code: String): Session = io {
+    /** [accept] hotărăște, după utilizatorul codului, dacă sesiunea lui o înlocuiește pe cea de aici; altfel nu se schimbă nimic și se aruncă. */
+    suspend fun verify(email: String, code: String, accept: (Session) -> Boolean = { true }): Session = io {
         withContext(NonCancellable) { // codul e de unică folosință
             lock.withLock {
                 val r = auth("verify", buildJsonObject { put("email", email); put("token", code); put("type", "email"); putJsonObject("gotrue_meta_security") {} })
-                toSession(r).also(::set)
+                toSession(r).also { if (!accept(it)) throw SupaError(403, "other_user") }.also(::set)
             }
         }
     }

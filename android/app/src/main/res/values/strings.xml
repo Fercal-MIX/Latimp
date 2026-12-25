@@ -659,7 +659,7 @@
     <string name="lock_delete">Șterge o cifră</string>
     <string name="lock_wrong">PIN greșit.</string>
     <string name="lock_mismatch">PIN-urile nu se potrivesc. Încearcă din nou.</string>
-    <string name="lock_unreadable">Nu am putut citi PIN-ul salvat. Repornește telefonul și încearcă din nou.</string>
+    <string name="lock_unreadable">Nu am putut citi PIN-ul salvat. Repornește telefonul; dacă tot nu merge, apasă „Am uitat PIN-ul”.</string>
     <string name="lock_not_saved">Nu am putut salva. Încearcă din nou.</string>
     <string name="lock_is_on">Blocarea cu PIN este pornită</string>
     <string name="lock_is_off">Blocarea cu PIN este oprită</string>
@@ -673,4 +673,38 @@
         <item quantity="few">Prea multe încercări. Mai așteaptă %1$d minute.</item>
         <item quantity="other">Prea multe încercări. Mai așteaptă %1$d de minute.</item>
     </plurals>
+    <!-- 3c: amprenta sau fața, PIN uitat, ștergerea datelor -->
+    <string name="lock_bio">Deblocare cu amprenta sau fața</string>
+    <string name="lock_bio_sub">Folosește senzorul telefonului. PIN-ul rămâne varianta de rezervă.</string>
+    <string name="lock_bio_none">Nu e disponibilă: telefonul nu are senzor sau nu i-ai adăugat încă o amprentă ori fața, din setările lui.</string>
+    <string name="lock_bio_on">Deblocarea cu amprenta sau fața este pornită</string>
+    <string name="lock_bio_off">Deblocarea cu amprenta sau fața este oprită</string>
+    <string name="lock_bio_not_on">Nu am putut porni deblocarea. Încearcă din nou.</string>
+    <string name="lock_bio_key">Amprentă sau față</string>
+    <string name="lock_bio_failed">Nu am putut verifica. Scrie PIN-ul.</string>
+    <string name="lock_bio_title">Deblochează LaTimp</string>
+    <string name="lock_bio_pin">Folosește PIN-ul</string>
+    <string name="lock_forgot">Am uitat PIN-ul</string>
+    <string name="lock_forgot_title">Ai uitat PIN-ul?</string>
+    <string name="lock_reset_mail">Îți trimitem un cod pe e-mailul contului (%1$s). Cu el ștergi PIN-ul.</string>
+    <string name="lock_code_send">Trimite codul</string>
+    <string name="lock_code_body">Scrie codul din e-mail. Linkul din el deschide site-ul și nu șterge PIN-ul de aici.</string>
+    <string name="lock_code_clear">Șterge PIN-ul</string>
+    <string name="lock_code_resend">Trimite alt cod</string>
+    <string name="lock_code_resent">Am trimis un cod nou</string>
+    <string name="lock_code_many">Ai cerut prea multe coduri. Încearcă din nou peste un minut.</string>
+    <string name="lock_code_failed">Nu am putut trimite codul. Încearcă din nou.</string>
+    <string name="lock_code_offline">Nu am putut trimite codul. Verifică internetul.</string>
+    <plurals name="lock_code_wait">
+        <item quantity="one">Poți cere alt cod peste o secundă.</item>
+        <item quantity="few">Poți cere alt cod peste %1$d secunde.</item>
+        <item quantity="other">Poți cere alt cod peste %1$d de secunde.</item>
+    </plurals>
+    <string name="lock_cleared">PIN-ul a fost șters. Îl poți seta din nou din Mai mult.</string>
+    <string name="lock_wipe_body">Fără cont, PIN-ul nu poate fi resetat. Poți șterge toate datele de pe acest telefon și începi din nou. Aplicația se închide, iar tu o deschizi din nou.</string>
+    <string name="lock_wipe_account">Nu mai ajungi la e-mail? Poți șterge toate datele de pe acest telefon. Ce e deja salvat în cont rămâne acolo. Aplicația se închide, iar tu o deschizi din nou.</string>
+    <string name="lock_wipe">Șterge datele de pe telefon</string>
+    <string name="lock_wipe_again">Apasă din nou: se șterge tot</string>
+    <string name="lock_wipe_failed">Nu am putut șterge datele. Încearcă din nou.</string>
+    <string name="lock_back">Înapoi</string>
 </resources>

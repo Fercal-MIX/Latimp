@@ -91,6 +91,7 @@ import ro.latimp.app.lock.LocalLocked
 import ro.latimp.app.lock.Lock
 import ro.latimp.app.lock.LockMode
 import ro.latimp.app.lock.LockScreen
+import ro.latimp.app.lock.Reset
 import ro.latimp.app.lock.SecurityBlock
 import ro.latimp.app.lock.coveredWhen
 import androidx.activity.compose.LocalActivity
@@ -165,7 +166,7 @@ fun Shell(
     notifier: Notifier? = null, push: PushLink? = null, onPlan: () -> Unit = {}, // notificările telefonului, legătura cu serverul și refacerea programului lor; lipsesc doar în testele care nu le privesc
     mailRem: Boolean = false, // `app.mail_rem.on` din panou: memento-urile pe e-mail
     inbox: InboxText = remember { InboxText() }, // foaia „Trimite către LaTimp” și textul primit din „Partajează”
-    lock: Lock? = null, // blocarea cu PIN; lipsește doar în testele care nu o privesc
+    lock: Lock? = null, reset: Reset? = null, // blocarea cu PIN și „Am uitat PIN-ul”; lipsesc doar în testele care nu le privesc
     unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă
@@ -309,6 +310,7 @@ fun Shell(
         // telefon nou, cont care vrea memento-uri: altfel ar tăcea fără să știe nimeni
         if (it in SIGNED_IN && notifier?.unasked == true) { notifier.chosen = true; primeJoined = true; prime = true }
     } }
+    LaunchedEffect(reset) { reset?.messages?.collect { note(it) } }
     if (notifier != null) LifecycleResumeEffect(canWrite, rl, locked) { // `remCheck` (q5b, q5c): la pornire, la fiecare revenire și după deblocare; mută `nl`, deci nu sub ecranul blocat
         val job = if (locked) null else scope.launch {
             delay(700)
@@ -492,7 +494,7 @@ fun Shell(
     val pad = if (locked) LockMode.UNLOCK else pinMode
     if (lock != null && pad != null) key(pad) {
         // Înapoi trimite aplicația în fundal, nu o închide: ce era scris rămâne
-        LockScreen(lock, pad, still, onClose = { if (locked) activity?.moveTaskToBack(true) else pinMode = null }, onDone = { pinMode = null; note(it) })
+        LockScreen(lock, pad, still, reset.takeIf { locked }, onClose = { if (locked) activity?.moveTaskToBack(true) else pinMode = null }, onDone = { pinMode = null; note(it) })
     }
     }
 }

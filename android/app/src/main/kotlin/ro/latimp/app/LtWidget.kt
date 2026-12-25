@@ -149,6 +149,9 @@ class WidgetData(private val ctx: Context, private val core: AppCore, private va
         lock.withLock { LtWidget.save(ctx, "{}") }
     }
 
+    /** Ștergerea datelor nu a mers: widgetul își ia datele înapoi. */
+    suspend fun restore() { cleared = false; write() }
+
     /** Cu datele reînnoite doar în memorie. Cât preluarea așteaptă un ecran sau agenda nu se poate citi, widgetul rămâne cu ce avea. */
     suspend fun write() = withContext(Dispatchers.Main.immediate) { lock.withLock {
         try {
