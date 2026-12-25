@@ -2,8 +2,11 @@ package ro.latimp.app.lock
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Bundle
 import android.os.Looper
+import android.view.Window
 import android.view.WindowManager
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -57,6 +60,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowActivity
@@ -128,10 +132,10 @@ class LockTest {
     private fun says(t: String) { until(t) { rule.onAllNodesWithTag("lock_msg").fetchSemanticsNodes(false).any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true } } }
     private fun island(t: String) = until("insula: $t") { rule.onAllNodes(hasText(t) and hasAnyAncestor(hasTestTag("island")), useUnmergedTree = true).fetchSemanticsNodes(false).isNotEmpty() }
 
-    /** Titlurile din agendă, oriunde: în orice fereastră, scrise, în câmpuri sau pentru TalkBack. */
+    /** Titlurile din agendă, în orice fereastră, scrise, în câmpuri sau în descrieri. Arborele îmbinat: cel neîmbinat arată și ce e acoperit, dar TalkBack nu-l primește. */
     private fun titles(): Int {
         val m = SemanticsMatcher("titlu") { n -> listOfNotNull(n.config.getOrNull(SemanticsProperties.Text)?.joinToString(), n.config.getOrNull(SemanticsProperties.EditableText)?.text, n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()).any { "Dentist" in it || "Vaccin" in it || "Enel" in it } }
-        return listOf(false, true).sumOf { rule.onAllNodes(m, useUnmergedTree = it).fetchSemanticsNodes(false).size }
+        return rule.onAllNodes(m).fetchSemanticsNodes(false).size
     }
     private fun assertCovered() { assertTrue("blocat", lock.locked); assertTrue("ecranul blocat", has("lock")); assertEquals(0, titles()); assertFalse(has("tab_agenda")) }
 
@@ -342,6 +346,18 @@ class LockTest {
         rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Aplicația este blocată")).assertExists()
         type("73"); rule.onNodeWithTag("lock_dots").assertContentDescriptionEquals("2 din 4 cifre"); rule.onNodeWithContentDescription("Șterge o cifră").performClick(); settle()
         rule.onNodeWithTag("lock_dots").assertContentDescriptionEquals("1 din 4 cifre")
+    }
+
+    // Fiecare fereastră se acoperă singură, din primul cadru: cea cu PIN-ul apare abia după el.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun lockedWindowsDrawNothing() {
+        fun colours(w: Window) = w.decorView.let { v -> Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) } }.let { b -> IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }.toSet() }
+        var screen: Window? = null
+        old(); open(); unlock(); send(tap("aaa1111")); scenario!!.onActivity { screen = it.window }; val form = ShadowDialog.getLatestDialog().window!!
+        assertTrue(colours(screen!!).size > 5); assertTrue(colours(form).size > 5)
+        leave(); back(); assertCovered()
+        assertEquals("ecranul", 1, colours(screen!!).size); assertEquals("formularul", 1, colours(form).size)
+        assertTrue("fereastra cu PIN-ul e opacă", colours(ShadowDialog.getLatestDialog().window!!).all { it ushr 24 == 255 })
     }
 
     @OptIn(ExperimentalTestApi::class)
