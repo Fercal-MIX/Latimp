@@ -115,8 +115,11 @@ adb shell cmd statusbar expand-notifications
 ui find Buletin >/dev/null
 ui tap '^Expand' --re; sleep 2 # grupul strâns, făcut de Android din memento și din cererea de deschidere: atingerea lui ar deschide doar aplicația
 adb exec-out screencap -p > update-shade.png
-ui tap Buletin
-ui find "Nume sau titlu" >/dev/null
+adb logcat -c; adb logcat -b events -c
+ui tap Buletin; sleep 6
+echo "--- după atingere"; adb logcat -d -b events | grep -vE 'battery|sysui_multi|netstats|cpu' | tail -60; adb logcat -d | grep -iE 'systemui|NotifActivityStarter|StatusBar|Falsing|ActivityTaskManager|InputDispatcher|InputReader|NotificationClicker|ro.latimp' | tail -60
+if ! node android/tools/ui.mjs find "Nume sau titlu"; then echo "ATINGEREA 1 NU A MERS"; adb exec-out screencap -p > fail.png; ui tap Buletin; ui find "Nume sau titlu" && echo "A DOUA A MERS"; exit 9; fi
+echo "ATINGEREA A MERS"; exit 0
 [ "$(ui edit 1 --text)" = Buletin ]
 hidekb; adb shell input keyevent 4 # înapoi la Agendă
 sleep 8
