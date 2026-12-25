@@ -80,7 +80,7 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
-          script: for r in 1 2 3 4 5; do echo "RUNDA $r"; bash .github/android-shots.sh || echo "RUNDA $r PICATA"; mv update-shade.png shade-$r.png; mv fail.png fail-$r.png; adb uninstall ro.latimp.app; done
+          script: bash .github/android-shots.sh
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
