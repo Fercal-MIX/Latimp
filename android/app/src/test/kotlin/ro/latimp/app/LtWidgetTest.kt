@@ -1,12 +1,15 @@
 package ro.latimp.app
 
 import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Looper
+import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -42,10 +45,21 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowAppWidgetManager
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
 import ro.latimp.app.remind.ReminderReceiver
+import ro.latimp.app.remind.Scheduler
 import ro.latimp.core.LtState
+
+/** Sistemul refuză desenarea widgetului. */
+@Implements(AppWidgetManager::class)
+class BrokenWidgets : ShadowAppWidgetManager() {
+    @Implementation override fun updateAppWidget(appWidgetIds: IntArray, views: RemoteViews) { if (fail) throw IllegalStateException("probă"); super.updateAppWidget(appWidgetIds, views) }
+    companion object { @Volatile var fail = false }
+}
 
 /** Widgetul: locul, datele și textele celui din aplicația veche (`mobile/native/LtWidget.java`, `q9x.html`). Ceasul e [time]. */
 @RunWith(RobolectricTestRunner::class)
@@ -66,7 +80,7 @@ class LtWidgetTest {
     @Before fun start() { TimeZone.setDefault(TimeZone.getTimeZone("Europe/Bucharest")); AppCore.clock = { time }; AppCore.supaUrl = "http://127.0.0.1:1" }
     @After fun stop() {
         scopes.forEach { it.cancel() }; core.scope.cancel(); TimeZone.setDefault(zone0)
-        AppCore.clock = Instant::now; AppCore.supaUrl = BuildConfig.SB_URL; AppCore.readWeb = { LegacyImport.readWebStorage(it) }
+        BrokenWidgets.fail = false; AppCore.clock = Instant::now; AppCore.supaUrl = BuildConfig.SB_URL; AppCore.readWeb = { LegacyImport.readWebStorage(it) }
     }
 
     private fun at(s: String, zone: String = "Europe/Bucharest") = LocalDateTime.parse(s).atZone(ZoneId.of(zone)).toInstant()
@@ -214,6 +228,24 @@ class LtWidgetTest {
         time = at("2027-03-12T08:00"); send(Intent.ACTION_TIME_CHANGED); until("azi") { text(w, R.id.lt_n) == "0" }; midnight("2027-03-13"); pump(100)
         TimeZone.setDefault(TimeZone.getTimeZone("America/New_York")); send(Intent.ACTION_TIMEZONE_CHANGED)
         until("ora locală") { alarms.single().triggerAtMs == day("2027-03-13", "America/New_York") }
+    }
+
+    // Oprită forțat, aplicația își pierde alarmele. Deschisă după două zile, cu aceeași agendă: datele sunt aceleași, zilele nu.
+    @Test fun openingRepairsAStaleWidget() {
+        imported(state(item("aaa1111", "2027-03-12", "Dentist"))); val w = place(); core.write(); assertEquals("2", text(w, R.id.lt_n)); val before = data
+        ctx.getSystemService(AlarmManager::class.java).cancel(alarms.single().operation!!); time = at("2027-03-12T10:00")
+        restart().write(); assertEquals(before, data); assertEquals("0", text(w, R.id.lt_n)); midnight("2027-03-13")
+    }
+
+    // Același receptor: widgetul care nu se poate desena nu oprește memento-ul, iar cele două alarme nu se înlocuiesc una pe alta.
+    @Test @Config(sdk = [35], qualifiers = "ro", shadows = [BrokenWidgets::class]) fun brokenWidgetDoesNotStopReminders() {
+        fun both(reminder: String, midnight: String) = until("$reminder și $midnight") {
+            alarms.associate { shadowOf(it.operation).savedIntent.action to it.triggerAtMs } == mapOf(Scheduler.FIRE to at(reminder).toEpochMilli(), LtWidget.MIDNIGHT to day(midnight)) && alarms.size == 2
+        }
+        imported(state(item("aaa1111", "2027-03-20"), item("bbb2222", "2027-03-25")), "latimp.ln" to "1"); BrokenWidgets.fail = true; place()
+        send(Intent.ACTION_TIME_CHANGED); both("2027-03-13T09:00", "2027-03-11")
+        time = at("2027-03-13T09:00"); send(Scheduler.FIRE); both("2027-03-18T09:00", "2027-03-14")
+        assertEquals(listOf("aaa1111"), shadowOf(ctx.getSystemService(NotificationManager::class.java)).allNotifications.map { it.extras.getCharSequence(Notification.EXTRA_TITLE).toString() })
     }
 
     @Test fun corruptDataShowsEmptyText() {
