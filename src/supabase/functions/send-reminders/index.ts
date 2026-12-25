@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
                 method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" },
                 body: JSON.stringify({ message: { token: t.token, notification: { title: r.title, body: r.body },
                   data: { tag: String(r.tag || ""), it: m?.[1] || "" },
-                  android: { priority: "HIGH", ttl: "21600s", notification: { tag: String(r.tag || "r" + r.id), color: "#1c7752" } } } }),
+                  android: { priority: "HIGH", ttl: "86400s", notification: { tag: String(r.tag || "r" + r.id), color: "#1c7752" } } } }),
               });
               if (res.ok) { fcmSent++; okIds.push(r.id); okTok.push(t.token); }
               else { const b = await res.text(); if (res.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(b)) goneTok.push(t.token); else console.error("fcm", res.status, b.slice(0, 200)); }
