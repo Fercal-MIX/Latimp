@@ -1,6 +1,7 @@
 package ro.latimp.app
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -33,12 +34,24 @@ class MainActivity : ComponentActivity() {
         runCatching { intent.getStringExtra(Notifier.ITEM) ?: intent.getStringExtra("it") }.getOrNull()?.takeIf { Reminders.itemId("~$it") == it }?.let { vm.openItem.value = it }
     }
 
+    /** Pictogramele barelor sistemului, după temă. */
+    private fun bars() {
+        enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+    }
+
+    // Tema se schimbă fără ca ecranul să fie refăcut (`configChanges`): barele și fundalul ferestrei le punem noi, restul îl redesenează Compose.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        bars()
+        window.setBackgroundDrawableResource(R.color.lt_paper)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // ecran refăcut de Android sau redeschis din Recente: vine cu intentul vechi, deja tratat
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openFrom(intent)
-        enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        bars()
         // Până se termină preluarea se vede doar fundalul ferestrei.
         setContent {
             LtTheme {

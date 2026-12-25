@@ -12,6 +12,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -20,10 +21,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 
 /** Estomparea de sub foi (`.ov`, q1) și de sub meniuri (`.ascrim`, q8l), în dp. */
 private const val SHEET_BLUR = 6
@@ -91,8 +95,16 @@ private fun sheetScrim(): Color = Color(0x990B0F08)
 @Composable
 internal fun LtSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
+    val light = !isSystemInDarkTheme()
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.surfaceContainer, contentColor = c.onSurface, scrimColor = sheetScrim(),
-    ) { BackdropEffect(menu = false); content() }
+    ) {
+        BackdropEffect(menu = false)
+        // foaia are fereastra ei, care alege pictogramele barelor doar la deschidere; tema se poate schimba cu foaia deschisă
+        (LocalView.current.parent as? DialogWindowProvider)?.window?.let { w ->
+            LaunchedEffect(light) { WindowCompat.getInsetsController(w, w.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
+        }
+        content()
+    }
 }

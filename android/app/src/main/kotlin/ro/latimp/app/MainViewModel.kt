@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import ro.latimp.app.account.AccountFlow
 
-/** Starea ecranului, peste recrearea activității (rotire, temă, limbă): ziua de azi, foaia contului și urmărirea rețelei. Datele stau în [AppCore]. */
+/** Starea ecranului, peste recrearea activității (limbă, mărimea textului): ziua de azi, foaia contului și urmărirea rețelei. Datele stau în [AppCore]. */
 class MainViewModel(ctx: Application, private val core: AppCore) : ViewModel() {
     private val _loaded = MutableStateFlow(false)
     private val _today = MutableStateFlow(LocalDate.now())

@@ -13,7 +13,9 @@
         android:dataExtractionRules="@xml/lt_data_rules"
         android:theme="@style/Theme.LaTimp">
         <!-- o singură copie a ecranului: două ar avea fiecare conectarea ei peste aceeași sesiune -->
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+        <!-- configChanges: ce e scris într-o foaie deschisă stă doar în ecran; limba și mărimea textului îl refac, fiindcă unele texte sunt ținute minte pe activitate -->
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
