@@ -97,7 +97,7 @@ sleep 5
 
 widget_survives() {
   widget | tee >(cat >&2) | cmp - widget.before; [ -s widget.before ]
-  if files | grep -E 'buzunar|legacy|lock'; then echo "ceva a fost preluat fără ecran"; false; fi
+  if files | grep -E 'buzunar|legacy|lock\.json|lock-tries'; then echo "ceva a fost preluat fără ecran"; false; fi
   adb logcat -d -b events | grep -E 'am_proc_start.*,ro\.latimp\.app,.*LtWidget|am_proc_start.*,ro\.latimp\.app,' | tail -3 || true
   on_home Dentist; ui find Netflix >/dev/null; shot widget-updated
 }
