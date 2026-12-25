@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -128,7 +129,10 @@ class WidgetData(private val ctx: Context, private val core: AppCore, private va
     private var cleared = false
 
     /** Din [AppCore], după încărcare. */
-    fun start() { core.scope.launch { core.app.state.collect { refresh() } } }
+    fun start() {
+        core.scope.launch { core.app.state.collect { refresh() } }
+        core.scope.launch { core.lock.on.drop(1).collect { refresh(300) } }
+    }
 
     /** La 0,8 s după ultima cerere, ca pe site; la schimbarea PIN-ului, 300. Pe firul principal. */
     fun refresh(ms: Long = 800) {

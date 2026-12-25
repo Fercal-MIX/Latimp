@@ -159,10 +159,13 @@ internal class IslandMessages(private val scope: CoroutineScope, private val hap
     var pulse by mutableIntStateOf(0); private set
     private val queue = ArrayDeque<Triple<Kind, String, Long>>()
     private var timer: Job? = null
+    /** Cu aplicația blocată mesajele așteaptă la rând: sub ecranul blocat ar trece nevăzute. */
+    var held = false
+        set(v) { field = v; if (!v && cur == null) next() }
 
     fun show(text: String, k: Kind = kind(text), ms: Long = if (k == Kind.ER) ERR_MS else MSG_MS) {
         if (cur?.text == text) { arm(ms); pulse++; return }
-        if (cur?.kind == Kind.ER && k != Kind.ER) { if (queue.none { it.second == text }) queue.addLast(Triple(k, text, ms)); return }
+        if (held || cur?.kind == Kind.ER && k != Kind.ER) { if (queue.none { it.second == text }) queue.addLast(Triple(k, text, ms)); return }
         cur = IslandMsg(k, text)
         pinned = false // pe site un mesaj nou rămâne „fixat” fără semn, deci nu mai dispare niciodată; aici fixarea ține doar de mesajul pe care s-a atins
         if (k == Kind.OK) haptic("ok") else if (k == Kind.ER) haptic("er") // `hap` doar la reușită și la eroare
@@ -172,14 +175,15 @@ internal class IslandMessages(private val scope: CoroutineScope, private val hap
     /** `ltiDone`: încheie „Se salvează…” (arătat cu `ms` 0, deci fără sfârșit propriu), cu [text] sau fără mesaj. */
     fun done(text: String?) {
         queue.removeAll { it.first == Kind.BUSY }
-        if (text != null) show(text, Kind.OK, DONE_MS) else if (cur?.kind == Kind.BUSY) dismiss()
+        if (cur?.kind == Kind.BUSY && (held || text == null)) dismiss()
+        if (text != null) show(text, Kind.OK, DONE_MS)
     }
 
     private fun arm(ms: Long) { timer?.cancel(); timer = if (ms > 0) scope.launch { delay(ms); next() } else null }
 
     private fun next() {
         if (pinned) return
-        val q = queue.removeFirstOrNull()
+        val q = if (held) null else queue.removeFirstOrNull()
         cur = null
         if (q != null) show(q.second, q.first, q.third)
     }

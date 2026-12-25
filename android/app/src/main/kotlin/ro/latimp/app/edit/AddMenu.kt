@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ro.latimp.app.R
+import ro.latimp.app.lock.LocalLocked
 import ro.latimp.app.ui.BackdropEffect
 import ro.latimp.app.ui.menuContainer
 
@@ -71,7 +72,7 @@ fun addDraftArgs(key: String): Pair<String, String?> = when (key) { "alt" -> "al
 /** Butonul rotund „+” cu meniul lui; dezactivat cât timp nu se poate scrie. [onPick] primește cheia din `ADDM`. */
 @Composable
 fun AddFab(enabled: Boolean, onPick: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+    var open by remember(LocalLocked.current) { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
     val desc = stringResource(R.string.add_a_date)
     Box {

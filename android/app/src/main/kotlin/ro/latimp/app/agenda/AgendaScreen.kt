@@ -72,6 +72,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
+import ro.latimp.app.lock.LocalLocked
 import ro.latimp.app.ui.BackdropEffect
 import ro.latimp.app.ui.menuContainer
 import ro.latimp.core.Actions
@@ -561,7 +562,7 @@ internal fun OfficialLinks(x: JsonObject, endPad: androidx.compose.ui.unit.Dp? =
 @Composable
 private fun MoreMenu(id: String, x: JsonObject, menu: List<Btn>, canWrite: Boolean, onAction: (Btn, JsonObject) -> Unit) {
     val moreDesc = stringResource(R.string.more_actions)
-    var open by remember { mutableStateOf(false) }
+    var open by remember(LocalLocked.current) { mutableStateOf(false) }
     Box {
         Box(
             Modifier.size(48.dp).clip(CircleShape).semantics { contentDescription = moreDesc }.clickable(role = Role.Button) { open = true }.testTag("more_$id"),

@@ -10,8 +10,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.launch
 import ro.latimp.app.remind.Notifier
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
@@ -22,9 +24,12 @@ class MainActivity : ComponentActivity() {
     private val core get() = (application as LatimpApp).core
     private val vm: MainViewModel by viewModels { viewModelFactory { initializer { MainViewModel(application, core) } } }
 
-    override fun onStart() { super.onStart(); core.screens++ }
+    override fun onStart() { super.onStart(); core.screens++; core.lock.back() }
 
-    override fun onStop() { core.screens--; core.scheduler.finishWaiting(); core.widget.finishWaiting(); super.onStop() }
+    // ecranul închis cu Înapoi se oprește uneori abia după ce s-a deschis următorul
+    override fun onPause() { super.onPause(); if (isFinishing) core.lock.leave() }
+
+    override fun onStop() { core.screens--; if (core.screens == 0 && !isChangingConfigurations) core.lock.leave(); core.scheduler.finishWaiting(); core.widget.finishWaiting(); super.onStop() }
 
     override fun onResume() { super.onResume(); vm.onResume() }
 
@@ -61,6 +66,8 @@ class MainActivity : ComponentActivity() {
         // ecran refăcut de Android sau redeschis din Recente: vine cu intentul vechi, deja tratat
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openFrom(intent)
         bars()
+        // cu PIN (sau până se știe), lista de aplicații recente nu arată conținutul; sub Android 13 nu există decât oprirea oricărei capturi
+        if (Build.VERSION.SDK_INT >= 33) lifecycleScope.launch { core.lock.on.collect { setRecentsScreenshotEnabled(!it) } }
         // Până se termină preluarea se vede doar fundalul ferestrei.
         setContent {
             LtTheme {
@@ -74,7 +81,7 @@ class MainActivity : ComponentActivity() {
                     val fx by vm.config.fx.collectAsState()
                     Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = rules, fx = fx, syncEvents = vm.sync.events, account = vm.account, unsaved = vm.app.unsaved,
                         clock = { AppCore.clock().toEpochMilli() }, notifier = core.notifier, push = core.push, onPlan = core.scheduler::refresh, mailRem = vm.config.mailRem.collectAsState().value,
-                        openItem = vm.openItem.collectAsState().value, onItemOpened = { vm.openItem.value = null }, inbox = vm.inbox)
+                        openItem = vm.openItem.collectAsState().value, onItemOpened = { vm.openItem.value = null }, inbox = vm.inbox, lock = core.lock)
                 }
             }
         }

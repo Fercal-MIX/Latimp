@@ -43,8 +43,18 @@ class LegacyImport(private val dir: File, private val store: StateStore, private
     /** `latimp.fcm`: tokenul cu care aplicația veche primea memento-urile de la server. Aruncă la fel. */
     fun pushToken(): String? = old("latimp.fcm")?.ifEmpty { null }
 
-    /** `latimp.lock`: aplicația veche avea PIN. Aruncă la fel. */
-    fun hadLock(): Boolean = dump.baseFile.isFile && "latimp.lock" in readDump()
+    /** `latimp.lock`: PIN-ul aplicației vechi, `null` = nu avea. Aruncă la fel. */
+    fun lock(): String? = old(LOCK)
+
+    /** `latimp.lkf`: greșelile și pauza începută. Aruncă la fel. */
+    fun lockTries(): String? = old(LOCK_TRIES)
+
+    /** Amândouă ies din copie. */
+    fun dropLock() {
+        if (!dump.baseFile.isFile) return
+        val o = readDump()
+        if (LOCK in o || LOCK_TRIES in o) writeDump(JsonObject(o - LOCK - LOCK_TRIES))
+    }
 
     private fun old(key: String): String? = if (dump.baseFile.isFile) (readDump()[key] as? JsonPrimitive)?.contentOrNull else null
 
@@ -109,6 +119,8 @@ class LegacyImport(private val dir: File, private val store: StateStore, private
         private const val PAGE = "https://localhost/legacy/blank.html"
         private const val AUTH = "latimp.auth"
         private const val SBASE = "latimp.sbase:"
+        private const val LOCK = "latimp.lock"
+        private const val LOCK_TRIES = "latimp.lkf"
 
         /** Citește `localStorage` dintr-un WebView invizibil; `null` la eroare sau după 5 secunde. Se apelează pe firul principal. */
         @SuppressLint("SetJavaScriptEnabled")

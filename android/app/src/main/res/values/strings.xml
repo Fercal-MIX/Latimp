@@ -639,4 +639,38 @@
     <string name="widget_desc">Următoarele termene, fără să deschizi aplicația.</string>
     <string name="widget_empty">Nimic programat</string>
     <string name="widget_empty_sub">Deschide LaTimp și adaugă un termen</string>
+    <string name="lock_group">Securitate</string>
+    <string name="lock_pin">Blocare cu PIN</string>
+    <string name="lock_sub_on">Aplicația cere PIN-ul când o deschizi.</string>
+    <string name="lock_sub_off">Cere un PIN de 4 cifre când deschizi aplicația.</string>
+    <string name="lock_after">Blochează după</string>
+    <string name="lock_after_sub">Cât timp poate sta aplicația în fundal fără să ceară PIN-ul.</string>
+    <string name="lock_now">Imediat</string>
+    <string name="lock_1min">1 min</string>
+    <string name="lock_5min">5 min</string>
+    <string name="lock_change">Schimbă PIN-ul</string>
+    <string name="lock_note">PIN-ul rămâne doar pe acest telefon și nu se salvează în cont.</string>
+    <string name="lock_pane">Aplicația este blocată</string>
+    <string name="lock_enter">Introdu PIN-ul</string>
+    <string name="lock_enter_off">Scrie PIN-ul ca să oprești blocarea</string>
+    <string name="lock_choose">Alege un PIN de 4 cifre</string>
+    <string name="lock_again">Scrie din nou PIN-ul</string>
+    <string name="lock_dots">%1$d din 4 cifre</string>
+    <string name="lock_delete">Șterge o cifră</string>
+    <string name="lock_wrong">PIN greșit.</string>
+    <string name="lock_mismatch">PIN-urile nu se potrivesc. Încearcă din nou.</string>
+    <string name="lock_unreadable">Nu am putut citi PIN-ul salvat. Repornește telefonul și încearcă din nou.</string>
+    <string name="lock_not_saved">Nu am putut salva. Încearcă din nou.</string>
+    <string name="lock_is_on">Blocarea cu PIN este pornită</string>
+    <string name="lock_is_off">Blocarea cu PIN este oprită</string>
+    <plurals name="lock_wait_sec">
+        <item quantity="one">Prea multe încercări. Mai așteaptă o secundă.</item>
+        <item quantity="few">Prea multe încercări. Mai așteaptă %1$d secunde.</item>
+        <item quantity="other">Prea multe încercări. Mai așteaptă %1$d de secunde.</item>
+    </plurals>
+    <plurals name="lock_wait_min">
+        <item quantity="one">Prea multe încercări. Mai așteaptă un minut.</item>
+        <item quantity="few">Prea multe încercări. Mai așteaptă %1$d minute.</item>
+        <item quantity="other">Prea multe încercări. Mai așteaptă %1$d de minute.</item>
+    </plurals>
 </resources>

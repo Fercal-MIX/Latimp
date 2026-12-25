@@ -25,6 +25,7 @@ import ro.latimp.app.cloud.keystoreKey
 import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
+import ro.latimp.app.lock.Lock
 import ro.latimp.app.remind.FirebaseTokens
 import ro.latimp.app.remind.Notifier
 import ro.latimp.app.remind.ProbeTokens
@@ -59,7 +60,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     val notifier = Notifier(ctx) { app.state.value }
     val scheduler = Scheduler(ctx, this) { clock() }
     val widget = WidgetData(ctx, this) { clock() }
-    val lock = ro.latimp.app.lock.Lock(ctx.filesDir, import, { elapsed() }) { clock().toEpochMilli() }
+    val lock = Lock(ctx.filesDir, import, { elapsed() }) { clock().toEpochMilli() }
 
     /** Ecranele pornite. Numărate, nu un semn: la o redeschidere rapidă `onStop` al celui vechi vine după `onStart` al celui nou. */
     var screens = 0
@@ -82,11 +83,13 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
         if (!screen && import.needed()) return false
         try { import.run(File(ctx.applicationInfo.dataDir, "app_webview")) { readWeb(ctx) } } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         if (sync != null && import.needed()) return false // eșuată din nou: rămân obiectele de la prima încercare
+        val imported = !import.needed()
+        if (imported) lock.load() // înaintea agendei: ea nu se arată până nu se știe dacă are PIN
         withContext(Dispatchers.IO) { // sesiunea și copiile se citesc după preluare
             supa = Supa(supaUrl, BuildConfig.SB_KEY, sessions, elapsed, System::currentTimeMillis)
             config = ConfigCache(ctx.filesDir, supa)
         }
-        app.load(if (screen) LocalDate.now() else null)
+        if (imported) app.load(if (screen) LocalDate.now() else null)
         sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), scope, System::currentTimeMillis, moveBase = import::moveBase, visible = { visible })
         push = PushLink(this, tokensFor(ctx), ctx.getSharedPreferences("fcm", Context.MODE_PRIVATE))
         complete = app.canWrite.value
@@ -99,11 +102,8 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
         return complete
     }
 
-    /**
-     * Titlurile nu au voie pe ecranul principal: PIN pornit sau nu se știe încă. Nu de pe firul principal: citește de pe disc.
-     * shortcut: PIN-ul aplicației vechi, din copia ei; blocarea din aplicația asta înlocuiește corpul.
-     */
-    internal fun locked(): Boolean = import.needed() || runCatching { import.hadLock() }.getOrDefault(true)
+    /** Titlurile nu au voie pe ecranul principal: PIN pornit sau nu se știe încă. */
+    internal fun locked(): Boolean = import.needed() || lock.on.value
 
     /** După [ready], când există un ecran: la pornire, la revenirea în prim-plan și la revenirea rețelei. */
     fun wake() {

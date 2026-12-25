@@ -74,7 +74,7 @@ internal fun AgendaToolbar(fil: String, calv: String, onSearch: () -> Unit, onCa
 
 /** Un buton al comutatorului: ținta de 48 dp, pastila vizibilă cu 3 dp mai mică (`.seg button`). */
 @Composable
-private fun Seg(tag: String, label: Int, on: Boolean, onClick: () -> Unit) {
+internal fun Seg(tag: String, label: Int, on: Boolean, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Box(Modifier.widthIn(min = 64.dp).fillMaxHeight().testTag(tag).selectable(on, role = Role.RadioButton, onClick = onClick).padding(3.dp), Alignment.Center) {
         Box(Modifier.matchParentSize().clip(CircleShape).background(if (on) cs.primary else Color.Transparent)) // matchParentSize: fillMaxSize ar lua tot locul rândului

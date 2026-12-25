@@ -319,12 +319,12 @@ internal fun NotifScreen(
 
 /** `.gt` */
 @Composable
-private fun Group(@StringRes title: Int) =
+internal fun Group(@StringRes title: Int) =
     Text(stringResource(title), Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp).semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.W700)
 
 /** `.grp` */
 @Composable
-private fun Rows(content: @Composable ColumnScope.() -> Unit) =
+internal fun Rows(content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxWidth().clip(CARD).background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, MaterialTheme.colorScheme.outline, CARD), content = content)
 
 /** `.card` */
@@ -332,10 +332,10 @@ private fun Rows(content: @Composable ColumnScope.() -> Unit) =
 private fun Card(content: @Composable ColumnScope.() -> Unit) = Rows { Column(Modifier.fillMaxWidth().padding(16.dp), content = content) }
 
 @Composable
-private fun Line() = HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+internal fun Line() = HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
 @Composable
-private fun SwitchRow(tag: String, @StringRes title: Int, @StringRes sub: Int, on: Boolean, enabled: Boolean, onChange: () -> Unit) = SwitchRow(tag, stringResource(title), stringResource(sub), on, enabled, onChange)
+internal fun SwitchRow(tag: String, @StringRes title: Int, @StringRes sub: Int, on: Boolean, enabled: Boolean, onChange: () -> Unit) = SwitchRow(tag, stringResource(title), stringResource(sub), on, enabled, onChange)
 
 /** Rândul `.it` cu `.sw`: tot rândul comută. */
 @Composable

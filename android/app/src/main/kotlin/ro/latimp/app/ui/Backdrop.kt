@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import ro.latimp.app.lock.LocalLocked
+import ro.latimp.app.lock.coveredWhen
 
 /** Estomparea de sub foi (`.ov`, q1) și de sub meniuri (`.ascrim`, q8l), în dp. */
 private const val SHEET_BLUR = 6
@@ -108,7 +110,7 @@ internal fun LtSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() 
     val light = !isSystemInDarkTheme()
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surfaceContainer, contentColor = c.onSurface, scrimColor = sheetScrim(),
+        modifier = Modifier.coveredWhen(LocalLocked.current), containerColor = c.surfaceContainer, contentColor = c.onSurface, scrimColor = sheetScrim(),
     ) {
         BackdropEffect(menu = false)
         // foaia are fereastra ei, care alege pictogramele barelor doar la deschidere; tema se poate schimba cu foaia deschisă

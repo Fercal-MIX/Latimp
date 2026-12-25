@@ -18,11 +18,11 @@ object FamilyCrypto {
     fun normCode(c: String): String = c.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
 
     // Propriu: PBKDF2WithHmacSHA256 lipsește sub API 26, iar minSdk e 24. Un singur bloc (32 octeți), RFC 8018.
-    private fun pbkdf2(pass: ByteArray, salt: ByteArray): ByteArray {
+    fun pbkdf2(pass: ByteArray, salt: ByteArray, iterations: Int = ITER): ByteArray {
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(pass, "HmacSHA256")) }
         var u = mac.doFinal(salt + byteArrayOf(0, 0, 0, 1))
         val t = u.copyOf()
-        repeat(ITER - 1) {
+        repeat(iterations - 1) {
             u = mac.doFinal(u)
             for (i in t.indices) t[i] = (t[i].toInt() xor u[i].toInt()).toByte()
         }

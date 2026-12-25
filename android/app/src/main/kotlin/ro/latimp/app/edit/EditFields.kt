@@ -72,6 +72,7 @@ import ro.latimp.app.agenda.fxLine
 import ro.latimp.app.agenda.money
 import ro.latimp.app.agenda.shortDate
 import ro.latimp.app.agenda.typeNames
+import ro.latimp.app.lock.LocalLocked
 import ro.latimp.core.Actions
 import ro.latimp.core.Agenda
 import ro.latimp.core.Config
@@ -282,7 +283,7 @@ internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, pla
 /** Cutia cu valoare din care se alege (în loc de `<select>`). [label]: numele câmpului pentru TalkBack, când eticheta de deasupra nu e destul. */
 @Composable
 internal fun Select(tag: String, options: List<Pair<String, String>>, value: String, label: String? = null, onPick: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+    var open by remember(LocalLocked.current) { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     val shown = (options.firstOrNull { it.first == value } ?: options.first()).second
     Box {
@@ -304,7 +305,7 @@ internal fun Select(tag: String, options: List<Pair<String, String>>, value: Str
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DateBox(tag: String, value: String, label: String? = null, from: LocalDate? = null, onPick: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+    var open by remember(LocalLocked.current) { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline, shape)

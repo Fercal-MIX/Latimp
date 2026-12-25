@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -86,6 +87,13 @@ import ro.latimp.app.agenda.shortDate
 import ro.latimp.app.agenda.str
 import ro.latimp.app.inbox.InboxSheet
 import ro.latimp.app.inbox.InboxText
+import ro.latimp.app.lock.LocalLocked
+import ro.latimp.app.lock.Lock
+import ro.latimp.app.lock.LockMode
+import ro.latimp.app.lock.LockScreen
+import ro.latimp.app.lock.SecurityBlock
+import ro.latimp.app.lock.coveredWhen
+import androidx.activity.compose.LocalActivity
 import ro.latimp.core.Inbox
 import ro.latimp.app.agenda.truthy
 import ro.latimp.app.agenda.with
@@ -157,6 +165,7 @@ fun Shell(
     notifier: Notifier? = null, push: PushLink? = null, onPlan: () -> Unit = {}, // notificările telefonului, legătura cu serverul și refacerea programului lor; lipsesc doar în testele care nu le privesc
     mailRem: Boolean = false, // `app.mail_rem.on` din panou: memento-urile pe e-mail
     inbox: InboxText = remember { InboxText() }, // foaia „Trimite către LaTimp” și textul primit din „Partajează”
+    lock: Lock? = null, // blocarea cu PIN; lipsește doar în testele care nu o privesc
     unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă
@@ -166,6 +175,9 @@ fun Shell(
     // Mesajele simple (`toast` pe site) trec prin insulă; textul se arată în limba aplicației, dar felul (verde, roșu, teracotă) se alege după textul românesc, ca `kind()`.
     val island = remember { IslandMessages(scope) { hapticFor(view, it) } }
     fun note(@StringRes id: Int, vararg a: Any) = island.show(ctx.getString(id, *a), kind(roText(ctx, id, *a)))
+    // Cu preluarea eșuată nu se știe niciun PIN, dar nici agenda nu e încărcată: rămâne mesajul ei, nu un ecran de care nu se poate trece.
+    val locked = canWrite && lock?.locked == true
+    LaunchedEffect(locked) { island.held = locked }
     // O scriere eșuată nu ascunde „Anulează”: mesajul apare după ce fereastra de anulare s-a închis.
     var undoOpen by remember { mutableIntStateOf(0) } // ferestre de anulare deschise (ștergeri suprapuse)
     var failShown by remember { mutableIntStateOf(if (unsaved) 0 else saveFailed) }
@@ -297,12 +309,12 @@ fun Shell(
         // telefon nou, cont care vrea memento-uri: altfel ar tăcea fără să știe nimeni
         if (it in SIGNED_IN && notifier?.unasked == true) { notifier.chosen = true; primeJoined = true; prime = true }
     } }
-    if (notifier != null) LifecycleResumeEffect(canWrite, rl) { // `remCheck` (q5b, q5c): la pornire și la fiecare revenire
-        val job = scope.launch {
+    if (notifier != null) LifecycleResumeEffect(canWrite, rl, locked) { // `remCheck` (q5b, q5c): la pornire, la fiecare revenire și după deblocare; mută `nl`, deci nu sub ecranul blocat
+        val job = if (locked) null else scope.launch {
             delay(700)
             if (canWrite) onUpdate { cur -> Reminders.banner(cur, Instant.ofEpochMilli(clock()), ZoneId.systemDefault(), rl, typeNames(roContext(ctx))).let { (next, b) -> if (b != null) banner = ShownBanner(b.title, b.body, clock()); next.takeIf { it !== cur } } }
         }
-        onPauseOrDispose { job.cancel() }
+        onPauseOrDispose { job?.cancel() }
     }
     fun openNotif() { tab = Tab.MORE; moneyOpen = false; notifOpen = true } // `notifGo`
     // `mailTog` (q7y): alegerea pleacă la server cu programul ([PushLink]), care se reface la orice schimbare a stării
@@ -317,8 +329,10 @@ fun Shell(
     val form = sheet != null || carSheet != null || account?.step != null
     val writing = form || inbox.isOpen
     fun closeOthers() { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; prime = false }
-    LaunchedEffect(openItem, writing) {
-        if (openItem == null) return@LaunchedEffect
+    var pinMode by remember { mutableStateOf<LockMode?>(null) } // alegerea sau oprirea PIN-ului, din „Securitate”
+    LaunchedEffect(locked) { if (locked) { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; pinMode = null } } // formularul și întrebarea despre notificări rămân și revin
+    LaunchedEffect(openItem, writing, locked) {
+        if (openItem == null || locked) return@LaunchedEffect
         val open = (sheet?.first?.get("id") as? JsonPrimitive)?.content == openItem // chiar termenul cerut
         if (writing && !open) return@LaunchedEffect
         if (!open) {
@@ -327,12 +341,12 @@ fun Shell(
         }
         onItemOpened()
     }
-    // Textul partajat (`ltShare`, q9x) așteaptă aici: preluarea datelor vechi, termenul din notificarea atinsă, orice foaie în care s-a scris, bara „Anulează” (ar sta sub foaie) și întrebarea despre notificări (nu mai revine).
+    // Textul partajat (`ltShare`, q9x) așteaptă aici: preluarea datelor vechi, deblocarea, termenul din notificarea atinsă, orice foaie în care s-a scris, bara „Anulează” (ar sta sub foaie) și întrebarea despre notificări (nu mai revine).
     // Peste un mesaj neatins se pune cel nou, ca pe site.
     val busy = form || inbox.typed || fadingId != null || undoOpen > 0 || prime
-    LaunchedEffect(inbox.shared, busy, openItem, canWrite) {
+    LaunchedEffect(inbox.shared, busy, openItem, canWrite, locked) {
         val text = inbox.shared
-        if (text == null) return@LaunchedEffect
+        if (text == null || locked) return@LaunchedEffect
         if (!canWrite) { note(R.string.inb_no_agenda); return@LaunchedEffect } // ecranul apare abia după preluare: fără scriere înseamnă că ea a eșuat
         if (busy) { note(R.string.inb_wait); return@LaunchedEffect }
         if (openItem != null && !inbox.isOpen) return@LaunchedEffect
@@ -372,7 +386,7 @@ fun Shell(
         else if (t == Tab.MORE) { moneyOpen = false; moneyCat = ""; notifOpen = false } // `tab()` (q2): atingerea filei Mai mult te întoarce la vederea principală
         else if (t == Tab.AGENDA) navOpen = true // shortcut: meniurile Timp liber și Mai mult vin la etapele 5 și 7; până atunci atingerea filei active nu face nimic
     }
-    CompositionLocalProvider(LocalRl provides rl, LocalBackdrop provides backdrop, LocalInAppDays provides if (reached) -1 else maxT, LocalSheetNote provides if (inbox.shared != null && busy) stringResource(R.string.inb_wait) else null) {
+    CompositionLocalProvider(LocalRl provides rl, LocalLocked provides locked, LocalBackdrop provides backdrop, LocalInAppDays provides if (reached) -1 else maxT, LocalSheetNote provides if (inbox.shared != null && busy) stringResource(R.string.inb_wait) else null) {
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     BackHandler(enabled = navOpen) { navOpen = false }
@@ -381,7 +395,7 @@ fun Shell(
     BackHandler(enabled = tab == Tab.MORE && notifOpen) { notifOpen = false }
     BackHandler(enabled = sheet != null) { sheet = null } // foaia de editare întâi (`!ov.on` din q8j); pe dispozitiv o închide și fereastra ei, aici doar asigură ordinea
     if (navOpen) BackdropEffect(menu = true)
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(still) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).coveredWhen(locked).pointerInput(still) {
         if (still) return@pointerInput
         awaitPointerEventScope { while (true) { pointer = awaitPointerEvent(PointerEventPass.Initial).changes.lastOrNull()?.position } }
     }) {
@@ -398,10 +412,11 @@ fun Shell(
                 onClose = { notifOpen = false }, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE,
             )
             else if (tab == Tab.MORE) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)) {
-                // shortcut: din Mai mult sunt aici doar blocurile Banii mei și contul și rândul Notificări; grupurile (Familie, Cont și date, Setări, Ajutor) și rândul „Banii mei” din meniul barei vin la etapa 7
+                // shortcut: din Mai mult sunt aici doar blocurile Banii mei și contul, rândul Notificări și Securitate; grupurile (Familie, Cont și date, Setări, Ajutor) și rândul „Banii mei” din meniul barei vin la etapa 7
                 MoneyBlock(Money.sum((state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()), { moneyOpen = true }, still)
                 if (account != null) AccountBlock(state["acct"] as? JsonObject, account.info.collectAsState().value, clock, canWrite) { account.open() }
                 NotifBlock(reminderSummary(state, today)) { notifOpen = true }
+                if (lock != null && canWrite) SecurityBlock(lock, { pinMode = it }) { note(it) }
                 Text(stringResource(tab.label), Modifier.fillMaxWidth().padding(top = 48.dp).testTag("tab_title"), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
             }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
@@ -442,7 +457,7 @@ fun Shell(
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
     }
     // `inboxEdit`: formularul nou al grupului, cu ce s-a citit peste el
-    if (inbox.isOpen) InboxSheet(inbox, today, onSave = ::saveInbox, onEdit = { o -> inbox.close(); sheet = JsonObject(ItemRules.draftNew(o.str("g").orEmpty(), null, today) + o) to false })
+    if (inbox.isOpen && !locked) InboxSheet(inbox, today, onSave = ::saveInbox, onEdit = { o -> inbox.close(); sheet = JsonObject(ItemRules.draftNew(o.str("g").orEmpty(), null, today) + o) to false })
     if (account != null) {
         // Foaia deschisă se redeschide după ce Android a oprit aplicația (de exemplu cât utilizatorul citește codul în e-mail).
         var accountOpen by rememberSaveable { mutableStateOf(false) }
@@ -450,9 +465,9 @@ fun Shell(
             if (accountOpen && account.step == null) account.open()
             snapshotFlow { account.step != null }.collect { accountOpen = it }
         }
-        AccountSheet(account)
+        if (!locked) AccountSheet(account)
     }
-    if (prime && primeShown) {
+    if (prime && primeShown && !locked) {
         val first = if (primeJoined) null else (state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().firstOrNull { !Agenda.isEx(it) }
         if (primeJoined || first != null) PrimeSheet(state, first, today, phone, still, if (mailRem && !truthy(state.nt["mail"])) ::mailTog else null) { prime = false }
         else LaunchedEffect(Unit) { prime = false } // termenul a dispărut între timp: întrebarea nearătată ar ține pe loc textul partajat
@@ -471,6 +486,13 @@ fun Shell(
                 onDone = { b -> panel = null; item?.let { act(b, it) } }, onSnooze = { panel = Panel.SNOOZE to id }, onDismiss = { panel = null })
             Panel.CANCEL -> item?.let { CancelSheet(it, onMark = { panel = null; act(Btn.MARK, it) }, onDismiss = { panel = null }) }
         }
+    }
+    // Ultima din compunere, deci ultima fereastră deschisă. Cât e blocat, foile al căror text stă în afara ecranului nu se compun, iar formularele rămân dedesubt, acoperite ([LtSheet]).
+    val activity = LocalActivity.current
+    val pad = if (locked) LockMode.UNLOCK else pinMode
+    if (lock != null && pad != null) key(pad) {
+        // Înapoi trimite aplicația în fundal, nu o închide: ce era scris rămâne
+        LockScreen(lock, pad, still, onClose = { if (locked) activity?.moveTaskToBack(true) else pinMode = null }, onDone = { pinMode = null; note(it) })
     }
     }
 }

@@ -639,4 +639,36 @@
     <string name="widget_desc">Upcoming dates without opening the app.</string>
     <string name="widget_empty">Nothing coming up</string>
     <string name="widget_empty_sub">Open LaTimp to add a date</string>
+    <string name="lock_group">Security</string>
+    <string name="lock_pin">PIN lock</string>
+    <string name="lock_sub_on">The app asks for your PIN when you open it.</string>
+    <string name="lock_sub_off">Asks for a 4-digit PIN when you open the app.</string>
+    <string name="lock_after">Lock after</string>
+    <string name="lock_after_sub">How long the app can stay in the background without asking for the PIN.</string>
+    <string name="lock_now">Immediately</string>
+    <string name="lock_1min">1 min</string>
+    <string name="lock_5min">5 min</string>
+    <string name="lock_change">Change PIN</string>
+    <string name="lock_note">The PIN stays only on this phone and isn\'t saved to your account.</string>
+    <string name="lock_pane">The app is locked</string>
+    <string name="lock_enter">Enter your PIN</string>
+    <string name="lock_enter_off">Enter your PIN to turn off the lock</string>
+    <string name="lock_choose">Choose a 4-digit PIN</string>
+    <string name="lock_again">Enter the PIN again</string>
+    <string name="lock_dots">%1$d of 4 digits</string>
+    <string name="lock_delete">Delete a digit</string>
+    <string name="lock_wrong">Wrong PIN.</string>
+    <string name="lock_mismatch">The PINs don\'t match. Try again.</string>
+    <string name="lock_unreadable">Couldn\'t read the saved PIN. Restart your phone and try again.</string>
+    <string name="lock_not_saved">Couldn\'t save. Try again.</string>
+    <string name="lock_is_on">PIN lock is on</string>
+    <string name="lock_is_off">PIN lock is off</string>
+    <plurals name="lock_wait_sec">
+        <item quantity="one">Too many attempts. Wait 1 more second.</item>
+        <item quantity="other">Too many attempts. Wait %1$d more seconds.</item>
+    </plurals>
+    <plurals name="lock_wait_min">
+        <item quantity="one">Too many attempts. Wait a minute.</item>
+        <item quantity="other">Too many attempts. Wait %1$d more minutes.</item>
+    </plurals>
 </resources>
