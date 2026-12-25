@@ -66,7 +66,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     /** Fără ecran, o citire eșuată din cont nu se reia singură (o reia [wake], la revenire); ce e de trimis se reia oricum. */
     val visible get() = screens > 0
 
-    private val lock = Mutex()
+    private val starting = Mutex()
     private var complete = false // [supa], [config] și [sync] există și se poate scrie; `canWrite` singur vine înainte de [sync]
 
     /**
@@ -75,7 +75,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
      * O preluare eșuată nu blochează pornirea (starea rămâne doar-citire); o reia următorul ecran deschis.
      * Se poate chema de pe orice fir: lucrează pe cel principal, în [scope], deci merge până la capăt și dacă cine a cerut-o dispare.
      */
-    suspend fun ready(screen: Boolean = false): Boolean = scope.async(Dispatchers.Main.immediate) { lock.withLock { start(screen) } }.await()
+    suspend fun ready(screen: Boolean = false): Boolean = scope.async(Dispatchers.Main.immediate) { starting.withLock { start(screen) } }.await()
 
     private suspend fun start(screen: Boolean): Boolean {
         if (complete) return true
