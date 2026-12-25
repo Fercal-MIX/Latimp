@@ -20,7 +20,7 @@ diag() {
   adb logcat -d -b events | grep -E ' wm_.*ro\.latimp\.app|am_(proc_start|proc_died|kill|crash|anr).*ro\.latimp\.app' | tail -40 || true # pornirile, închiderile și refacerile ecranului
   adb logcat -d -t 80 | tail -80; curl -s $FAKE/_log
 }
-trap diag ERR
+trap 'diag >&2' ERR # pe stderr: verificarea picată poate avea ieșirea spre /dev/null, iar trap-ul o moștenește
 for i in $(seq 20); do curl -sf $FAKE/_log >/dev/null && break; sleep 0.5; done
 net() { adb shell svc wifi $1; adb shell svc data $1; }
 offline() { net disable; for i in $(seq 30); do is_offline && return 0; sleep 1; done; echo "rețeaua nu s-a oprit"; return 1; }
