@@ -581,7 +581,17 @@ class LockTest {
     @Test fun resetOnFullDiskNeedsNoOtherCode() {
         account(); open(); askCode(); val full = File(ctx.filesDir, "lock.json.new").also { File(it, "x").mkdirs() }
         enterCode(CODE); says("Nu am putut salva. Încearcă din nou."); assertTrue(lock.locked && lock.on.value)
-        full.deleteRecursively(); leave(); back(); click("lock_code_clear"); cleared(); assertEquals(1, calls("/auth/v1/verify").size)
+        full.deleteRecursively(); leave(); now += 4 * 60_000; back(); click("lock_code_clear"); cleared(); assertEquals(1, calls("/auth/v1/verify").size)
+    }
+
+    // Altfel cine ia telefonul mai târziu ar scoate PIN-ul cu o singură atingere.
+    @Test fun resetOnFullDiskIsForgottenAfterFiveMinutes() {
+        account(); open(); askCode(); val full = File(ctx.filesDir, "lock.json.new").also { File(it, "x").mkdirs() }
+        enterCode(CODE); says("Nu am putut salva. Încearcă din nou.")
+        full.deleteRecursively(); leave(); now += 6 * 60_000; back(); click("lock_code_clear"); says("Codul nu e bun sau a expirat. Cere alt cod.")
+        assertTrue(lock.locked && lock.on.value); assertCovered(); rule.onNodeWithTag("lock_code").assertTextContains("")
+        click("lock_code_clear"); says("Codul are cel puțin 6 cifre."); assertTrue(lock.locked && lock.on.value)
+        enterCode(CODE); cleared(); assertEquals(2, calls("/auth/v1/verify").size)
     }
 
     @Test fun resetOfflineIsExplained() {
