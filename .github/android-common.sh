@@ -1,0 +1,126 @@
+#!/bin/bash
+# Bucățile comune ale probelor pe emulator (android-shots.sh, android-lock.sh); se încarcă din ele, cu `set -eE` pornit deja.
+kotlin_apk=$(ls "$PWD"/app-debug.apk 2>/dev/null || ls "$PWD"/*.apk | grep -v latimp.apk | head -1)
+
+# Nicio rulare pe emulator nu vorbește cu producția: APK-ul are serverul fals (-PsbUrl) și nu are adresa reală,
+# iar aplicația veche (care o are) rulează doar fără rețea.
+FAKE_PORT=8799; FAKE=http://127.0.0.1:$FAKE_PORT
+unzip -p "$kotlin_apk" '*.dex' | grep -aq "http://10.0.2.2:$FAKE_PORT" || { echo "APK-ul nu e compilat pentru serverul fals"; exit 1; }
+if unzip -p "$kotlin_apk" | grep -aq 'jzcwmucmxxedvwbtzrvp'; then echo "APK-ul are adresa de producție"; exit 1; fi
+node android/tools/fake-supabase.mjs $FAKE_PORT & fake_pid=$!
+trap 'kill $fake_pid' EXIT
+step() { STEP="$*"; echo "=== [minutul $((SECONDS / 60))] $STEP"; }
+# la eșec: pasul, ecranul și ce știe telefonul despre alarme și notificări (fail-*.txt, în artefactul „capturi”)
+# FAIL: începutul numelor; proba cu mai mulți pași independenți îl schimbă la fiecare
+FAIL=fail; rm -f diag.step
+diag() {
+  if [ "$(cat diag.step 2>/dev/null)" = "$STEP" ]; then return 0; fi; echo "$STEP" > diag.step # trap-ul vine din fiecare funcție prin care trece eșecul
+  echo "PICAT la pasul: $STEP; ora telefonului: $(adb shell date)"
+  adb exec-out screencap -p > $FAIL.png || true
+  adb shell dumpsys alarm > $FAIL-alarm.txt || true; adb shell dumpsys notification --noredact > $FAIL-notification.txt || true
+  adb shell run-as ro.latimp.app cat files/remind.json > $FAIL-remind.txt || true; curl -s $FAKE/_reminders > $FAIL-reminders.txt || true
+  adb logcat -d -b events | grep -E ' wm_.*ro\.latimp\.app|am_(proc_start|proc_died|kill|crash|anr).*ro\.latimp\.app' | tail -40 || true # pornirile, închiderile și refacerile ecranului
+  adb shell dumpsys window > $FAIL-window.txt || true; adb shell dumpsys appwidget > $FAIL-appwidget.txt || true
+  ui texts > $FAIL-ui.txt || true
+  adb logcat -d -t 80 | tail -80; curl -s $FAKE/_log
+}
+trap 'diag >&2' ERR # pe stderr: verificarea picată poate avea ieșirea spre /dev/null, iar trap-ul o moștenește
+for i in $(seq 20); do curl -sf $FAKE/_log >/dev/null && break; sleep 0.5; done
+net() { adb shell svc wifi $1; adb shell svc data $1; }
+offline() { net disable; for i in $(seq 30); do is_offline && return 0; sleep 1; done; echo "rețeaua nu s-a oprit"; return 1; }
+is_offline() { adb shell dumpsys connectivity | grep -q 'Active default network: none'; }
+online() { net enable; for i in $(seq 30); do adb shell dumpsys connectivity | grep -qE 'Active default network: [0-9]+' && return 0; sleep 1; done; echo "rețeaua nu a revenit"; return 1; }
+disk() { adb shell run-as ro.latimp.app cat files/buzunar.v2.json; }
+# chk <expresie JS cu `s` = starea de pe disc și `f(n)` = elementul cu numele n>: așteaptă până la 10 s, apoi cade
+js='const s=JSON.parse(require("fs").readFileSync(0,"utf8"));const f=n=>s.items.find(x=>x.n===n);process.exit((eval(process.argv[1]))?0:1)'
+chk() { for i in $(seq 10); do disk | node -e "$js" "$1" && return 0; sleep 1; done; echo "VERIFICARE PICATĂ: $1"; disk; return 1; }
+# rchk: la fel, pe rândul de pe serverul fals (`s` = agenda din rând, `rev` = versiunea)
+rchk() { for i in $(seq 15); do curl -s $FAKE/_row | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8"));const s=r.state,rev=r.rev;const f=n=>s.items.find(x=>x.n===n);process.exit((eval(process.argv[1]))?0:1)' "$1" && return 0; sleep 1; done; echo "VERIFICARE PE SERVER PICATĂ: $1"; curl -s $FAKE/_row; return 1; }
+# lchk: la fel, pe jurnalul cererilor (`l` = [{m,p,s,t,fam}])
+lchk() { for i in $(seq 10); do curl -s $FAKE/_log | node -e 'const l=JSON.parse(require("fs").readFileSync(0,"utf8"));process.exit((eval(process.argv[1]))?0:1)' "$1" && return 0; sleep 1; done; echo "VERIFICARE ÎN JURNAL PICATĂ: $1"; curl -s $FAKE/_log; return 1; }
+# armed: ora (în secunde) la care e pusă alarma memento-urilor; mai multe alarme = mai multe numere
+armed() { adb shell dumpsys alarm | node -e 'const a=new Map([...require("fs").readFileSync(0,"utf8").matchAll(/Alarm\{(\S+) type \d+ origWhen (\d+) [^\n]*\n\s*tag=\*walarm\*:ro\.latimp\.app\.REMIND/g)].map(m=>[m[1],Math.round(m[2]/1000)]));console.log([...a.values()].join(" "))'; }
+ts() { for t in $1; do date -ud "@$t" "+%F %T UTC"; done; }
+# alarm_at <secunde> [încercări]: o singură alarmă, exact la ora asta, și după ce se termină o refacere începută
+alarm_at() {
+  local got; for i in $(seq ${2:-30}); do got=$(armed); if [ "$got" = "$1" ]; then sleep 2; got=$(armed); if [ "$got" = "$1" ]; then return 0; fi; fi; sleep 1; done
+  echo "ALARMA: așteptam una singură la $(ts $1), am găsit [$(ts "$got")]"; return 1
+}
+phone_now() { adb shell date +%s | tr -d '\r'; }
+app_pid() { adb shell pidof ro.latimp.app | tr -d '\r' || true; }
+# închisă ca de Android când are nevoie de memorie. Nu force-stop: acela oprește și alarmele. `am kill` nu atinge un receptor care încă lucrează, deci după el și treaba din fundal e gata
+closed() { adb shell input keyevent 3; for i in $(seq 40); do adb shell am kill ro.latimp.app; sleep 0.5; [ -n "$(app_pid)" ] || return 0; done; echo "aplicația nu s-a închis"; return 1; }
+# notes: notificările aplicației aflate acum pe telefon, câte una pe rând: „titlu: text”; fără capul de grup pe care îl adaugă Android singur de la două în sus
+notes() { (set -o pipefail; adb shell dumpsys notification --noredact | node -e '
+const x=require("fs").readFileSync(0,"utf8");if(!/Current Notification Manager state/.test(x)){console.error("dumpsys notification nu a răspuns");process.exit(1)}
+const l=new Map(x.split("NotificationRecord(").slice(1).filter(r=>/^\S+ pkg=ro\.latimp\.app /.test(r)&&!/ key=\S+\|ranker_group\|/.test(r)).map(r=>[(r.match(/ key=(\S+?):? /)||[])[1],["title","text"].map(k=>(r.match(new RegExp("android\\."+k+"=\\w+ \\((.*)\\)\\s*$","m"))||[])[1]).join(": ")]));
+for(const v of l.values())console.log(v)' | LC_ALL=C sort); }
+notes_are() { local got; got=$(notes) || return 1; if [ "$got" != "$1" ]; then echo "NOTIFICĂRI: așteptam [$1], am găsit [$got]"; return 1; fi; }
+# woken: ultima pornire a procesului, după jurnalul lui Android, a făcut-o receptorul memento-urilor (nu un ecran, nu altă componentă)
+woken() { local l; l=$(adb logcat -d -b events | grep 'am_proc_start.*,ro\.latimp\.app,' | tail -1 | tr -d '\r'); echo "Pornit de: ${l#*: }"; if [[ "$l" != *",broadcast,{ro.latimp.app/ro.latimp.app.remind.ReminderReceiver}"* ]]; then echo "PROCESUL NU A FOST PORNIT DE ALARMĂ SAU DE REPORNIRE: [$l]"; return 1; fi; }
+# Doze poate amâna o alarmă inexactă până la o oră; proba nu are ce învăța din așteptare, deci îl oprește (adb documentat pentru teste) și ține ecranul aprins. Întârzierea rămâne de văzut pe un telefon adevărat.
+awake() { adb shell dumpsys deviceidle disable all; adb shell svc power stayon true; adb shell wm dismiss-keyguard; }
+# rings_at <secunde> <titlu> <text>: cu aplicația închisă și ora aproape de memento, alarma adevărată aduce exact această notificare, nu înainte de ora ei
+rings_at() {
+  local before now=; alarm_at $1; before=$(notes)
+  if grep -qF "$2: " <<<"$before"; then echo "„$2” era deja arătat înainte de ora lui"; return 1; fi
+  if [ -n "$(app_pid)" ]; then echo "aplicația nu mai e închisă înainte de alarmă"; return 1; fi
+  if [ "$(phone_now)" -ge $1 ]; then echo "proba a mers prea încet: ora $(ts $1) a trecut înainte de verificare"; return 1; fi
+  while [ "$(phone_now)" -lt $(($1 + 180)) ]; do now=$(notes); if [ "$now" != "$before" ]; then break; fi; sleep 2; done
+  if [ "$now" != "$(printf '%s\n' "$before" "$2: $3" | sed '/^$/d' | LC_ALL=C sort)" ]; then echo "LA $(ts $1) așteptam „$2: $3” lângă [$before], am găsit [$now]"; return 1; fi
+  if [ "$(phone_now)" -lt $1 ]; then echo "„$2” a venit înainte de ora lui"; return 1; fi
+  woken
+  echo "A sunat, cu aplicația închisă, pentru $(ts $1), văzut la $(ts "$(phone_now)"): $2: $3"
+}
+ui() { node android/tools/ui.mjs "$@"; }
+hidekb() { adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4 || true; } # tastatura moale acoperă câmpurile și blochează derularea foii
+# ln <true|false>: preferința acestui telefon; `nt.push`, care merge și în cont, nu se schimbă la oprire
+ln() { for i in $(seq 10); do adb shell run-as ro.latimp.app cat shared_prefs/remind.xml | grep -q "name=\"ln\" value=\"$1\"" && return 0; sleep 1; done; echo "PREFERINȚA NU E $1"; return 1; }
+stop_app() { adb shell am force-stop ro.latimp.app; }
+fresh() { adb shell am force-stop ro.latimp.app; adb shell am start -n ro.latimp.app/.MainActivity; }
+shot() { sleep 1; adb exec-out screencap -p > $1.png; }
+# night <nume> <text de pe ecran>: același ecran pe tema întunecată, apoi înapoi pe zi
+night() { adb shell cmd uimode night yes; sleep 4; ui find "$2" --has >/dev/null; adb exec-out screencap -p > $1.png; adb shell cmd uimode night no; sleep 3; }
+# put '<expresie JS care schimbă s>': starea de pe disc, cu aplicația oprită
+put() { stop_app; disk | node -e 'const s=JSON.parse(require("fs").readFileSync(0,"utf8"));eval(process.argv[1]);process.stdout.write(JSON.stringify(s))' "$1" > put.tmp; adb push put.tmp /data/local/tmp/put.json >/dev/null; adb shell "run-as ro.latimp.app sh -c 'cat /data/local/tmp/put.json > files/buzunar.v2.json'"; rm put.tmp; }
+# json <cale> <expresie JS cu `x`>: la fel ca lchk, pe orice listă a serverului fals
+json() { for i in $(seq 30); do curl -s $FAKE/$1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8"));process.exit((eval(process.argv[1]))?0:1)' "$2" && return 0; sleep 1; done; echo "VERIFICARE PICATĂ în $1: $2"; curl -s $FAKE/$1; return 1; }
+# clock <secunde>: aceeași oră la serverul fals (programul trimis se face după antetul lui `Date`) și pe telefon; aplicația, închisă, află de la Android
+clock() {
+  curl -sf -X POST $FAKE/_clock -d "{\"now\":$1}" >/dev/null
+  adb shell su 0 date -u "@$1" >/dev/null
+  local d=$(($(phone_now) - $1)); if [ $d -lt 0 ] || [ $d -gt 10 ]; then echo "ora telefonului nu s-a mutat: diferență $d s"; return 1; fi
+  for i in $(seq 40); do if [ -n "$(app_pid)" ]; then return 0; fi; sleep 0.5; done; echo "schimbarea orei nu a ajuns la aplicație"; return 1
+}
+rings() { closed; clock $(($1 - 60)); closed; rings_at "$@"; } # la fel, cu ora mutată la un minut înainte
+gate() { # Poarta: ANR sau crash al LaTimp pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)
+  local log anr fatal; log=$(adb logcat -d -b main,crash,system)
+  anr=$(echo "$log" | grep -E "ANR in ro\.latimp\.app" || true)
+  fatal=$(echo "$log" | grep -A4 "FATAL EXCEPTION" | grep -E "Process: ro\.latimp\.app" || true)
+  echo "Poarta logcat: ANR=[$anr] FATAL=[$fatal]"
+  if [ -n "$anr$fatal" ]; then echo "$log" | grep -E "ANR in ro\.latimp\.app|FATAL EXCEPTION|Process: ro\.latimp\.app" | head -20; return 1; fi
+  echo "Poarta logcat: curat"
+}
+# old_app: aplicația Capacitor de test (debuggable, aceeași cheie), pornită fără rețea, cu DevTools pe portul 9222
+old_app() {
+  gh release download ota-latest -p latimp.apk -R "$GITHUB_REPOSITORY" --clobber
+  # Amprenta cheii de semnare a ambelor APK-uri (diagnostic: actualizarea cere aceeași cheie)
+  for a in latimp.apk "$kotlin_apk"; do [ -f "$a" ] && "$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs "$a" | grep 'SHA-256'; done || true
+  offline # aplicația veche are adresa de producție: fără rețea verificată nu pornește
+  adb install latimp.apk
+  adb shell pm grant ro.latimp.app android.permission.POST_NOTIFICATIONS # ca la cine primea memento-uri; trece peste actualizare
+  adb shell am start -n ro.latimp.app/.MainActivity
+  for i in $(seq 60); do pid=$(adb shell pidof ro.latimp.app | tr -d '\r') && [ -n "$pid" ] && break; sleep 1; done
+  adb forward tcp:9222 localabstract:webview_devtools_remote_$pid
+}
+# fișierul instalării Firebase, oriunde l-ar ține biblioteca; aplicația veche l-a scris (înregistrarea cerută de seed-webview.mjs, fără rețea), deci verificarea de la sfârșit are ce compara
+firebase() { adb shell "run-as ro.latimp.app find . -name 'PersistedInstallation*' -type f -exec md5sum {} +"; }
+# old_firebase: ce a lăsat aplicația veche pentru biblioteca Firebase; la sfârșitul probei trebuie să fie la fel (`firebase0`)
+old_firebase() {
+  # o setare Firebase lăsată de aplicația veche: cu ea, biblioteca ar cere singură un token adevărat la prima pornire a celei noi
+  echo '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><boolean name="auto_init" value="true" /></map>' > init.tmp
+  adb push init.tmp /data/local/tmp/init.xml >/dev/null; rm init.tmp
+  adb shell "run-as ro.latimp.app sh -c 'mkdir -p shared_prefs && cat /data/local/tmp/init.xml > shared_prefs/com.google.firebase.messaging.xml'"
+  firebase0=$(firebase); echo "Instalarea Firebase a aplicației vechi: $firebase0"
+  if [ -z "$firebase0" ]; then echo "aplicația veche nu a scris fișierul Firebase"; adb shell run-as ro.latimp.app find . -type f | grep -v app_webview; exit 1; fi
+}

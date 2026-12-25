@@ -7,6 +7,11 @@ on:
         description: Capturi de ecran pe emulator (zi și noapte)
         type: boolean
         default: false
+      only:
+        description: Care probă (3b = agenda, contul și memento-urile; 3c = textul partajat, widgetul, PIN-ul). Cu una singură, testele nu se rulează
+        type: choice
+        options: [toate, 3b, 3c]
+        default: toate
   push:
     paths: ["android/**", "src/build.sh", "src/parts/q1.html", "src/parts/q2.html", "src/parts/q3a.html", "src/parts/q3b.html", "src/parts/q3c.html", "src/parts/q4b.html", "src/parts/q5c.html", "src/parts/q5e.html", "src/parts/q5f.html", "src/parts/q7p.html", "src/parts/q7x.html", "src/parts/q7y.html", "src/parts/q8a.html", "src/parts/q8b.html", "src/parts/q8c.html", "src/parts/q8d.html", "src/parts/q8e.html", "src/parts/q8h.html", "src/parts/q8i.html", "src/parts/q8j.html", "src/parts/q8l.html", "src/parts/q9w.html", "src/parts/q9x.html", "src/parts/q9y.html", "i18n-en.js", "mobile/google-services.json", "mobile/native/**", ".github/workflows/android-native.yml"]
 permissions:
@@ -39,7 +44,7 @@ jobs:
       - name: Cheia de depanare
         run: mkdir -p ~/.android && cp mobile/debug.keystore ~/.android/debug.keystore
       - name: Teste și APK
-        run: gradle -p android :core:test :app:testDebugUnitTest :app:assembleDebug -Pvc=$((10000 + ${{ github.run_number }}))
+        run: gradle -p android ${{ (inputs.only || 'toate') == 'toate' && ':core:test :app:testDebugUnitTest' || '' }} :app:assembleDebug -Pvc=$((10000 + ${{ github.run_number }}))
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: latimp-native-debug
@@ -60,6 +65,11 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        proba: ${{ fromJSON(inputs.only == 'toate' && '["3b","3c"]' || format('["{0}"]', inputs.only)) }}
+    name: Proba ${{ matrix.proba }}
     permissions:
       contents: write
     steps:
@@ -70,6 +80,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: ffmpeg, pentru comparat capturile
+        if: matrix.proba == '3c'
+        run: command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -80,20 +93,23 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
-          script: bash .github/android-shots.sh
+          script: bash .github/android-${{ matrix.proba == '3b' && 'shots' || 'lock' }}.sh
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: capturi
+          name: capturi-${{ matrix.proba }}
           path: |
             *.png
             fail-*.txt
-      - name: Capturile pe ramura kotlin-shots
+      # Fiecare probă cu ramura ei: amândouă o rescriu de tot
+      - name: Capturile pe ramura kotlin-shots sau kotlin-shots-3c
         if: always()
+        env:
+          BRANCH: ${{ matrix.proba == '3b' && 'kotlin-shots' || 'kotlin-shots-3c' }}
         run: |
           d=$(mktemp -d); cp $(ls *.png import.json fail-*.txt 2>/dev/null) "$d"; cd "$d" # toate capturile câte există (la eșec și fail.png, cu ce spunea telefonul despre alarme și notificări)
-          git init -q && git checkout -q --orphan kotlin-shots && git add .
+          git init -q && git checkout -q --orphan "$BRANCH" && git add .
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Capturi run ${{ github.run_number }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" kotlin-shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$BRANCH"

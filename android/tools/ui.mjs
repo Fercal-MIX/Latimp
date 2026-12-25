@@ -7,13 +7,18 @@
 //   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus); la find/tap, nodul de jos (eticheta filei Agendă are textul titlului ecranului)
 //   node ui.mjs card <titlu> <regex> iese 0 când există un card cu titlul exact și, chiar sub el (cel mult 150 px), un text care se potrivește (preț, etichetă); nu atinge nimic. Cartonașul din „Ce urmează” și eroul n-au prețul sau eticheta cardului.
 //   node ui.mjs absent <text>       o singură privire (doar ecranul vizibil): iese 0 dacă elementul NU e, 1 dacă e sau dacă dump-ul nu reușește
+//   node ui.mjs taps <a> <b> …     atinge pe rând nodurile cu textele exacte, găsite într-o singură privire (tastele PIN-ului)
+//   node ui.mjs texts                scrie tot ce are text, cu marginile
+//   --all: caută în toate ferestrele, nu doar în cea activă
+//   --once: o singură încercare
+//   --box: la find scrie marginile, „stânga sus dreapta jos”
 //   --text: la tap/find scrie textul nodului găsit (sau descrierea, dacă n-are text), nu coordonatele
 //   --re: textul e o expresie regulată, ancorată de tine (^…$), peste text sau descriere
 import { execFileSync } from "node:child_process";
 const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 24 });
 const dump = () => {
   try {
-    const x = adb("exec-out", "uiautomator", "dump", "/dev/tty");
+    const x = adb("exec-out", "uiautomator", "dump", ...(process.argv.includes("--all") ? ["--windows"] : []), "/dev/tty");
     const dec = (s) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
     return [...x.matchAll(/<node ([^>]*?)\/?>/g)].map((m) => {
       const a = Object.fromEntries([...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map((k) => [k[1], dec(k[2])]));
@@ -62,17 +67,27 @@ if (cmd === "absent") {
   for (let i = 0; i < 5 && !nodes.length; i++) { await sleep(800); nodes = dump(); }
   if (!nodes.length) { console.error(`fără dump, nu pot spune că lipsește: ${arg}`); process.exit(1); }
   const n = pick(nodes); if (n) { console.error(`încă pe ecran: ${arg}`); process.exit(1); } process.exit(0); }
+const show = (nodes, out) => { for (const n of nodes) if (n.text || n.desc) out(`${n.cls} [${n.box}] text="${n.text}" desc="${n.desc}"`); };
+if (cmd === "texts") { let nodes = dump(); for (let i = 0; i < 5 && !nodes.length; i++) { await sleep(800); nodes = dump(); } show(nodes, console.log); process.exit(nodes.length ? 0 : 1); }
+if (cmd === "taps") {
+  for (let i = 0; i < 10; i++) {
+    const all = dump(), at = [arg, ...flags].map((t) => all.find((n) => n.text === t));
+    if (at.every(Boolean)) { adb("shell", at.map((n) => `input tap ${mid(n).join(" ")}`).join("; ")); process.exit(0); }
+    await sleep(800);
+  }
+  console.error(`nu am găsit toate: ${[arg, ...flags].join(" ")}`); show(dump(), console.error); process.exit(1);
+}
 let anr = 0;
-for (let i = 0; i < 25; i++) {
+for (let i = 0; i < (flags.includes("--once") ? 1 : 25); i++) {
   const all = dump();
   // ANR al lansatorului pe emulator; un ANR al aplicației LaTimp nu se închide aici (poarta din android-shots.sh îl prinde în logcat)
   const w = all.some((x) => /isn't responding/.test(x.text) && !/latimp/i.test(x.text)) && all.find((x) => x.text === "Wait");
   if (w && anr++ < 10) { tap(mid(w)); await sleep(1000); i--; continue; } // ANR-ul nu consumă încercările (cel mult 10 ori)
   const n = pick(all);
-  if (n) { const c = mid(n); if (cmd !== "find" && cmd !== "card") tap(c); console.log(flags.includes("--text") ? n.text || n.desc : c.join(" ")); process.exit(0); }
+  if (n) { const c = mid(n); if (cmd !== "find" && cmd !== "card") tap(c); console.log(flags.includes("--box") ? n.box.join(" ") : flags.includes("--text") ? n.text || n.desc : c.join(" ")); process.exit(0); }
   if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300");
   await sleep(800);
 }
 console.error(`nu am găsit: ${cmd} ${arg}`);
-for (const n of dump()) if (n.text || n.desc) console.error(`${n.cls} [${n.box}] text="${n.text}" desc="${n.desc}"`);
+if (!flags.includes("--once")) show(dump(), console.error);
 process.exit(1);

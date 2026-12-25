@@ -128,7 +128,7 @@ http.createServer((req, res) => {
       if (url.pathname.startsWith("/_")) out = control(req.method, url.pathname, body);
       else {
         [status, out] = down ? [503, {}] : api(req.method, url, body, req.headers);
-        log.push({ m: req.method, p: url.pathname, s: status, t: Date.now(), empty: req.method === "PATCH" && Array.isArray(out) && !out.length, fam: /"fam"\s*:|PROBA-COD-FAMILIE/.test(raw + url.search) });
+        log.push({ m: req.method, p: url.pathname, s: status, t: Date.now(), empty: req.method === "PATCH" && Array.isArray(out) && !out.length, create: url.pathname === "/auth/v1/otp" ? JSON.parse(raw).create_user : undefined, fam: /"fam"\s*:|PROBA-COD-FAMILIE/.test(raw + url.search) });
       }
     } catch (e) {
       console.error(e);

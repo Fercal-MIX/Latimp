@@ -1,0 +1,37 @@
+// Compară capturi și filme de pe emulator, cu ffmpeg (proba 3c). Fără bara de sus, unde se schimbă ora.
+//   node px.mjs same <a.png> <b.png> [%]              iese 0 dacă diferă cel mult [%] din pixeli (implicit 0.5)
+//   node px.mjs hidden <agenda.png> <film|png> [%]    iese 0 dacă în niciun cadru nu se vede mai mult de [%] (implicit 4) din ce e scris și colorat în agenda.png
+//   node px.mjs seen <agenda.png> <film|png>          invers: iese 0 dacă măcar un cadru o arată aproape toată (dovada că `hidden` are ce prinde)
+//   node px.mjs blank <png> [%]                       iese 0 dacă cel mult [%] din pixeli (implicit 2) ies din culoarea dominantă
+import { execFileSync } from "node:child_process";
+const W = 270, H = 600, TOP = 36, BOTTOM = 36; // un sfert din pixel_6; jos sunt butoanele sistemului
+const frames = (f) => {
+  const raw = execFileSync("ffmpeg", ["-v", "error", "-i", f, "-vf", `scale=${W}:${H}:flags=area`, ...(f.endsWith(".mp4") ? ["-vsync", "passthrough"] : ["-frames:v", "1"]), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "inherit"] });
+  const n = W * H * 3; if (!raw.length || raw.length % n) throw new Error(`cadre stricate în ${f}`);
+  return Array.from({ length: raw.length / n }, (_, i) => raw.subarray(i * n, (i + 1) * n));
+};
+const far = (a, i, b, j) => Math.max(Math.abs(a[i] - b[j]), Math.abs(a[i + 1] - b[j + 1]), Math.abs(a[i + 2] - b[j + 2]));
+const area = Array.from({ length: W * (H - TOP - BOTTOM) }, (_, k) => (k + W * TOP) * 3);
+/** Pixelii care ies clar din culoarea dominantă (hârtia): textul, cardul verde, insignele. */
+const ink = (f) => {
+  const count = new Map();
+  for (const i of area) { const k = (f[i] >> 3) * 1024 + (f[i + 1] >> 3) * 32 + (f[i + 2] >> 3); count.set(k, (count.get(k) ?? 0) + 1); }
+  const top = [...count].sort((a, b) => b[1] - a[1])[0][0], paper = [(top >> 10) * 8 + 4, ((top >> 5) & 31) * 8 + 4, (top & 31) * 8 + 4];
+  return area.filter((i) => far(f, i, paper, 0) > 60);
+};
+const [cmd, a, b, lim] = process.argv.slice(2);
+const pct = (x) => `${(100 * x).toFixed(2)}%`;
+let ok, said;
+if (cmd === "blank") {
+  const x = ink(frames(a)[0]).length / area.length; ok = x <= Number(b ?? 2) / 100; said = `${a}: ${pct(x)} din ecran are conținut`;
+} else if (cmd === "same") {
+  const p = frames(a)[0], q = frames(b)[0], x = area.filter((i) => far(p, i, q, i) > 24).length / area.length;
+  ok = x <= Number(lim ?? 0.5) / 100; said = `${a} și ${b}: ${pct(x)} din pixeli diferă`;
+} else if (cmd === "hidden" || cmd === "seen") {
+  const ref = frames(a)[0], marks = ink(ref), film = frames(b);
+  if (marks.length < area.length / 50) throw new Error(`${a} e aproape goală, nu dovedește nimic`);
+  const x = film.map((f) => marks.filter((i) => far(f, i, ref, i) <= 40).length / marks.length), max = Math.max(...x);
+  ok = cmd === "hidden" ? max <= Number(lim ?? 4) / 100 : max > 0.9; said = `${b}: ${film.length} cadre, cel mult ${pct(max)} din ${a} la vedere (cadrul ${x.indexOf(max) + 1}); toate: ${x.map((v) => Math.round(100 * v)).join(" ")}`;
+} else { console.error("usage: px.mjs same|hidden|seen|blank …"); process.exit(2); }
+console.log(`${ok ? "bun" : "PICAT"}: ${said}`);
+process.exit(ok ? 0 : 1);
