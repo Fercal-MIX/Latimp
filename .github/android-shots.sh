@@ -119,14 +119,14 @@ trap - ERR; set +eE
 at() { node android/tools/ui.mjs find "$1"; }
 shut() { adb shell cmd statusbar collapse; sleep 1; adb shell input keyevent 3; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; }
 # proba <nume> <text> <comanda input>: s-a pornit ceva? (jurnalul lui Android: notification_clicked, wm_create_activity)
-proba() { adb logcat -b all -c; local p; p=$(at "$2"); set -- "$1" "$2" "$3" $p; case "$3" in tap) adb shell input tap $4 $5;; lung) adb shell input swipe $4 $5 $4 $5 90;; corp) adb shell input tap 500 $(($5 + 55));; esac; sleep 5
+proba() { adb logcat -b all -c; local p; p=$(at "$2"); set -- "$1" "$2" "$3" $p; case "$3" in tap) adb shell input tap $4 $5;; x*) adb shell input tap ${3#x} $5;; lung) adb shell input swipe $4 $5 $4 $5 90;; corp) adb shell input tap 500 $(($5 + 55));; esac; sleep 5
   echo "PROBA $1 [$3 $4 $5]: $(adb logcat -d -b events | grep -cE 'notification_clicked') clicuri, $(adb logcat -d -b events | grep -cE 'wm_(create|restart|new_intent|resume).*(ro.latimp|settings)') ecrane"; adb exec-out screencap -p > p-$1.png; }
 K="AT Translated Set 2 keyboard configured"
-echo "=== ale noastre"; proba 1-titlu Buletin tap; proba 2-text Buletin corp
-echo "=== martor: notificarea sistemului"
-adb shell cmd statusbar collapse; adb shell pm clear ro.latimp.app; sleep 2; shut
-ui tap '^Expand' --re; sleep 2; adb exec-out screencap -p > p-3-martor.png
-proba 4-martor-titlu "$K" tap; proba 5-martor-text "$K" corp
+echo "=== ale noastre, x=215"; proba 1-noi-215 Buletin x215
+echo "=== martor"; ui find "$K"; adb shell input tap 945 $(at "Android System" | cut -d' ' -f2); sleep 2; adb exec-out screencap -p > p-2-martor.png
+proba 3-martor-215 "$K" x215; proba 4-martor-285 "$K" x285
+echo "=== ale noastre, x=285"; shut; ui tap '^Expand' --re; sleep 2; adb exec-out screencap -p > p-5-noi.png
+proba 6-noi-285 Buletin x285
 exit 0
 [ "$(ui edit 1 --text)" = Buletin ]
 hidekb; adb shell input keyevent 4 # înapoi la Agendă
