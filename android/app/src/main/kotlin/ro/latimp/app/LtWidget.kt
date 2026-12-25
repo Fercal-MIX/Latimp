@@ -41,7 +41,7 @@ import ro.latimp.core.Reminders
  */
 class LtWidget : AppWidgetProvider() {
     /** La punerea pe ecran, la pornirea telefonului și după actualizare. */
-    override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) = draw(ctx, manager, ids)
+    override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) = update(ctx)
 
     companion object {
         /** Alarma de la miezul nopții, spre [ReminderReceiver]. */
@@ -50,10 +50,9 @@ class LtWidget : AppWidgetProvider() {
         private val ROWS = listOf(R.id.lt_r1t to R.id.lt_r1w, R.id.lt_r2t to R.id.lt_r2w, R.id.lt_r3t to R.id.lt_r3w)
         private fun prefs(ctx: Context) = ctx.getSharedPreferences("latimp_widget", Context.MODE_PRIVATE)
 
-        /** Datele noi, scrise și arătate. `commit`: din receptor, procesul poate fi oprit imediat după. */
+        /** Doar din [WidgetData], pe rând. `commit`: din receptor, procesul poate fi oprit imediat după. Se redesenează și cu aceleași date: zilele și alarma pot fi rămase în urmă. */
         suspend fun save(ctx: Context, data: String) = withContext(Dispatchers.IO) {
-            if (runCatching { prefs(ctx).getString(KEY, null) }.getOrNull() == data) return@withContext
-            prefs(ctx).edit().putString(KEY, data).commit()
+            if (runCatching { prefs(ctx).getString(KEY, null) }.getOrNull() != data) prefs(ctx).edit().putString(KEY, data).commit()
             update(ctx)
         }
 
@@ -65,7 +64,8 @@ class LtWidget : AppWidgetProvider() {
             }.onFailure { Log.w("LtWidget", "not updated: ${it.javaClass.simpleName}") }
         }
 
-        private fun draw(ctx: Context, m: AppWidgetManager, ids: IntArray) {
+        /** Pe rând: vine de pe firul principal și de pe cel de scriere, iar ultima desenare trebuie să fie cea cu datele noi. */
+        @Synchronized private fun draw(ctx: Context, m: AppWidgetManager, ids: IntArray) {
             if (ids.isEmpty()) return
             val now = AppCore.clock(); val zone = ZoneId.systemDefault(); val today = now.atZone(zone).toLocalDate()
             // `setWindow`: `set` poate întârzia cu ore o alarmă pusă cu o zi înainte. Fără widget nu se mai pune.
@@ -125,6 +125,7 @@ fun widgetData(state: JsonObject, today: LocalDate, hidden: Boolean, zone: ZoneI
 class WidgetData(private val ctx: Context, private val core: AppCore, private val now: () -> Instant) {
     private val lock = Mutex() // altfel o scriere începută înainte de pornirea PIN-ului s-ar putea termina după cea fără titluri
     private var wait: Job? = null
+    private var cleared = false
 
     /** Din [AppCore], după încărcare. */
     fun start() { core.scope.launch { core.app.state.collect { refresh() } } }
@@ -138,10 +139,16 @@ class WidgetData(private val ctx: Context, private val core: AppCore, private va
     /** La ieșirea din aplicație: procesul poate fi oprit imediat. */
     fun finishWaiting() { if (wait?.isActive == true) { wait?.cancel(); core.scope.launch { write() } } }
 
+    /** Golește widgetul, înainte de ștergerea datelor de pe telefon. După ea procesul nu mai scrie nimic: agenda e încă în memorie și ar aduce titlurile înapoi. */
+    suspend fun clear() = withContext(Dispatchers.Main.immediate) {
+        cleared = true; wait?.cancel()
+        lock.withLock { LtWidget.save(ctx, "{}") }
+    }
+
     /** Cu datele reînnoite doar în memorie. Cât preluarea așteaptă un ecran sau agenda nu se poate citi, widgetul rămâne cu ce avea. */
     suspend fun write() = withContext(Dispatchers.Main.immediate) { lock.withLock {
         try {
-            if (!core.ready()) return@withLock
+            if (cleared || !core.ready()) return@withLock
             val state = core.app.state.value; val zone = ZoneId.systemDefault(); val today = now().atZone(zone).toLocalDate()
             val data = withContext(Dispatchers.IO) {
                 // o reînnoire care eșuează nu are voie să lase pe ecran titlurile de dinaintea PIN-ului

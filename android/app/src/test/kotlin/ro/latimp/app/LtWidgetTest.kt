@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -265,6 +266,17 @@ class LtWidgetTest {
         time = at("2027-03-15T10:00"); assertEquals("0" to "days", place().let { text(it, R.id.lt_n) to text(it, R.id.lt_u) })
         imported(StateStore(dir).load(), pin); restart().write(); assertEquals("Deadline", text(place(), R.id.lt_t))
         put("""{"lang":"en","items":[]}"""); assertEquals(listOf("–", "", "Nothing coming up", "Open LaTimp to add a date"), first(place()))
+    }
+
+    // Ștergerea datelor: nici scrierea începută, nici cea care așteaptă nu aduc titlurile înapoi.
+    @Test fun clearedWidgetStaysEmpty() {
+        imported(state(item("aaa1111", "2027-03-12", "Dentist"))); val w = place(); core.write(); assertEquals("Dentist", text(w, R.id.lt_t)); later(1000); pump(100)
+        core.app.update { JsonObject(it + ("items" to JsonArray(it["items"]!!.jsonArray + item("bbb2222", "2027-03-11", "Analize")))) } // așteaptă 0,8 s
+        var done = false
+        core.scope.launch { core.widget.write() }; core.scope.launch { core.widget.clear(); done = true }; core.scope.launch { core.widget.write() }
+        until("golit") { done }; assertEquals("{}", data); assertEquals(nothing, first(w)); assertEquals(noRows, rows(w))
+        core.app.update { JsonObject(it + ("lang" to JsonPrimitive("en"))) }; core.widget.finishWaiting(); later(2000); pump(200)
+        assertEquals("{}", data); assertEquals(nothing, first(w))
     }
 
     // Editat și închis imediat: datele nu așteaptă cele 0,8 s, procesul poate să nu mai existe atunci.
