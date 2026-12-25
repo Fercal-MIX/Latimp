@@ -43,8 +43,9 @@ object Inbox {
     private val WRITTEN = rx("""\b(\d{1,2})\s+(${MONTHS.joinToString("|")})[a-zăâîșț]*\.?(\s+(\d{4}))?""")
 
     private val NEAR_AMOUNT = rx("""total|de plat|sum[aă]|valoare|pre[tț]|cost""")
-    // `(?<!\d)` nu e pe site: nu schimbă rezultatul (numărul întreg s-a încercat deja de la prima cifră) și scutește reluarea de la fiecare cifră a unui șir lung
-    private val AMOUNT = rx("""(\d{1,3}(?:[.$WS]\d{3})*(?:[.,]\d{1,2})?|(?<!\d)\d+(?:[.,]\d{1,2})?)\s*(lei|ron)\b""")
+    // Site-ul reia căutarea de la fiecare cifră, deci „111.111.111…” ia timp pătratic. Aici se sar începuturile care dau ceva doar dacă ar fi dat și unul de mai devreme
+    // (mijlocul unui număr, un grup de trei cifre din interiorul lui): același rezultat, timp liniar.
+    private val AMOUNT = rx("""((?:(?<=\d)\d{3}|(?<=\d[.$WS])\d{1,2}|(?<!\d)(?<!\d[.$WS])\d{1,3})(?:[.$WS]\d{3})*(?:[.,]\d{1,2})?|(?<!\d)\d+(?:[.,]\d{1,2})?)\s*(lei|ron)\b""")
     private val DECIMALS = rx("""[.,]\d{1,2}\z""")
     private val THOUSANDS = rx("""[.,](?=\d{3}\b)""")
 
