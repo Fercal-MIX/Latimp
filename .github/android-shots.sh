@@ -299,7 +299,7 @@ chk 's.bud && s.bud.inc===3000 && s.bud.fun===400'
 disk | node -e 'console.log("bud:",JSON.stringify(JSON.parse(require("fs").readFileSync(0,"utf8")).bud))'
 ui find "Rămân după abonamente și facturi" --has --scroll >/dev/null
 ui card "Rămân după abonamente și facturi" "^$(fmt $((3000 - tot))) lei" >/dev/null
-ui find "cam 100 lei" --has >/dev/null # ieșirile pe weekend: 400 / 4
+ui find "cam 100 lei" --has --scroll >/dev/null # ieșirile pe weekend: 400 / 4
 adb exec-out screencap -p > budget.png
 # 9c. „Următoarele 12 luni”: foaia se deschide, apoi se închide
 ui tap "Următoarele 12 luni" --scroll

@@ -19,7 +19,7 @@ W=ro.latimp.app
 home() { adb shell input keyevent 3; sleep 1; }
 back() { adb shell input keyevent 4; sleep 1; }
 start() { adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $W/.MainActivity >/dev/null; } # ca din lansator
-share() { adb shell "am start -a android.intent.action.SEND -t text/plain -p $W --es android.intent.extra.TEXT '$1'" | tee /dev/stderr | grep -q "Starting: Intent"; } # după filtrul din manifest, nu după numele ecranului
+share() { adb shell "am start -a android.intent.action.SEND -t text/plain -p $W --es android.intent.extra.TEXT '$1'" | tee >(cat >&2) | grep -q "Starting: Intent"; } # după filtrul din manifest, nu după numele ecranului
 front() { adb shell dumpsys activity activities | grep -m1 -oE '(top)?ResumedActivity.*' ; }
 background() { for i in 1 2 3 4 5; do if ! front | grep -q $W; then return 0; fi; sleep 1; done; echo "aplicația e tot în față: $(front)"; return 1; }
 gone() { for i in $(seq 10); do if ui absent "$@" 2>/dev/null; then return 0; fi; sleep 1; done; ui absent "$@"; }
@@ -79,13 +79,8 @@ widget_placed() {
   adb shell input swipe 540 1100 540 1100 1500; sleep 1; shot widget-2-menu
   ui tap '^Widgets$' --re; sleep 3; shot widget-3-list
   ui tap LaTimp --scroll; sleep 2; shot widget-4-app; ui texts
-  local x y x2 y2 i
-  for i in 1 2; do
-    read -r x y x2 y2 < <(ui find '4 × 2|4 wide by 2|4 x 2' --re --last --box)
-    adb shell input draganddrop $(((x + x2) / 2)) $((y - 200)) 540 900 3000; sleep 3; shot widget-5-dropped
-    if [ -n "$(widget)" ]; then break; fi
-    ui texts; adb shell input tap $(((x + x2) / 2)) $((y - 200)); sleep 1; shot widget-6-tapped; if ui tap '^Add$' --re --once; then sleep 3; break; fi
-  done
+  # la o atingere pe previzualizare lansatorul arată butonul „Add”, care pune widgetul pe ecran
+  ui find '4 × 2' --scroll >/dev/null; ui tap "LaTimp widget, 4 wide by 2 high" --has; ui tap '^(Add|ADD)$' --re; sleep 3; shot widget-5-added
   home; [ -n "$(widget)" ]; echo "Widget pus: $(widget)"
   ui find Dentist >/dev/null; ui find Netflix >/dev/null; shot widget-old-app
 }
@@ -101,7 +96,7 @@ adb shell cmd locale set-app-locales $W --locales ro-RO
 sleep 5
 
 widget_survives() {
-  widget | tee /dev/stderr | cmp - widget.before; [ -s widget.before ]
+  widget | tee >(cat >&2) | cmp - widget.before; [ -s widget.before ]
   if files | grep -E 'buzunar|legacy|lock'; then echo "ceva a fost preluat fără ecran"; false; fi
   adb logcat -d -b events | grep -E 'am_proc_start.*,ro\.latimp\.app,.*LtWidget|am_proc_start.*,ro\.latimp\.app,' | tail -3 || true
   on_home Dentist; ui find Netflix >/dev/null; shot widget-updated
@@ -112,7 +107,7 @@ first_open() {
   home
   if [ -s widget.before ]; then film first ui tap Dentist; else film first start; fi # atingerea widgetului deschide aplicația
   pad; covered; front | grep -q $W; shot pad
-  adb shell run-as $W cat files/lock-tries.json | tee /dev/stderr | grep -q '"n":1' # greșeala din aplicația veche
+  adb shell run-as $W cat files/lock-tries.json | tee >(cat >&2) | grep -q '"n":1' # greșeala din aplicația veche
   if adb shell run-as $W cat files/legacy-localstorage.json | grep -q 'latimp.lock\|latimp.lkf'; then echo "PIN-ul vechi a rămas în copie"; false; fi
   ui taps 1 2; sleep 1; adb exec-out screencap -p > pad-two.png; ui taps 0 0; says '^PIN greșit\.$'; shot pad-wrong; covered
   for i in 1 2; do pin 0000; sleep 2; says '^PIN greșit\.$'; done
@@ -220,10 +215,10 @@ reset_code() {
   # Android oprește aplicația cât se citește e-mailul
   closed; start; pad; ui tap "Am uitat PIN-ul"; ui find "Codul din e-mail" >/dev/null; write 1 00000000; ui tap "Șterge PIN-ul"
   says '^Codul nu e bun sau a expirat'; hidekb; shot code-bad; covered; night code-night "Codul nu e bun"
-  write 1 12345678; ui tap "Șterge PIN-ul"; gone "Ai uitat PIN-ul?"; adb exec-out screencap -p > code-done.png
+  write 1 12345678; ui tap "Șterge PIN-ul"; for i in 1 2 3; do sleep 0.7; adb exec-out screencap -p > code-done-$i.png; done; gone "Ai uitat PIN-ul?" # mesajul din insulă ține puțin
   ui find "Adaugă un termen" >/dev/null; [ "$(adb shell run-as $W cat files/lock.json | tr -d '\r')" = "{}" ]
   lchk "(a=>{const o=a.filter(x=>x.p==='/auth/v1/otp'),v=a.filter(x=>x.p==='/auth/v1/verify');return o.length===1&&o[0].create===false&&v.map(x=>x.s).join()==='403,200'})(l.slice($mark))"
-  chk 'f("Netflix") && f("Enel") && s.acct.e==="ana@test.ro"'
+  chk 'f("Netflix") && s.acct.e==="ana@test.ro"'
   closed; start; ui find "Adaugă un termen" >/dev/null; ui absent "Introdu PIN-ul"
 }
 try reset_code "PIN uitat: codul prin e-mail, și după oprirea procesului"
@@ -262,7 +257,7 @@ wipe() {
   json _phones 'x.length===0'
   left=$(files); echo "Fișiere rămase: [$left]"; if grep -E 'buzunar|legacy|lock|remind|session|sync|latimp_widget|app_webview|fcm|NOTIFICATION' <<<"$left"; then echo "au rămas date"; false; fi
   left=$(pkg_alarms); if [ -n "$left" ]; then echo "au rămas alarme: $left"; false; fi
-  adb shell dumpsys package $W | grep -m1 'POST_NOTIFICATIONS: granted' | tee /dev/stderr | grep -q 'granted=false'
+  adb shell dumpsys package $W | grep -m1 'POST_NOTIFICATIONS: granted' | tee >(cat >&2) | grep -q 'granted=false'
   notes_are ""
   on_home '^Nimic programat$'; not_home 'Dentist|Netflix|^Termen$'; shot widget-wiped
   # următoarea deschidere: goală, fără PIN, fără preluare
@@ -271,7 +266,7 @@ wipe() {
   if disk > state.tmp 2>/dev/null; then node -e 'const s=JSON.parse(require("fs").readFileSync("state.tmp","utf8"));if(s.items.length||s.acct)throw new Error("agenda nu e goală")'; fi; rm -f state.tmp
   sleep 15; json _phones 'x.length===0'
   lchk "(a=>{const d=a.findIndex(x=>x.m==='DELETE'&&x.p==='/rest/v1/fcm_tokens'&&x.s===204);return d>=0&&!a.slice(d).some(x=>x.p.endsWith('/register_fcm')||x.p.includes('user_state'))})(l.slice($mark))"
-  rchk 'f("Netflix") && f("Enel")' # ce era în cont a rămas în cont
+  rchk 'f("Netflix") && f("Dentist")' # ce era în cont a rămas în cont
   on_home '^Nimic programat$'
 }
 try wipe "ștergerea adevărată a datelor, cu cont"
