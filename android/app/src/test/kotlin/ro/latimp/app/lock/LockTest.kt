@@ -520,6 +520,7 @@ class LockTest {
         assertEquals(Json.parseToJsonElement("""{"email":"$MAIL","data":{},"create_user":false,"gotrue_meta_security":{}}"""), Json.parseToJsonElement(calls("/auth/v1/otp").single().body))
         enterCode("123"); says("Codul are cel puțin 6 cifre."); enterCode("111111"); says("Codul nu e bun sau a expirat. Cere alt cod."); assertTrue(lock.locked && lock.on.value); assertEquals(0, titles())
         rule.onNodeWithTag("lock_code").performTextReplacement("482 915"); val saved = Bundle(); scenario!!.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, saved) }
+        leave(); back(); assertCovered(); rule.onNodeWithTag("lock_code").assertTextContains(CODE) // drumul până la e-mail și înapoi
         click("lock_code_clear"); cleared()
         assertEquals("acc2", core.supa.session.value!!.access); assertTrue(calls("/auth/").all { it.header("Authorization") == "Bearer ${BuildConfig.SB_KEY}" })
         assertTrue(CODE !in saved.toString() && MAIL !in saved.toString())
