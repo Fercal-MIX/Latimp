@@ -121,15 +121,12 @@ shut() { adb shell cmd statusbar collapse; sleep 1; adb shell input keyevent 3; 
 # proba <nume> <text> <comanda input>: s-a pornit ceva? (jurnalul lui Android: notification_clicked, wm_create_activity)
 proba() { adb logcat -b all -c; local p; p=$(at "$2"); set -- "$1" "$2" "$3" $p; case "$3" in tap) adb shell input tap $4 $5;; lung) adb shell input swipe $4 $5 $4 $5 90;; corp) adb shell input tap 500 $(($5 + 55));; esac; sleep 5
   echo "PROBA $1 [$3 $4 $5]: $(adb logcat -d -b events | grep -cE 'notification_clicked') clicuri, $(adb logcat -d -b events | grep -cE 'wm_(create|restart|new_intent|resume).*(ro.latimp|settings)') ecrane"; adb exec-out screencap -p > p-$1.png; }
-echo "=== ale noastre"
-proba 1-strans-pe-copil Buletin tap; proba 2-lung Buletin lung; proba 3-corp Buletin corp
-adb shell input tap 965 827; sleep 2; adb exec-out screencap -p > p-4-inainte.png; proba 4-copil-desfacut Buletin tap
-echo "=== martor: notificările altei aplicații"
-adb shell cmd statusbar collapse; adb shell pm clear ro.latimp.app; sleep 2
-for n in 1 2; do adb shell "cmd notification post -t Martor$n -c activity -a android.settings.SETTINGS m$n Text$n"; done; sleep 3; adb shell input keyevent 3
-adb shell dumpsys notification --noredact | grep -E 'pkg=com.android.shell|contentIntent' | head -8 | cut -c1-200
-shut; adb exec-out screencap -p > p-5-martor.png; ui tap '^Expand' --re; sleep 2; adb exec-out screencap -p > p-6-martor.png
-proba 7-martor-pe-copil Martor2 tap; proba 8-martor-lung Martor2 lung; proba 9-martor-corp Martor2 corp
+K="AT Translated Set 2 keyboard configured"
+echo "=== ale noastre"; proba 1-titlu Buletin tap; proba 2-text Buletin corp
+echo "=== martor: notificarea sistemului"
+adb shell cmd statusbar collapse; adb shell pm clear ro.latimp.app; sleep 2; shut
+ui tap '^Expand' --re; sleep 2; adb exec-out screencap -p > p-3-martor.png
+proba 4-martor-titlu "$K" tap; proba 5-martor-text "$K" corp
 exit 0
 [ "$(ui edit 1 --text)" = Buletin ]
 hidekb; adb shell input keyevent 4 # înapoi la Agendă
