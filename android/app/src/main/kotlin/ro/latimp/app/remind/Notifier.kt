@@ -27,6 +27,9 @@ import ro.latimp.core.Reminders.Reminder
 
 enum class PushState { On, Off, Denied }
 
+/** Resursele în limba aplicației, în afara ecranului (notificări, widget). */
+internal fun localized(ctx: Context, en: Boolean): Context = ctx.createConfigurationContext(Configuration(ctx.resources.configuration).apply { setLocale(Locale.forLanguageTag(if (en) "en" else "ro")) })
+
 /** Notificările de pe acest telefon (q9n): dacă sunt pornite, dacă au voie să apară și cum arată. Nu cere niciodată permisiunea: o cere ecranul ([rememberPhoneSwitch]). */
 class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
     private val manager get() = ctx.getSystemService(NotificationManager::class.java)
@@ -64,7 +67,7 @@ class Notifier(private val ctx: Context, private val agenda: () -> JsonObject) {
     val english get() = Reminders.english(agenda())
 
     /** Resursele în limba aplicației (`S.lang`), care poate diferi de a telefonului. */
-    fun texts(): Context = ctx.createConfigurationContext(Configuration(ctx.resources.configuration).apply { setLocale(Locale.forLanguageTag(if (english) "en" else "ro")) })
+    fun texts(): Context = localized(ctx, english)
 
     /** Cu eticheta și numărul 0, ca FCM: același memento venit și de la server se înlocuiește, nu apare de două ori. */
     fun show(r: Reminder) = post(0, texts(), r.title, r.body, Reminders.itemId(r.tag), r.at, r.tag)

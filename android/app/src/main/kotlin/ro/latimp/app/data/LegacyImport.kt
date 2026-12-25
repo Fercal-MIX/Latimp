@@ -43,6 +43,9 @@ class LegacyImport(private val dir: File, private val store: StateStore, private
     /** `latimp.fcm`: tokenul cu care aplicația veche primea memento-urile de la server. Aruncă la fel. */
     fun pushToken(): String? = old("latimp.fcm")?.ifEmpty { null }
 
+    /** `latimp.lock`: aplicația veche avea PIN. Aruncă la fel. */
+    fun hadLock(): Boolean = dump.baseFile.isFile && "latimp.lock" in readDump()
+
     private fun old(key: String): String? = if (dump.baseFile.isFile) (readDump()[key] as? JsonPrimitive)?.contentOrNull else null
 
     /**

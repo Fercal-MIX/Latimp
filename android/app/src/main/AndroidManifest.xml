@@ -48,5 +48,12 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- numele componentei e cel din aplicația veche: altfel widgeturile puse deja pe ecran dispar la actualizare -->
+        <receiver android:name=".LtWidget" android:exported="false" android:label="LaTimp">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/lt_widget_info" />
+        </receiver>
     </application>
 </manifest>

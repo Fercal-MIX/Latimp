@@ -58,6 +58,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     var push: PushLink? = null; private set
     val notifier = Notifier(ctx) { app.state.value }
     val scheduler = Scheduler(ctx, this) { clock() }
+    val widget = WidgetData(ctx, this) { clock() }
 
     /** Ecranele pornite. Numărate, nu un semn: la o redeschidere rapidă `onStop` al celui vechi vine după `onStart` al celui nou. */
     var screens = 0
@@ -92,9 +93,16 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
             withContext(Dispatchers.IO) { notifier.takeOver(import::remindersOn); push!!.takeOver(import::pushToken) }
             notifier.ready()
             scheduler.start()
+            widget.start()
         }
         return complete
     }
+
+    /**
+     * Titlurile nu au voie pe ecranul principal: PIN pornit sau nu se știe încă. Nu de pe firul principal: citește de pe disc.
+     * shortcut: PIN-ul aplicației vechi, din copia ei; blocarea din aplicația asta înlocuiește corpul.
+     */
+    internal fun locked(): Boolean = import.needed() || runCatching { import.hadLock() }.getOrDefault(true)
 
     /** După [ready], când există un ecran: la pornire, la revenirea în prim-plan și la revenirea rețelei. */
     fun wake() {

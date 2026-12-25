@@ -635,4 +635,8 @@
     <string name="inb_added">Added %1$s</string>
     <string name="inb_wait">Got your text. I\'ll open it when you\'re done here.</string>
     <string name="inb_no_agenda">Couldn\'t load your agenda. Restart the app and send the text again.</string>
+    <string name="widget_title">LaTimp · Coming up</string>
+    <string name="widget_desc">Upcoming dates without opening the app.</string>
+    <string name="widget_empty">Nothing coming up</string>
+    <string name="widget_empty_sub">Open LaTimp to add a date</string>
 </resources>
