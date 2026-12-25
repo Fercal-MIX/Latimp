@@ -680,7 +680,7 @@
     <string name="lock_bio_on">Deblocarea cu amprenta sau fața este pornită</string>
     <string name="lock_bio_off">Deblocarea cu amprenta sau fața este oprită</string>
     <string name="lock_bio_not_on">Nu am putut porni deblocarea. Încearcă din nou.</string>
-    <string name="lock_bio_key">Amprentă sau față</string>
+    <string name="lock_bio_key">Amprentă sau\u00a0față</string>
     <string name="lock_bio_failed">Nu am putut verifica. Scrie PIN-ul.</string>
     <string name="lock_bio_title">Deblochează LaTimp</string>
     <string name="lock_bio_pin">Folosește PIN-ul</string>
@@ -700,6 +700,7 @@
         <item quantity="few">Poți cere alt cod peste %1$d secunde.</item>
         <item quantity="other">Poți cere alt cod peste %1$d de secunde.</item>
     </plurals>
+    <string name="lock_code_other">Codul e al altui cont, cu aceeași adresă, nu al celui de pe acest telefon. Ca să intri fără PIN, șterge datele de pe telefon; agenda de pe el se pierde.</string>
     <string name="lock_cleared">PIN-ul a fost șters. Îl poți seta din nou din Mai mult.</string>
     <string name="lock_wipe_body">Fără cont, PIN-ul nu poate fi resetat. Poți șterge toate datele de pe acest telefon și începi din nou. Aplicația se închide, iar tu o deschizi din nou.</string>
     <string name="lock_wipe_account">Nu mai ajungi la e-mail? Poți șterge toate datele de pe acest telefon. Ce e deja salvat în cont rămâne acolo. Aplicația se închide, iar tu o deschizi din nou.</string>

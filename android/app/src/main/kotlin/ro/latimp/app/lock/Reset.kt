@@ -28,11 +28,11 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
     enum class Step { ASK, CODE }
 
     var step by mutableStateOf<Step?>(null); private set // `null` = se cere PIN-ul
-    var code by mutableStateOf("")
+    var code by mutableStateOf(""); private set
     /** Cu [Msg.n]: secundele până la alt cod. */
     var line by mutableStateOf<Msg?>(null); private set
     var busy by mutableStateOf(false); private set
-    /** Prima apăsare pe „Șterge datele de pe telefon”. */
+    /** Prima apăsare pe „Șterge datele de pe telefon”; orice altceva o uită. */
     var sure by mutableStateOf(false); private set
     private val said = Channel<Int>(Channel.BUFFERED)
     /** Mesajele pentru insulă. */
@@ -40,18 +40,27 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
 
     private val prefs by lazy(prefs)
     private val guard = TapGuard(now) // o atingere dublă din greșeală nu confirmă
-    /** Adresa contului; `null` = fără cont. */
-    val mail: String? get() = ((core.app.state.value["acct"] as? JsonObject)?.get("e") as? JsonPrimitive)?.contentOrNull?.ifEmpty { null }
+    private var passed = false // codul a fost acceptat, dar PIN-ul nu s-a putut șterge de pe disc
+    /** Adresa contului, de la deschidere; `null` = fără cont. */
+    var mail by mutableStateOf<String?>(null); private set
 
     fun open() {
-        line = null; sure = false; code = ""
+        line = null; sure = false; code = ""; passed = false
+        // o conectare neîncheiată are doar sesiune: contul intră în agendă la sfârșitul ei
+        mail = (((core.app.state.value["acct"] as? JsonObject)?.get("e") as? JsonPrimitive)?.contentOrNull ?: core.supa.session.value?.email)?.ifEmpty { null }
         step = if (mail != null && now() - prefs.getLong(SENT, 0) in 0 until CODE_MS) Step.CODE else Step.ASK
     }
 
     fun close() { step = null }
 
+    /** Și la ieșirea din aplicație: peste câteva ore, o singură atingere nu are voie să șteargă tot. */
+    fun disarm() { sure = false }
+
+    fun write(text: String) { code = text.filter { it in '0'..'9' }.take(10); sure = false }
+
     fun send() {
         val to = mail ?: return
+        sure = false
         val again = step == Step.CODE
         val wait = ceil((prefs.getLong(SENT, 0) + RESEND_MS - now()) / 1000.0).toInt()
         if (wait in 1..60) { line = Msg(0, wait); return } // mai mult = ceasul telefonului a fost dat înapoi
@@ -67,7 +76,7 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
                 })
             }
             prefs.edit { putLong(SENT, now()) }
-            code = ""
+            code = ""; passed = false
             if (step != null) step = Step.CODE // închisă între timp, rămâne închisă; [open] duce la cod
             if (again) line = Msg(R.string.lock_code_resent, bad = false)
         }
@@ -76,16 +85,23 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
     /** Întâi se știe al cui e codul, abia apoi se schimbă ceva: codul altui cont nu atinge nici sesiunea, nici PIN-ul. */
     fun verify() {
         val to = mail ?: return
+        sure = false
         if (code.length < 6) return fail(R.string.acc_code_short)
         run {
-            try {
+            if (!passed) try {
                 val owner = core.sync!!.owner()
                 core.supa.verify(to, code) { if (owner != null) it.userId == owner else it.email.equals(to, ignoreCase = true) }
+                passed = true
             } catch (e: SupaError) {
-                return@run fail(if (e.status == 0) R.string.acc_check_offline else if (e.status == 429 || e.status >= 500) R.string.acc_check_failed else R.string.acc_code_bad)
+                return@run fail(when {
+                    e.code == "other_user" -> R.string.lock_code_other
+                    e.status == 0 -> R.string.acc_check_offline
+                    e.status == 429 || e.status >= 500 -> R.string.acc_check_failed
+                    else -> R.string.acc_code_bad
+                })
             }
             if (runCatching { core.lock.clear() }.isFailure) return@run fail(R.string.lock_not_saved)
-            code = ""; step = null
+            code = ""; step = null; passed = false
             prefs.edit { clear() }
             said.trySend(R.string.lock_cleared)
             core.wake() // cu sesiunea nouă, un cont expirat se sincronizează iar
@@ -95,7 +111,7 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
     fun wipe() {
         if (busy || !guard.allow("wipe")) return
         if (!sure) { sure = true; line = null; return }
-        run { if (!core.wipe()) { sure = false; fail(R.string.lock_wipe_failed) } } // reușită, sistemul închide aplicația
+        run { core.wipe(); sure = false; fail(R.string.lock_wipe_failed) } // reușită, sistemul închide aplicația și nu se mai ajunge aici
     }
 
     private fun fail(id: Int) { line = Msg(id) }

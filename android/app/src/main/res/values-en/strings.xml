@@ -677,7 +677,7 @@
     <string name="lock_bio_on">Fingerprint or face unlock is on</string>
     <string name="lock_bio_off">Fingerprint or face unlock is off</string>
     <string name="lock_bio_not_on">Couldn\'t turn on unlocking. Try again.</string>
-    <string name="lock_bio_key">Fingerprint or face</string>
+    <string name="lock_bio_key">Fingerprint or\u00a0face</string>
     <string name="lock_bio_failed">Couldn\'t verify. Enter your PIN.</string>
     <string name="lock_bio_title">Unlock LaTimp</string>
     <string name="lock_bio_pin">Use the PIN</string>
@@ -696,6 +696,7 @@
         <item quantity="one">You can ask for another code in one second.</item>
         <item quantity="other">You can ask for another code in %1$d seconds.</item>
     </plurals>
+    <string name="lock_code_other">The code belongs to a different account with the same address, not the one on this phone. To get in without the PIN, delete the data on this phone; the agenda on it will be lost.</string>
     <string name="lock_cleared">PIN removed. You can set it again in More.</string>
     <string name="lock_wipe_body">Without an account, the PIN can\'t be reset. You can delete all data on this phone and start again. The app closes, and you open it again.</string>
     <string name="lock_wipe_account">Can\'t get to your email anymore? You can delete all data on this phone. What is already saved in your account stays there. The app closes, and you open it again.</string>

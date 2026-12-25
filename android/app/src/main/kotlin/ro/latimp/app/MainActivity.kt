@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
     // ecranul închis cu Înapoi se oprește uneori abia după ce s-a deschis următorul
     override fun onPause() { super.onPause(); if (isFinishing) core.lock.leave() }
 
-    override fun onStop() { core.screens--; if (core.screens == 0 && !isChangingConfigurations) core.lock.leave(); core.scheduler.finishWaiting(); core.widget.finishWaiting(); super.onStop() }
+    override fun onStop() { core.screens--; if (core.screens == 0 && !isChangingConfigurations) { core.lock.leave(); core.reset.disarm() }; core.scheduler.finishWaiting(); core.widget.finishWaiting(); super.onStop() }
 
     override fun onResume() { super.onResume(); vm.onResume() }
 

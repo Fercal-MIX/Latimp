@@ -483,15 +483,16 @@ internal class FcmTest : FcmHarness() {
     }
     private fun signOut(c: AppCore, owner: ViewModelStore = ViewModelStore()) = screen(c, owner).also { it.account.signOut(); Thread.sleep(700); it.account.signOut() }
 
-    private fun AppCore.wiped(): () -> Boolean? { var r: Boolean? = null; scope.launch { r = wipe() }; return { r } }
+    /** Se întoarce doar o ștergere refuzată. */
+    private fun AppCore.wiped(): () -> Boolean { var back = false; scope.launch { wipe(); back = true }; return { back } }
 
     // „Șterge datele de pe telefon”: altfel serverul ar trimite mai departe titlurile pe un telefon fără cont.
     @Test @Config(shadows = [Wiper::class]) fun wipeRemovesTokenFirst() = try {
         val c = linked(item("aaa1111", "2027-03-20")); var before = -1; Wiper.called = { before = calls("fcm_tokens").count { it.method == "DELETE" } }
-        Wiper.works = false; val refused = c.wiped(); until("refuzată") { refused() == false }; assertEquals("întâi rândul de pe server", 1, before)
+        Wiper.works = false; val refused = c.wiped(); until("refuzată") { refused() }; assertEquals("întâi rândul de pe server", 1, before)
         until("legat din nou") { calls("register_fcm").size == 2 }
         Wiper.works = true; val done = c.wiped(); until("ștearsă") { Wiper.seen.size == 2 }; assertEquals(2, before)
-        pump(300); assertEquals("nu se leagă la loc cât Android închide aplicația", 2, calls("register_fcm").size); assertEquals(null, done())
+        pump(300); assertEquals("nu se leagă la loc cât Android închide aplicația", 2, calls("register_fcm").size); assertFalse(done())
     } finally { Wiper.reset() }
 
     @Test @Config(shadows = [Wiper::class]) fun wipeDoesNotWaitForADeadServer() {

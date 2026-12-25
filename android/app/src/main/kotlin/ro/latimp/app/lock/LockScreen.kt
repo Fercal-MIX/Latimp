@@ -196,15 +196,15 @@ private fun Pad(lock: Lock, mode: LockMode, still: Boolean, reset: Reset?, onClo
         }
         Text(msg, Modifier.padding(bottom = 8.dp).heightIn(min = 22.dp).testTag("lock_msg").semantics { liveRegion = LiveRegionMode.Assertive }, color = cs.error, fontSize = 14.sp, fontWeight = FontWeight.W700, textAlign = TextAlign.Center)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (row in listOf("123", "456", "789", " 0<")) Row(Modifier.fillMaxWidth()) {
-                for (k in row) Box(Modifier.weight(1f).height(72.dp), Alignment.Center) {
+            for (row in listOf("123", "456", "789", " 0<")) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                for (k in row) Box(Modifier.weight(1f).heightIn(min = 72.dp), Alignment.Center) {
                     if (k == '<') {
                         val desc = stringResource(R.string.lock_delete)
                         Box(Modifier.size(72.dp).clip(CircleShape).clickable(role = Role.Button) { press(null) }.testTag("key_del").semantics { contentDescription = desc }, Alignment.Center) {
                             Text("⌫", Modifier.clearAndSetSemantics { }, color = cs.primary, fontSize = 18.sp, fontWeight = FontWeight.W700)
                         }
                     } else if (k == ' ') {
-                        if (bio) Box(Modifier.size(72.dp).clip(CircleShape).clickable(role = Role.Button) { ask() }.testTag("key_bio"), Alignment.Center) {
+                        if (bio) Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { ask() }.testTag("key_bio"), Alignment.Center) { // pe toată căsuța: „Fingerprint” nu încape în cerc
                             Text(stringResource(R.string.lock_bio_key), color = cs.primary, fontSize = 14.sp, fontWeight = FontWeight.W700, textAlign = TextAlign.Center)
                         }
                     } else Box(Modifier.size(72.dp).clip(CircleShape).background(cs.surfaceVariant).border(1.dp, cs.outline, CircleShape).clickable(role = Role.Button) { press(k) }.testTag("key_$k"), Alignment.Center) {
@@ -255,7 +255,7 @@ private fun Forgot(reset: Reset) {
                 val label = stringResource(R.string.acc_code); val focus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 Body(stringResource(R.string.lock_code_body))
-                TextBox("lock_code", reset.code, { t -> reset.code = t.filter { it in '0'..'9' }.take(10) }, "123456", enabled = !reset.busy, keyboard = KeyboardType.Number, onDone = reset::verify,
+                TextBox("lock_code", reset.code, reset::write, "123456", enabled = !reset.busy, keyboard = KeyboardType.Number, onDone = reset::verify,
                     modifier = Modifier.padding(top = 8.dp).focusRequester(focus).semantics { contentDescription = label; contentType = ContentType.SmsOtpCode })
                 SheetButton(stringResource(R.string.lock_code_clear), primary = true, enabled = !reset.busy, modifier = gap.testTag("lock_code_clear"), onClick = reset::verify)
                 SheetButton(stringResource(R.string.lock_code_resend), card = true, enabled = !reset.busy, modifier = gap.testTag("lock_resend"), onClick = reset::send)

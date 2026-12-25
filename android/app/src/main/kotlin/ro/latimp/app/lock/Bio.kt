@@ -4,7 +4,6 @@ import android.content.Context
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import android.hardware.biometrics.BiometricPrompt
-import android.hardware.fingerprint.FingerprintManager
 import android.os.Build
 import android.os.CancellationSignal
 import kotlin.coroutines.resume
@@ -20,7 +19,7 @@ internal fun bioAvailable(ctx: Context): Boolean = runCatching {
     when {
         Build.VERSION.SDK_INT >= 30 -> ctx.getSystemService(BiometricManager::class.java).canAuthenticate(BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
         Build.VERSION.SDK_INT >= 29 -> ctx.getSystemService(BiometricManager::class.java).canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
-        Build.VERSION.SDK_INT >= 28 -> ctx.getSystemService(FingerprintManager::class.java).hasEnrolledFingerprints()
+        Build.VERSION.SDK_INT >= 28 -> ctx.getSystemService(android.hardware.fingerprint.FingerprintManager::class.java).hasEnrolledFingerprints()
         else -> false
     }
 }.getOrDefault(false)

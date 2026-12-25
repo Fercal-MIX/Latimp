@@ -108,7 +108,7 @@ class Lock(dir: File, private val old: LegacyImport, private val clock: () -> Lo
         Result.Ok
     }
 
-    /** Senzorul telefonului a recunoscut persoana ([bioCheck]): ca după un PIN corect, și în timpul pauzei, ca pe site. */
+    /** Senzorul telefonului a recunoscut persoana ([bioCheck]): ca după un PIN corect, greșelile se iau de la capăt (pe site rămân). Merge și în timpul pauzei, ca acolo. */
     fun unlock() {
         if (tries.n > 0 || tries.k > 0) { tries = Tries(); runCatching { writeTries() } }
         locked = false

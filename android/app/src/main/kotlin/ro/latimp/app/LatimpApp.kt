@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -110,11 +111,15 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
 
     /**
      * „Șterge datele de pe telefon”: sistemul golește tot ce ține aplicația, cu alarmele, permisiunile și WebView-ul din care s-ar prelua din nou datele vechi, și o închide.
-     * `false` = a refuzat și totul a rămas cum era. Se cheamă din [scope]: anulată la mijloc, ar lăsa widgetul gol.
+     * Întâi telefonul iese de la memento-urile contului: aplicația golită nu le-ar mai putea opri. Fără rețea se șterge oricum, după cel mult 5 s.
+     * Se întoarce doar dacă sistemul a refuzat; atunci totul rămâne cum era. Se cheamă din [scope]: anulată la mijloc, ar lăsa widgetul gol.
      */
-    internal suspend fun wipe(): Boolean {
+    internal suspend fun wipe() {
         widget.clear()
-        return runCatching { ctx.getSystemService(ActivityManager::class.java).clearApplicationUserData() }.getOrDefault(false).also { if (!it) widget.restore() }
+        push!!.drop {
+            if (runCatching { ctx.getSystemService(ActivityManager::class.java).clearApplicationUserData() }.getOrDefault(false)) awaitCancellation() // procesul se oprește; până atunci telefonul nu se leagă la loc
+        }
+        widget.restore()
     }
 
     /** După [ready], când există un ecran: la pornire, la revenirea în prim-plan și la revenirea rețelei. */
