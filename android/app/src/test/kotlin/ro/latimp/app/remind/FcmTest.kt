@@ -62,6 +62,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import ro.latimp.app.AppCore
 import ro.latimp.app.BuildConfig
+import ro.latimp.app.lock.Wiper
 import ro.latimp.app.LatimpApp
 import ro.latimp.app.MainActivity
 import ro.latimp.app.MainViewModel
@@ -481,6 +482,26 @@ internal class FcmTest : FcmHarness() {
         until("ecranul") { vm.loaded.value }; vm.account.open(); return vm
     }
     private fun signOut(c: AppCore, owner: ViewModelStore = ViewModelStore()) = screen(c, owner).also { it.account.signOut(); Thread.sleep(700); it.account.signOut() }
+
+    private fun AppCore.wiped(): () -> Boolean? { var r: Boolean? = null; scope.launch { r = wipe() }; return { r } }
+
+    // „Șterge datele de pe telefon”: altfel serverul ar trimite mai departe titlurile pe un telefon fără cont.
+    @Test @Config(shadows = [Wiper::class]) fun wipeRemovesTokenFirst() = try {
+        val c = linked(item("aaa1111", "2027-03-20")); var before = -1; Wiper.called = { before = calls("fcm_tokens").count { it.method == "DELETE" } }
+        Wiper.works = false; val refused = c.wiped(); until("refuzată") { refused() == false }; assertEquals("întâi rândul de pe server", 1, before)
+        until("legat din nou") { calls("register_fcm").size == 2 }
+        Wiper.works = true; val done = c.wiped(); until("ștearsă") { Wiper.seen.size == 2 }; assertEquals(2, before)
+        pump(300); assertEquals("nu se leagă la loc cât Android închide aplicația", 2, calls("register_fcm").size); assertEquals(null, done())
+    } finally { Wiper.reset() }
+
+    @Test @Config(shadows = [Wiper::class]) fun wipeDoesNotWaitForADeadServer() {
+        val hold = CountDownLatch(1)
+        try {
+            val c = linked(item("aaa1111", "2027-03-20")); refuse = { r -> if (r.path.contains("fcm_tokens")) hold.await(); null }
+            c.wiped(); until("cererea") { calls("fcm_tokens").size == 1 }; pump(200); assertEquals(0, Wiper.seen.size)
+            later(5_000); until("ștearsă și fără răspuns") { Wiper.seen.size == 1 }
+        } finally { hold.countDown(); Wiper.reset() }
+    }
 
     @Test fun signOutRemovesTokenFirst() {
         val c = linked(item("aaa1111", "2027-03-20")); val vm = signOut(c)
