@@ -17,9 +17,11 @@ window.__rpc={am_i_admin:async(a,s)=>!!(s&&s.user&&/admin/.test(s.user.email)),
   return {};}};
 """
 async def tabgo(p,t):
-    # 1.41: pe ecrane înguste secțiunile sunt în lista deschisă de butonul „Secțiuni”
-    if await p.locator("#secb").is_visible(): await p.click("#secb")
-    await p.click(f"#tabs button[data-t={t}]")
+    # panoul: meniul pe grupuri; pe telefon grupul se deschide din bara de jos, pe computer din coloana din stânga
+    hub=await p.evaluate("t=>{const b=document.querySelector('#tabs button[data-t='+t+']');const g=b&&b.closest('[data-h]');return g?g.dataset.h:''}",t)
+    if await p.locator("#bbar").is_visible(): await p.click(f"#bbar [data-hub={hub}]")
+    elif not await p.locator(f"#tabs button[data-t={t}]").is_visible(): await p.click(f"#tabs-l [data-hh={hub}]")
+    if await p.locator(f"#tabs button[data-t={t}]").is_visible(): await p.click(f"#tabs button[data-t={t}]")
 
 async def mk(b,sess=None,pin=False,w=390,dark=False):
     c=await b.new_context(viewport={"width":w,"height":850},color_scheme="dark" if dark else "light")
@@ -113,6 +115,8 @@ async def main():
         chk("reload after server lock: PIN asked",await p.evaluate("document.getElementById('lock').classList.contains('on')"))
         await p.fill("#lk_pin","1234");await p.click("#lk_go");await p.wait_for_timeout(800)
         # ieșire
+        # pe telefon contul (e-mail, Ieși) e doar pe Rezumat
+        if not await p.locator("#who_out").is_visible(): await p.evaluate("go('rezumat')");await p.wait_for_timeout(300)
         await p.click("#who_out");await p.wait_for_timeout(1200)
         chk("sign out returns to login",await p.evaluate("document.getElementById('login').classList.contains('on')"))
         chk("no page errors (PIN)",not e,e);await c.close()

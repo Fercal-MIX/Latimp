@@ -12,8 +12,8 @@ def must(old, new, count=1):
 
 # 1. antet: fără indexare, biblioteca Supabase (aceeași versiune ca aplicația), pictograma aplicației
 must('<title>LaTimp Admin</title>',
-     '<title>LaTimp Admin</title>\n<meta name="robots" content="noindex,nofollow">\n<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">\n'
-     "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://jzcwmucmxxedvwbtzrvp.supabase.co; connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co wss://jzcwmucmxxedvwbtzrvp.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'\">\n"
+     '<title>LaTimp Admin</title>\n<meta name="robots" content="noindex,nofollow">\n<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">\n<link rel="manifest" href="admin.webmanifest">\n<meta name="theme-color" content="#173f2f">\n<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">\n<meta name="apple-mobile-web-app-title" content="LaTimp Admin">\n'
+     "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://jzcwmucmxxedvwbtzrvp.supabase.co; connect-src 'self' https://jzcwmucmxxedvwbtzrvp.supabase.co wss://jzcwmucmxxedvwbtzrvp.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'\">\n"
      '<meta name="referrer" content="no-referrer">\n'
      '<script src="vendor/supabase-2.45.4.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>')
 
@@ -31,7 +31,7 @@ LOGIN_CSS = """
 #login .ln{background:none;border:0;color:var(--g);font:inherit;font-weight:700;padding:10px 0;cursor:pointer}
 #login .e{color:var(--a);margin-top:10px;min-height:1.2em}
 #who{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px;opacity:.9}
-#who button,#who a{background:#ffffff22;color:inherit;border:0;border-radius:99px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
+#who button,#who a{background:var(--card);color:var(--g);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
 """
 must('</style>', LOGIN_CSS + '</style>', 1) if h.count('</style>') == 1 else None
 if LOGIN_CSS not in h:
@@ -46,7 +46,7 @@ LOGIN_HTML = """<div id="login" role="dialog" aria-modal="true" aria-labelledby=
 <div class="e" id="lg_err" role="alert"></div></div></div>
 """
 must('<header><h1>LaTimp Admin</h1><p id="sub">Panou privat · conectat la baza de date latimp (Supabase)</p></header>',
-     LOGIN_HTML + '<header><h1>LaTimp Admin</h1><p id="sub">Panou privat · conectat la baza de date latimp (Supabase)</p><div id="who" hidden><span id="who_e"></span><a href="./">Deschide aplicația</a><button id="who_out">Ieși</button></div></header>')
+     LOGIN_HTML + '<header><h1>LaTimp Admin</h1><p id="sub">Panou privat · conectat la baza de date latimp (Supabase)</p><div id="who" hidden><button id="inst" hidden>Instalează pe telefon</button><span id="who_e"></span><a href="./">Deschide aplicația</a><button id="who_out">Ieși</button></div></header>')
 
 # 3. legătura web: conectare, poarta admin_call, descărcări din browser
 WEB_JS = r"""<script>
@@ -163,14 +163,14 @@ must('<div class="savebar"><button class="b" id="cc_save">',
  '<div class="row" style="margin-top:6px"><button class="b g sm" id="cc_rules_def" type="button">Pune regulile implicite</button><span class="mut" id="cc_rules_e"></span></div>'
  '<div class="savebar"><button class="b" id="cc_save">')
 must("$('cc_ideas').value=(content.fallback_ideas||[])", "$('cc_rules').value=content.rules&&Object.keys(content.rules).length?JSON.stringify(content.rules,null,1):'';$('cc_ideas').value=(content.fallback_ideas||[])")
-must("  const next={...content,challenge:", "  let rules=null;const rt=$('cc_rules').value.trim();if(rt){try{rules=JSON.parse(rt)}catch(x){throw new Error('Regulile nu sunt JSON valid: '+x.message)}if(!rules||typeof rules!=='object'||Array.isArray(rules))throw new Error('Regulile trebuie să fie un obiect JSON: { ... }.')}\n  const next={...content,challenge:")
+must("  const next={...content,whatsnew:", "  let rules=null;const rt=$('cc_rules').value.trim();if(rt){try{rules=JSON.parse(rt)}catch(x){throw new Error('Regulile nu sunt JSON valid: '+x.message)}if(!rules||typeof rules!=='object'||Array.isArray(rules))throw new Error('Regulile trebuie să fie un obiect JSON: { ... }.')}\n  const next={...content,whatsnew:")
 must("try_lists:readLists()};", "try_lists:readLists()};if(rules)next.rules=rules;else delete next.rules;")
 must("$('cc_ideas').oninput=ideasN;", "$('cc_ideas').oninput=ideasN;\n$('cc_rules_def').onclick=()=>{$('cc_rules').value=JSON.stringify(" + _def.replace("\n"," ").replace("</","<\\/") + ",null,1);$('cc_rules_e').textContent='Regulile implicite. Schimbă ce vrei, apoi salvează.'};")
 
 # 7. Statistici → „Activare și primul memento” (admin.activation)
 must('<div class="card"><h3>Cât revin utilizatorii</h3><div id="st_ret"></div></div>',
  '<div class="card"><h3>Activare și primul memento</h3><p class="mut">Activ = are cel puțin un memento programat: un termen cu dată și notificări sau e-mail pornite. Numărate pe server, fără date din agendă.</p><div id="st_act"></div></div><div class="card"><h3>Cât revin utilizatorii</h3><div id="st_ret"></div></div>')
-must("statistici:loadStats", "statistici:()=>{loadStats();loadAct()}")
+must("statistici:()=>loadStats()", "statistici:()=>{loadStats();loadAct()}")
 must("$('st_ref').onclick=()=>loadStats();", """$('st_ref').onclick=()=>{loadStats();loadAct()};
 async function loadAct(){try{const a=await fn('admin.activation()');const P=(x,y)=>y?Math.round(x/y*100)+'%':'—';
  const R=[['Conturi active (cu memento programat)',a.activated,a.users],['Cu notificări pe telefon',a.push,a.users],['Cu memento-uri pe e-mail',a.mail,a.users],['Au primit cel puțin un memento',a.delivered,a.users],['Revin a doua zi',a.ret1,a.cohort1]];
@@ -187,7 +187,7 @@ must('  <button class="b" id="monSave">Salvează monetizarea și prețurile</but
  '<div class="grid2"><div><label class="f" for="fd_m">Luni gratuite</label><select id="fd_m"><option value="1">1 lună</option><option value="3" selected>3 luni</option><option value="6">6 luni</option><option value="12">12 luni</option></select></div><div><label class="f" for="fd_b">Conturi create înainte de</label><input type="text" id="fd_b" placeholder="AAAA-LL-ZZ (gol = acum)"></div></div>'
  '<div class="row" style="margin-top:8px"><button class="b g sm" id="fd_prev" type="button">Câte conturi sunt?</button><button class="b sm" id="fd_go" type="button">Acordă mulțumirea</button></div><p class="mut" id="fd_out"></p></div>\n'
  '</section>')
-must("lansari:loadLaunch,", "lansari:loadLaunch,monetizare:loadPay,")
+must("lansari:()=>loadLaunch(),", "lansari:()=>loadLaunch(),monetizare:()=>loadPay(),")
 must("async function loadAct(){", """
 const WDS=['cerută','aprobată','rambursată','respinsă'];
 async function loadPay(){try{const a=await fn('admin.withdrawals()')||[];
@@ -205,5 +205,33 @@ must('    <p class="mut">Cere PIN-ul la deschidere, după 10 minute de pauză ș
 must("async function loadAct(){", '\n/* 1.41: verificarea în doi pași pentru administratori (doar în panoul web; prin conectorul din claude.ai nu se aplică) */\nlet MFA=null,MFAID=null;\nasync function loadMfa(){const box=$(\'mfa_c\');if(!box)return;if(mcp||!window.ADM){box.hidden=true;return}\n try{const s=await fn(\'admin.mfa_status()\');MFA=s;const me=(s.admins||[]).find(a=>a.me)||{};\n  $(\'mfa_state\').textContent=me.on?\'Pornită pentru contul tău.\':\'Oprită pentru contul tău. La intrare se cere doar codul de pe e-mail.\';\n  $(\'mfa_list\').innerHTML=(s.admins||[]).map(a=>\'<div class="hb"><b>\'+esc(a.email||\'—\')+\'</b><span>\'+(a.on?\'pornită\':\'oprită\')+\'</span></div>\').join(\'\');\n  $(\'mfa_start\').hidden=!!me.on;$(\'mfa_req\').dataset.sure=\'\';$(\'mfa_req\').textContent=s.required?\'Nu o mai cere tuturor\':\'Cere-o tuturor administratorilor\';\n  $(\'mfa_reqp\').textContent=s.required?\'Cerută tuturor: panoul se deschide doar cu codul din aplicația de autentificare.\':\'Deocamdată e cerută doar administratorilor care au pornit-o. După ce o pornesc toți, cere-o tuturor.\'}\n catch(e){$(\'mfa_state\').textContent=errText(e)}}\n$(\'mfa_start\').onclick=e=>act(e.target,async()=>{const SB=ADM.SB;\n const l=await SB.auth.mfa.listFactors();for(const f of ((l.data&&l.data.all)||[]).filter(f=>f.status!==\'verified\'))await SB.auth.mfa.unenroll({factorId:f.id});\n const {data,error}=await SB.auth.mfa.enroll({factorType:\'totp\',friendlyName:\'LaTimp Admin \'+new Date().toISOString().slice(0,16)});\n if(error)throw new Error(\'Nu am putut porni verificarea: \'+error.message);\n MFAID=data.id;$(\'mfa_qr\').src=data.totp.qr_code;$(\'mfa_sec\').textContent=data.totp.secret;$(\'mfa_new\').hidden=false;$(\'mfa_code\').focus()});\n$(\'mfa_ok\').onclick=e=>act(e.target,async()=>{const c=$(\'mfa_code\').value.replace(/\\D/g,\'\');if(c.length!==6)throw new Error(\'Scrie cele 6 cifre din aplicație.\');\n const {error}=await ADM.SB.auth.mfa.challengeAndVerify({factorId:MFAID,code:c});if(error)throw new Error(\'Codul nu e bun. Așteaptă codul următor și încearcă din nou.\');\n $(\'mfa_new\').hidden=true;$(\'mfa_code\').value=\'\';$(\'mfa_sec\').textContent=\'\';toast(\'Verificarea în doi pași e pornită\');await loadMfa()});\n$(\'mfa_req\').onclick=e=>{if(!sure(e.target,MFA&&MFA.required?\'Nu o mai cere\':\'Cere-o tuturor\'))return;act(e.target,async()=>{await fn(\'admin.mfa_require(\'+!(MFA&&MFA.required)+\')\');toast(\'Salvat\');await loadMfa()})};\nasync function loadAct(){')
 must("function pinUI(){", "function pinUI(){setTimeout(loadMfa,0);")
 
+# iconiță pe ecranul telefonului: manifest propriu și un service worker doar pentru admin.html
+must("/* Pornire */", """/* instalarea panoului ca aplicație (doar pe web) */
+let INST=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();INST=e;const b=$('inst');if(b)b.hidden=false});
+addEventListener('appinstalled',()=>{INST=null;const b=$('inst');if(b)b.hidden=true;toast('Panoul e instalat. Îl găsești pe ecranul telefonului.')});
+if($('inst'))$('inst').onclick=async()=>{if(!INST)return;INST.prompt();await INST.userChoice;INST=null;$('inst').hidden=true};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('admin-sw.js',{scope:'./admin.html'}).catch(()=>{});
+/* Pornire */""")
+import os, json
+D = os.path.dirname(os.path.abspath(OUT))
+json.dump({"name":"LaTimp Admin","short_name":"Admin","description":"Panoul privat pentru LaTimp","lang":"ro","id":"./admin.html","start_url":"./admin.html","scope":"./admin.html",
+  "display":"standalone","background_color":"#173f2f","theme_color":"#173f2f",
+  "icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"icons/icon-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},
+  open(os.path.join(D,"admin.webmanifest"),"w",encoding="utf-8"),ensure_ascii=False,indent=1)
+# fără cache: panoul cere mereu date proaspete; handlerul fetch e necesar ca să poată fi instalat
+open(os.path.join(D,"admin-sw.js"),"w",encoding="utf-8").write("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',()=>{});\n")
+# pagina mai ușoară: scripturile și stilurile din pagină, minificate cu esbuild (dacă există pe mașina de build)
+import re as _re, subprocess as _sp
+_ESB = "/opt/npm-tools/node_modules/esbuild/bin/esbuild"
+if os.path.exists(_ESB):
+    def _min(code, loader):
+        r = _sp.run([_ESB, "--loader=" + loader, "--minify", "--charset=utf8", "--log-level=error"] + (["--target=es2020"] if loader == "js" else []), input=code.encode(), capture_output=True)
+        if r.returncode: raise SystemExit("esbuild a eșuat la panou (" + loader + "): " + r.stderr.decode()[:400])
+        return r.stdout.decode().strip()
+    _b = len(h.encode())
+    h = _re.sub(r"<script>([\s\S]*?)</script>", lambda m: "<script>" + _min(m.group(1), "js") + "</script>", h)
+    h = _re.sub(r"<style>([\s\S]*?)</style>", lambda m: "<style>" + _min(m.group(1), "css") + "</style>", h)
+    print("admin.html minificat:", _b, "->", len(h.encode()), "octeți")
 open(OUT, "w", encoding="utf-8").write(h)
 print("admin.html:", len(h.encode()), "bytes")
