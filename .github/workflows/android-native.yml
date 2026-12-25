@@ -39,7 +39,7 @@ jobs:
       - name: Cheia de depanare
         run: mkdir -p ~/.android && cp mobile/debug.keystore ~/.android/debug.keystore
       - name: Teste și APK
-        run: gradle -p android :app:assembleDebug -Pvc=$((10000 + ${{ github.run_number }}))
+        run: gradle -p android :core:test :app:testDebugUnitTest :app:assembleDebug -Pvc=$((10000 + ${{ github.run_number }}))
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: latimp-native-debug
