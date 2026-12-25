@@ -1,10 +1,15 @@
 package ro.latimp.app.lock
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Looper
 import android.view.Window
 import android.view.WindowManager
@@ -15,6 +20,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -40,7 +46,12 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.concurrent.Executor
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -64,16 +75,26 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowActivity
+import org.robolectric.shadows.ShadowActivityManager
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLog
 import ro.latimp.app.AppCore
 import ro.latimp.app.BuildConfig
 import ro.latimp.app.LatimpApp
 import ro.latimp.app.MainActivity
+import ro.latimp.app.cloud.BaseStore
+import ro.latimp.app.cloud.FakeServer
+import ro.latimp.app.cloud.Req
+import ro.latimp.app.cloud.Session
+import ro.latimp.app.cloud.SessionStore
+import ro.latimp.app.cloud.aesKey
+import ro.latimp.app.cloud.allowPatch
+import ro.latimp.app.cloud.keystoreKey
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
 import ro.latimp.app.lock.Lock.Result
 import ro.latimp.app.remind.Notifier
+import ro.latimp.core.Sync
 
 private const val PIN = "7391"
 private const val SALT = "0123456789abcdef0123456789abcdef"
@@ -81,6 +102,9 @@ private const val SALT = "0123456789abcdef0123456789abcdef"
 private const val HASH = "841e0b5d6280fe6a607161181617df1bdd00abf8662a10566d694fa436bcb630"
 private const val OLD = """{"s":"$SALT","h":"$HASH","b":true,"t":0}"""
 private const val BILL = "Factura Enel, total de plată 214,37 lei, scadentă 15.12.2099"
+private const val MAIL = "ana.pop@exemplu.ro"
+private const val CODE = "482915"
+private const val REFUSED = "Nu am putut verifica. Scrie PIN-ul."
 private const val AGENDA = """{"at":1,"onb":true,"nt":{"push":true},"items":[{"id":"aaa1111","g":"per","t":"prog","n":"Dentist","d":"2099-03-20"},{"id":"bbb2222","g":"per","t":"prog","n":"Vaccin","d":"2099-03-21"}]}"""
 
 /** Ce i-a cerut ecranul sistemului pentru lista de aplicații recente. */
@@ -90,9 +114,35 @@ class RecentsScreen : ShadowActivity() {
     companion object { var shown = true }
 }
 
+/** Senzorul telefonului: ce are înregistrat. */
+@Implements(BiometricManager::class)
+class Sensor {
+    @Implementation fun canAuthenticate(): Int = state
+    @Implementation fun canAuthenticate(kinds: Int): Int = state
+    companion object { var state = BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED }
+}
+
+/** Ferestrele de amprentă cerute sistemului; răspunsul îl dă testul. */
+@Implements(BiometricPrompt::class)
+class SensorPrompt {
+    @Implementation fun authenticate(cancel: CancellationSignal, executor: Executor, callback: BiometricPrompt.AuthenticationCallback) { asked++; signal = cancel; answer = { f -> executor.execute { f(callback) } } }
+    companion object { var asked = 0; var signal = CancellationSignal(); var answer: ((BiometricPrompt.AuthenticationCallback) -> Unit) -> Unit = { } }
+}
+
+/** Golirea făcută de sistem; [seen] = ce avea widgetul în acea clipă. */
+@Implements(ActivityManager::class)
+class Wiper : ShadowActivityManager() {
+    @Implementation fun clearApplicationUserData(): Boolean {
+        val ctx = RuntimeEnvironment.getApplication(); seen += ctx.getSharedPreferences("latimp_widget", Context.MODE_PRIVATE).getString("data", null).orEmpty()
+        if (works) ctx.dataDir.listFiles()!!.forEach { it.deleteRecursively() }
+        return works
+    }
+    companion object { var works = true; val seen = mutableListOf<String>() }
+}
+
 /** Blocarea cu PIN: PIN-ul vechi, pauza după greșeli și tot ce ar putea arăta agenda înainte de deblocare. Ceasul care nu se poate muta e [now], ora telefonului [wall]. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ro-w360dp-h2400dp", shadows = [RecentsScreen::class])
+@Config(sdk = [35], qualifiers = "ro-w360dp-h2400dp", shadows = [RecentsScreen::class, Sensor::class, SensorPrompt::class, Wiper::class])
 class LockTest {
     @get:Rule val rule = createEmptyComposeRule()
     @get:Rule val folder = TemporaryFolder()
@@ -107,7 +157,8 @@ class LockTest {
 
     @Before fun start() { AppCore.supaUrl = "http://127.0.0.1:1"; AppCore.elapsed = { now }; AppCore.clock = { wall } }
     @After fun stop() {
-        scenario?.close(); RecentsScreen.shown = true
+        scenario?.close(); RecentsScreen.shown = true; server.close()
+        Sensor.state = BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED; SensorPrompt.asked = 0; Wiper.works = true; Wiper.seen.clear(); AppCore.sessionKey = ::keystoreKey
         AppCore.supaUrl = BuildConfig.SB_URL; AppCore.elapsed = android.os.SystemClock::elapsedRealtime; AppCore.clock = Instant::now; AppCore.readWeb = { LegacyImport.readWebStorage(it) }
     }
 
@@ -156,7 +207,7 @@ class LockTest {
     @Test fun unreadableOldLockMeansLocked() {
         old(); val good = copy.readText(); copy.writeText("{rupt"); open()
         assertCovered(); assertTrue(core.locked()); assertFalse(file.exists())
-        type(PIN); says("Nu am putut citi PIN-ul salvat. Repornește telefonul și încearcă din nou."); assertCovered()
+        type(PIN); says("Nu am putut citi PIN-ul salvat. Repornește telefonul; dacă tot nu merge, apasă „Am uitat PIN-ul”."); assertCovered()
         copy.writeText(good); unlock() // eșecul era trecător
         for (bad in listOf("", "null", "{}", "5", """{"s":"$SALT"}""", """{"s":"$SALT","h":"abc"}""")) {
             val dir = disk("latimp.lock" to bad); val l = started(dir)
@@ -200,7 +251,7 @@ class LockTest {
         full.delete(); assertEquals(Result.Ok, started(dir).enter(PIN)); assertFalse("latimp.lock" in dump.readText())
         // schimbat sau oprit cât copia îl mai ține pe cel vechi: ea nu mai contează
         for (change in listOf<suspend (Lock) -> Unit>({ it.set("2222") }, { it.clear() })) {
-            val stuck = disk("latimp.lock" to OLD); File(stuck, "legacy-localstorage.json.new").mkdirs()
+            val stuck = disk("latimp.lock" to OLD); File(stuck, "legacy-localstorage.json.new/x").mkdirs() // nu e gol, deci nici citirea nu-l poate șterge
             started(stuck).let { runBlocking { change(it) } }; assertTrue("încă în copie", HASH in File(stuck, "legacy-localstorage.json").readText())
             started(stuck).let { if (it.on.value) { assertEquals(Result.Wrong, it.enter(PIN)); assertEquals(Result.Ok, it.enter("2222")) } else assertFalse(it.locked) }
             assertFalse(HASH in File(stuck, "lock.json").readText())
@@ -387,6 +438,160 @@ class LockTest {
     @Test fun recentsShowNothingWithPin() {
         old(); open(); assertFalse(RecentsScreen.shown); unlock(); assertFalse("și deblocată", RecentsScreen.shown)
         lock.clear(); settle(); assertTrue(RecentsScreen.shown)
+    }
+
+    // ---- amprenta sau fața ----
+
+    private fun asked(n: Int) = until("fereastra $n") { rule.mainClock.advanceTimeBy(100); SensorPrompt.asked == n }
+    private fun quiet(n: Int) { rule.mainClock.advanceTimeBy(3000); settle(); assertEquals(n, SensorPrompt.asked) }
+    private fun sensor(f: (BiometricPrompt.AuthenticationCallback) -> Unit) { SensorPrompt.answer(f); settle() }
+    private val yes = { c: BiometricPrompt.AuthenticationCallback -> c.onAuthenticationSucceeded(null) }
+    private val stopped = { c: BiometricPrompt.AuthenticationCallback -> c.onAuthenticationError(BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED, "") }
+
+    @Test fun bioUnlocks() {
+        Sensor.state = BiometricManager.BIOMETRIC_SUCCESS; old(); open()
+        quiet(0); assertFalse("preferința veche nu se preia", has("key_bio")); unlock(); security()
+        rule.onNodeWithTag("lock_bio").assertIsOff().assertTextContains("Folosește senzorul telefonului. PIN-ul rămâne varianta de rezervă."); click("lock_bio"); asked(1)
+        assertFalse("abia după verificare", lock.bio); sensor(yes); assertTrue(lock.bio); rule.onNodeWithTag("lock_bio").assertIsOn(); island("Deblocarea cu amprenta sau fața este pornită")
+        leave(); back(); assertCovered(); asked(2); assertCovered(); sensor(yes); until("deblocat") { !has("lock") }; assertFalse(lock.locked); assertTrue(has("tab_agenda"))
+        // merge și în pauza de după greșeli, ca pe site, iar greșelile se iau de la capăt
+        leave(); back(); asked(3); sensor(stopped); repeat(4) { type("0000"); says("PIN greșit.") }; type("0000"); says("Prea multe încercări. Mai așteaptă 30 de secunde.")
+        rule.onNodeWithTag("key_bio").performClick(); asked(4); sensor(yes); until("deblocat") { !has("lock") }
+        assertEquals(Result.Wait(30), lock.fail()); assertEquals(Result.Wait(30), started(ctx.filesDir).enter(PIN))
+        click("lock_bio"); assertFalse(lock.bio); island("Deblocarea cu amprenta sau fața este oprită"); leave(); back(); assertCovered(); quiet(4)
+    }
+
+    @Test fun bioCancelFallsBackToPin() {
+        Sensor.state = BiometricManager.BIOMETRIC_SUCCESS; old(); open(); unlock(); security()
+        click("lock_bio"); asked(1); sensor(stopped); assertFalse(lock.bio); rule.onNodeWithTag("lock_bio").assertIsOff(); island("Nu am putut porni deblocarea. Încearcă din nou.")
+        lock.bio = true
+        leave(); back(); asked(2); sensor(stopped); says(REFUSED); assertCovered()
+        quiet(2); leave(); back(); assertCovered(); quiet(2) // nu revine singură la fiecare întoarcere
+        // trei refuzuri; un răspuns venit prea târziu nu mai deblochează
+        rule.onNodeWithTag("key_bio").performClick(); asked(3)
+        repeat(2) { sensor { it.onAuthenticationFailed() } }; assertFalse(SensorPrompt.signal.isCanceled); sensor { it.onAuthenticationFailed() }; assertTrue(SensorPrompt.signal.isCanceled); says(REFUSED)
+        sensor(yes); assertCovered()
+        // prima cifră închide fereastra, chiar dacă telefonul nu mai răspunde
+        rule.onNodeWithTag("key_bio").performClick(); asked(4); type("7"); assertTrue(SensorPrompt.signal.isCanceled); sensor(yes); assertCovered(); type("391"); until("deblocat") { !has("lock") }
+    }
+
+    @Test fun bioUnavailableIsExplained() {
+        old(); open(); unlock(); security()
+        rule.onNodeWithTag("lock_bio").assertIsOff().assertIsNotEnabled().assertTextContains("Nu e disponibilă: telefonul nu are senzor sau nu i-ai adăugat încă o amprentă ori fața, din setările lui.")
+        // adăugată din setări: rândul se vede la întoarcere
+        lock.after = 5; leave(); Sensor.state = BiometricManager.BIOMETRIC_SUCCESS; back(); click("lock_bio"); asked(1); sensor(yes); assertTrue(lock.bio)
+        // scoasă din telefon: rămâne PIN-ul, iar rândul se poate opri
+        lock.after = 0; Sensor.state = BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED; leave(); back(); assertCovered(); quiet(1); assertFalse(has("key_bio")); unlock()
+        click("lock_bio"); assertFalse(lock.bio)
+    }
+
+    // ---- PIN uitat ----
+
+    private val server = FakeServer()
+    private val key = aesKey()
+    @Volatile private var who = "u1" to MAIL // al cui e codul
+    @Volatile private var refuse: (Req) -> Pair<Int, String>? = { null }
+    private fun calls(path: String) = server.requests.filter { it.path.startsWith(path) }
+    private val sessions get() = SessionStore(File(ctx.filesDir, "session.bin")) { key }
+
+    /** Telefon cu PIN și cont; [exp]: cât mai e bună sesiunea, în secunde, `null` = pierdută de tot. */
+    private fun account(exp: Long? = 36_000) {
+        allowPatch(); AppCore.supaUrl = server.url; AppCore.sessionKey = { key }
+        server.reply = { r -> refuse(r) ?: when {
+            r.path.startsWith("/auth/v1/verify") -> if ("\"$CODE\"" !in r.body) 403 to """{"error_code":"otp_expired"}""" else 200 to """{"access_token":"acc2","refresh_token":"ref2","expires_in":36000,"user":{"id":"${who.first}","email":"${who.second}"}}"""
+            r.path.startsWith("/auth/v1/token") -> 400 to """{"error_code":"refresh_token_not_found"}"""
+            r.path.startsWith("/auth/") -> 200 to "{}"
+            r.method == "GET" -> 200 to "[]"
+            else -> 200 to """[{"rev":4}]"""
+        } }
+        old(state = AGENDA.replace("\"onb\":true", "\"onb\":true,\"acct\":{\"p\":\"email\",\"e\":\"$MAIL\",\"n\":\"\",\"at\":1,\"v\":true}"))
+        if (exp != null) sessions.save(Session("acc1", "ref1", System.currentTimeMillis() / 1000 + exp, "u1", MAIL))
+        BaseStore(File(ctx.filesDir, "sync-base.json")).save("u1", Sync.Base(3, StateStore(ctx.filesDir).load()))
+    }
+    private fun shown(t: String) = rule.onAllNodes(hasText(t, substring = true)).fetchSemanticsNodes(false).isNotEmpty()
+    private fun askCode() { click("lock_forgot"); click("lock_send"); until("câmpul codului") { has("lock_code") } }
+    private fun enterCode(c: String) { rule.onNodeWithTag("lock_code").performTextReplacement(c); click("lock_code_clear") }
+    private fun cleared() { until("PIN șters") { !has("lock") }; assertFalse(lock.on.value); assertEquals("{}", file.readText()); assertTrue(titles() > 0); island("PIN-ul a fost șters. Îl poți seta din nou din Mai mult.") }
+
+    @Test fun resetCodeClearsPin() {
+        account(); open(); assertCovered(); type("0000"); says("PIN greșit."); click("lock_forgot")
+        rule.onNodeWithText("Ai uitat PIN-ul?").assertExists(); assertTrue(shown("(an•••@exemplu.ro)")); assertFalse("adresa întreagă", shown(MAIL)); assertEquals(0, titles())
+        click("lock_send"); until("câmpul codului") { has("lock_code") }
+        assertEquals(Json.parseToJsonElement("""{"email":"$MAIL","data":{},"create_user":false,"gotrue_meta_security":{}}"""), Json.parseToJsonElement(calls("/auth/v1/otp").single().body))
+        enterCode("123"); says("Codul are cel puțin 6 cifre."); enterCode("111111"); says("Codul nu e bun sau a expirat. Cere alt cod."); assertTrue(lock.locked && lock.on.value); assertEquals(0, titles())
+        rule.onNodeWithTag("lock_code").performTextReplacement("482 915"); val saved = Bundle(); scenario!!.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, saved) }
+        click("lock_code_clear"); cleared()
+        assertEquals("acc2", core.supa.session.value!!.access); assertTrue(calls("/auth/").all { it.header("Authorization") == "Bearer ${BuildConfig.SB_KEY}" })
+        assertTrue(CODE !in saved.toString() && MAIL !in saved.toString())
+        assertEquals(emptyList<String>(), ShadowLog.getLogs().map { "${it.tag} ${it.msg} ${it.throwable}" }.filter { CODE in it || MAIL in it || "Dentist" in it })
+        assertEquals(emptyList<String>(), ctx.dataDir.walkTopDown().filter { it.isFile && CODE in it.readBytes().decodeToString() }.map { it.name }.toList())
+        leave(); back(); assertFalse(has("lock"))
+    }
+
+    // Fișierul PIN-ului e stricat și sesiunea pierdută: codul e singura ieșire care păstrează agenda.
+    @Test fun resetWorksWithExpiredSessionAndUnreadablePin() {
+        account(exp = -60); lock.let { runBlocking { it.load() } }; file.writeText("{rupt"); open(); assertCovered()
+        type(PIN); says("Nu am putut citi PIN-ul salvat. Repornește telefonul; dacă tot nu merge, apasă „Am uitat PIN-ul”.")
+        until("sesiunea refuzată") { core.supa.session.value == null }
+        who = "u2" to MAIL; askCode(); enterCode(CODE); says("Codul nu e bun sau a expirat. Cere alt cod."); assertTrue(lock.locked); assertEquals("se știe al cui e contul și fără sesiune", null, core.supa.session.value)
+        who = "u1" to MAIL; enterCode(CODE); cleared(); assertEquals("u1", core.supa.session.value!!.userId)
+    }
+
+    @Test fun resetCodeOfOtherUserIsRefused() {
+        account(); open(); val before = file.readText(); val session = File(ctx.filesDir, "session.bin").readBytes()
+        askCode(); who = "u2" to MAIL; enterCode(CODE); says("Codul nu e bun sau a expirat. Cere alt cod.")
+        assertTrue(lock.locked && lock.on.value); assertEquals(before, file.readText()); assertEquals("acc1", core.supa.session.value!!.access); assertTrue(session.contentEquals(File(ctx.filesDir, "session.bin").readBytes()))
+        click("lock_back"); assertCovered(); unlock()
+    }
+
+    // Nu se știe id-ul contului (nici sesiune, nici versiune sincronizată): rămâne adresa.
+    @Test fun resetWithoutKnownUserChecksTheAddress() {
+        account(exp = null); File(ctx.filesDir, "sync-base.json").delete(); open()
+        askCode(); who = "u9" to "alt@exemplu.ro"; enterCode(CODE); says("Codul nu e bun sau a expirat. Cere alt cod."); assertTrue(lock.locked); assertEquals(null, core.supa.session.value)
+        who = "u9" to MAIL.uppercase(); enterCode(CODE); cleared()
+    }
+
+    @Test fun resetOfflineIsExplained() {
+        account(); open(); refuse = { r -> if (r.path.startsWith("/auth/")) 0 to "" else null }
+        click("lock_forgot"); click("lock_send"); says("Nu am putut trimite codul. Verifică internetul."); assertFalse(has("lock_code"))
+        assertTrue("ieșirea când nu se mai ajunge la cont", has("lock_wipe") && shown("Ce e deja salvat în cont rămâne acolo."))
+        refuse = { null }; click("lock_send"); until("câmpul codului") { has("lock_code") }
+        refuse = { r -> if (r.path.startsWith("/auth/")) 0 to "" else null }; enterCode(CODE); says("Nu am putut verifica codul. Verifică internetul."); assertTrue(lock.locked && lock.on.value)
+        // Înapoi duce la PIN, nu afară din aplicație
+        (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed(); settle(); title("Introdu PIN-ul"); assertCovered(); unlock()
+    }
+
+    @Test fun resetCooldown() {
+        account(); open(); askCode(); click("lock_resend"); says("Poți cere alt cod peste 60 de secunde."); assertEquals(1, calls("/auth/v1/otp").size)
+        wall = wall.plusSeconds(59); click("lock_resend"); says("Poți cere alt cod peste o secundă.")
+        // după citirea e-mailului se ajunge direct la câmpul codului
+        click("lock_back"); scenario!!.close(); open(); click("lock_forgot"); assertTrue(has("lock_code"))
+        wall = wall.plusSeconds(1); click("lock_resend"); until("al doilea cod") { calls("/auth/v1/otp").size == 2 }; says("Am trimis un cod nou")
+        wall = wall.plusSeconds(61); refuse = { r -> if (r.path == "/auth/v1/otp") 429 to """{"error_code":"over_email_send_rate_limit"}""" else null }
+        click("lock_resend"); says("Ai cerut prea multe coduri. Încearcă din nou peste un minut."); refuse = { null }; enterCode(CODE); cleared()
+    }
+
+    private val widget get() = ctx.getSharedPreferences("latimp_widget", Context.MODE_PRIVATE).getString("data", null).orEmpty()
+
+    @Test fun wipeNeedsSecondPress() {
+        old(); open(); click("lock_forgot"); assertFalse(has("lock_send"))
+        assertTrue(shown("Fără cont, PIN-ul nu poate fi resetat.")); assertTrue("spune dinainte", shown("Aplicația se închide")); assertEquals(0, titles())
+        rule.onNodeWithTag("lock_wipe").assertTextEquals("Șterge datele de pe telefon"); click("lock_wipe"); rule.onNodeWithTag("lock_wipe").assertTextEquals("Apasă din nou: se șterge tot")
+        click("lock_wipe"); assertEquals("atingere dublă din greșeală", 0, Wiper.seen.size)
+        click("lock_back"); wall = wall.plusSeconds(5); click("lock_forgot"); rule.onNodeWithTag("lock_wipe").assertTextEquals("Șterge datele de pe telefon"); click("lock_wipe"); assertEquals(0, Wiper.seen.size); assertTrue(file.exists())
+        wall = wall.plusSeconds(1); click("lock_wipe"); until("șters") { Wiper.seen.size == 1 }
+    }
+
+    // Review Focus 3: la pornirea de după, copia veche și WebView-ul nu mai aduc nimic înapoi.
+    @Test fun wipeEmptiesWidgetThenClearsData() {
+        File(ctx.applicationInfo.dataDir, "app_webview").mkdirs(); old(); open(); until("widgetul scris") { rule.mainClock.advanceTimeBy(100); shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1)); "2099" in widget || "Termen" in widget }
+        val full = widget; Wiper.works = false; click("lock_forgot"); click("lock_wipe"); wall = wall.plusSeconds(1); click("lock_wipe")
+        says("Nu am putut șterge datele. Încearcă din nou."); assertEquals(listOf("{}"), Wiper.seen.toList()); until("widgetul pus la loc") { widget == full }; assertTrue(lock.locked)
+        Wiper.works = true; wall = wall.plusSeconds(1); click("lock_wipe"); wall = wall.plusSeconds(1); click("lock_wipe"); until("șters") { Wiper.seen.size == 2 }; assertEquals("{}", Wiper.seen.last()); assertEquals("{}", widget)
+        scenario!!.close(); scenario = null; AppCore.readWeb = { error("nu mai are ce citi") }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate); val next = AppCore(ctx, scope); var ready = false
+        scope.launch { ready = next.ready(screen = true) }; until("pornită din nou") { ready }
+        assertFalse(next.lock.on.value); assertEquals("[]", next.app.state.value["items"].toString()); scope.cancel()
     }
 
     @Test fun pinNeverInStateOrLog() {

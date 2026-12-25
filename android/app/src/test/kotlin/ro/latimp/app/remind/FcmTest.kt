@@ -733,7 +733,7 @@ internal class FcmTest : FcmHarness() {
         val p = pm.getPackageInfo(ctx.packageName, PackageManager.GET_ACTIVITIES or PackageManager.GET_RECEIVERS or PackageManager.GET_SERVICES or PackageManager.GET_PROVIDERS or PackageManager.GET_PERMISSIONS)
         val all = listOf(p.activities, p.receivers, p.services, p.providers).flatMap { it.orEmpty().toList() }
         // ce aduce biblioteca: la o versiune nouă, orice adaos se vede aici
-        assertEquals(listOf("android.permission.ACCESS_NETWORK_STATE", "android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.WAKE_LOCK",
+        assertEquals(listOf("android.permission.ACCESS_NETWORK_STATE", "android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.USE_BIOMETRIC", "android.permission.WAKE_LOCK",
             "com.google.android.c2dm.permission.RECEIVE", "ro.latimp.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"), p.requestedPermissions!!.toSortedSet().toList())
         assertEquals(listOf("com.google.android.datatransport.runtime.backends.TransportBackendDiscovery", "com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver",
             "com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService", "com.google.android.gms.common.api.GoogleApiActivity", "com.google.firebase.components.ComponentDiscoveryService",
