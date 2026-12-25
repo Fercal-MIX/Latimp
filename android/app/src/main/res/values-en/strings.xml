@@ -187,6 +187,7 @@
     <string name="add_fac">Bill</string>
     <string name="add_auto">Car</string>
     <string name="add_zi">Birthday</string>
+    <string name="add_inbox">From a message or email</string>
     <string name="add_alt">Something else</string>
     <string name="more_actions">More actions</string>
     <string name="loading">Uploading…</string>
@@ -616,4 +617,21 @@
     <string name="rem_by_mail">email</string>
     <string name="rem_change">Change</string>
     <string name="tag_app_only">reminder only in the app</string>
+    <string name="inb_title">Send to LaTimp</string>
+    <string name="inb_hint">Paste a message, an email or a link. Or send it straight from another app with Share → LaTimp.</string>
+    <string name="inb_text">Text</string>
+    <string name="inb_ph">For example: Factura Enel, total de plată 214,37 lei, scadentă 15.12.2026</string>
+    <string name="inb_what">What</string>
+    <string name="inb_what_value">%1$s · %2$s</string>
+    <string name="inb_amount">Amount</string>
+    <string name="inb_no_date">not found</string>
+    <string name="inb_monthly">monthly</string>
+    <string name="inb_yearly">yearly</string>
+    <string name="inb_every">every %1$d months</string>
+    <string name="inb_no">no</string>
+    <string name="inb_note">Read on your phone: the text goes nowhere.</string>
+    <string name="inb_note_fac">Shows in Agenda on the due date and in My money as a monthly cost.</string>
+    <string name="inb_edit">Edit</string>
+    <string name="inb_added">Added %1$s</string>
+    <string name="inb_wait">Got your text. I\'ll open it when you\'re done here.</string>
 </resources>

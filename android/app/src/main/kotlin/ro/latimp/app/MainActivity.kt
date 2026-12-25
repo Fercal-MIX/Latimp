@@ -15,6 +15,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import ro.latimp.app.remind.Notifier
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
+import ro.latimp.core.Inbox
 import ro.latimp.core.Reminders
 
 class MainActivity : ComponentActivity() {
@@ -29,10 +30,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); openFrom(intent) }
 
-    /** Notificarea atinsă: a noastră ([Notifier]) sau afișată de Android dintr-un mesaj de la server (`data.it`). Ecranul e pornit și de alte aplicații: orice altceva decât un id se ignoră. */
+    /**
+     * Textul partajat sau notificarea atinsă: a noastră ([Notifier]) sau afișată de Android dintr-un mesaj de la server (`data.it`).
+     * Ecranul e pornit și de alte aplicații: orice altceva decât un text sau un id se ignoră.
+     */
     private fun openFrom(intent: Intent) {
+        if (intent.action == Intent.ACTION_SEND) { runCatching { sharedText(intent) }.getOrNull()?.let { vm.inbox.shared = it }; return }
         runCatching { intent.getStringExtra(Notifier.ITEM) ?: intent.getStringExtra("it") }.getOrNull()?.takeIf { Reminders.itemId("~$it") == it }?.let { vm.openItem.value = it }
     }
+
+    /** `LtNative.handle`: subiectul și corpul, cel mult cât citește [ro.latimp.core.Inbox]; `CharSequence`, fiindcă unele aplicații trimit text formatat. */
+    private fun sharedText(i: Intent): String? = if (i.type?.startsWith("text/") != true) null
+        else listOfNotNull(i.getCharSequenceExtra(Intent.EXTRA_SUBJECT), i.getCharSequenceExtra(Intent.EXTRA_TEXT)).joinToString("\n").trim().take(Inbox.MAX).ifEmpty { null }
 
     /** Pictogramele barelor sistemului, după temă. */
     private fun bars() {
@@ -65,7 +74,7 @@ class MainActivity : ComponentActivity() {
                     val fx by vm.config.fx.collectAsState()
                     Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = rules, fx = fx, syncEvents = vm.sync.events, account = vm.account, unsaved = vm.app.unsaved,
                         clock = { AppCore.clock().toEpochMilli() }, notifier = core.notifier, push = core.push, onPlan = core.scheduler::refresh, mailRem = vm.config.mailRem.collectAsState().value,
-                        openItem = vm.openItem.collectAsState().value, onItemOpened = { vm.openItem.value = null })
+                        openItem = vm.openItem.collectAsState().value, onItemOpened = { vm.openItem.value = null }, inbox = vm.inbox)
                 }
             }
         }

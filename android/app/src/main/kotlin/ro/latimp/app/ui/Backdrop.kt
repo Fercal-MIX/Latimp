@@ -6,9 +6,11 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -17,11 +19,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +54,9 @@ class Backdrop {
 }
 
 internal val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+/** Ce trebuie să știe cine are o foaie deschisă: foile înalte acoperă insula, deci mesajul ei nu s-ar vedea. */
+internal val LocalSheetNote = compositionLocalOf<String?> { null }
 
 @Composable
 fun rememberBackdrop() = remember { Backdrop() }
@@ -105,6 +115,7 @@ internal fun LtSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() 
         (LocalView.current.parent as? DialogWindowProvider)?.window?.let { w ->
             LaunchedEffect(light) { WindowCompat.getInsetsController(w, w.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
         }
+        LocalSheetNote.current?.let { Text(it, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp).testTag("sheet_note").semantics { liveRegion = LiveRegionMode.Polite }, color = c.primary, fontWeight = FontWeight.W700) }
         content()
     }
 }

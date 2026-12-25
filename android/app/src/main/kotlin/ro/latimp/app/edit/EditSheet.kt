@@ -123,7 +123,7 @@ private fun EditSheetBody(
     }
 }
 
-private fun groupLabel(g: String): Int = when (g) {
+internal fun groupLabel(g: String): Int = when (g) {
     "sub" -> R.string.gn_sub; "fac" -> R.string.gn_fac; "auto" -> R.string.gn_auto; "casa" -> R.string.gn_casa
     "san" -> R.string.gn_san; "doc" -> R.string.gn_doc; "fis" -> R.string.gn_fis; else -> R.string.gn_per
 }

@@ -217,10 +217,9 @@ class InboxShareTest {
 
     @Test fun sharedTextIsNotKept() {
         val secret = "cuvantulsecret"
-        open(share("$secret 15.12.2099"))
+        open(share("$secret 15.12.2099")); assertEquals("$secret 15.12.2099", fieldText())
         val saved = Bundle(); scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, saved) }
         assertTrue("starea salvată trebuia să se poată citi: $saved", "AGENDA" in saved.toString()); assertFalse(secret in saved.toString())
-        press("Renunță")
         val files = ctx.dataDir.walkTopDown().filter { it.isFile }.toList(); assertTrue(files.isNotEmpty())
         assertEquals(emptyList<File>(), files.filter { secret in it.readBytes().decodeToString() })
         assertEquals(emptyList<String>(), ShadowLog.getLogs().filter { secret in "${it.msg} ${it.throwable}" }.map { it.tag })

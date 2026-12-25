@@ -83,6 +83,10 @@ import ro.latimp.app.agenda.appLocale
 import ro.latimp.app.agenda.item
 import ro.latimp.app.agenda.mapItem
 import ro.latimp.app.agenda.shortDate
+import ro.latimp.app.agenda.str
+import ro.latimp.app.inbox.InboxSheet
+import ro.latimp.app.inbox.InboxText
+import ro.latimp.core.Inbox
 import ro.latimp.app.agenda.truthy
 import ro.latimp.app.agenda.with
 import java.time.LocalDateTime
@@ -152,6 +156,7 @@ fun Shell(
     openItem: String? = null, onItemOpened: () -> Unit = {}, // termenul din notificarea atinsă
     notifier: Notifier? = null, push: PushLink? = null, onPlan: () -> Unit = {}, // notificările telefonului, legătura cu serverul și refacerea programului lor; lipsesc doar în testele care nu le privesc
     mailRem: Boolean = false, // `app.mail_rem.on` din panou: memento-urile pe e-mail
+    inbox: InboxText = remember { InboxText() }, // foaia „Trimite către LaTimp” și textul primit din „Partajează”
     unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă
@@ -309,16 +314,34 @@ fun Shell(
     }
     // Atingerea unei notificări (`localNotificationActionPerformed`, q9n): termenul în editare, peste Agendă; dacă nu mai există, doar Agenda.
     // O foaie în care se poate scrie rămâne deschisă, cu ce e în ea; cererea așteaptă închiderea ei.
-    val writing = sheet != null || carSheet != null || account?.step != null
+    val form = sheet != null || carSheet != null || account?.step != null
+    val writing = form || inbox.isOpen
+    fun closeOthers() { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; prime = false }
     LaunchedEffect(openItem, writing) {
         if (openItem == null) return@LaunchedEffect
         val open = (sheet?.first?.get("id") as? JsonPrimitive)?.content == openItem // chiar termenul cerut
         if (writing && !open) return@LaunchedEffect
         if (!open) {
-            tab = Tab.AGENDA; navOpen = false; searchOpen = false; forecastOpen = false; panel = null; prime = false
+            tab = Tab.AGENDA; closeOthers()
             if (canWrite) latest.item(openItem)?.let { sheet = it to true }
         }
         onItemOpened()
+    }
+    // Textul partajat (`ltShare`, q9x) așteaptă aici: preluarea datelor vechi, termenul din notificarea atinsă și orice foaie în care s-a scris. Peste un mesaj neatins se pune cel nou, ca pe site.
+    val busy = form || inbox.typed
+    LaunchedEffect(inbox.shared, busy, openItem, canWrite) {
+        val text = inbox.shared
+        if (text == null || !canWrite) return@LaunchedEffect
+        if (busy) { note(R.string.inb_wait); return@LaunchedEffect }
+        if (openItem != null && !inbox.isOpen) return@LaunchedEffect
+        closeOthers(); inbox.shared = null; inbox.open(text)
+    }
+    // `inboxSave`
+    fun saveInbox(o: JsonObject) {
+        if (!canWrite || !inbox.isOpen) return // foaia s-a închis: a doua atingere
+        val id = ItemRules.uid()
+        val x = onUpdate { cur -> Inbox.add(cur, o, id, today) }?.item(id) ?: return
+        inbox.close(); jumpTo(id); note(R.string.inb_added, Agenda.title(x, typeNames(ctx)))
     }
     val nav = AgendaNav(
         fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true }, onJumpDone = { jumpId = null },
@@ -347,7 +370,7 @@ fun Shell(
         else if (t == Tab.MORE) { moneyOpen = false; moneyCat = ""; notifOpen = false } // `tab()` (q2): atingerea filei Mai mult te întoarce la vederea principală
         else if (t == Tab.AGENDA) navOpen = true // shortcut: meniurile Timp liber și Mai mult vin la etapele 5 și 7; până atunci atingerea filei active nu face nimic
     }
-    CompositionLocalProvider(LocalRl provides rl, LocalBackdrop provides backdrop, LocalInAppDays provides if (reached) -1 else maxT) {
+    CompositionLocalProvider(LocalRl provides rl, LocalBackdrop provides backdrop, LocalInAppDays provides if (reached) -1 else maxT, LocalSheetNote provides if (inbox.shared != null && busy) stringResource(R.string.inb_wait) else null) {
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     BackHandler(enabled = navOpen) { navOpen = false }
@@ -388,7 +411,7 @@ fun Shell(
             // textul de așteptare rămâne la vedere; doar „+” alunecă afară la derulare
             if (!canWrite) Text(stringResource(R.string.loading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             AnimatedVisibility(fabShown, exit = slideOutVertically { it * 2 } + fadeOut()) {
-                AddFab(canWrite) { k -> val (g, t) = addDraftArgs(k); sheet = ItemRules.draftNew(g, t, today) to false }
+                AddFab(canWrite) { k -> if (k == "inbox") { inbox.open(""); return@AddFab }; val (g, t) = addDraftArgs(k); sheet = ItemRules.draftNew(g, t, today) to false }
             }
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().backdropBlur(backdrop, still, exempt = navOpen), Alignment.BottomCenter) {
@@ -416,6 +439,8 @@ fun Shell(
             reminder = { d -> if (notifier != null) ReminderLine(state, d, phone) },
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
     }
+    // `inboxEdit`: formularul nou al grupului, cu ce s-a citit peste el
+    if (inbox.isOpen) InboxSheet(inbox, today, onSave = ::saveInbox, onEdit = { o -> inbox.close(); sheet = JsonObject(ItemRules.draftNew(o.str("g").orEmpty(), null, today) + o) to false })
     if (account != null) {
         // Foaia deschisă se redeschide după ce Android a oprit aplicația (de exemplu cât utilizatorul citește codul în e-mail).
         var accountOpen by rememberSaveable { mutableStateOf(false) }

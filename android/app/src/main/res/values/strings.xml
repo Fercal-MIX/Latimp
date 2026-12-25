@@ -187,6 +187,7 @@
     <string name="add_fac">Factură</string>
     <string name="add_auto">Mașină</string>
     <string name="add_zi">Zi de naștere</string>
+    <string name="add_inbox">Din mesaj sau e-mail</string>
     <string name="add_alt">Altceva</string>
     <string name="more_actions">Mai multe acțiuni</string>
     <string name="loading">Se încarcă…</string>
@@ -616,4 +617,21 @@
     <string name="rem_by_mail">e-mail</string>
     <string name="rem_change">Schimbă</string>
     <string name="tag_app_only">memento doar în aplicație</string>
+    <string name="inb_title">Trimite către LaTimp</string>
+    <string name="inb_hint">Lipește un mesaj, un e-mail sau un link. Sau trimite-l direct din altă aplicație, cu Partajează → LaTimp.</string>
+    <string name="inb_text">Textul</string>
+    <string name="inb_ph">De exemplu: Factura Enel, total de plată 214,37 lei, scadentă 15.12.2026</string>
+    <string name="inb_what">Ce</string>
+    <string name="inb_what_value">%1$s · %2$s</string>
+    <string name="inb_amount">Sumă</string>
+    <string name="inb_no_date">nu am găsit-o</string>
+    <string name="inb_monthly">lunar</string>
+    <string name="inb_yearly">anual</string>
+    <string name="inb_every">la %1$d luni</string>
+    <string name="inb_no">nu</string>
+    <string name="inb_note">Citit pe telefon: textul nu pleacă nicăieri.</string>
+    <string name="inb_note_fac">Apare în Agendă la data de plată și în Banii mei la costul lunar.</string>
+    <string name="inb_edit">Modifică</string>
+    <string name="inb_added">Am adăugat %1$s</string>
+    <string name="inb_wait">Am primit textul. Îl deschid după ce termini aici.</string>
 </resources>

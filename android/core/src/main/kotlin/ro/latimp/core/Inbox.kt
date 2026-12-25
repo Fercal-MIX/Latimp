@@ -2,6 +2,7 @@ package ro.latimp.core
 
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -11,6 +12,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * iar `/i` înseamnă textul trecut prin [fold]. Textul e ostil: fără repetări una într-alta.
  */
 object Inbox {
+    /** Cât se citește dintr-un mesaj. */
+    const val MAX = 4000
     private const val W = "[A-Za-z0-9_]"
     private const val WS = ItemRules.WS
 
@@ -80,7 +83,7 @@ object Inbox {
 
     /** `ltParse`: propunerea de termen din [raw] (cel mult 4000 de caractere). `d` și `p` sunt "" când lipsesc; ca pe site, `d` poate fi o dată pe care [Agenda.okDate] o refuză (anul 126). */
     fun parse(raw: String, today: LocalDate): JsonObject {
-        val s = raw.take(4000); val low = fold(s)
+        val s = raw.take(MAX); val low = fold(s)
         var g = "per"; var t = "alt"; var n = ""; var rep = 0; var d = date(low, today)
         val more = mutableMapOf<String, JsonPrimitive>()
         val sub = LSUB.find(low)
@@ -103,5 +106,12 @@ object Inbox {
             "g" to JsonPrimitive(g), "t" to JsonPrimitive(t), "n" to JsonPrimitive(n.take(60)), "d" to JsonPrimitive(d), "p" to (amount(low)?.let(ItemRules::num) ?: JsonPrimitive("")),
             "rep" to JsonPrimitive(rep), "note" to JsonPrimitive(URL.find(s)?.value?.take(300) ?: ""),
         ) + more)
+    }
+
+    /** `inboxSave`: propunerea [o] devine termen (fără sumă goală), iar exemplele ies. Apoi `roll`, ca la desenarea de pe site: un termen auto primește mașina, o dată trecută care se repetă merge înainte. */
+    fun add(state: JsonObject, o: JsonObject, id: String, today: LocalDate): JsonObject {
+        val x = JsonObject(mapOf("id" to JsonPrimitive(id)) + o.filterNot { (k, v) -> k == "p" && v == JsonPrimitive("") })
+        val items = (state["items"] as? JsonArray).orEmpty().filterNot { it is JsonObject && Agenda.isEx(it) }
+        return Agenda.roll(JsonObject(state + ("items" to JsonArray(items + x))), today)
     }
 }
