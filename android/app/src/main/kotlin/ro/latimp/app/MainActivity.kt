@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -24,7 +25,7 @@ class MainActivity : ComponentActivity() {
     private val core get() = (application as LatimpApp).core
     private val vm: MainViewModel by viewModels { viewModelFactory { initializer { MainViewModel(application, core) } } }
 
-    override fun onStart() { super.onStart(); core.screens++; core.lock.back() }
+    override fun onStart() { super.onStart(); core.screens++; core.lock.back(); Snapshot.sendApplyNotifications() } // ferestrele află acum, nu după primul cadru, că trebuie acoperite
 
     // ecranul închis cu Înapoi se oprește uneori abia după ce s-a deschis următorul
     override fun onPause() { super.onPause(); if (isFinishing) core.lock.leave() }

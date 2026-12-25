@@ -87,6 +87,7 @@ import ro.latimp.app.agenda.shortDate
 import ro.latimp.app.agenda.str
 import ro.latimp.app.inbox.InboxSheet
 import ro.latimp.app.inbox.InboxText
+import ro.latimp.app.lock.LocalCover
 import ro.latimp.app.lock.LocalLocked
 import ro.latimp.app.lock.Lock
 import ro.latimp.app.lock.LockMode
@@ -178,6 +179,7 @@ fun Shell(
     fun note(@StringRes id: Int, vararg a: Any) = island.show(ctx.getString(id, *a), kind(roText(ctx, id, *a)))
     // Cu preluarea eșuată nu se știe niciun PIN, dar nici agenda nu e încărcată: rămâne mesajul ei, nu un ecran de care nu se poate trece.
     val locked = canWrite && lock?.locked == true
+    val writes = rememberUpdatedState(canWrite); val cover = remember(lock) { { writes.value && lock?.locked == true } }
     LaunchedEffect(locked) { island.held = locked }
     // O scriere eșuată nu ascunde „Anulează”: mesajul apare după ce fereastra de anulare s-a închis.
     var undoOpen by remember { mutableIntStateOf(0) } // ferestre de anulare deschise (ștergeri suprapuse)
@@ -388,7 +390,7 @@ fun Shell(
         else if (t == Tab.MORE) { moneyOpen = false; moneyCat = ""; notifOpen = false } // `tab()` (q2): atingerea filei Mai mult te întoarce la vederea principală
         else if (t == Tab.AGENDA) navOpen = true // shortcut: meniurile Timp liber și Mai mult vin la etapele 5 și 7; până atunci atingerea filei active nu face nimic
     }
-    CompositionLocalProvider(LocalRl provides rl, LocalLocked provides locked, LocalBackdrop provides backdrop, LocalInAppDays provides if (reached) -1 else maxT, LocalSheetNote provides if (inbox.shared != null && busy) stringResource(R.string.inb_wait) else null) {
+    CompositionLocalProvider(LocalRl provides rl, LocalLocked provides locked, LocalCover provides cover, LocalBackdrop provides backdrop, LocalInAppDays provides if (reached) -1 else maxT, LocalSheetNote provides if (inbox.shared != null && busy) stringResource(R.string.inb_wait) else null) {
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     BackHandler(enabled = navOpen) { navOpen = false }
@@ -397,7 +399,7 @@ fun Shell(
     BackHandler(enabled = tab == Tab.MORE && notifOpen) { notifOpen = false }
     BackHandler(enabled = sheet != null) { sheet = null } // foaia de editare întâi (`!ov.on` din q8j); pe dispozitiv o închide și fereastra ei, aici doar asigură ordinea
     if (navOpen) BackdropEffect(menu = true)
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).coveredWhen(locked).pointerInput(still) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).coveredWhen(locked, cover).pointerInput(still) {
         if (still) return@pointerInput
         awaitPointerEventScope { while (true) { pointer = awaitPointerEvent(PointerEventPass.Initial).changes.lastOrNull()?.position } }
     }) {

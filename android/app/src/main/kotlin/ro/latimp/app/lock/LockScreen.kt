@@ -45,6 +45,7 @@ import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -104,9 +105,11 @@ import ro.latimp.app.remind.SwitchRow
 
 /** Aplicația e blocată: ferestrele deschise nu desenează nimic, iar meniurile și dialogurile lor se închid. */
 internal val LocalLocked = compositionLocalOf { false }
+/** Același răspuns, întrebat la desenare: la întoarcerea în aplicație ferestrele se desenează înainte să apuce să se recompună, iar un formular deschis s-ar vedea câteva cadre. */
+internal val LocalCover = staticCompositionLocalOf { { false } }
 
 /** Nimic la vedere și nimic pentru TalkBack; ce e înăuntru rămâne așa cum era, cu tot cu ce s-a scris. */
-internal fun Modifier.coveredWhen(locked: Boolean) = if (locked) clearAndSetSemantics { }.drawWithContent { } else this
+internal fun Modifier.coveredWhen(locked: Boolean, now: () -> Boolean) = (if (locked) clearAndSetSemantics { } else this).drawWithContent { if (!now()) drawContent() }
 
 internal enum class LockMode { UNLOCK, SET, OFF }
 
