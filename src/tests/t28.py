@@ -26,18 +26,15 @@ async def main():
             await p.click("#sheet button:text-is('Sări peste')");await p.wait_for_timeout(900)
             if await p.evaluate("$('ov').classList.contains('on')"):
                 await p.evaluate("closeSheet()");await p.wait_for_timeout(500)
-            t=await card(p)
-            chk("card shown after first run","Primii pași" in t,t)
-            chk("progress 0 of 4","0 din 4 gata" in t,t)
-            chk("four steps listed",all(s in t for s in ["Adaugă primul termen","Instalează aplicația","Pornește memento-urile","Cere o idee de timp liber"]),t)
-            chk("examples explained","doar exemple" in t,t)
-            chk("progress bar accessible",await p.evaluate("(()=>{const e=document.querySelector('.fs [role=progressbar]');return !!e&&e.getAttribute('aria-valuenow')=='0'&&e.getAttribute('aria-valuemax')=='4'})()"))
-            # 2. adăugarea unui termen bifează primul pas
-            await p.click(".fs button:text-is('Adaugă')");await p.wait_for_timeout(600)
-            chk("Adaugă opens the item form",await p.evaluate("$('ov').classList.contains('on')"))
-            await p.evaluate("closeSheet()");await p.wait_for_timeout(400)
+            # 1.42: până la primul termen se vede doar ecranul lui (t60), nu lista cu pași
+            chk("no steps list before the first date",await card(p)=="" and await p.locator("#main .t0").count()==1)
+            # 2. după primul termen apare cardul, cu primul pas bifat
             await p.evaluate("S.items.push({id:uid(),g:'auto',t:'rca',n:'B 01 ABC',d:fmt(new Date(Date.now()+20*DAY)),rep:12,note:''});save();render()");await p.wait_for_timeout(500)
             t=await card(p)
+            chk("card shown after the first date","Primii pași" in t,t)
+            chk("four steps listed",all(s in t for s in ["Adaugă primul termen","Instalează aplicația","Pornește memento-urile","Cere o idee de timp liber"]),t)
+            chk("no word about examples","exemple" not in t,t)
+            chk("progress bar accessible",await p.evaluate("(()=>{const e=document.querySelector('.fs [role=progressbar]');return !!e&&e.getAttribute('aria-valuenow')=='1'&&e.getAttribute('aria-valuemax')=='4'})()"))
             chk("real item ticks step 1","1 din 4 gata" in t and await p.evaluate("document.querySelectorAll('.fs li.dn').length")==1,t)
             # 3. o idee din Timp liber
             await p.click(".fs button:text-is('Încearcă')");await p.wait_for_timeout(700)
@@ -91,7 +88,7 @@ async def main():
             chk("existing user: no first-run sheet",not await p.evaluate("$('ov').classList.contains('on')&&$('sheet').dataset.k=='onb'"))
             await c.close()
             # 10. 320 px, noapte: fără depășiri
-            st=dict(old);st["fs"]={"at":"x"}
+            st=dict(old);st["fs"]={"at":"x"};st["items"]=[{"id":"i1","g":"per","t":"zi","n":"Ana","d":"2027-05-01","rep":12,"auto":True}]
             for w,dk in [(320,True),(360,False),(560,True)]:
                 c,p,e=await mk(b,st,w,dk)
                 t=await card(p)

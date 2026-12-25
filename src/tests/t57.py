@@ -73,9 +73,9 @@ async def main():
         chk("no horizontal overflow",not await p.evaluate("document.documentElement.scrollWidth>innerWidth"))
         chk("no page errors",not e,e)
         await c.close()
-        # agenda goală: „Adaugă” lat apare
+        # agenda goală: ecranul pentru primul termen (1.42)
         c,p,e=await mk(b,{"onb":True,"at":5,"items":[],"cars":[],"saved":[]})
-        chk("empty agenda shows the wide 'Adaugă'",await p.evaluate("[...document.querySelectorAll('#main .btn')].some(x=>x.textContent.trim()=='Adaugă')"))
+        chk("empty agenda shows the first-date screen",await p.evaluate("!!document.querySelector('#main .t0 .t0g button')"))
         chk("no errors (empty)",not e,e)
         await c.close();await b.close()
     finally: srv.terminate()

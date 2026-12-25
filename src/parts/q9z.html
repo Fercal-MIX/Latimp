@@ -1,0 +1,76 @@
+<style>
+/* ---------- 1.42: agenda goală și primul termen, pas cu pas ---------- */
+.t0{padding:22px 18px 18px;text-align:center}
+.t0 .t0a{width:112px;height:112px;margin:0 auto 10px;display:block}
+.t0 h2{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.2;margin:0 0 6px}
+.t0 .mu{text-wrap:balance}
+.t0 .t0g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 6px}
+.t0 .t0g button{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 14px;border:0;border-radius:16px;background:var(--bg);color:var(--tx);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.t0 .t0g button:active{background:color-mix(in srgb,var(--ac) 14%,var(--bg))}
+.t0 .t0g .ic{flex:none;width:24px;height:24px;color:var(--ac)}
+.t0 .lkb{min-height:44px}
+.tut .tp{display:flex;align-items:center;gap:6px;margin:2px 0 12px;font-size:13px;font-weight:700;color:var(--mu)}
+.tut .tp i{height:6px;width:26px;border-radius:99px;background:var(--ln)}
+.tut .tp i.on{background:var(--ac)}
+.tut .tp span{margin-left:auto}
+.tut .note.dg{margin:8px 0 12px;padding:0}
+.tut .note.dg:empty+.btn{margin-top:18px}
+.tut .tpv{margin:14px 0 4px;border-radius:18px;box-shadow:0 0 0 1px var(--ln);background:var(--card)}
+.tut ul{list-style:none;margin:14px 0 0;padding:0}
+.tut li{display:flex;gap:12px;padding:10px 0;line-height:1.4}
+.tut li .ic{flex:none;width:22px;height:22px;color:var(--ac)}
+@media (max-width:340px){.t0 .t0g{grid-template-columns:1fr}}
+</style>
+<script>
+/* ---------- 1.42: agenda goală și primul termen, pas cu pas ----------
+   Fără termene de exemplu: cine începe vede un singur lucru de făcut. Alege ce vrea să țină minte, iar trei ecrane scurte
+   îl duc de la nume la dată și îi arată cum lucrează LaTimp. Se salvează prin același saveItem ca formularul obișnuit. */
+Object.assign(AIC,{doc:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 14h4"/>',bell:IC.bell,cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>'});
+const TUT={
+ rca:{g:"auto",ic:"car",b:"RCA",n:"Pentru ce mașină e RCA-ul?",l:"Număr de înmatriculare sau nume",p:"De exemplu: B 123 ABC sau Logan",d:"Până când e valabil?",h:"Data e scrisă pe polița RCA."},
+ itp:{g:"auto",ic:"car",b:"ITP",n:"Pentru ce mașină e ITP-ul?",l:"Număr de înmatriculare sau nume",p:"De exemplu: B 123 ABC sau Logan",d:"Până când e valabil?",h:"Data e scrisă în anexa la talon."},
+ fac:{g:"fac",ic:"receipt",b:"Factură",n:"Ce factură?",l:"Furnizor (opțional)",p:"De exemplu: Enel, Digi",opt:1,d:"Care e scadența?",h:"E scrisă pe factură. O ținem minte în fiecare lună."},
+ sub:{g:"sub",ic:"repeat",b:"Abonament",n:"Ce abonament ai?",l:"Nume",p:"De exemplu: Netflix sau sala",d:"Când e următoarea plată?",h:"O găsești în aplicația serviciului sau în ultimul extras de cont."},
+ ci:{g:"doc",ic:"doc",b:"Buletin",n:"Al cui e buletinul?",l:"Nume (opțional)",p:"De exemplu: Ana",opt:1,d:"Când expiră?",h:"Data e scrisă pe buletin, la valabilitate."},
+ zi:{g:"per",ic:"cake",b:"Zi de naștere",n:"A cui zi de naștere?",l:"Nume",p:"De exemplu: Ana",d:"Când e ziua?",h:"Poți pune data nașterii: găsim noi următoarea aniversare."}};
+let TUK="",TUS=0;
+function tutStart(k){const q=TUT[k];TUK=k;TUS=1;const f0=FIL;FIL=q.g;editItem();FIL=f0;if(!cur||cur.id||cur.g!=q.g)return;
+ if(cur.t!=k&&k!="fac"&&k!="sub")setT(k);cur.d="";if(k=="sub"){cur.e="📦";cur.p=""}tutDraw()}
+function tutDraw(m){const q=TUT[TUK],c=cur,s=TUS;
+ let h=`<div class="tut"><div class="tp">${[1,2,3].map(i=>`<i class="${i<=s?"on":""}"></i>`).join("")}<span>Pasul ${s} din 3</span></div>`;
+ if(s==1){h+=`<h2>${q.n}</h2>`;
+  if(TUK=="fac")h+=`<div class="chips">${XT.fac.map(a=>`<button class="${c.t==a[0]?"on":""}" aria-pressed="${c.t==a[0]}" onclick="tutT('${a[0]}')">${a[1]}</button>`).join("")}</div>`;
+  h+=`<label for="f_n">${q.l}</label><input id="f_n" maxlength="40" autocomplete="off" placeholder="${q.p}" value="${esc(c.n||"")}">`;
+  if(TUK=="sub")h+=`<div class="row"><div><label for="f_p">Preț (lei)</label><input id="f_p" type="number" inputmode="decimal" min="0" value="${esc(c.p==null?"":c.p)}"></div><div><label for="f_c">Se plătește</label><select id="f_c">${opts([["m","Lunar"],["y","Anual"]],c.c)}</select></div></div>`}
+ else if(s==2)h+=`<h2>${q.d}</h2><div class="mu">${q.h}</div><label for="f_d">Data</label><input id="f_d" type="date" value="${esc(c.d||"")}">`;
+ else{const x=tutItem(),n=left(x.d),k=firstRem(x);
+  h+=`<h2>Așa arată în agendă</h2><div class="tpv" inert aria-hidden="true">${card(x)}</div><ul>
+  <li>${aic("cal")}<span>${n==0?"Termenul e azi.":n==1?"Mai ai o zi. Numărătoarea se face singură.":n<0?"Data a trecut deja, dar îl poți salva și rezolva.":`Mai ai ${zile(n)}. Numărătoarea se face singură.`}</span></li>
+  ${k===undefined?"":`<li>${aic("bell")}<span>${k==0?"Îți putem aminti chiar în ziua termenului.":k==1?"Îți putem aminti cu o zi înainte.":`Îți putem aminti cu ${zile(k)} înainte.`}</span></li>`}
+  <li>${aic("ok")}<span>${TUK=="sub"?"După fiecare plată, data trece singură la următoarea.":TUK=="zi"?"În fiecare an, data trece singură la următoarea aniversare.":guideOf(x)?"Când se apropie, „Rezolvă” îți arată ce acte pregătești și pașii.":`Când l-ai rezolvat, apeși „${DONE[x.g]}” și îți pregătim data următoare.`}</span></li></ul>`}
+ h+=`<div class="note dg" id="tutm" role="alert">${esc(m||"")}</div><button class="btn" onclick="tutNext()">${s==3?"Salvează în agendă":"Continuă"}</button><button class="btn alt" onclick="${s==1?"closeSheet()":"tutBack()"}">${s==1?"Renunță":"Înapoi"}</button></div>`;
+ openSheet(h,"tut");const e=$("f_n");if(e)e.addEventListener("keydown",v=>{if(v.key=="Enter")tutNext()})}
+/* termenul din previzualizare: cu data următoare, ca după salvare (o zi de naștere din 1990 e aniversarea care vine) */
+function tutItem(){const x=Object.assign({},cur,{id:"tut",n:(cur.n||"").trim(),p:cur.g=="sub"?+cur.p:cur.p});if(x.g=="per"&&okDate(x.d)&&left(x.d)<0){const d=pd(x.d);x.d=nextOcc(d.getMonth(),d.getDate())}return x}
+function tutT(t){grab();cur.t=t;tutDraw()}
+function tutBack(){grab();TUS--;tutDraw()}
+function tutNext(){grab();const q=TUT[TUK],c=cur;
+ if(TUS==1){if(!q.opt&&!(c.n||"").trim()){tutDraw(TUK=="sub"?"Scrie numele abonamentului.":TUK=="zi"?"Scrie un nume.":"Scrie numărul sau un nume pentru mașină.");$("f_n").focus();return}
+  if(TUK=="sub"&&!(parseFloat(c.p)>=0)){tutDraw("Scrie prețul. Dacă nu-l știi exact, pune unul aproximativ.");$("f_p").focus();return}}
+ if(TUS==2&&!okDate(c.d)){tutDraw("Alege o dată.");$("f_d").focus();return}
+ if(TUS<3){TUS++;tutDraw();return}
+ saveItem(false)}
+
+/* ecranul gol: în „Toate” fără niciun termen și în Abonamente fără niciun abonament */
+const T0A=`<svg class="t0a" viewBox="0 0 112 112" fill="none" aria-hidden="true"><circle cx="56" cy="56" r="52" fill="var(--ac)" opacity=".1"/><rect x="28" y="32" width="56" height="52" rx="12" fill="var(--card)" stroke="var(--ac)" stroke-width="4"/><path d="M28 48h56M42 25v12M70 25v12" stroke="var(--ac)" stroke-width="4" stroke-linecap="round"/><circle cx="80" cy="80" r="15" fill="#b03d0b"/><path d="M80 73v14M73 80h14" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M42 60h10M42 71h18" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" opacity=".45"/></svg>`;
+function t0Html(sub){
+ if(sub)return `<div class="card t0">${T0A}<h2>Adaugă primul tău abonament</h2><div class="mu">Netflix, sala, telefonul: vezi cât plătești pe lună și afli înainte de fiecare plată.</div><button class="btn" style="margin-top:16px" onclick="tutStart('sub')">Adaugă pas cu pas</button></div>`;
+ return `<div class="card t0">${T0A}<h2>Adaugă primul tău termen</h2><div class="mu">Alege ceva ce nu vrei să uiți. Te ghidăm în trei pași scurți.</div><div class="t0g">${Object.keys(TUT).map(k=>`<button onclick="tutStart('${k}')">${aic(TUT[k].ic)}<span>${TUT[k].b}</span></button>`).join("")}</div><button class="lkb" onclick="editItem()">Altceva</button>${PH&&CFG.flags.photo?' · <button class="lkb" onclick="photoStart()">Din poză</button>':""}${((S.prof||{}).sel||[]).length?"":` · <button class="lkb" onclick="profOpen()">Nu știi cu ce să începi?</button>`}</div>`}
+{const ag=agenda;agenda=function(){const h=ag.apply(this,arguments),n=S.items.length;
+ if(FIL=="all"&&!n){const c=h.match(/<div class="chips f sc">[\s\S]*?<\/div>/);
+  /* filtrele și instrumentele rămân în meniul Agendei din bară (navHarvest le ia din pagină) */
+  return head("Agendă","Termene, plăți și zile importante",S.pro?"Control ✓":"Control","openPlan('agenda')")+newsCard()+t0Html()+(((S.prof||{}).sel||[]).length?profCard():"")+(c?c[0]:"")+toolsCard()}
+ if(FIL=="sub"&&!S.items.some(x=>x.g=="sub")){const i=h.indexOf('<div class="hero">');if(i<0)return h;
+  return (h.slice(0,i)+t0Html(true)+h.slice(divEnd(h,i))).replace('<div class="card"><h3>Nimic aici încă</h3><div class="mu">Adaugă un termen sau o plată ca să nu mai uiți.</div></div>',"").replace(/<div class="two" style="margin-top:12px"><button class="btn" onclick="editItem\(\)">Adaugă<\/button>/,'<div class="two" style="margin-top:12px">')}
+ return h}}
+</script>

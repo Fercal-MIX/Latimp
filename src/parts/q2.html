@@ -57,12 +57,13 @@ const okDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")&&fmt(pd(s))==s;
 const okUrl=u=>typeof u=="string"&&/^https:\/\/[^\s]+$/.test(u.trim());
 const reduce=()=>!!(S.ui&&S.ui.motion=="off")||matchMedia("(prefers-reduced-motion:reduce)").matches;
 /* stare salvată: completează câmpurile noi; vechiul prag de alertă devine primul memento */
-function mig(o){const s=Object.assign(fresh(),o),b=fresh();s.nt=Object.assign(b.nt,o.nt&&typeof o.nt=="object"?o.nt:{});if(!o.nt&&+o.warn)s.nt.d=+o.warn;s.ui=Object.assign(b.ui,o.ui&&typeof o.ui=="object"?o.ui:{});return s}
+function mig(o){const s=Object.assign(fresh(),o),b=fresh();s.nt=Object.assign(b.nt,o.nt&&typeof o.nt=="object"?o.nt:{});if(!o.nt&&+o.warn)s.nt.d=+o.warn;s.ui=Object.assign(b.ui,o.ui&&typeof o.ui=="object"?o.ui:{});
+ /* 1.42: fără termene de exemplu; cele rămase din versiunile vechi dispar la încărcare */
+ if(Array.isArray(s.items))s.items=s.items.filter(x=>!(x&&x.ex));return s}
 /* ---------- încărcare locală + migrare ---------- */
 try{const r=localStorage.getItem(K);
  if(r){S=mig(JSON.parse(r));first=false}
  else{const o=localStorage.getItem(K1);if(o){const v=JSON.parse(o);S=Object.assign(fresh(),{items:(v.subs||[]).map(x=>({...x,g:"sub",t:"sub"})),pro:!!v.pro,credits:v.credits||0,used:v.used||0,day:v.day||"",theme:v.theme||"auto",warn:v.warn||7,onb:true,at:Date.now()});first=false}}}catch(e){}
-if(first)S.items=[{id:uid(),g:"sub",t:"sub",e:"🎬",n:"Netflix",p:40,c:"m",d:plus(5),ex:1},{id:uid(),g:"sub",t:"sub",e:"🎧",n:"Spotify",p:20,c:"m",d:plus(18),ex:1},{id:uid(),g:"sub",t:"sub",e:"🏋️",n:"Sală",p:150,c:"m",d:plus(11),ex:1}];
 /* ---------- capabilități, sincronizare, configurare ---------- */
 const use=async n=>{try{return window.claude?await window.claude.use(n):null}catch(e){return null}};
 let DB=null,USR=null,UID=null,AI=null,AS=null,DL=null,DBOFF=false,CAN_ADMIN=false,PH=false,PHT=["image/jpeg","image/png","image/webp"];

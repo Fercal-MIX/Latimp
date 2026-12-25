@@ -145,7 +145,7 @@ function navMenuHtml(k){
   else if(e.key=="ArrowDown"||e.key=="ArrowRight"){e.preventDefault();it[(i+1)%it.length].focus()}
   else if(e.key=="ArrowUp"||e.key=="ArrowLeft"){e.preventDefault();it[(i-1+it.length)%it.length].focus()}});
  /* o dată: indiciu că meniurile există */
- setTimeout(()=>{try{if(!NAV0()&&!localStorage.getItem("latimp.nmh")&&S.onb&&!$("toast").classList.contains("on")){localStorage.setItem("latimp.nmh","1");toast("Atinge din nou Agendă pentru filtre și vederi")}}catch(e){}},6500)})();
+ setTimeout(()=>{try{if(!NAV0()&&!localStorage.getItem("latimp.nmh")&&S.onb&&S.items.length&&!$("toast").classList.contains("on")){localStorage.setItem("latimp.nmh","1");toast("Atinge din nou Agendă pentru filtre și vederi")}}catch(e){}},6500)})();
 /* scrimul neclar și pentru meniul Adaugă */
 {const f=$("afab");if(f){f.addEventListener("click",()=>setTimeout(()=>{if(window.addMenuOpen&&addMenuOpen())scrimOn(true);else if(!NAVM.open)scrimOn(false)},0))}
  const am=$("amenu");if(am)am.addEventListener("click",()=>setTimeout(()=>{if(!(window.addMenuOpen&&addMenuOpen())&&!NAVM.open)scrimOn(false)},240));

@@ -24,7 +24,7 @@ async def main():
             chk("nocaps: onboarding still opens","Ce să ținem minte" in await page.inner_text("#sheet"))
             await page.click("#sheet button:has-text('Sări peste')")
             t=await page.inner_text("body")
-            chk("nocaps: examples visible","Netflix" in t)
+            chk("nocaps: first-date screen, no examples","Adaugă primul tău termen" in t and "Spotify" not in t)
             chk("nocaps: no photo button","Din poză" not in t)
             await page.click("#t-more"); await page.wait_for_timeout(500)
             t=await page.inner_text("body")

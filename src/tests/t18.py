@@ -46,6 +46,7 @@ async def main():
             await pg.evaluate("lsSet('latimp.cfg',{mon:{free:true}});CFGW=lsGet('latimp.cfg');tab('agenda')");await pg.wait_for_timeout(1500)
             t=await pg.inner_text("#main")
             chk("no widget/calendar-sync on web","Widget pe ecranul telefonului" not in t and "Sincronizare cu calendarul" not in t and "Calendar și widget" not in t)
+            await pg.evaluate("S.items.push({id:'cf1',g:'per',t:'zi',n:'Ana',d:plus(20),rep:12,auto:true});render()");t=await pg.inner_text("#main")
             chk("calendar file still offered","Alerte în calendarul telefonului" in t)
             tc=await pg.evaluate("document.querySelector('meta[name=theme-color]').content")
             chk("theme-color follows background",tc==await pg.evaluate("getComputedStyle(document.body).backgroundColor"),tc)

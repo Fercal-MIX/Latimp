@@ -100,7 +100,6 @@ function agenda(){
  else if(!a.length)h+=PAIDG.includes(FIL)?emptyX():`<div class="card"><h3>Nimic aici încă</h3><div class="mu">Adaugă un termen sau o plată ca să nu mai uiți.</div></div>`;
  }
  h+=toolsCard();
- if(all.some(x=>x.ex))h+=`<div class="card"><div class="mu">Exemplele sunt marcate.</div><button class="btn alt" onclick="clearEx()">Șterge exemplele</button></div>`;
  if(!S.pro&&(FIL=="all"||FIL=="sub")){const an=(CFG.f.ad_n||"").trim(),au=(CFG.f.ad_u||"").trim();
   if(an&&okUrl(au))h+=`<div class="sp"><span class="tag">Sponsorizat</span><div style="margin-top:8px"><strong>${esc((CFG.f.ad_t||"").trim()||"Plătești mult pe telefon sau internet? Compară ofertele.")}</strong></div><div class="mu" style="margin:2px 0 10px">Partener: ${esc(an)}. Cu Control dispar reclamele generale.</div><a class="btn alt" href="${esc(au)}" target="_blank" rel="noopener noreferrer sponsored" onclick="tap('ad')">Vezi alternative</a></div>`;
   else if(!WEB)h+=`<div class="sp"><span class="tag">Exemplu</span> <span class="tag">Sponsorizat</span><div style="margin-top:8px"><strong>Plătești mult pe telefon sau internet? Compară ofertele.</strong></div><div class="mu" style="margin:2px 0 10px">Aici intră un partener, marcat clar. Cu Control dispar reclamele generale.</div><button class="btn alt" onclick="toast('Exemplu: aici se deschide partenerul')">Vezi alternative</button></div>`}
@@ -139,7 +138,6 @@ async function exportIcs(){
  try{await DL.save({filename:"latimp-termene.ics",data:icsText(it)});tap("ics");toast("Fișier salvat. Deschide-l ca să adaugi termenele în calendar")}catch(x){if(!x||x.code!="user_cancelled")toast("Nu am putut salva fișierul")}}
 function flashCard(id){const c=$("c_"+id);if(c){c.classList.remove("fl");void c.offsetWidth;c.classList.add("fl")}}
 function mark(id){const x=S.items.find(i=>i.id==id);x.k=!x.k;save();render()}
-function clearEx(){S.items=S.items.filter(x=>!x.ex);save();render();toast("Exemplele au fost șterse")}
 function renew(id){
  const x=S.items.find(i=>i.id==id);if(!x)return;
  if(x.g=="auto"){if(x.rep>0){const b=left(x.d)>=0?pd(x.d):td();x.d=fmt(addM(b,x.rep,b.getDate()));save();render();flashCard(id);toast("Următorul termen: "+nice(x.d))}else editItem(id,true)}

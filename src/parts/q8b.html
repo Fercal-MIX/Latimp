@@ -72,10 +72,13 @@ function smartTg(){S.nt.smart=S.nt.smart===false;save();render()}
 {const si2=saveItem;saveItem=function(ed){
  const n0=S.items.filter(x=>!x.ex).length;si2(ed);const n1=S.items.filter(x=>!x.ex).length;
  if(!ed&&n0==0&&n1==1&&WEB&&!chOn()&&!S.nt.ask)setTimeout(primeOpen,500)}}
+/* primul memento care chiar mai poate veni (nu „cu 30 de zile înainte” când mai sunt 24) */
+const firstRem=x=>remDays(x).filter(k=>+remAt(x.d,k)>Date.now()).sort((a,b)=>b-a)[0];
+const zile=n=>n+(n%100>19||n>0&&n%100==0?" de zile":" zile");
 function primeOpen(){
  const x=S.items.find(i=>!i.ex);if(!x)return;S.nt.ask=fmt(td());save();
- const st=typeof pushState=="function"?pushState():"unsupported",d=remDays(x).filter(k=>k>=0).sort((a,b)=>b-a)[0]||0;
- const what=`Îți trimitem o notificare ${d==0?"chiar în ziua":d==1?"cu o zi înainte de":"cu "+d+" zile înainte de"} „${esc(ttl(x))}”, la ${esc(ntH())}, chiar și cu aplicația închisă.`;
+ const st=typeof pushState=="function"?pushState():"unsupported",d=firstRem(x)||0;
+ const what=`Îți trimitem o notificare ${d==0?"chiar în ziua":d==1?"cu o zi înainte de":"cu "+zile(d)+" înainte de"} „${esc(ttl(x))}”, la ${esc(ntH())}, chiar și cu aplicația închisă.`;
  let b="";
  if(st=="off")b=`<button class="btn" onclick="closeSheet();pushOn()">Da, trimite-mi notificări</button>`;
  else if(st=="ios")b=`<div class="note">Pe iPhone, notificările merg doar cu LaTimp pe ecranul principal. Durează un minut.</div><button class="btn" onclick="pushHelp()">Arată-mi cum</button>`;

@@ -159,7 +159,7 @@ function spDone(id,btn){const x=S.items.find(i=>i.id==id);if(!x)return;x.spd=x.d
 if(typeof primeOpen=="function"){const po=primeOpen;primeOpen=function(){const r=po.apply(this,arguments);const sb=$("sb"),pr=sb&&sb.querySelector(".prm");if(!pr)return r;
  const x=S.items.find(i=>!i.ex);if(!x)return r;const d=Math.max(0,left(x.d));
  const n=document.createElement("div");n.className="npv";n.setAttribute("aria-hidden","true");
- n.innerHTML=`<span class="pi">${LOGO}</span><span><small>LaTimp · acum</small><b>${esc(ttl(x))}</b><span class="mu">${d==0?"Termenul e azi.":"Termenul e în "+(d==1?"o zi":d+" zile")+", pe "+esc(nice(x.d))+"."}</span></span>`;
+ n.innerHTML=`<span class="pi">${LOGO}</span><span><small>LaTimp · acum</small><b>${esc(ttl(x))}</b><span class="mu">${d==0?"Termenul e azi.":"Termenul e în "+(d==1?"o zi":d+" zile")+", pe "+esc(nice(x.d).replace(/\.$/,""))+"."}</span></span>`;
  pr.replaceWith(n);anim(n,[{transform:"translateY(-26px) scale(.82)",opacity:0},{transform:"none",opacity:1}],{duration:700,delay:160,easing:SPR.pop,fill:"backwards"});return r}}
 
 /* ---------- tema: „Ca telefonul” + comutatorul zi/noapte de pe Uiverse ---------- */
