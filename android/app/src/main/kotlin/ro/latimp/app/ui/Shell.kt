@@ -179,7 +179,7 @@ fun Shell(
     fun note(@StringRes id: Int, vararg a: Any) = island.show(ctx.getString(id, *a), kind(roText(ctx, id, *a)))
     // Cu preluarea eșuată nu se știe niciun PIN, dar nici agenda nu e încărcată: rămâne mesajul ei, nu un ecran de care nu se poate trece.
     val locked = canWrite && lock?.locked == true
-    val writes = rememberUpdatedState(canWrite); val cover = remember(lock) { { writes.value && lock?.locked == true } }
+    val writes = rememberUpdatedState(canWrite); val cover = remember(lock) { { writes.value && lock?.hidden == true } }
     LaunchedEffect(locked) { island.held = locked }
     // O scriere eșuată nu ascunde „Anulează”: mesajul apare după ce fereastra de anulare s-a închis.
     var undoOpen by remember { mutableIntStateOf(0) } // ferestre de anulare deschise (ștergeri suprapuse)

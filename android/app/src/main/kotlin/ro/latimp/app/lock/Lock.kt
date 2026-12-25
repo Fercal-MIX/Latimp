@@ -49,13 +49,15 @@ class Lock(dir: File, private val old: LegacyImport, private val clock: () -> Lo
     private var pin by mutableStateOf<Pin?>(null)
     private var unread = true
     private var tries = Tries()
-    private var leftAt: Long? = null
+    private var leftAt by mutableStateOf<Long?>(null)
     private val _on = MutableStateFlow(true)
 
     /** PIN pornit sau încă necunoscut: ce nu se poate citi înseamnă blocat. */
     val on: StateFlow<Boolean> get() = _on
     /** Nimic din agendă nu se arată până la un PIN corect. */
     var locked by mutableStateOf(true); private set
+    /** Ferestrele nu desenează nimic: blocat sau, cu PIN, cât ecranul e oprit. La întoarcere Android le cere un cadru înainte ca [back] să hotărască dacă blochează. */
+    val hidden: Boolean get() = locked || leftAt != null && on.value
 
     var bio: Boolean
         get() = pin?.b == true

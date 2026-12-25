@@ -105,7 +105,7 @@ import ro.latimp.app.remind.SwitchRow
 
 /** Aplicația e blocată: ferestrele deschise nu desenează nimic, iar meniurile și dialogurile lor se închid. */
 internal val LocalLocked = compositionLocalOf { false }
-/** Același răspuns, întrebat la desenare: la întoarcerea în aplicație ferestrele se desenează înainte să apuce să se recompună, iar un formular deschis s-ar vedea câteva cadre. */
+/** [Lock.hidden], întrebat la desenare: la întoarcerea în aplicație ferestrele se desenează înainte să apuce să se recompună, iar un formular deschis s-ar vedea câteva cadre. */
 internal val LocalCover = staticCompositionLocalOf { { false } }
 
 /** Nimic la vedere și nimic pentru TalkBack; ce e înăuntru rămâne așa cum era, cu tot cu ce s-a scris. */
