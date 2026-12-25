@@ -328,8 +328,8 @@ fun Shell(
     // O foaie în care se poate scrie rămâne deschisă, cu ce e în ea; cererea așteaptă închiderea ei.
     val form = sheet != null || carSheet != null || account?.step != null
     val writing = form || inbox.isOpen
-    fun closeOthers() { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; prime = false }
     var pinMode by remember { mutableStateOf<LockMode?>(null) } // alegerea sau oprirea PIN-ului, din „Securitate”
+    fun closeOthers() { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; prime = false; pinMode = null }
     LaunchedEffect(locked) { if (locked) { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; pinMode = null } } // formularul și întrebarea despre notificări rămân și revin
     LaunchedEffect(openItem, writing, locked) {
         if (openItem == null || locked) return@LaunchedEffect

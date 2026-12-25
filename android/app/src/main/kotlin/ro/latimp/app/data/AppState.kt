@@ -20,7 +20,7 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
     val canWrite: StateFlow<Boolean> get() = _canWrite
 
     /**
-     * După preluare (sau după ce a eșuat): citește de pe disc. Se repetă doar după o preluare eșuată, când încă nu s-a putut scrie nimic.
+     * După preluare: citește de pe disc. Cu ea eșuată nu se cheamă (nu se știe dacă datele au PIN): rămâne agenda goală, în care nu se poate scrie.
      * [today] `null` = din fundal: datele nu se reînnoiesc (un ceas greșit ar muta abonamentele și le-ar trimite în cont); o face ecranul, prin [onResume].
      */
     fun load(today: LocalDate?) {

@@ -73,7 +73,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     /**
      * Preluarea și încărcarea, o singură dată pe proces, oricine o cere primul. `true` = starea e încărcată și se poate scrie.
      * Doar un ecran ([screen]) are voie să pornească preluarea (deschide un WebView). Din fundal, cât ea nu e gata, nu se încarcă, nu se scrie și nu se sincronizează nimic: `false`.
-     * O preluare eșuată nu blochează pornirea (starea rămâne doar-citire); o reia următorul ecran deschis.
+     * O preluare eșuată nu blochează pornirea, dar agenda nu se încarcă (nu se știe dacă are PIN); o reia următorul ecran deschis.
      * Se poate chema de pe orice fir: lucrează pe cel principal, în [scope], deci merge până la capăt și dacă cine a cerut-o dispare.
      */
     suspend fun ready(screen: Boolean = false): Boolean = scope.async(Dispatchers.Main.immediate) { starting.withLock { start(screen) } }.await()

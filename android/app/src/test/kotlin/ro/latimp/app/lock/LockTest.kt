@@ -150,7 +150,7 @@ class LockTest {
         assertCovered(); title("Introdu PIN-ul")
         type("1234"); says("PIN greșit."); assertCovered()
         unlock(); assertTrue(titles() > 0); rule.onNodeWithTag("card_aaa1111").assertExists()
-        assertEquals(5, lock.after); assertTrue(lock.bio)
+        assertEquals(5, lock.after); assertFalse("amprenta din aplicația veche nu se preia", lock.bio)
     }
 
     @Test fun unreadableOldLockMeansLocked() {
@@ -198,6 +198,13 @@ class LockTest {
         val dir = disk("latimp.lock" to OLD); val full = File(dir, "lock.json.new").also { it.mkdirs() }; val dump = File(dir, "legacy-localstorage.json")
         val l = started(dir); assertTrue(l.locked); assertEquals(Result.Wrong, l.enter("0000")); assertEquals(Result.Ok, l.enter(PIN)); assertTrue(HASH in dump.readText())
         full.delete(); assertEquals(Result.Ok, started(dir).enter(PIN)); assertFalse("latimp.lock" in dump.readText())
+        // schimbat sau oprit cât copia îl mai ține pe cel vechi: ea nu mai contează
+        for (change in listOf<suspend (Lock) -> Unit>({ it.set("2222") }, { it.clear() })) {
+            val stuck = disk("latimp.lock" to OLD); File(stuck, "legacy-localstorage.json.new").mkdirs()
+            started(stuck).let { runBlocking { change(it) } }; assertTrue("încă în copie", HASH in File(stuck, "legacy-localstorage.json").readText())
+            started(stuck).let { if (it.on.value) { assertEquals(Result.Wrong, it.enter(PIN)); assertEquals(Result.Ok, it.enter("2222")) } else assertFalse(it.locked) }
+            assertFalse(HASH in File(stuck, "lock.json").readText())
+        }
         // schimbat apoi: cel vechi nu mai revine
         runBlocking { started(dir).set("2222") }; assertEquals(Result.Wrong, started(dir).enter(PIN)); assertEquals(Result.Ok, started(dir).enter("2222"))
     }
@@ -236,6 +243,12 @@ class LockTest {
         now = 5_000; assertEquals("telefon repornit", Result.Wait(30), started(dir).enter(PIN)) // de la capăt, o singură dată
         now = 25_000; assertEquals(Result.Wait(10), started(dir).enter(PIN))
         now = 35_000; assertEquals(Result.Ok, started(dir).enter(PIN)); assertEquals(Result.Wrong, started(dir).enter("0000"))
+        // o pauză terminată nu revine după repornirea telefonului: se șterge la ieșirea din aplicație sau la pornirea ei; seria rămâne
+        for (end in listOf<(File, Lock) -> Unit>({ _, l -> l.leave() }, { d, _ -> started(d) })) {
+            val over = disk("latimp.lock" to OLD); now = 500_000; val l = started(over); assertEquals(Result.Wait(30), l.fail())
+            now += 30_000; end(over, l); now = 5_000; assertEquals(Result.Wait(60), started(over).fail())
+            now += 60_000; started(over); now = 5_000; assertEquals(Result.Ok, started(over).enter(PIN))
+        }
         // pauza începută în aplicația veche, scrisă cu ora telefonului
         fun left(ms: Long, k: Int = 2) = disk("latimp.lock" to OLD, "latimp.lkf" to """{"n":0,"t":${wall.toEpochMilli() + ms},"k":$k}""")
         val taken = left(45_000); started(taken); wall = wall.plusSeconds(3600); now += 5_000
@@ -258,7 +271,7 @@ class LockTest {
     }
 
     @Test fun changeAndTurnOff() {
-        old(); open(); unlock(); security()
+        old(); open(); unlock(); security(); lock.bio = true
         click("lock_after_5"); assertEquals(5, lock.after); rule.onNodeWithTag("lock_after_5").assertIsSelected()
         click("lock_change"); type("2222"); type("2222"); until("schimbat") { !has("lock") }
         started(ctx.filesDir).let { assertEquals(Result.Wrong, it.enter(PIN)); assertEquals(Result.Ok, it.enter("2222")); assertEquals(5, it.after); assertTrue(it.bio) }
@@ -301,6 +314,9 @@ class LockTest {
         unlock(); rule.onNodeWithTag("inbox_text").assertTextContains(BILL)
         leave(); back(); assertCovered(); assertFalse(has("inbox_text")); unlock(); rule.onNodeWithTag("inbox_text").assertTextContains(BILL) // foaia deschisă revine
         rule.onNodeWithText("Renunță").performScrollTo().performClick(); settle()
+        // o alegere de PIN începută se închide, nu rămâne sub formular
+        security(); click("lock_change"); send(tap("aaa1111")); rule.onNodeWithTag("f_n").assertTextContains("Dentist"); assertFalse(has("lock"))
+        leave(); back(); unlock(); rule.onNodeWithText("Renunță").performScrollTo().performClick(); settle()
         leave(); back(); send(tap("bbb2222")); send(share(BILL)); assertCovered(); assertFalse(has("f_n") || has("inbox_text"))
         unlock(); rule.onNodeWithTag("f_n").assertTextContains("Vaccin"); assertFalse(has("inbox_text"))
     }

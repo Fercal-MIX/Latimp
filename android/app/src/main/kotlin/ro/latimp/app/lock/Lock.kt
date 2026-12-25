@@ -69,7 +69,7 @@ class Lock(dir: File, private val old: LegacyImport, private val clock: () -> Lo
     suspend fun load() {
         val r = withContext(Dispatchers.IO) {
             runCatching {
-                (if (pinFile.baseFile.exists()) readPin(pinFile.readFully().decodeToString(), empty = true).also { tries = readTries() } else takeOver())
+                (if (pinFile.baseFile.exists()) readPin(pinFile.readFully().decodeToString(), own = true).also { tries = readTries(); endWait() } else takeOver())
                     // abia după ce e salvat dincoace: o amprentă de 4 cifre se dezleagă repede
                     .also { if (pinFile.baseFile.exists()) runCatching { old.dropLock() } }
             }
@@ -80,7 +80,7 @@ class Lock(dir: File, private val old: LegacyImport, private val clock: () -> Lo
 
     /** Nesalvat (disc plin), PIN-ul merge din memorie, iar copia rămâne pentru pornirea următoare. */
     private fun takeOver(): Pin? {
-        val p = old.lock()?.let { readPin(it, empty = false) }
+        val p = old.lock()?.let { readPin(it, own = false) }
         tries = Tries()
         if (p != null) old.lockTries()?.let(::json)?.let { o ->
             val k = o.num("k").toInt().coerceAtLeast(0)
@@ -123,7 +123,10 @@ class Lock(dir: File, private val old: LegacyImport, private val clock: () -> Lo
     }
 
     /** Ecranul nu se mai vede. */
-    fun leave() { leftAt = clock() }
+    fun leave() { leftAt = clock(); endWait() }
+
+    /** O pauză terminată se șterge: după repornirea telefonului ar părea neterminată și ar lua-o de la capăt. */
+    private fun endWait() { if (tries.wait > 0 && waiting() == 0L) { tries = Tries(tries.n, tries.k); runCatching { writeTries() } } }
 
     /** A trecut timpul ales de la [leave]. */
     fun shouldLock(): Boolean = on.value && leftAt.let { it != null && clock() - it >= after * 60_000L }
@@ -133,7 +136,10 @@ class Lock(dir: File, private val old: LegacyImport, private val clock: () -> Lo
 
     private fun put(p: Pin?) { writePin(p); pin = p; _on.value = p != null }
 
-    /** Fără anulare: ecranul refăcut chiar atunci nu șterge o greșeală. */
+    /**
+     * Fără anulare: ecranul refăcut chiar atunci nu șterge o greșeală.
+     * shortcut: pe un disc plin greșelile stau doar în memorie, deci fiecare oprire a aplicației dă alte 5 încercări (cel mult 2000 de porniri); ca pe site. De blocat fără scriere, dacă se folosește vreodată.
+     */
     private suspend fun note(t: Tries) { tries = t; withContext(NonCancellable + Dispatchers.IO) { runCatching { writeTries() } } }
 
     private suspend fun hash(pin: String, salt: String) = withContext(Dispatchers.Default) { FamilyCrypto.pbkdf2(pin.toByteArray(), salt.toByteArray(), 150_000).hex() }
@@ -143,13 +149,16 @@ class Lock(dir: File, private val old: LegacyImport, private val clock: () -> Lo
     private fun JsonObject.num(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() }?.toLong() ?: 0
     private fun AtomicFile.write(vararg v: Pair<String, JsonPrimitive>) = save(JsonObject(mapOf(*v)).toString().encodeToByteArray())
 
-    /** `lockGet`. [empty]: `{}` = fără PIN. Aruncă la orice altceva decât un PIN întreg; textul nu ajunge în eroare. */
-    private fun readPin(s: String, empty: Boolean): Pin? {
+    /**
+     * `lockGet`. [own]: din fișierul de aici, unde `{}` = fără PIN. Din aplicația veche nu se ia amprenta sau fața (`b`): rândul ei nu mergea acolo, iar aici pornirea cere o verificare.
+     * Aruncă la orice altceva decât un PIN întreg; textul nu ajunge în eroare.
+     */
+    private fun readPin(s: String, own: Boolean): Pin? {
         val o = json(s) ?: error("lock unreadable")
-        if (empty && o.isEmpty()) return null
+        if (own && o.isEmpty()) return null
         val salt = o.str("s"); val h = o.str("h")
         if (salt == null || h == null || !Regex("[0-9a-f]{32}").matches(salt) || !Regex("[0-9a-f]{64}").matches(h)) error("lock unreadable")
-        return Pin(salt, h, o.str("b") == "true", o.num("t").toInt().takeIf { it in AFTER } ?: 0)
+        return Pin(salt, h, own && o.str("b") == "true", o.num("t").toInt().takeIf { it in AFTER } ?: 0)
     }
 
     private fun writePin(p: Pin?) =
