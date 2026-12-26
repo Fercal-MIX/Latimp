@@ -714,6 +714,7 @@
     <string name="fam_start">Pornește</string>
     <string name="fam_why">Pentru familie ai nevoie de un cont, ca să vă găsiți unii pe alții.</string>
     <string name="fam_intro">Creezi un cod și îl dai celor apropiați. Fiecare vede termenele pe care alege să le distribuie, nu și prețurile abonamentelor.</string>
+    <string name="fam_ticked">Ce ai bifat deja pentru familie se distribuie imediat ce creezi un cod sau intri cu unul.</string>
     <string name="fam_who">Cum te numesc ceilalți?</string>
     <string name="fam_who_ph">De exemplu: Mama</string>
     <string name="fam_create">Creează codul de familie</string>
@@ -736,21 +737,21 @@
     </plurals>
     <string name="fam_working">Căutăm familia…</string>
     <string name="fam_failed">Nu am putut trimite sau citi termenele acum. Încercăm din nou, cel târziu când revii în aplicație.</string>
-    <string name="fam_elsewhere">Codul de familie a fost schimbat pe alt telefon al tău. Scrie codul nou și pe acest telefon, ca să vezi din nou familia.</string>
+    <string name="fam_elsewhere">Codul de familie a fost schimbat pe alt telefon al tău sau pe site. Scrie codul nou și pe acest telefon, ca să vezi din nou familia.</string>
     <string name="fam_no_account">Nu ești conectat la cont. Conectează-te din Mai mult, ca să trimiți termenele și să le vezi pe ale celorlalți.</string>
     <string name="fam_alone">Nu e nimeni altcineva în familie acum.</string>
     <string name="fam_alone_check">Dacă ai primit codul de la cineva, verifică-l cu acea persoană.</string>
     <string name="fam_alone_chars">Codurile făcute de LaTimp nu au literele I și O, nici cifrele 0 și 1.</string>
     <string name="fam_how">Ca să distribui un termen, bifează „Distribuie cu familia” în ecranul lui.</string>
     <string name="fam_safe">Cum e protejat</string>
-    <string name="fam_safe_body">Termenele sunt criptate pe dispozitiv cu acest cod înainte să plece. Codul rămâne doar pe acest telefon, nu ajunge pe server, așa că fără el nimeni nu le poate citi, nici noi. Pe alt dispozitiv al tău intri cu același cod. Dacă un cod ajunge la cine nu trebuie, apasă „Schimbă codul”.</string>
-    <string name="fam_sign_out">Dacă ieși din cont, ceilalți nu îți mai văd termenele până te conectezi iar cu același cont; cu alt cont, codul se șterge de pe telefon.</string>
+    <string name="fam_safe_body">Ce distribui e criptat pe telefon cu codul familiei, iar codul nu ajunge pe server. Aceleași termene sunt și în agenda din contul tău, salvată fără această criptare. Pe alt dispozitiv al tău intri cu același cod. Dacă îl află cine nu trebuie, apasă „Schimbă codul”.</string>
+    <string name="fam_sign_out">Când ieși din cont, termenele tale dispar de la ceilalți și revin când te conectezi cu același cont. Rămân la vedere dacă, de exemplu, nu ai internet sau folosești contul și pe alt telefon ori pe site. Dacă te conectezi cu alt cont, codul se șterge de pe telefon.</string>
     <string name="fam_rotate">Schimbă codul</string>
-    <string name="fam_rotate_again">Apasă din nou: codul nou trebuie scris și de ceilalți, și pe celelalte telefoane ale tale</string>
+    <string name="fam_rotate_again">Apasă din nou: codul nou trebuie scris de ceilalți și de tine, pe celelalte telefoane și pe site</string>
     <string name="fam_rotated">Codul s-a schimbat. Trimite-l din nou celor din familie.</string>
     <string name="fam_leave">Ieși din familie</string>
-    <string name="fam_leave_again">Apasă din nou ca să ieși</string>
-    <string name="fam_left">Ai ieșit din familie</string>
+    <string name="fam_leave_again">Apasă din nou ca să ieși: termenele se debifează pe toate dispozitivele tale</string>
+    <string name="fam_left">Ai ieșit din familie. Ce ai distribuit dispare de la ceilalți când ai internet și ești conectat.</string>
     <string name="fam_nothing">Încă nu a distribuit nimeni un termen.</string>
     <string name="fam_share">Distribuie cu familia (se văd doar titlul și data)</string>
     <string name="fam_tag">distribuit</string>
