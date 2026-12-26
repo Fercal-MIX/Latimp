@@ -89,7 +89,8 @@ widget_placed() {
   ui tap '^Widgets$' --re; sleep 3; shot widget-3-list
   ui tap LaTimp --scroll; sleep 2; shot widget-4-app; ui texts
   # la o atingere pe previzualizare lansatorul arată butonul „Add”, care pune widgetul pe ecran
-  ui find '4 × 2' --scroll >/dev/null; ui tap "LaTimp widget, 4 wide by 2 high" --has; ui tap '^(Add|ADD)$' --re; sleep 3; shot widget-5-added
+  # derulat încet (fără avânt), ca butonul să nu ajungă sub bara de navigare: acolo atingerea lui ar fi „Acasă”
+  ui find '4 × 2' --scroll >/dev/null; adb shell input swipe 540 1700 540 1200 1500; sleep 1; ui tap "LaTimp widget, 4 wide by 2 high" --has; ui tap '^(Add|ADD)$' --re; sleep 3; shot widget-5-added
   home; [ -n "$(widget)" ]; echo "Widget pus: $(widget)"
   ui find Dentist >/dev/null; ui find Netflix >/dev/null; shot widget-old-app
 }
@@ -271,9 +272,9 @@ wipe() {
   left=$(pkg_alarms); if [ -n "$left" ]; then echo "au rămas alarme: $left"; false; fi
   adb shell dumpsys package $W | grep -m1 'POST_NOTIFICATIONS: granted' | tee >(cat >&2) | grep -q 'granted=false'
   notes_are ""
+  adb shell cmd locale set-app-locales $W --locales ro-RO # ștearsă și ea
   on_home '^Nimic programat$'; not_home 'Dentist|Netflix|^Termen$'; shot widget-wiped
   # următoarea deschidere: goală, fără PIN, fără preluare
-  adb shell cmd locale set-app-locales $W --locales ro-RO
   start; ui find "Adaugă un termen" >/dev/null; ui absent "Introdu PIN-ul"; sleep 8; ui absent 'Dentist|Netflix|Enel|Vaccin' --re --all; shot empty-start; night empty-start-night "Adaugă un termen"
   if disk > state.tmp 2>/dev/null; then node -e 'const s=JSON.parse(require("fs").readFileSync("state.tmp","utf8"));if(s.items.length||s.acct)throw new Error("agenda nu e goală")'; fi; rm -f state.tmp
   sleep 15; json _phones 'x.length===0'
