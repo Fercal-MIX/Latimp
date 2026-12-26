@@ -8,10 +8,14 @@ on:
         type: boolean
         default: false
       only:
-        description: Care probă (3b = agenda, contul și memento-urile; 3c = textul partajat, widgetul, PIN-ul). Cu una singură, testele nu se rulează
+        description: Care probă (3b = agenda, contul și memento-urile; 3c = textul partajat, widgetul, PIN-ul, Familia). Cu una singură, testele nu se rulează
         type: choice
         options: [toate, 3b, 3c]
         default: toate
+      pasi:
+        description: "Proba 3c: doar pașii al căror nume se potrivește (expresie regulată, de exemplu ^fam_); gol = toți"
+        type: string
+        default: ""
   push:
     paths: ["android/**", "src/build.sh", "src/parts/q1.html", "src/parts/q2.html", "src/parts/q3a.html", "src/parts/q3b.html", "src/parts/q3c.html", "src/parts/q4a2.html", "src/parts/q4b.html", "src/parts/q5c.html", "src/parts/q5e.html", "src/parts/q5f.html", "src/parts/q7f.html", "src/parts/q7p.html", "src/parts/q7x.html", "src/parts/q7y.html", "src/parts/q8a.html", "src/parts/q8b.html", "src/parts/q8c.html", "src/parts/q8d.html", "src/parts/q8e.html", "src/parts/q8h.html", "src/parts/q8i.html", "src/parts/q8j.html", "src/parts/q8l.html", "src/parts/q9w.html", "src/parts/q9x.html", "src/parts/q9y.html", "i18n-en.js", "mobile/google-services.json", "mobile/native/**", ".github/workflows/android-native.yml"]
 permissions:
@@ -64,7 +68,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.shots
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.proba == '3b' && 60 || 45 }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -96,6 +100,7 @@ jobs:
           script: bash .github/android-${{ matrix.proba == '3b' && 'shots' || 'lock' }}.sh
         env:
           GH_TOKEN: ${{ github.token }}
+          PASI: ${{ inputs.pasi }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

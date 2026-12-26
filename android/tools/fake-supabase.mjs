@@ -4,7 +4,7 @@
 // Familia: `family_blobs`, câte un rând pe cont; îl vezi pe al tău și pe cele cu aceeași amprentă ca a rândului tău. Ceilalți membri se pun cu /_family.
 // Memento-urile: `set_reminders` cu regulile din private.set_reminders, `register_fcm` și ștergerea tokenului. Nimic nu se trimite: cele ajunse la oră trec doar drept trimise.
 // Fără date reale: nimic din producție nu ajunge aici.
-// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, POST /_fcm {on}, POST /_clock {now}, POST /_family {user_id,group_hash,blob} (fără blob = șters), GET /_family, /_row, /_log, /_tokens, /_reminders, /_phones.
+// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, POST /_fcm {on}, POST /_clock {now}, POST /_family {user_id,group_hash,blob} (fără blob = șters), POST /_seen {text} (câte cereri ale aplicației îl au, oricum ar fi scris: litere mici, liniuță), GET /_family, /_row, /_log, /_tokens, /_reminders, /_phones.
 import http from "node:http";
 
 const port = Number(process.argv[2] || 8799);
@@ -19,6 +19,8 @@ const access = new Map(); // token -> expiră la (s)
 const refresh = new Map(); // token -> folosit deja?
 const issued = []; // tokenurile emise sau semănate, ca scriptul să verifice că nu sunt în clar pe telefon
 const log = [];
+const heard = []; // tot ce a trimis aplicația, doar litere mari și cifre
+const plain = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, "");
 let ahead = 0; // ora serverului față de a mașinii: proba mută ora telefonului, iar aplicația face programul trimis după antetul `Date`
 const ms = () => Date.now() + ahead;
 const now = () => Math.floor(ms() / 1000);
@@ -128,6 +130,7 @@ function control(method, path, body) {
   if (path === "/_tokens") return issued;
   if (path === "/_reminders") return reminders;
   if (path === "/_phones") return phones;
+  if (path === "/_seen") return { n: heard.filter((t) => t.includes(plain(body.text))).length };
   if (path === "/_family") {
     if (method === "GET") return [...family].map(([user_id, r]) => ({ user_id, ...r }));
     if (body.blob) family.set(body.user_id, { group_hash: body.group_hash, blob: body.blob }); else family.delete(body.user_id);
@@ -155,6 +158,7 @@ http.createServer((req, res) => {
       const body = raw ? JSON.parse(raw) : null;
       if (url.pathname.startsWith("/_")) out = control(req.method, url.pathname, body);
       else {
+        heard.push(plain(decodeURIComponent(req.url) + JSON.stringify(req.headers) + raw));
         [status, out] = down ? [503, {}] : api(req.method, url, body, req.headers);
         log.push({ m: req.method, p: url.pathname, s: status, t: Date.now(), empty: req.method === "PATCH" && Array.isArray(out) && !out.length, create: url.pathname === "/auth/v1/otp" ? JSON.parse(raw).create_user : undefined, fam: /"fam"\s*:|PROBA-COD-FAMILIE/.test(raw + url.search) });
       }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Proba 3c pe emulator, peste aplicația veche adevărată: PIN-ul vechi, widgetul pus dinainte, textul partajat, notificarea și formularul sub ecranul blocat, Recentele, resetarea prin cod, ștergerea datelor, amprenta.
+# Proba 3c pe emulator, peste aplicația veche adevărată: PIN-ul vechi, widgetul pus dinainte, textul partajat, notificarea și formularul sub ecranul blocat, Recentele, resetarea prin cod, ștergerea datelor, amprenta. La sfârșit, Familia (android-family.sh).
 # Pașii sunt independenți: unul picat își lasă diagnosticul (fail-<pas>*), proba merge mai departe și iese cu eroare la sfârșit.
 # PIN-ul probei e 1234, iar 0000 e cel greșit. Verificările de ecran folosesc capturi (px.mjs) și textele tuturor ferestrelor (ui.mjs --all).
 set -eE
@@ -8,6 +8,7 @@ stop_app() { closed; } # aici nimic nu oprește aplicația cu forța: ar opri ș
 failed=()
 # try <funcție> <ce dovedește>: `set -e` rămâne pornit înăuntru, deci nu merge în `if` sau `||`
 try() {
+  if [[ ! $1 =~ ${PASI:-.} ]]; then return 0; fi # rulare parțială, cerută din „pasi”
   FAIL=fail-$1; step "$1: $2"; set +e; trap - ERR
   (set -eE; trap 'diag >&2' ERR; "$1"); local rc=$?
   set -e; trap 'diag >&2' ERR; FAIL=fail
@@ -58,6 +59,13 @@ files() { adb shell run-as $W pwd | grep -q $W || return 1; adb shell "run-as $W
 pkg_alarms() { adb shell dumpsys alarm | tr -d '\r' | grep -E 'Alarm\{[0-9a-f]+ type [0-9]+ .*ro\.latimp\.app' | sed 's/^ *//' | sort -u || true; }
 log_size() { curl -s $FAKE/_log | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).length)'; }
 more() { ui tap "Mai mult" --last >/dev/null; sleep 1; for i in 1 2 3; do adb shell input swipe 540 1700 540 600 300; done; sleep 1; }
+new_pin() { ui tap "Blocare cu PIN"; ui find "Alege un PIN de 4 cifre" >/dev/null; pin 1234; ui find "Scrie din nou PIN-ul" >/dev/null; pin 1234; gone "Scrie din nou PIN-ul"; }
+# kb_top: unde începe tastatura
+kb_top() {
+  local top; adb shell dumpsys window | tr -d '\r' > window.tmp
+  top=$(grep -E 'ime' window.tmp | grep -oE 'rame=\[0,[0-9]+\]\[1080,[0-9]+\],? m?[vV]isible=true' | grep -oE '^rame=\[0,[0-9]+' | grep -oE '[0-9]+$' | sort -rn | head -1); [ -n "$top" ] || { grep -iE 'ime|InputMethod' window.tmp | head -40 >&2; return 1; }
+  echo "$top"
+}
 snap() { # ultima imagine a ecranului păstrată de sistem pentru Recente
   local id; sleep 3; id=$(adb shell dumpsys activity recents | grep -oE 'Task\{[^}]*#[0-9]+[^}]*ro\.latimp\.app' | head -1 | grep -oE '#[0-9]+' | tr -d '#')
   adb exec-out su 0 cat /data/system_ce/0/snapshots/$id.jpg > snap.jpg; ffmpeg -v error -y -i snap.jpg $1.png; rm snap.jpg
@@ -220,8 +228,7 @@ reset_code() {
   closed; start; pad; ui tap "Am uitat PIN-ul"; ui find "Ai uitat PIN-ul?" >/dev/null; covered; ui find 'an•••@test\.ro' --re >/dev/null; shot forgot
   ui tap "Trimite codul"; ui find "Codul din e-mail" >/dev/null; if ! kb; then ui edit 1; kb; fi; sleep 1; shot code-keyboard; covered
   # câmpul și butonul lui stau deasupra tastaturii
-  adb shell dumpsys window | tr -d '\r' > window.tmp
-  top=$(grep -E 'ime' window.tmp | grep -oE 'rame=\[0,[0-9]+\]\[1080,[0-9]+\],? m?[vV]isible=true' | grep -oE '^rame=\[0,[0-9]+' | grep -oE '[0-9]+$' | sort -rn | head -1); [ -n "$top" ] || { grep -iE 'ime|InputMethod' window.tmp | head -40; false; }
+  top=$(kb_top)
   f=$(ui find "Codul din e-mail" --box); b=$(ui find "Șterge PIN-ul" --box); echo "tastatura începe la $top; câmpul $f; butonul $b"
   [ "${f##* }" -le "$top" ]; [ "${b##* }" -le "$top" ]
   hidekb; ui tap "Trimite alt cod" --scroll; says '^Poți cere alt cod peste'; shot code-cooldown
@@ -259,7 +266,7 @@ try set_pin "alegerea PIN-ului din Mai mult; widgetul ascunde titlurile imediat"
 wipe() {
   local mark left; curl -sf -X POST $FAKE/_fcm -d '{"on":true}' >/dev/null
   closed; start; pad; if ! adb shell run-as $W cat files/lock.json | grep -q '"s"'; then echo "nu e niciun PIN"; false; fi
-  json _phones 'x.length===1'; echo "Alarme înainte:"; pkg_alarms; [ -n "$(pkg_alarms)" ]
+  json _phones 'x.length===1'; json _family 'x.some(r=>r.user_id==="u-ana")'; echo "Alarme înainte:"; pkg_alarms; [ -n "$(pkg_alarms)" ]
   files | grep -q 'app_webview/.*leveldb'; files | grep -q 'buzunar'
   [ "$(firebase)" = "$firebase0" ] # biblioteca Firebase nu a pornit nicio clipă; de aici fișierul ei dispare
   mark=$(log_size)
@@ -267,7 +274,7 @@ wipe() {
   ui tap "Apasă din nou: se șterge tot"
   for i in $(seq 20); do if [ -z "$(app_pid)" ]; then break; fi; sleep 1; done; background; shot wipe-closed
   if [ -n "$(app_pid)" ]; then echo "procesul e pornit din nou"; adb logcat -d -b events | grep 'am_proc_start.*ro.latimp.app' | tail -2; fi
-  json _phones 'x.length===0'
+  json _phones 'x.length===0'; json _family '!x.some(r=>r.user_id==="u-ana")' # nici pachetul familiei
   left=$(files); echo "Fișiere rămase: [$left]"; if grep -E 'buzunar|legacy|lock|remind|session|sync|latimp_widget|app_webview|fcm|NOTIFICATION' <<<"$left"; then echo "au rămas date"; false; fi
   left=$(pkg_alarms); if [ -n "$left" ]; then echo "au rămas alarme: $left"; false; fi
   adb shell dumpsys package $W | grep -m1 'POST_NOTIFICATIONS: granted' | tee >(cat >&2) | grep -q 'granted=false'
@@ -285,7 +292,7 @@ wipe() {
 try wipe "ștergerea adevărată a datelor, cu cont"
 
 wipe_no_account() {
-  closed; start; ui find "Adaugă un termen" >/dev/null; more; ui tap "Blocare cu PIN"; ui find "Alege un PIN de 4 cifre" >/dev/null; pin 1234; ui find "Scrie din nou PIN-ul" >/dev/null; pin 1234; gone "Scrie din nou PIN-ul"
+  closed; start; ui find "Adaugă un termen" >/dev/null; more; new_pin
   home; start; pad; ui tap "Am uitat PIN-ul"; says '^Fără cont, PIN-ul nu poate fi resetat'; ui absent "Trimite codul"; shot forgot-no-account
   ui tap "Șterge datele de pe telefon"; ui find "Apasă din nou: se șterge tot" >/dev/null; shot wipe-sure; night wipe-night "Apasă din nou"
   back; unlock
@@ -319,8 +326,11 @@ finger() {
 }
 try finger "amprenta adevărată a emulatorului"
 
+. .github/android-family.sh
+
 firebase_end() { left=$(files); if grep PersistedInstallation <<<"$left"; then echo "aplicația a pornit biblioteca Firebase după ștergere"; false; fi; gate; }
 try firebase_end "sfârșitul: Firebase neatins, fără ANR sau crash"
+if [ -n "$PASI" ]; then echo "PROBĂ PARȚIALĂ: doar pașii /$PASI/"; fi
 echo "Pași picați: ${failed[*]:-niciunul}"
 trap - ERR
 [ ${#failed[@]} = 0 ]
