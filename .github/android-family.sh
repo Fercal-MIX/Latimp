@@ -11,7 +11,7 @@ gone_packet() { json _family '!x.some(r=>r.user_id==="u-ana")'; }
 own_row() { curl -s $FAKE/_family | node -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(0,"utf8")).find(r=>r.user_id==="u-ana")??null))'; }
 fam_look() { SECRET="$AFTER|ABCDE|FGHJK|Familie|Family|Mama|Tata|Ana"; } # numele și codul nu se văd nici ele sub ecranul blocat
 top_more() { ui tap "Agendă" --last >/dev/null; sleep 1; ui tap "Mai mult" --last >/dev/null; sleep 1; }
-at_more() { fam_look; hidekb; closed; start; unlock; ui find "Agendă" >/dev/null; hidekb; top_more; }
+at_more() { fam_look; hidekb; closed; start; unlock; if ! ui find "Agendă" --once >/dev/null 2>&1; then sleep 2; if ! ui find "Agendă" --once >/dev/null 2>&1; then back; fi; fi; ui find "Agendă" >/dev/null; hidekb; top_more; } # foaia contului, rămasă de la un pas picat, revine singură
 open_family() { ui tap "Gestionează" --scroll >/dev/null; ui find "Cum te numesc ceilalți?" >/dev/null; sleep 1; } # al Familiei: cardul ei e deasupra contului
 close_family() { hidekb; sleep 1; back; gone "Cum te numesc ceilalți?"; }
 later() { sleep 2; if ui tap "Mai târziu" --once 2>/dev/null; then sleep 1; fi; } # întrebarea despre notificări, după conectare
@@ -38,13 +38,21 @@ fam_account() {
 }
 try fam_account "fără cont, Familia cere contul; după conectare, și cu aplicația oprită între timp, se deschide ea"
 
-fam_join() {
-  local top box type; at_more; ui tap "Împarte termenele alese" --has; ui find "Ai deja un cod?" >/dev/null
+fam_code() {
+  local top box types; at_more; ui tap "Împarte termenele alese" --has; ui find "Ai deja un cod?" >/dev/null
   write 1 Ana; write 2 abcd-23; hidekb; ui tap "Intră în familie" --scroll; says '^Codul are 10 caractere'; sleep 1; shot fam-code-bad
   [ "$(own_row)" = null ]
   write 2 abcde23456; kb; sleep 1; shot fam-keyboard
-  top=$(kb_top); box=$(ui edit 2 --box); type=$(adb shell dumpsys input_method | grep -oE 'inputType=0x[0-9a-f]+' | sort -u | paste -sd' '); echo "tastatura începe la $top; câmpul codului: $box; $type"
-  [ "${box##* }" -le "$top" ]; node -e 'const l=process.argv[1].match(/0x[0-9a-f]+/g).map(Number).filter(Boolean);process.exit(l.length&&l.every(t=>t&0x1000&&!(t&0x8000))?0:1)' "$type" # majuscule, fără corectare automată; 0 = câmpurile neatinse ale sistemului
+  top=$(kb_top); box=$(ui edit 2 --box); echo "tastatura începe la $top; câmpul codului: $box"; [ "${box##* }" -le "$top" ]
+  # ce a cerut câmpul de la tastatura deschisă acum: majuscule (0x1000), fără corectare automată (0x8000)
+  types=$(adb shell dumpsys input_method | tr -d '\r' | grep -A3 'mInputEditorInfo' | grep -oE 'inputType=0x[0-9a-f]+' | sort -u); echo "$types"
+  [ -n "$types" ] || { adb shell dumpsys input_method | grep -B3 'inputType='; false; }
+  node -e 'process.exit(process.argv[1].match(/0x[0-9a-f]+/g).map(Number).every(t=>t&0x1000&&!(t&0x8000))?0:1)' "$types"
+}
+try fam_code "codul prea scurt e explicat; câmpul codului se vede deasupra tastaturii și cere majuscule, fără corectare"
+
+fam_join() {
+  at_more; ui tap "Împarte termenele alese" --has; ui find "Ai deja un cod?" >/dev/null; write 1 Ana; write 2 abcde23456
   hidekb; adb shell wm user-rotation lock 1; sleep 4; hidekb; shot fam-landscape; adb shell input swipe 1200 900 1200 300 500; sleep 1; shot fam-landscape-down; ui find abcde23456 >/dev/null; adb shell wm user-rotation lock 0; sleep 4; hidekb
   [ "$(ui edit 1 --text)" = Ana ]; [ "$(ui edit 2 --text)" = abcde23456 ]; hidekb; sleep 1; shot fam-typed
   home; film fam-lock-join start; pad; covered; shot fam-pad; px hidden fam-typed.png fam-lock-join.mp4 10 fam-pad.png; pin 1234; gone "Introdu PIN-ul"; hidekb
@@ -54,7 +62,7 @@ fam_join() {
   close_family; open_family; shot fam-sheet; night fam-sheet-night "ABCDE-23456"
   for i in 1 2; do adb shell input swipe 540 1900 540 1000 300; done; shot fam-sheet-bottom
 }
-try fam_join "codul scris cu litere mici și fără liniuță; tastatura, rotirea și blocarea păstrează ce e scris"
+try fam_join "codul scris cu litere mici și fără liniuță; rotirea și blocarea păstrează ce e scris"
 
 fam_card() {
   at_more; ui find "^Mama · Medic de familie[\s\S]*$(short "$(D 2)")" --re >/dev/null; sees "Mama · Ziua lui Andrei"; sees "3 persoane"
@@ -102,7 +110,7 @@ try fam_elsewhere "codul schimbat pe alt telefon: pachetul lui nu e atins, foaia
 
 fam_account_out() {
   local mark; mark=$(log_size); at_more
-  ui tapin "ana@test.ro" "Gestionează"; ui find "Contul tău" >/dev/null; ui tap "Deconectează-te" --scroll; sleep 1; ui tap "Apasă din nou ca să te deconectezi" --scroll
+  sees "Mama · Medic de familie"; ui tap "Gestionează" --last; ui find "Contul tău" >/dev/null; ui tap "Deconectează-te" --scroll; sleep 1; ui tap "Apasă din nou ca să te deconectezi" --scroll
   chk "!s.acct && s.fam.code==='$CODE2' && f('Dentist').sh===true"; gone_packet; json _family 'x.length===2'
   lchk "(a=>{const i=a.findIndex(x=>x.m==='DELETE'&&x.p==='/rest/v1/family_blobs'&&x.s===204),k=a.findIndex(x=>x.p==='/auth/v1/logout');return i>=0&&k>i})(l.slice($mark))"
   at_more; open_family; sees "Nu ești conectat la cont"; hidekb; shot fam-signed-out; close_family
