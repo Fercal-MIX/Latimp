@@ -39,6 +39,7 @@ import ro.latimp.core.FamilyCrypto
 
 private const val CODE = "ABCDE23456"
 private const val NEW = "QWERT98765"
+private const val THIRD = "MNPRS45678"
 private const val QUIET = """"push":false"""
 
 /** Pachetele familiei: ce pleacă și când, ce se vede de la ceilalți și ce rămâne pe server după fiecare fel de a pleca din grup. */
@@ -62,7 +63,10 @@ internal class FamilySyncTest : FcmHarness() {
                     else if (id in blobs && !(r.path.endsWith("?on_conflict=user_id") && r.header("Prefer") == "resolution=merge-duplicates")) 409 to """{"code":"23505"}"""
                     else { blobs[id] = row; 201 to "" }
                 }
-                "DELETE" -> { if (me != null && r.path.endsWith("?user_id=eq.$me")) blobs.remove(me); 204 to "" }
+                "DELETE" -> {
+                    val only = r.path.substringAfter("&group_hash=in.(", "").substringBefore(")").split(",")
+                    if (me != null && "?user_id=eq.$me" in r.path && ("group_hash" !in r.path || blobs[me]?.hash in only)) blobs.remove(me); 204 to ""
+                }
                 else -> if (lookup(r)) 200 to (me?.takeIf { "user_id=eq.$it&" in r.path }?.let { blobs[it] }?.let { """[{"group_hash":"${it.hash}"}]""" } ?: "[]")
                     else 200 to blobs.filter { (id, x) -> me != null && (id == me || x.hash == blobs[me]?.hash) && r.path.contains("group_hash=eq.${x.hash}&") }.map { (id, x) -> """{"user_id":"$id","blob":"${x.blob}"}""" }.toString()
             }
@@ -166,12 +170,46 @@ internal class FamilySyncTest : FcmHarness() {
     @Test fun codeChosenHereAlwaysWins() {
         other("u9", "Tata", NEW); var c = inFamily(); rotatedElsewhere(); c.wake(); c.elsewhere()
         c.family!!.start(NEW, "Ana"); c.settled(); assertEquals(listOf("Tata"), c.names()); assertEquals("bifele rămân", listOf("vac1111"), packet(NEW).titles())
-        other("u1", "Ana"); c.wake(); c.elsewhere(); c.family!!.start(NEW, "Ana"); c.settled(); assertEquals("și același cod, scris din nou", keys(NEW).h, blobs["u1"]!!.hash)
+        other("u1", "Ana", THIRD); c.wake(); c.elsewhere(); c.family!!.start(NEW, "Ana"); c.settled(); assertEquals("și același cod, scris din nou", keys(NEW).h, blobs["u1"]!!.hash)
         // ales fără rețea, iar aplicația a fost oprită înainte să plece
-        down = { 503 to "" }; c.waitFor { rotate() }; val code = c.code()!!; other("u1", "Ana", NEW); down = { null }
+        down = { 503 to "" }; c.waitFor { rotate() }; val code = c.code()!!; other("u1", "Ana", THIRD); down = { null }
         c = open(); c.settled(); assertEquals(keys(code).h, blobs["u1"]!!.hash)
         // ajuns la server, nu mai e o alegere nouă
-        other("u1", "Ana", NEW); c = open(); c.elsewhere(); assertEquals(keys(NEW).h, blobs["u1"]!!.hash)
+        other("u1", "Ana", THIRD); c = open(); c.elsewhere(); assertEquals(keys(THIRD).h, blobs["u1"]!!.hash)
+    }
+
+    // Site-ul sau alt telefon pune la loc codul schimbat aici: cine a fost scos nu are voie să vadă iar termenele.
+    @Test fun replacedCodeDoesNotComeBack() {
+        var c = inFamily(); c.waitFor { rotate() }; val code = c.code()!!
+        for (restart in listOf(false, true)) {
+            other("u1", "Ana"); if (restart) c = open() else c.wake()
+            until("codul de acum") { blobs["u1"]!!.hash == keys(code).h }; c.settled(); assertEquals(listOf("vac1111"), packet(code).titles())
+        }
+    }
+
+    // Telefonul rămas cu codul vechi nu îl trimite nici când rândul lipsește: telefonul cu codul nou a ieșit din cont.
+    @Test fun givenUpCodeIsNotSentEvenWithoutARow() {
+        var c = inFamily(); rotatedElsewhere(); c.wake(); c.elsewhere(); blobs.remove("u1")
+        val n = asked().count { it == "POST" }; c.wake(); later(1_600); pump(300); c.elsewhere(); c = open(); pump(300); c.elsewhere(); c.edit { it.plus(shared("nou3333")) }; later(1_600); pump(300)
+        assertNull(blobs["u1"]); assertEquals(n, asked().count { it == "POST" }); assertEquals(Status.Elsewhere, c.family!!.status.value)
+    }
+
+    // Ieșit din cont și conectat iar pe telefonul cu codul vechi; a doua oară a ieșit între timp și telefonul cu cel nou ([gone]).
+    @Test fun signOutWithTheOldCodeKeepsTheNewPacket() {
+        val c = inFamily()
+        for (gone in listOf(false, true)) {
+            rotatedElsewhere(); val vm = screen(c); c.elsewhere(); twice { vm.account.signOut() }; until("deconectat") { c.supa.session.value == null && vm.account.busy == null }
+            assertEquals("rândul e al codului nou", keys(NEW).h, blobs["u1"]?.hash); if (gone) blobs.remove("u1")
+            screen(c).connect("a@b.ro", fromCloud = true); later(1_600); pump(300); c.elsewhere(); assertEquals(if (gone) null else keys(NEW).h, blobs["u1"]?.hash)
+        }
+    }
+
+    // Știut de pe disc: nici la pornire, nici fără rețea nu apare iar codul vechi.
+    @Test fun elsewhereIsKnownWithoutTheServer() {
+        var c = inFamily(); rotatedElsewhere(); c.wake(); c.elsewhere(); down = { 503 to "" }
+        fun stays(what: String) { val seen = mutableSetOf<Status>(); val j = c.scope.launch { c.family!!.status.collect { seen += it } }; pump(500); j.cancel(); assertEquals(what, setOf(Status.Elsewhere), seen) }
+        val n = calls("family_blobs").size; c.wake(); until("întrebat") { calls("family_blobs").size > n }; stays("rețea căzută"); c = open(); stays("la pornire, fără răspuns")
+        down = { null }; c.family!!.start(NEW, "Ana"); c.settled(); c = open(); c.settled()
     }
 
     // Cheia se calculează o dată pe cod; codul schimbat între timp oprește calculul.
@@ -258,6 +296,18 @@ internal class FamilySyncTest : FcmHarness() {
         vm.account.open(); vm.account.age = true; vm.account.send(); until("codul") { vm.account.step == Step.Code && vm.account.busy == null }
         vm.account.code = "12345678"; vm.account.verify(); until("conectat") { c.sync!!.signedIn && vm.account.busy == null }; later(1_600)
         until("șters") { "u1" !in blobs && noted().isEmpty() }; assertNull(c.code())
+    }
+
+    // Între timp contul folosește familia pe alt telefon, cu alt cod: pachetul acela nu e al celui de aici.
+    @Test fun lateDeleteSparesAnotherPhonesPacket() {
+        val c = inFamily(); down = { 503 to "" }; c.waitFor { leave() }; other("u1", "Ana", NEW); down = { null }
+        c.wake(); until("încheiat") { noted().isEmpty() }; assertEquals(keys(NEW).h, blobs["u1"]!!.hash); quiet("o singură dată", 600_000)
+    }
+
+    // Venit din aplicația veche nu se știe cu ce cod era pachetul: la ieșire se șterge oricare ar fi.
+    @Test fun leaveAfterTheOldAppDeletesAnyPacket() {
+        other("u1", "Ana", THIRD); down = { 503 to "" }; imported(state(shared("vac1111"), nt = QUIET, more = fam())); val c = open(); c.failed()
+        c.waitFor { rotate() }; c.waitFor { leave() }; down = { null }; c.wake(); until("șters") { "u1" !in blobs }
     }
 
     // Altă familie înainte să se fi șters pachetul vechi: cel nou îi ia locul și nu mai e șters.
@@ -378,6 +428,14 @@ internal class FamilySyncTest : FcmHarness() {
         val mine = refuse; refuse = { r -> if ("user_state" in r.path) 503 to "" else mine(r) }
         val c = open(); c.failed(); later(1_600); pump(300); assertEquals(emptyMap<String, Row>(), blobs.toMap())
         refuse = mine; later(60_100); c.settled(); assertEquals(listOf("ramane2"), packet().titles())
+    }
+
+    // Agenda refuzată mereu (prea mare): termenele celorlalți se citesc mai departe, iar un cod schimbat îl oprește imediat pe cel vechi.
+    @Test fun refusedAgendaStillReadsAndRotates() {
+        other("u8", "Mama"); var c = inFamily(); val mine = refuse; refuse = { r -> if ("user_state" in r.path && r.method == "PATCH") 413 to """{"code":"PT413"}""" else mine(r) }
+        c.edit { it.plus(shared("nou3333")) }; later(1_600); c.failed(); c = open(); c.failed(); assertEquals(listOf("Mama"), c.names()); assertEquals("pachetul de dinainte", listOf("vac1111"), packet().titles())
+        c.waitFor { rotate() }; assertNull("codul vechi nu mai merge", blobs["u1"]); assertEquals(Status.Failed, c.family!!.status.value); assertEquals(emptyList<String>(), c.names())
+        refuse = mine; later(60_100); c.settled(); assertEquals(listOf("vac1111", "nou3333"), packet(c.code()!!).titles())
     }
 
     // Limita serverului: o schimbare sau o revenire în aplicație nu trimit nimic până la reluare.

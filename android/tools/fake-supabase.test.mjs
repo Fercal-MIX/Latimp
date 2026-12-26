@@ -56,6 +56,9 @@ test("familia: grupul se vede doar după ce rândul propriu are aceeași amprent
   await call("POST", up, { user_id: "u-ana", group_hash: other, blob: "y" }, merge); assert.deepEqual(await group(h), []); assert.deepEqual(await group(other), ["u-ana"]);
   const own = async (id) => (await call("GET", `${table}?user_id=eq.${id}&select=group_hash`)).body.map((r) => r.group_hash);
   assert.deepEqual(await own("u-ana"), [other]); assert.deepEqual(await own("u-mama"), []);
+  await call("DELETE", `${table}?user_id=eq.u-ana&group_hash=in.(${h},${"c".repeat(64)})`); assert.deepEqual(await own("u-ana"), [other]);
+  await call("DELETE", `${table}?user_id=eq.u-ana&group_hash=in.(${h},${other})`); assert.deepEqual(await own("u-ana"), []);
+  await call("POST", up, { user_id: "u-ana", group_hash: other, blob: "y" }, merge);
   await call("DELETE", `${table}?user_id=eq.u-mama`); assert.equal((await call("DELETE", `${table}?user_id=eq.u-ana`)).status, 204);
   assert.deepEqual((await call("GET", "/_family")).body.map((r) => r.user_id), ["u-mama"]);
 });

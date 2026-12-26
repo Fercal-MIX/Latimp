@@ -96,7 +96,8 @@ function api(method, url, body, headers) {
     }
     if (method === "DELETE") {
       if (!q.get("user_id")?.startsWith("eq.")) return [400, { code: "21000" }];
-      if (q.get("user_id") === `eq.${USER.id}`) family.delete(USER.id);
+      const only = q.get("group_hash")?.match(/^in\.\((.*)\)$/)?.[1].split(",");
+      if (q.get("user_id") === `eq.${USER.id}` && (!only || only.includes(family.get(USER.id)?.group_hash))) family.delete(USER.id);
       return [204, null];
     }
   }

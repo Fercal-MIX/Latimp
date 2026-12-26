@@ -271,7 +271,7 @@ internal class FamilyScreenTest : FcmHarness() {
         click("fam_leave"); type("fam_code", "QWERT"); rule.onNodeWithTag("fam_leave").assertTextEquals("Ieși din familie"); click("fam_join"); assertTrue(shown(LENGTH)); assertEquals(CODE, code())
         type("fam_code", "qwert-98765"); click("fam_join"); assertEquals(new, code()); assertEquals("Ana", who()); assertEquals("true", items().first { it.text("id") == "vac2222" }.text("sh"))
         until("Mai este o persoană în familie."); assertFalse(shown(text) || has("fam_code")); assertEquals(listOf("vac2222"), packet()["it"]!!.jsonArray.map { it.jsonObject.text("n") })
-        press("Închide"); other("u1", "Ana"); core.family!!.kick(); until(text) // și pe card
+        press("Închide"); other("u1", "Ana", code = "MNPRS45678"); core.family!!.kick(); until(text) // și pe card
     }
 
     @Test fun copyIsMarkedSensitive() {
