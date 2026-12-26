@@ -4,6 +4,7 @@ import java.security.SecureRandom
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -43,7 +44,18 @@ object Family {
         return JsonObject(mapOf("w" to JsonPrimitive(ItemRules.text(fam["who"]) ?: ""), "it" to JsonArray(items), "gc" to JsonArray(gifts)))
     }
 
-    fun left(state: JsonObject): JsonObject = state
+    /**
+     * Ieșirea din familie (`famLeave`): fără cod și cu totul debifat, ca la altă familie să nu plece singur ce se distribuia în asta.
+     * Site-ul uită cadourile bifate, iar ele ar ajunge la familia următoare.
+     */
+    fun left(state: JsonObject): JsonObject {
+        fun unchecked(l: JsonElement?) = (l as? JsonArray)?.let { a -> JsonArray(a.map { if (it is JsonObject) JsonObject(it - "sh") else it }) } ?: l
+        return JsonObject(state + buildMap<String, JsonElement> {
+            put("fam", JsonNull)
+            unchecked(state["items"])?.let { put("items", it) }
+            (state["ppl"] as? JsonObject)?.let { all -> put("ppl", JsonObject(all.mapValues { (_, p) -> if (p is JsonObject && "gifts" in p) JsonObject(p + ("gifts" to unchecked(p["gifts"])!!)) else p })) }
+        })
+    }
 
     /** Pachetul decriptat al altcuiva; `null` dacă nu e un obiect JSON. */
     fun member(user: String, plain: String): Member? {

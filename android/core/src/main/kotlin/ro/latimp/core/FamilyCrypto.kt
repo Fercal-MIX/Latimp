@@ -23,6 +23,7 @@ object FamilyCrypto {
         var u = mac.doFinal(salt + byteArrayOf(0, 0, 0, 1))
         val t = u.copyOf()
         repeat(iterations - 1) {
+            if (Thread.interrupted()) throw InterruptedException() // codul s-a schimbat între timp
             u = mac.doFinal(u)
             for (i in t.indices) t[i] = (t[i].toInt() xor u[i].toInt()).toByte()
         }
