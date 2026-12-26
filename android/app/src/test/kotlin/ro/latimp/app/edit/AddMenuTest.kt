@@ -29,11 +29,10 @@ class AddMenuTest {
 
     private fun show(canWrite: Boolean = true) = rule.setContent { LtTheme { Shell(WITH_ITEM, TODAY, canWrite) } }
 
-    @Test fun plusMenuHasSixSiteOptions() {
+    @Test fun plusMenuHasTheSiteOptions() {
         show()
         rule.onNodeWithContentDescription("Adaugă un termen").assertIsEnabled().performClick()
-        listOf("Abonament", "Factură", "Mașină", "Zi de naștere", "Din mesaj sau e-mail", "Altceva").forEach { rule.onNodeWithText(it).assertExists() }
-        rule.onNodeWithText("Eveniment de viață").assertDoesNotExist()
+        listOf("Abonament", "Factură", "Mașină", "Zi de naștere", "Eveniment de viață", "Din mesaj sau e-mail", "Altceva").forEach { rule.onNodeWithText(it).assertExists() }
     }
 
     @Test fun plusPickOpensNewSheet() {
