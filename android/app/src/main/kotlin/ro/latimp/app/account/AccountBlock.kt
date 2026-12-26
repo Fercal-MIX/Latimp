@@ -1,5 +1,6 @@
 package ro.latimp.app.account
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -38,11 +40,11 @@ import ro.latimp.app.cloud.SyncInfo
 import ro.latimp.app.cloud.SyncStatus
 
 /**
- * „Cont și copie de siguranță” (`more`, q5a): contul și starea copiei. [onOpen] deschide foaia.
+ * „Cont și copie de siguranță” (`more`, q5a): contul și starea copiei. [onOpen] deschide foaia, [onYear] „Anul tău”, ultimul rând al grupului.
  * shortcut: pe site blocul e în grupul „Cont și date”; grupurile și rândurile lui „Exportă agenda (CSV)”, „Restaurează achizițiile”, invitațiile și „Copie într-un fișier” vin la etapele 6 și 7.
  */
 @Composable
-fun AccountBlock(acct: JsonObject?, info: SyncInfo, clock: () -> Long, enabled: Boolean, onOpen: () -> Unit) {
+fun AccountBlock(acct: JsonObject?, info: SyncInfo, clock: () -> Long, enabled: Boolean, onYear: () -> Unit = {}, onOpen: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val now by produceState(clock(), info) { while (true) { value = clock(); delay(60_000) } } // „acum N min” merge mai departe cât ecranul e deschis
     val min = ((now - info.at) / 60_000.0).roundToLong()
@@ -69,6 +71,8 @@ fun AccountBlock(acct: JsonObject?, info: SyncInfo, clock: () -> Long, enabled: 
             SyncStatus.Failed -> stringResource(R.string.sync_failed)
             SyncStatus.Expired -> stringResource(R.string.sync_expired)
         }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp))
+        HorizontalDivider(color = cs.outline)
+        LinkRow("year_open", R.string.yr_row, onYear)
     }
     Text(stringResource(R.string.acc_note), Modifier.padding(start = 2.dp, top = 10.dp), color = cs.onSurfaceVariant, fontSize = 13.sp)
 }
@@ -78,4 +82,13 @@ fun AccountBlock(acct: JsonObject?, info: SyncInfo, clock: () -> Long, enabled: 
 internal fun Texts(title: String, sub: String, modifier: Modifier = Modifier) = Column(modifier) {
     Text(title, fontSize = 15.sp, fontWeight = FontWeight.W700)
     Text(sub, Modifier.padding(top = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+}
+
+/** Rândul `.it` care doar deschide ceva (`lnk`, q5a). */
+@Composable
+internal fun LinkRow(tag: String, @StringRes title: Int, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).testTag(tag).padding(horizontal = 16.dp, vertical = 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    Text(stringResource(title), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.W700)
+    Text("›", Modifier.clearAndSetSemantics { }, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

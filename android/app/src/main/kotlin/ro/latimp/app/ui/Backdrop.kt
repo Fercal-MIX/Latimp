@@ -1,6 +1,7 @@
 package ro.latimp.app.ui
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -103,17 +105,19 @@ internal fun menuContainer(): Color = MaterialTheme.colorScheme.surfaceContainer
 @Composable
 private fun sheetScrim(): Color = Color(0x990B0F08)
 
-/** Foaia de jos a aplicației: același înveliș pentru editare și pentru acțiunile cardului, cu voalul și estomparea site-ului. */
+/** Foaia de jos a aplicației: același înveliș pentru editare și pentru acțiunile cardului, cu voalul și estomparea site-ului. [onBack]: ce face Înapoi în loc să închidă foaia. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LtSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun LtSheet(onDismiss: () -> Unit, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
     val light = !isSystemInDarkTheme()
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.coveredWhen(LocalLocked.current, LocalCover.current), containerColor = c.surfaceContainer, contentColor = c.onSurface, scrimColor = sheetScrim(),
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = onBack == null), // pornit, foaia prinde Înapoi înaintea lui [BackHandler]
     ) {
         BackdropEffect(menu = false)
+        if (onBack != null) BackHandler(onBack = onBack)
         // foaia are fereastra ei, care alege pictogramele barelor doar la deschidere; tema se poate schimba cu foaia deschisă
         (LocalView.current.parent as? DialogWindowProvider)?.window?.let { w ->
             LaunchedEffect(light) { WindowCompat.getInsetsController(w, w.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }

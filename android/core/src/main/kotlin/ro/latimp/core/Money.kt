@@ -75,7 +75,9 @@ object Money {
         val est = items.filter { live(it) && Agenda.amount(it) > 0 && s(it, "g") != "sub" && s(it, "g") != "fac" && n(it, "rep") > 0 }
         if (est.isNotEmpty()) {
             val p = est.map { Pay(s(it, "id") ?: "", Agenda.title(it, names), Agenda.amount(it) / n(it, "rep"), false, s(it, "d") ?: "") }.sortedByDescending { it.v }
-            l.add(Cat("est", p, p.fold(0.0) { a, b -> a + b.v }))
+            // un abonament pus de om la „Estimări” stă în același grup; site-ul ar face două
+            val own = l.firstOrNull { it.k == "est" }?.also { l.remove(it) }?.pays.orEmpty(); val all = (p + own).sortedByDescending { it.v }
+            l.add(Cat("est", all, all.fold(0.0) { a, b -> a + b.v }))
         }
         return l.sortedByDescending { it.v }
     }

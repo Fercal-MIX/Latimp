@@ -94,7 +94,7 @@ class ActionsTest {
             assertEquals("caz $i", str(c, "out"), Config.abCat(s("n"), s("g") ?: "sub", s("cat")))
         }
         assertEquals(setOf("str", "muz", "clo", "tel", "spo", "joc", "pre", "alt", "fac"), cs.map { str(it, "out") }.toSet())
-        assertEquals(listOf("str", "muz", "clo", "tel", "spo", "joc", "pre", "alt"), Config.subCategories)
+        assertEquals(listOf("str", "muz", "clo", "tel", "spo", "joc", "pre", "alt", "est"), Config.subCategories)
     }
 
     @Test fun providerCatalogIsTheSitesSvc() {

@@ -83,6 +83,17 @@ object Reminders {
     fun at(state: JsonObject, due: LocalDate, k: Int, zone: ZoneId): Instant = at(due, k, hour(state), zone)
     private fun at(due: LocalDate, k: Int, hour: LocalTime, zone: ZoneId): Instant = due.minusDays(k.toLong()).atTime(hour).atZone(zone).toInstant()
 
+    /** `firstRem` (1.42): cu câte zile înainte vine primul memento care mai poate veni; `null` = au trecut toate sau termenul nu are dată. */
+    fun firstRem(state: JsonObject, item: JsonObject, now: Instant, zone: ZoneId, rl: JsonObject): Int? =
+        date(item)?.let { due -> days(state, item, rl).first.filter { at(state, due, it, zone) > now }.maxOrNull() }
+
+    /** Termenul despre care vorbește întrebarea de după primele termene: cel mai apropiat care mai primește un memento, altfel cel mai apropiat netrecut; `null` = nu e niciunul. */
+    fun example(state: JsonObject, now: Instant, zone: ZoneId, rl: JsonObject): JsonObject? {
+        val today = now.atZone(zone).toLocalDate()
+        val ahead = items(state).filter { x -> !Agenda.isEx(x) && !on(x, "mu") && date(x)?.let { it >= today } == true }.sortedBy { date(it) }
+        return ahead.firstOrNull { firstRem(state, it, now, zone, rl) != null } ?: ahead.firstOrNull()
+    }
+
     /** „Termenul e…”: [n] zile rămase, [more] = câte alte termene. Și pentru un memento ratat, arătat în altă zi. */
     fun dueText(n: Int, due: LocalDate, more: Int, en: Boolean, enDate: Boolean = en): String {
         val nd = short(due, enDate).removeSuffix(".")

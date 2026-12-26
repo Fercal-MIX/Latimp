@@ -110,7 +110,7 @@ class AgendaScreenTest {
         rule.onAllNodesWithTag("next").onFirst().assertTextContains("Netflix")
         rule.onAllNodes(hasTestTag("next") and hasText("Dentist", substring = true)).assertCountEquals(0)
     }
-    @Test fun emptyAgenda() { show(items = "[]"); rule.onNodeWithText("Nimic programat").assertExists() }
+    @Test fun emptyAgenda() { show(items = "[]"); rule.onNodeWithText("Adaugă primul tău termen").assertExists(); rule.onAllNodesWithTag("hero").assertCountEquals(0) }
 
     @Test fun exampleWithBooleanTrueStillTagged() {
         show(extra = """{"id":"x","g":"sub","n":"Demo","p":5,"c":"m","d":"2027-03-01","ex":true}""")

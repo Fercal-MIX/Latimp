@@ -1,6 +1,7 @@
 package ro.latimp.core
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -18,7 +19,7 @@ object LtState {
 
     fun fresh(): JsonObject = json.parseToJsonElement(FRESH) as JsonObject
 
-    /** Ca `mig()` din site: valorile lui [o] peste `fresh()`, cu `nt` și `ui` completate cu implicitele. */
+    /** Ca `mig()` din site (1.42): valorile lui [o] peste `fresh()`, cu `nt` și `ui` completate cu implicitele și fără termenele de exemplu. */
     fun migrate(o: JsonObject): JsonObject {
         val b = fresh()
         val nt = (o["nt"] as? JsonObject)?.let { JsonObject((b["nt"] as JsonObject) + it) } ?: (b["nt"] as JsonObject)
@@ -26,7 +27,13 @@ object LtState {
         // `!o.nt && +o.warn`: fără nt (lipsă, null, fals), un warn numeric nenul devine nt.d
         val w = if (isFalsy(o["nt"])) jsNumber(o["warn"]) else null
         val ntFinal = if (w != null && w != 0.0 && !w.isNaN()) JsonObject(nt + ("d" to num(w))) else nt
-        return JsonObject(b + o + mapOf("nt" to ntFinal, "ui" to ui))
+        return withoutExamples(JsonObject(b + o + mapOf("nt" to ntFinal, "ui" to ui)))
+    }
+
+    /** Agenda fără elementele cu `ex`; restul rămâne neatins, în aceeași ordine. */
+    internal fun withoutExamples(o: JsonObject): JsonObject {
+        val items = o["items"] as? JsonArray ?: return o
+        return JsonObject(o + ("items" to JsonArray(items.filterNot { it is JsonObject && Agenda.isEx(it) })))
     }
 
     /** Text gol sau JSON stricat dă `fresh()`, ca `JSON.parse(... || "{}")` din site, dar fără excepție. */

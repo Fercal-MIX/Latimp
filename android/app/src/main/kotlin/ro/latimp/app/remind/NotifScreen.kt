@@ -67,6 +67,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
+import ro.latimp.app.account.LinkRow
 import ro.latimp.app.account.Texts
 import ro.latimp.app.agenda.LocalRl
 import ro.latimp.app.agenda.appLocale
@@ -140,7 +141,7 @@ fun NotifBlock(summary: String, onOpen: () -> Unit) {
 @Composable
 internal fun NotifScreen(
     state: JsonObject, today: LocalDate, phone: PhoneSwitch, mailRem: Boolean, enabled: Boolean, clock: () -> Long,
-    onUpdate: ((JsonObject) -> JsonObject?) -> Unit, onMail: () -> Unit, note: (Int, String?) -> Unit, onClose: () -> Unit, top: Dp, bottom: Dp,
+    onUpdate: ((JsonObject) -> JsonObject?) -> Unit, onMail: () -> Unit, note: (Int, String?) -> Unit, onWeek: () -> Unit, onClose: () -> Unit, top: Dp, bottom: Dp,
 ) {
     val cs = MaterialTheme.colorScheme; val loc = appLocale(); val ctx = LocalContext.current; val focus = LocalFocusManager.current
     val ok = cs.primary // `--ok`; pe fila Mai mult accentul e culoarea textului, ca în foaia contului
@@ -222,8 +223,8 @@ internal fun NotifScreen(
                 // shortcut: comutatorul scrie doar `nt.news`; cardul cu anunțuri din Agendă vine într-o etapă următoare
                 SwitchRow("nt_news", R.string.ntf_news, R.string.ntf_news_sub, nt.notOff("news"), enabled) { flip("news") }
                 Line()
-                // shortcut: aici pornește doar notificarea de luni; cardul „Săptămâna ta” din Agendă și „Vezi cum arată”, care îl arată pe el, vin la etapa 4
                 SwitchRow("nt_wk", R.string.ntf_week, R.string.ntf_week_sub, truthy(nt["wk"]), enabled) { pick("wk") }
+                if (truthy(nt["wk"])) { Line(); LinkRow("ntf_week_look", R.string.wk_look, onWeek) }
             }
 
             Group(R.string.ntf_where)

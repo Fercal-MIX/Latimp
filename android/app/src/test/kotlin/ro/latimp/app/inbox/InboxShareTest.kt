@@ -174,7 +174,7 @@ class InboxShareTest {
         open(share(BILL)); press("Modifică")
         noInbox(); rule.onNodeWithText("Termen nou").assertExists()
         rule.onNodeWithTag("f_n").assertTextContains("Enel"); rule.onNodeWithTag("f_p").assertTextContains("214.37"); rule.onNodeWithText("2099-12-15").assertExists()
-        assertEquals(3, items().size) // nimic salvat până la „Salvează”
+        assertEquals(2, items().size) // nimic salvat până la „Salvează”
         press("Salvează"); assertEquals("Enel", items().last().s("n"))
     }
 
@@ -224,7 +224,7 @@ class InboxShareTest {
             send(tap("aaa1111")); send(share(BILL))
             press("Șterge"); press("Apasă din nou ca să ștergi"); noInbox()
             rule.mainClock.advanceTimeBy(400); settle()
-            assertEquals(listOf("bbb2222", "eee3333"), items().map { it.s("id") }); noInbox()
+            assertEquals(listOf("bbb2222"), items().map { it.s("id") }); noInbox()
         }
         open(); deleteWhileSharing()
         rule.onNodeWithText("Anulează").performClick(); settle()

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,12 +44,25 @@ import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
 import ro.latimp.app.agenda.LocalRl
 import ro.latimp.app.agenda.OfficialLinks
+import ro.latimp.app.agenda.TapGuard
+import ro.latimp.app.agenda.item
 import ro.latimp.app.agenda.truthy
 import ro.latimp.app.family.LocalInFamily
 import ro.latimp.app.ui.LtSheet
+import ro.latimp.core.Agenda
 import ro.latimp.core.Config
 import ro.latimp.core.ItemRules
 import ro.latimp.core.Saved
+
+/** Salvarea din formular și din tutorial: `saveItem`, apoi `roll`, pe care site-ul îl rulează la desenare (o zi de naștere din 1990 devine aniversarea care vine). */
+internal fun saveDraft(state: JsonObject, draft: JsonObject, today: LocalDate, newId: () -> String): Saved =
+    ItemRules.save(state, draft, today, newId).let { if (it is Saved.Ok) it.copy(state = Agenda.roll(it.state, today)) else it }
+
+/** Mesajele din [Saved.Err], în limba aplicației. */
+internal val SAVE_ERRORS = mapOf(
+    "Alege o dată validă" to R.string.err_date, "Alege luna și anul" to R.string.err_month, "Completează numele și prețul" to R.string.err_name_price,
+    "Completează un nume" to R.string.err_name, "Completează numărul sau numele mașinii" to R.string.err_car, "Alege data la care se termină proba" to R.string.err_trial,
+)
 
 /**
  * Foaia „Termen nou” / „Editează” (`drawItem` din q3b, suprascris în q3c, q8a, q8b, q8i, q8j), fără ce intră la etapele următoare.
@@ -61,25 +75,22 @@ fun EditSheet(
     onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit,
     newId: () -> String = { ItemRules.uid() }, fx: JsonObject? = null, onSaved: () -> Unit = {},
     reminder: @Composable (JsonObject) -> Unit = {}, // `chLine` (q8b): linia „Memento: …” a ciornei
+    guard: TapGuard = remember { TapGuard(System::currentTimeMillis) }, // atingerea dublă la pași
     onCarField: (ref: JsonElement?, k: String, v: String) -> Unit = { _, _, _ -> }, // `k.fr=v;save()` / `k.eu=v;save()` (q8a): se scrie pe mașină imediat, nu la „Salvează”
-) = key(draft) { EditSheetBody(state, draft, editing, today, onUpdate, onDelete, onDismiss, newId, fx, onSaved, reminder, onCarField) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
+) = key(draft) { EditSheetBody(state, draft, editing, today, onUpdate, onDelete, onDismiss, newId, fx, onSaved, reminder, guard, onCarField) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSheetBody(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
-    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onSaved: () -> Unit, reminder: @Composable (JsonObject) -> Unit, onCarField: (JsonElement?, String, String) -> Unit,
+    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onSaved: () -> Unit, reminder: @Composable (JsonObject) -> Unit, guard: TapGuard, onCarField: (JsonElement?, String, String) -> Unit,
 ) {
     val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
     var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
     var confirmDelete by remember { mutableStateOf(false) } // `cur.del` din delItem: primul tap cere confirmarea, al doilea șterge
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val msgs = mapOf(
-        "Alege o dată validă" to stringResource(R.string.err_date), "Alege luna și anul" to stringResource(R.string.err_month),
-        "Completează numele și prețul" to stringResource(R.string.err_name_price), "Completează un nume" to stringResource(R.string.err_name),
-        "Completează numărul sau numele mașinii" to stringResource(R.string.err_car), "Alege data la care se termină proba" to stringResource(R.string.err_trial),
-    )
+    val msgs = SAVE_ERRORS.mapValues { stringResource(it.value) }
     val set: (JsonObject) -> Unit = { d = Draft.carInit(it, cars) }
     val rl = LocalRl.current
     val rate = remember(fx, rl) { Draft.rate(fx, rl) }
@@ -91,7 +102,7 @@ private fun EditSheetBody(
     fun save() {
         if (saved) return
         var res: Saved? = null
-        onUpdate { cur -> ItemRules.save(cur, Draft.grab(d, rate, draft), today, newId).also { res = it }.let { (it as? Saved.Ok)?.state } }
+        onUpdate { cur -> saveDraft(cur, Draft.grab(d, rate, draft), today, newId).also { res = it }.let { (it as? Saved.Ok)?.state } }
         when (val r = res) {
             null -> {}
             is Saved.Ok -> { saved = true; onSaved(); onDismiss() }
@@ -112,11 +123,17 @@ private fun EditSheetBody(
                 FieldLabel(stringResource(R.string.f_note))
                 TextBox("f_note", Draft.text(d, "note"), { set(Draft.with(d, "note" to JsonPrimitive(it))) },
                     stringResource(if (g == "auto") R.string.ph_note_auto else R.string.ph_note), max = 80)
-                // shortcut: memento propriu (f_rd), km, cost, pași, istoric și atașamente sunt în spatele can()/fHid() (q3c:75-77, q5f:33, q5e:64, q3c:230); etapa 6
+                // shortcut: memento propriu (f_rd), km și cost sunt în spatele can()/fHid() (q3c:75-77); etapa 6. Atașamentele (q3c:230) vin la etapa 4c
                 OfficialLinks(d, endPad = 0.dp, minHeight = 48.dp)  // `offLinks(cur)` după nota: linkurile oficiale ale tipului, în browser
                 if (Draft.showsMute(d)) CheckRow("f_mu", stringResource(R.string.f_mute), Draft.flag(d, "mu")) { set(Draft.with(d, "mu" to JsonPrimitive(it))) }
                 if (!Draft.flag(d, "ex") && !Draft.flag(d, "mu")) reminder(d)
                 if (LocalInFamily.current && g != "sub") CheckRow("f_sh", stringResource(R.string.fam_share), truthy(d["sh"])) { set(Draft.with(d, "sh" to JsonPrimitive(it))) }
+                // shortcut: `can("steps")` și `can("item_history")` vin la etapa 6; până atunci pașii și istoricul sunt deschise tuturor
+                if (editing) state.item(Draft.text(draft, "id"))?.let { x -> // termenul șters între timp nu mai are nici pași
+                    val missing = stringResource(R.string.step_missing)
+                    StepsBlock(x, guard, onUpdate) { toast(missing) }
+                    HistoryBlock(x, g)
+                }
                 Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SheetButton(stringResource(R.string.btn_save), primary = true, onClick = ::save)
                     SheetButton(stringResource(R.string.btn_cancel), onClick = onDismiss)
@@ -144,10 +161,10 @@ internal fun SheetButton(label: String, primary: Boolean = false, danger: Boolea
     ) { Text(label, color = if (brush != null) androidx.compose.ui.graphics.Color.White else if (primary) c.onPrimary else if (danger) c.error else c.onSurface, fontWeight = FontWeight.W700, textAlign = TextAlign.Center) } // și textul pe două rânduri
 }
 
-/** Foaia de jos a acțiunilor (Amână, Rezolvă, Cum anulezi, contul): același înveliș ca la [EditSheet]. */
+/** Foaia de jos a acțiunilor (Amână, Rezolvă, Cum anulezi, contul): același înveliș ca la [EditSheet]. [onBack]: vezi [LtSheet]. */
 @Composable
-internal fun SheetScaffold(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    LtSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
+internal fun SheetScaffold(onDismiss: () -> Unit, onBack: (() -> Unit)? = null, scroll: ScrollState = rememberScrollState(), content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    LtSheet(onDismiss, onBack) {
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
     }
 }

@@ -135,6 +135,15 @@ class RemindersTest {
         assertEquals(listOf(false, true), tags(false)); assertEquals(listOf(true), tags(true))
     }
 
+    // 1.42: „cu 30 de zile înainte” nu se promite când mai sunt 24. `null` = nu mai vine niciunul.
+    @Test fun firstReminderMatchesWebOracle() {
+        cases("first").forEach { c ->
+            assertEquals("${c["now"]} ${c["zone"]} ${c["nt"]} ${c["item"]}", c["out"]!!.jsonPrimitive.intOrNull, Reminders.firstRem(JsonObject(mapOf("nt" to c["nt"]!!)), c["item"]!!.jsonObject, now(c), zone(c), Config.rl(null)))
+        }
+        // o dată imposibilă nu e o dată (site-ul ar citi 2 martie, dar nici acolo nu ajunge vreuna aici)
+        for (d in listOf("\"2027-02-30\"", "5", "null", "{}")) assertNull(Reminders.firstRem(LtState.fresh(), Json.parseToJsonElement("""{"t":"rca","d":$d}""").jsonObject, Instant.EPOCH, bucharest, Config.rl(null)))
+    }
+
     // Un memento ratat se arată cu zilele rămase în ziua aceea; „Expired on” e traducerea din i18n-en.js.
     @Test fun dueTextAfterTheDueDate() {
         val d = LocalDate.of(2027, 3, 20)
@@ -218,5 +227,14 @@ class RemindersTest {
         val months = Money.forecast(items, now(c).atZone(zone(c)).toLocalDate()).first
         assertEquals("$t luni", c["months"]!!.jsonArray.map { str(it.jsonArray[0]) }, months.map { it.d.toString() })
         c["months"]!!.jsonArray.zip(months).forEach { (w, m) -> assertEquals("$t ${m.d}", w.jsonArray[1].jsonPrimitive.double, m.v, 1e-9) }
+    }
+
+    // Întrebarea de după primele termene nu ia ca exemplu unul trecut sau fără memento.
+    @Test fun exampleIsTheNearestStillReminded() {
+        val zone = ZoneId.of("Europe/Bucharest"); val now = java.time.LocalDateTime.of(2026, 12, 16, 10, 0).atZone(zone).toInstant()
+        fun pick(vararg items: String) = Reminders.example(Json.parseToJsonElement("""{"nt":{"d":7,"h":"09:00"},"items":[${items.joinToString()}]}""").jsonObject, now, zone, Config.rl(null))?.get("id")?.jsonPrimitive?.content
+        fun x(id: String, d: String, more: String = "") = """{"id":"$id","g":"per","t":"alt","n":"$id","d":"$d"$more}"""
+        val past = x("past", "2026-07-01"); val soon = x("soon", "2026-12-18"); val far = x("far", "2027-05-01"); val next = x("next", "2027-01-10")
+        assertEquals("next", pick(past, far, soon, next)); assertEquals("soon", pick(past, soon)); assertEquals(null, pick(past)); assertEquals("far", pick(x("quiet", "2027-01-05", ",\"mu\":true"), x("ex", "2027-01-04", ",\"ex\":1"), x("bad", "2027-02-31"), far))
     }
 }

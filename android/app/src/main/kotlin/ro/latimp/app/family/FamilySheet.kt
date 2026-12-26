@@ -183,7 +183,7 @@ private fun Alt(tag: String, @StringRes label: Int, danger: Boolean = false, onC
 /** Răspunsul la o apăsare, lângă ea: foaia acoperă insula. Se aduce la vedere: pe un ecran mic ar rămâne dedesubt. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Said(@StringRes id: Int, bad: Boolean = false) {
+internal fun Said(@StringRes id: Int, bad: Boolean = false) {
     val view = remember { BringIntoViewRequester() }
     LaunchedEffect(view) { withFrameNanos { }; view.bringIntoView() } // după ce și-a primit locul
     Text(stringResource(id), Modifier.bringIntoViewRequester(view).padding(start = 2.dp, top = 10.dp).semantics { liveRegion = if (bad) LiveRegionMode.Assertive else LiveRegionMode.Polite }, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.W700)
