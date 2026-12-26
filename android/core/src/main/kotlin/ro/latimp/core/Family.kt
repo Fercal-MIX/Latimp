@@ -46,10 +46,11 @@ object Family {
 
     /**
      * Ieșirea din familie (`famLeave`): fără cod și cu totul debifat, ca la altă familie să nu plece singur ce se distribuia în asta.
-     * Site-ul uită cadourile bifate, iar ele ar ajunge la familia următoare.
+     * Site-ul uită cadourile bifate, iar ele ar ajunge la familia următoare. Ce nu era bifat rămâne neatins (site-ul scoate `sh` și de acolo):
+     * altfel fiecare termen ar părea schimbat aici și ar acoperi la unire ce s-a schimbat pe alt telefon.
      */
     fun left(state: JsonObject): JsonObject {
-        fun unchecked(l: JsonElement?) = (l as? JsonArray)?.let { a -> JsonArray(a.map { if (it is JsonObject) JsonObject(it - "sh") else it }) } ?: l
+        fun unchecked(l: JsonElement?) = (l as? JsonArray)?.let { a -> JsonArray(a.map { if (it is JsonObject && Agenda.truthy(it["sh"])) JsonObject(it - "sh") else it }) } ?: l
         return JsonObject(state + buildMap<String, JsonElement> {
             put("fam", JsonNull)
             unchecked(state["items"])?.let { put("items", it) }
