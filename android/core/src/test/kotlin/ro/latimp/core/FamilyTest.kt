@@ -52,9 +52,10 @@ class FamilyTest {
         // unirea cu agenda din cont: debifat aici și schimbat acolo; termen nou, nebifat, venit de acolo
         assertEquals(listOf("bifat"), titles(Sync.merge(s, off, state(item("da", true, n = "redenumit"), item("nu", false), item("altul", false), item("bifat", true)))))
         // ieșirea din familie: nimic, iar la o familie nouă nimic din ce era bifat
-        val left = JsonObject(s + mapOf("fam" to JsonNull, "items" to JsonArray(s["items"]!!.jsonArray.map { JsonObject(it.jsonObject - "sh") })))
+        val left = Family.left(JsonObject(s + ("ppl" to obj("""{"ana":{"n":"Ana","gifts":[{"t":"cizme","sh":true}]},"x":5}"""))))
         assertNull(Family.payload(left, names))
-        assertEquals(emptyList<String>(), titles(JsonObject(left + ("fam" to s["fam"]!!))))
+        assertEquals("""{"w":"Ana","it":[],"gc":[]}""", Family.payload(JsonObject(left + ("fam" to s["fam"]!!)), names).toString())
+        assertEquals("cizme", str(left["ppl"]!!.jsonObject["ana"]!!.jsonObject["gifts"]!!.jsonArray[0].jsonObject["t"])); assertEquals(2, left["items"]!!.jsonArray.size)
     }
 
     @Test fun noteAndPriceNeverLeave() {

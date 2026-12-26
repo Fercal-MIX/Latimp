@@ -60,6 +60,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     var sync: CloudSync? = null; private set
     /** Memento-urile de la server; ca [sync], există abia după [ready]. */
     var push: PushLink? = null; private set
+    var family: ro.latimp.app.family.FamilySync? = null; private set
     val notifier = Notifier(ctx) { app.state.value }
     val scheduler = Scheduler(ctx, this) { clock() }
     val widget = WidgetData(ctx, this) { clock() }
@@ -99,6 +100,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
         complete = app.canWrite.value
         if (complete) {
             withContext(Dispatchers.IO) { notifier.takeOver(import::remindersOn); push!!.takeOver(import::pushToken) }
+            family = ro.latimp.app.family.FamilySync(app, supa, sync!!, scope, ctx.getSharedPreferences("family", Context.MODE_PRIVATE), config.fam, { emptyMap() }, { visible })
             notifier.ready()
             scheduler.start()
             widget.start()

@@ -31,6 +31,7 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
     private val _rules = MutableStateFlow(rules())
     private val _mailRem = MutableStateFlow(mail())
     private val _fcm = MutableStateFlow(fcm())
+    val fam: StateFlow<Boolean> = MutableStateFlow(true)
     /** Cursul valutar; `null` fără copie. */
     val fx: StateFlow<JsonObject?> get() = _fx
     /** `content.rules`; `null` fără copie (atunci implicitele). */

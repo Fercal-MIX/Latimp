@@ -1,9 +1,10 @@
 // Supabase fals pentru proba pe emulator: node fake-supabase.mjs <port>. Imită doar ce folosesc cloud/Supa.kt și CloudSync.kt.
 // Un singur cont. Codul bun e 12345678. Refresh tokenul se rotește: a doua folosire dă 400. Token de acces necunoscut sau expirat: 401.
 // Un rând `user_state`: `rev` crește la fiecare UPDATE (ca triggerul real); spre deosebire de el, `fam` NU e șters, ca proba să arate că aplicația nu-l trimite.
+// Familia: `family_blobs`, câte un rând pe cont; îl vezi pe al tău și pe cele cu aceeași amprentă ca a rândului tău. Ceilalți membri se pun cu /_family.
 // Memento-urile: `set_reminders` cu regulile din private.set_reminders, `register_fcm` și ștergerea tokenului. Nimic nu se trimite: cele ajunse la oră trec doar drept trimise.
 // Fără date reale: nimic din producție nu ajunge aici.
-// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, POST /_fcm {on}, POST /_clock {now}, GET /_row, /_log, /_tokens, /_reminders, /_phones.
+// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, POST /_fcm {on}, POST /_clock {now}, POST /_family {user_id,group_hash,blob} (fără blob = șters), GET /_family, /_row, /_log, /_tokens, /_reminders, /_phones.
 import http from "node:http";
 
 const port = Number(process.argv[2] || 8799);
@@ -22,6 +23,7 @@ let ahead = 0; // ora serverului față de a mașinii: proba mută ora telefonul
 const ms = () => Date.now() + ahead;
 const now = () => Math.floor(ms() / 1000);
 let reminders = []; // {at, title, body, tag, mail, sent}
+const family = new Map(); // user_id -> {group_hash, blob}
 let phones = []; // {token, platform, lang}
 
 /** private.set_reminders: rândurile din următoarele 10 minute rămân, aceeași oră și etichetă netrimisă nu se pune de două ori, cel mult 200 odată și 300 netrimise; întoarce câte a pus. */
@@ -77,6 +79,26 @@ function api(method, url, body, headers) {
     phones = phones.filter((x) => `eq.${x.token}` !== q.get("token"));
     return [204, null];
   }
+  if (path === "/rest/v1/family_blobs") {
+    if (anon) return method === "POST" ? [401, { code: "42501" }] : [200, []];
+    if (method === "GET") {
+      const mine = family.get(USER.id)?.group_hash;
+      return [200, [...family].filter(([id, r]) => (id === USER.id || r.group_hash === mine) && q.get("group_hash") === `eq.${r.group_hash}`).map(([user_id, r]) => ({ user_id, blob: r.blob }))];
+    }
+    if (method === "POST") {
+      const { user_id, group_hash, blob } = body ?? {};
+      if (user_id !== USER.id) return [403, { code: "42501" }];
+      if (!(group_hash?.length >= 16 && group_hash.length <= 128) || !(blob?.length <= 400_000)) return [400, { code: "23514" }];
+      if (family.has(user_id) && !(q.get("on_conflict") === "user_id" && (headers.prefer || "").includes("resolution=merge-duplicates"))) return [409, { code: "23505" }];
+      family.set(user_id, { group_hash, blob });
+      return [201, null];
+    }
+    if (method === "DELETE") {
+      if (!q.get("user_id")?.startsWith("eq.")) return [400, { code: "21000" }];
+      if (q.get("user_id") === `eq.${USER.id}`) family.delete(USER.id);
+      return [204, null];
+    }
+  }
   if (path === "/rest/v1/user_state") {
     if (anon) return [401, { code: "42501" }];
     const back = (headers.prefer || "").includes("return=representation");
@@ -104,6 +126,10 @@ function control(method, path, body) {
   if (path === "/_tokens") return issued;
   if (path === "/_reminders") return reminders;
   if (path === "/_phones") return phones;
+  if (path === "/_family") {
+    if (method === "GET") return [...family].map(([user_id, r]) => ({ user_id, ...r }));
+    if (body.blob) family.set(body.user_id, { group_hash: body.group_hash, blob: body.blob }); else family.delete(body.user_id);
+  }
   if (path === "/_fcm") CONFIG.app = { flags: { fcm: body.on } };
   if (path === "/_clock") ahead = body.now * 1000 - Date.now();
   if (path === "/_seed") { row = { rev: body.rev, state: body.state }; refresh.set(body.refresh, false); issued.push(body.refresh); }

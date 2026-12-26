@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class FamilyCryptoTest {
@@ -34,6 +35,12 @@ class FamilyCryptoTest {
         val raw = Base64.getDecoder().decode(a)
         raw[raw.size - 1] = (raw[raw.size - 1].toInt() xor 1).toByte()
         assertNull(FamilyCrypto.decrypt(keys, Base64.getEncoder().encodeToString(raw)))
+    }
+
+    // Codul schimbat cât se calculează cheia: calculul se oprește, nu merge degeaba până la capăt.
+    @Test fun deriveStopsWhenInterrupted() {
+        Thread.currentThread().interrupt()
+        assertThrows(InterruptedException::class.java) { FamilyCrypto.derive(s("code")) }
     }
 
     @Test fun wrongCodeOrCorruptDataReturnsNull() {

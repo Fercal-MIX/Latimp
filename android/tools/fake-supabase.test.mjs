@@ -1,4 +1,4 @@
-// Regulile de memento-uri ale serverului fals, ca în src/supabase/tests/reminders.sql: node --test android/tools/fake-supabase.test.mjs
+// Regulile serverului fals: memento-urile, ca în src/supabase/tests/reminders.sql, și familia: node --test android/tools/fake-supabase.test.mjs
 import { spawn } from "node:child_process";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ before(() => new Promise((ok, fail) => { server.stdout.once("data", ok); server.
 after(() => server.kill());
 const T = Date.parse("2027-03-10T10:00:00Z"), at = (min) => new Date(T + min * 60_000).toISOString();
 let auth = "anon";
-const call = async (method, path, body) => { const r = await fetch(URL_ + path, { method, headers: { apikey: "anon", authorization: `Bearer ${auth}` }, body: body && JSON.stringify(body) }); const t = await r.text(); return { status: r.status, body: t ? JSON.parse(t) : null, date: Date.parse(r.headers.get("date")) }; };
+const call = async (method, path, body, prefer) => { const r = await fetch(URL_ + path, { method, headers: { apikey: "anon", authorization: `Bearer ${auth}`, ...(prefer && { prefer }) }, body: body && JSON.stringify(body) }); const t = await r.text(); return { status: r.status, body: t ? JSON.parse(t) : null, date: Date.parse(r.headers.get("date")) }; };
 const plan = (...l) => call("POST", "/rest/v1/rpc/set_reminders", { p: l.map(([min, tag]) => ({ at: at(min), title: tag, body: "b", tag, mail: false })) });
 const rows = async () => (await call("GET", "/_reminders")).body.map((r) => r.tag);
 
@@ -40,4 +40,20 @@ test("plafoanele programului", async () => {
   assert.equal((await plan(...many(201, 60))).body, 200); // cel mult 200 odată
   assert.equal((await plan(...many(150, 5))).body, 150); // în următoarele 10 minute: rămân la trimiterea următoare
   assert.equal((await plan(...many(200, 60))).body, 150); // cel mult 300 netrimise
+});
+
+test("familia: grupul se vede doar după ce rândul propriu are aceeași amprentă", async () => {
+  const table = "/rest/v1/family_blobs", up = `${table}?on_conflict=user_id`, merge = "resolution=merge-duplicates", h = "a".repeat(64), other = "b".repeat(64);
+  const group = async (x) => (await call("GET", `${table}?group_hash=eq.${x}&select=user_id,blob`)).body.map((r) => r.user_id);
+  await call("POST", "/_family", { user_id: "u-mama", group_hash: h, blob: "m" });
+  auth = "anon"; assert.deepEqual(await group(h), []); assert.equal((await call("POST", up, { user_id: "u-ana", group_hash: h, blob: "x" }, merge)).status, 401);
+  auth = (await call("POST", "/auth/v1/verify", { email: "ana@test.ro", token: "12345678" })).body.access_token;
+  assert.deepEqual(await group(h), []);
+  assert.equal((await call("POST", up, { user_id: "u-ana", group_hash: h, blob: "x" }, merge)).status, 201); assert.deepEqual(await group(h), ["u-mama", "u-ana"]);
+  assert.equal((await call("POST", table, { user_id: "u-ana", group_hash: other, blob: "x" })).status, 409);
+  assert.equal((await call("POST", up, { user_id: "u-mama", group_hash: h, blob: "x" }, merge)).status, 403);
+  for (const bad of [{ group_hash: "scurt", blob: "x" }, { group_hash: h, blob: "x".repeat(400_001) }]) assert.equal((await call("POST", up, { user_id: "u-ana", ...bad }, merge)).status, 400);
+  await call("POST", up, { user_id: "u-ana", group_hash: other, blob: "y" }, merge); assert.deepEqual(await group(h), []); assert.deepEqual(await group(other), ["u-ana"]);
+  await call("DELETE", `${table}?user_id=eq.u-mama`); assert.equal((await call("DELETE", `${table}?user_id=eq.u-ana`)).status, 204);
+  assert.deepEqual((await call("GET", "/_family")).body.map((r) => r.user_id), ["u-mama"]);
 });

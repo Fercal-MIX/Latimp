@@ -43,6 +43,8 @@ object Family {
         return JsonObject(mapOf("w" to JsonPrimitive(ItemRules.text(fam["who"]) ?: ""), "it" to JsonArray(items), "gc" to JsonArray(gifts)))
     }
 
+    fun left(state: JsonObject): JsonObject = state
+
     /** Pachetul decriptat al altcuiva; `null` dacă nu e un obiect JSON. */
     fun member(user: String, plain: String): Member? {
         // un pachet cu sute de mii de paranteze una în alta umple stiva la citire

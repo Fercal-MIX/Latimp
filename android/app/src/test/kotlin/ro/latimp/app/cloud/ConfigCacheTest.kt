@@ -8,6 +8,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -59,6 +60,16 @@ class ConfigCacheTest {
             for (x in listOf(c, cache())) assertEquals(on, want, x.fcm.value)
         }
         server.reply = { 200 to """[{"key":"app","value":{}}]""" }; assertEquals(false, cache().also { runBlocking { it.refresh() } }.fcm.value)
+    }
+
+    // `CFG.flags.fam!==false`: pornită și fără copie.
+    @Test fun familyFollowsTheFlag() {
+        assertTrue(cache().fam.value)
+        for ((on, want) in listOf("false" to false, "true" to true, "\"false\"" to true)) {
+            server.reply = { 200 to """[{"key":"app","value":{"flags":{"fam":$on}}}]""" }
+            val c = cache(); runBlocking { c.refresh() }
+            for (x in listOf(c, cache())) assertEquals(on, want, x.fam.value)
+        }
     }
 
     @Test fun configFailureKeepsCache() {
