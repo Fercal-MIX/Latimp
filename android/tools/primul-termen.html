@@ -1,0 +1,8 @@
+<!-- Copie întocmai din ramura `primul-termen` (dcff472, versiunea 1.42), neunită aici: `mig` din src/parts/q2.html și `firstRem` din src/parts/q8b.html.
+     O citește doar web-fixtures.mjs, și doar cât src/parts nu are aceste variante; după unirea ramurii se șterge. -->
+<script>
+function mig(o){const s=Object.assign(fresh(),o),b=fresh();s.nt=Object.assign(b.nt,o.nt&&typeof o.nt=="object"?o.nt:{});if(!o.nt&&+o.warn)s.nt.d=+o.warn;s.ui=Object.assign(b.ui,o.ui&&typeof o.ui=="object"?o.ui:{});
+ /* 1.42: fără termene de exemplu; cele rămase din versiunile vechi dispar la încărcare */
+ if(Array.isArray(s.items))s.items=s.items.filter(x=>!(x&&x.ex));return s}
+const firstRem=x=>remDays(x).filter(k=>+remAt(x.d,k)>Date.now()).sort((a,b)=>b-a)[0];
+</script>

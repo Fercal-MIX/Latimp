@@ -1,0 +1,33 @@
+package ro.latimp.core
+
+import java.time.LocalDate
+import kotlinx.serialization.json.*
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Oracolul `profile-cases.json` vine din `profSugs`, `profSave`, `profHide`, `profSkip` și `profAdd` (q5f). */
+class ProfileTest {
+    private val fx = Json.parseToJsonElement(javaClass.getResource("/web/profile-cases.json")!!.readText()).jsonObject
+    private fun str(e: JsonElement?) = e!!.jsonPrimitive.content
+    private fun obj(s: String) = Json.parseToJsonElement(s).jsonObject
+
+    @Test fun profileMatchesWebOracle() {
+        assertEquals(listOf("car", "apt", "house", "rent", "kids", "pet"), Profile.KEYS)
+        for (c in fx["cases"]!!.jsonArray.map { it.jsonObject }) {
+            val s = c["state"]!!.jsonObject; val name = "${s["prof"]}"
+            assertEquals(name, c["sugs"]!!.jsonArray.map { str(it.jsonArray[0]) to str(it.jsonArray[1]) }, Profile.suggestions(s))
+            assertEquals(name, c["hide"], Profile.hide(s))
+            c["select"]!!.jsonArray.forEach { p -> assertEquals(name, p.jsonArray[1], Profile.select(s, p.jsonArray[0].jsonArray.map(::str))) }
+            (c["skip"] as? JsonObject)?.let { assertEquals(name, it, Profile.skip(s, "fac", "cur")) }
+        }
+        for (d in fx["drafts"]!!.jsonArray.map { it.jsonObject }) assertEquals(d["out"], Profile.draft(obj("{}"), str(d["g"]), str(d["t"]), LocalDate.of(2026, 12, 16)))
+    }
+
+    @Test fun wrongTypesDoNotThrow() {
+        for (bad in listOf("null", "5", "\"x\"", "[]", """{"sel":"car","skip":5}""", """{"sel":[null,{},5],"skip":[null,{}]}""")) {
+            val s = obj("""{"items":$bad,"prof":$bad}""")
+            assertEquals(bad, emptyList<Pair<String, String>>(), Profile.suggestions(s))
+            assertEquals(bad, listOf("auto" to "rca", "auto" to "rov", "auto" to "ulei"), Profile.suggestions(Profile.skip(Profile.select(Profile.hide(s), listOf("car")), "auto", "itp")))
+        }
+    }
+}

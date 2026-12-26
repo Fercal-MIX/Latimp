@@ -83,6 +83,8 @@ object Reminders {
     fun at(state: JsonObject, due: LocalDate, k: Int, zone: ZoneId): Instant = at(due, k, hour(state), zone)
     private fun at(due: LocalDate, k: Int, hour: LocalTime, zone: ZoneId): Instant = due.minusDays(k.toLong()).atTime(hour).atZone(zone).toInstant()
 
+    fun firstRem(state: JsonObject, item: JsonObject, now: Instant, zone: ZoneId, rl: JsonObject): Int? = TODO()
+
     /** „Termenul e…”: [n] zile rămase, [more] = câte alte termene. Și pentru un memento ratat, arătat în altă zi. */
     fun dueText(n: Int, due: LocalDate, more: Int, en: Boolean, enDate: Boolean = en): String {
         val nd = short(due, enDate).removeSuffix(".")

@@ -135,6 +135,11 @@ class RemindersTest {
         assertEquals(listOf(false, true), tags(false)); assertEquals(listOf(true), tags(true))
     }
 
+    // 1.42: „cu 30 de zile înainte” nu se promite când mai sunt 24. `null` = nu mai vine niciunul.
+    @Test fun firstReminderMatchesWebOracle() = cases("first").forEach { c ->
+        assertEquals("${c["now"]} ${c["zone"]} ${c["nt"]} ${c["item"]}", c["out"]!!.jsonPrimitive.intOrNull, Reminders.firstRem(JsonObject(mapOf("nt" to c["nt"]!!)), c["item"]!!.jsonObject, now(c), zone(c), Config.rl(null)))
+    }
+
     // Un memento ratat se arată cu zilele rămase în ziua aceea; „Expired on” e traducerea din i18n-en.js.
     @Test fun dueTextAfterTheDueDate() {
         val d = LocalDate.of(2027, 3, 20)

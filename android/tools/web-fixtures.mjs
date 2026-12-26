@@ -8,7 +8,10 @@ const out = join(root, "android/core/src/test/resources/web");
 const src = readFileSync(join(root, "src/parts/q2.html"), "utf8");
 const pick = (re, what) => { const m = src.match(re); if (!m) throw new Error(`nu găsesc ${what} în q2.html`); return m[0]; };
 const freshSrc = pick(/const fresh=.*;$/m, "fresh");
-const migSrc = pick(/function mig\(o\)\{.*\}$/m, "mig");
+// Versiunea 1.42 (agenda fără exemple, `firstRem`) e pe ramura `primul-termen`: din site dacă a ajuns acolo, altfel din copia ei. Copia stă în depozit fiindcă în CI ramura nu e descărcată.
+const v142 = readFileSync(join(root, "android/tools/primul-termen.html"), "utf8");
+const from142 = (site, re, what) => { const m = site.match(re) ?? v142.match(re); if (!m) throw new Error(`nu găsesc ${what} din 1.42`); return m[0]; };
+const migSrc = from142(src, /^function mig\(o\)\{[\s\S]*?x\.ex\)\);return s\}$/m, "mig");
 const { fresh, mig } = new Function(`${freshSrc}\n${migSrc}\nreturn {fresh,mig}`)();
 
 const inputs = [
@@ -16,6 +19,8 @@ const inputs = [
   { nt: { d: 3 }, ui: { fs: "l" }, items: [{ id: "a", g: "sub", t: "sub", n: "Netflix" }] },
   { xyz: { k: [1, 2] }, lang: "en" },
   { warn: 0 }, { warn: "14" }, { nt: null, warn: 5 }, { warn: 5, nt: { h: "08:00" } }, { warn: "Infinity" },
+  { items: [{ id: "a", ex: 1 }, { id: "b", n: "Ștrand", zz: [1] }, { id: "c", ex: 0 }, { id: "d", ex: "da" }, { id: "e", ex: false }, { id: "f", ex: true }, { id: "g", ex: "" }, { id: "h", ex: null }, { id: "i", ex: {} }, null, "x", 3] },
+  { items: [{ id: "a", ex: 1 }] }, { items: "x" }, { items: null }, { items: { ex: 1 } },
 ];
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "fresh.json"), JSON.stringify(fresh()));
@@ -390,10 +395,76 @@ const rovRules = [ruleSets[0], { rov: { dur: [[1, "1 zi"], [30, "30"]], p12: { e
 const autoOut = autoItems.flatMap((c) => rovRules.map((r) => ({ in: { draft: c, rules: r }, out: act.autoRun(autoStates[0], c, r) })));
 const oc = { itpGo: goOut, rovDur: rovOut, euSet: euOut, onom: onomOut, tip: tipOut, auto: { state: autoStates[0], cases: autoOut }, eun: act.EUN, cars: carsAt({}) };
 writeFileSync(join(out, "actions-cases.json"), JSON.stringify({ today: TODAY, now: NOW0, zone: "Europe/Bucharest", abCat: abCatOut, edit6: oc, renew: renewOut, snooze: { states: snzStates, cases: snzOut }, rl: rlOut, itp: itpOut, fx: fxOut, rate: rateOut, primary: { extras: primExtras, offs: primOffs, cases: primOut, odd: primOdd } }));
-// Valorile implicite ale site-ului (RULES0 și ghidurile), citite de :core la rulare; generate, nu copiate de mână.
+// Etapa 4b: evenimentele de viață (q9w), profilul (q5f), pașii (q5f), săptămâna (q5c, cu învelitoarea din q9w), anul (q5f) și costul mașinii (q5e). Fiecare are o singură definiție pe site, cu excepțiile verificate mai jos.
+{ const all = readFileSync(join(root, "src/build.sh"), "utf8").match(/^cat .*$/m)[0].match(/q\w+(?=\.html)/g).map((p) => readFileSync(join(root, `src/parts/${p}.html`), "utf8")).join("\n");
+  // profSkip: q5h adaugă doar redesenarea foii
+  for (const [fn, n] of Object.entries({ LEV: 1, lifeOpen: 1, lifeAdd: 1, PROF: 1, PSUG: 1, profSugs: 1, profSave: 1, profHide: 1, profSkip: 2, profAdd: 1, STP: 1, stepAdd: 1, stepTg: 1, stepDel: 1, stepTag: 1, wkKey: 1, wkBody: 2, wkCard: 1, yrData: 1, carCost: 1, habRec: 1 })) {
+    const k = all.match(new RegExp(`function ${fn}\\(|\\b${fn}\\s*=(?![=>])|\\b${fn}\\.(push|unshift|splice)\\(`, "g"))?.length; if (k !== n) throw new Error(`${fn}: ${k} definiții pe site, așteptam ${n}`); } }
+const hook = (t, at, add) => { if (t.split(at).length !== 2) throw new Error("nu găsesc o singură dată: " + at); return t.replace(at, () => add + at); };
+const wk4 = hook(slice(q5c, "const wkKey=", "function wkShow(", "wkKey+wkBody+wkCard q5c"), " if(!a.length)return `<div class=\"mu\"", " W={list:a.map(x=>x.id),subs:sum};\n")
+  + hook(slice(q9w, "{const wb=wkBody;", "function jumpTo(", "wkBody q9w"), " return h+`<div class=\"wkb\"", " Object.assign(W,{days:days.map(d=>[fmt(d.d),d.n]),top:days.indexOf(top),pay,bd,pri:pri.map(x=>x.id)});\n");
+const mk4 = (zone) => { process.env.TZ = zone; return new Function(`const RealDate=globalThis.Date;let NOW=0;const Date=class extends RealDate{constructor(...a){if(a.length)super(...a);else super(NOW)}static now(){return NOW}};
+let S,cur=null,FIL="all",TAB="agenda",UC=0,W=null,KN="";const uid=()=>"u"+(++UC),save=()=>{},render=()=>{},swap=()=>{},closeSheet=()=>{},openSheet=()=>{},toast=()=>{},drawItem=()=>{},grab=()=>{},gate=()=>false,can=()=>true,esc=s=>String(s),nice=s=>s,money=n=>String(n),LOC=()=>"ro",FREE_ITEMS=Infinity,$=i=>i=="st_n"?{value:KN}:undefined;
+const ${dayMs};${["td", "plus"].map((n) => grab(src, new RegExp(`^const ${n}=.*;$`, "m"), n)).join("\n")}
+${q2Agenda.join("\n")}\n${lfc}\n${q3aAgenda.join("\n")}\n${q3cAgenda.join("\n")}\n${q8aTyn}\n${q8aTypes}\n${grab(q3c, /^const PAIDG=.*;$/m, "PAIDG")}\n${w9Guide}\n${grab(q9w, /^function habRec\(\)\{.*\}$/m, "habRec")}
+${slice(q9w, "const LEV={", "/* în meniul „+”", "LEV+lifeOpen+lifeAdd q9w")}
+${slice(q5f, "const PROF=[", "/* căutare în toată aplicația", "profil+pași q5f")}
+${wk4}
+${grab(q4c, /^const addD=.*;$/m, "addD")}\n${slice(q5f, "function yrData(){", "function yrShow(", "yrData q5f")}\n${slice(q5e, "function carCost(k){", "/* calendar lunar", "carCost q5e")}
+const j=v=>JSON.parse(JSON.stringify(v)),set=(st,now)=>{S=structuredClone(st);NOW=+new RealDate(now);UC=0};
+const life=(st,k,base,now)=>{set(st,now);LE={k,d:base??"",off:{}};lifeOpen();return j(LE)};
+const steps=x=>{const m=stepTag(x).match(/>(\\d+)\\/(\\d+) /);return{sug:[...stepBox(x).matchAll(/>\\+ (.*?)<\\/button>/g)].map(b=>b[1]),progress:m?[+m[1],+m[2]]:null}};
+return {TYN,LEV,PROF,PSUG,STP,life,
+lifeAdd:(st,k,base,now,off)=>{life(st,k,base,now);off.forEach(i=>LE.rows[i].on=false);lifeAdd();return j(S)},
+sugs:st=>{set(st,0);return profSugs().map(s=>[s.g,s.t])},sel:(st,l)=>{set(st,0);PSEL=l;profSave();return j(S)},hide:st=>{set(st,0);profHide();return j(S)},skip:(st,id)=>{set(st,0);profSkip(id);return j(S)},draft:id=>{set({items:[]},0);profAdd(id);return j(cur)},
+steps:(st,id)=>{set(st,0);cur={id};return steps(S.items.find(x=>x.id==id))},step:(st,id,fn,a)=>{set(st,0);cur={id};KN=typeof a=="string"?a:"";fn=="add"?stepAdd():fn=="toggle"?stepTg(a):stepDel(a);return j(S)},
+week:(st,now)=>{set(st,now);W=null;wkBody();return{...j(W),key:wkKey(),show:wkCard()!==""}},
+year:(st,now)=>{set(st,now);return j(yrData())},car:(st,id,now)=>{set(st,now);const m=carCost({id}).match(/: (.*) lei, din (\\d+) /);return m?[+m[1],+m[2]]:null}}`)(); };
+const l4 = mk4("UTC"), l4b = mk4("Europe/Bucharest"); process.env.TZ = "Europe/Bucharest";
+const in4 = (e, zone, f) => { process.env.TZ = zone; try { return f(e); } finally { process.env.TZ = "Europe/Bucharest"; } };
+// Site-ul adună 24 de ore, nu zile: în UTC același cod dă zilele din calendar (`rows`), iar în București greșește peste schimbarea orei (`ro`).
+const lifeCars = [{ id: "k1", n: "Dacia Șerban", fr: "2020-01-01" }, { id: "k2", n: "B 123 ABC" }];
+const lifeItem = (id, g, t, n, o = {}) => ({ id, g, t, n, d: "2027-05-05", rep: 0, note: "", ...o });
+const lifeStates = {
+  "goală": { cars: [], items: [] }, "o mașină": { cars: lifeCars, items: [lifeItem("a", "per", "zi", "Ana", { zz: { k: 1 } })], xyz: [1], hab: [[1, 2]] }, "fără `cars`": { items: [], hab: Array.from({ length: 40 }, (_, i) => [i % 7, i % 24]) },
+  "unele există": { cars: lifeCars, items: [lifeItem("a", "auto", "rca", "Dacia Șerban", { car: "k1" }), lifeItem("b", "auto", "itp", "B 123 ABC", { car: "k2" }), lifeItem("c", "auto", "rov", "Exemplu", { car: "k1", ex: 1 }), lifeItem("d", "per", "alt", "Preaviz la chirie"), lifeItem("e", "fac", "gaz", "Engie"), lifeItem("f", "doc", "ci", "Adresa nouă în buletin"),
+    lifeItem("g", "doc", "xd", "certificat de naștere"), lifeItem("h", "san", "med", "Control pediatru"), lifeItem("i", "per", "alt", "Invitațiile"), lifeItem("j", "per", "prog", "Contract și fișa postului"), lifeItem("k", "doc", "pas", "Verifică pașaportul", { ex: 0 })] },
+  "fără mașini, cu termene auto": { cars: [], items: [lifeItem("a", "auto", "rca", "Veche"), lifeItem("b", "fis", "imp", "Impozit mașină")] }, "câmpuri lipsă": { cars: [], items: [{ id: "a" }, {}, { g: 5, t: null, n: { x: 1 } }, { g: "auto", t: "rca", ex: "da" }] },
+};
+const lifeDays = [["2026-12-16", null], ["2026-12-16", "2026-12-16"], ["2027-01-31", "2027-01-31"], ["2027-01-15", "2028-02-29"], ["2028-02-29", "2028-02-29"], ["2027-06-01", "2027-03-28"], ["2026-12-31", "2027-01-01"], ["2026-12-16", "2026-10-01"], ["2026-12-16", "2027-02-01"], ["2027-03-20", "2027-03-27"], ["2027-10-01", "2027-10-31"], ["2027-10-20", "2027-10-25"], ["2027-03-01", "2027-10-02"], ["2027-10-31", null], ["2027-03-28", null]];
+const lifeRows = Object.entries(lifeStates).flatMap(([state, st]) => Object.keys(l4.LEV).flatMap((kind) => (state == "goală" || state == "o mașină" ? lifeDays : lifeDays.slice(0, 3)).map(([today, base]) => {
+  const run = (e) => e.life(st, kind, base, today + "T12:00:00"), u = in4(l4, "UTC", run), b = in4(l4b, "Europe/Bucharest", run);
+  return { state, kind, today, base: u.d, asked: base, rows: u.rows.map(({ i, g, t, n, d, rep, dup }) => [i, g, t, n, d, rep, dup]), ro: b.rows.map((r) => r.d) }; })));
+const lifeAdds = Object.entries(lifeStates).flatMap(([state, st]) => Object.keys(l4.LEV).filter((kind) => kind != "car" || st.cars).flatMap((kind) => [[], [0, 2]].map((off, i) => { const now = i ? "2027-01-31T23:59:00" : "2026-12-20T00:00:00", base = i ? "2027-01-31" : "2027-04-01"; return { state, kind, now, base, off, out: in4(l4, "UTC", (e) => e.lifeAdd(st, kind, base, now, off)) }; })));
+writeFileSync(join(out, "life-cases.json"), JSON.stringify({ states: lifeStates, rows: lifeRows, adds: lifeAdds }));
+const pfItems = [lifeItem("a", "auto", "itp", "Dacia"), lifeItem("b", "fac", "cur", "Enel", { ex: 1 }), lifeItem("c", "casa", "pad", ""), lifeItem("d", "auto", "vac", "tip din alt grup"), {}];
+const pfStates = [{ items: [], prof: null }, { items: pfItems }, { items: pfItems, prof: {} }, ...[["car"], ["apt", "house", "rent"], ["rent", "house", "apt"], ["pet", "kids", "car"], ["necunoscut", "car", "car"], []].map((sel) => ({ items: pfItems, prof: { sel, skip: ["fac:chi", "san:dep", 5], hide: false, zz: 1 }, xyz: 1 })), { items: [], prof: { sel: ["car", "apt", "house", "rent", "kids", "pet"], hide: true } }, { items: [], prof: { sel: ["car"], skip: null } }];
+writeFileSync(join(out, "profile-cases.json"), JSON.stringify({ cases: pfStates.map((state) => ({ state, sugs: l4.sugs(state), hide: l4.hide(state), select: [["car", "pet"], []].map((l) => [l, l4.sel(state, l)]), skip: state.prof ? l4.skip(state, "fac:cur") : null })),
+  drafts: Object.values(l4.PSUG).flat().map(([g, t]) => ({ g, t, out: l4.draft(g + ":" + t) })) }));
+const stItems = [{ id: "a", g: "auto", t: "itp", n: "Dacia", d: "2027-01-05", zz: 1 }, { id: "b", g: "auto", t: "rca", ss: [{ t: "Compară oferte", dn: true, zz: 1 }, { t: "Sună la agent", dn: false }] }, { id: "c", g: "per", t: "alt", ss: "x" }, { id: "d", g: "doc", t: "pas", ss: Array.from({ length: 12 }, (_, i) => ({ t: "Pas " + i, dn: i % 2 == 0 })) },
+  { id: "e", g: "fis", t: "du", ss: [{ t: "Plătește", dn: 1 }, { t: "Adună actele", dn: true }, { t: "Completează declarația", dn: "da" }] }, { id: "f", ss: [] }, { id: "g", t: "zzz", ss: [{ t: 5 }, {}] }], stSt = { items: stItems, xyz: 1 };
+const stIn = stItems.map((x) => x.id).flatMap((id) => [...["  Pas nou cu ăîșț ", "", "   ", "x".repeat(70), " " + "y".repeat(59) + "  z", "\u00a0nbsp\u00a0", "a".repeat(59) + "👍", "Compară oferte"].map((a) => [id, "add", a]), ...["toggle", "remove"].flatMap((f) => (Array.isArray(stItems.find((x) => x.id == id).ss) ? [0, 1, 11, 12] : []).map((i) => [id, f, i]))]).concat([["nope", "add", "x"], ["nope", "toggle", 0], ["nope", "remove", 0]]);
+writeFileSync(join(out, "steps-cases.json"), JSON.stringify({ state: stSt, items: stItems.map(({ id }) => ({ id, ...l4.steps(stSt, id) })), cases: stIn.map(([id, fn, a]) => ({ id, fn, a, out: l4.step(stSt, id, fn, a).items })) }));
+// Săptămâna: o agendă în jurul fiecărei zile (de la -1 la +8), în alt fel amestecată, cu sume scrise ca text, lipsă sau negative.
+const wkD = (s, n) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+const wkItems = () => [["w1", "sub", "sub", 7, { p: 20.5 }], ["w2", "fac", "cur", 3, { p: "230,5" }], ["w3", "per", "zi", 3, { n: "Ștefan" }], ["w4", "auto", "rca", 6, { p: "900" }], ["w5", "sub", "sub", 0, { p: "40" }], ["w6", "per", "onom", 1, {}], ["w7", "per", "anv", 1, {}], ["w8", "sub", "sub", 3, { p: -5 }], ["w9", "fis", "xt", 2, { p: true }], ["wa", "sub", "sub", 8, { p: 99 }], ["wb", "fac", "gaz", -1, { p: 99 }], ["wc", "sub", "sub", 2, { p: 99, ex: 1 }], ["wd", "sub", "zi", 2, { p: "abc" }], ["we", "doc", "ci", 7, {}]]
+  .map(([id, g, t, n, o]) => ({ id, g, t, d: wkD(wkToday, n), ...o })).concat([{ id: "wf", g: "fac", d: "" }, { id: "wg", g: "fac", d: "2026-02-30" }, { id: "wh" }, { id: "wi", d: 5 }]);
+let wkToday = "";
+const wkRun = (today, items, more = {}) => { const state = { items, nt: { wk: true }, wkd: "", ...more }; return { today, state, out: in4(l4, "UTC", (e) => e.week(state, today + "T12:00:00")), ro: in4(l4b, "Europe/Bucharest", (e) => e.week(state, today + "T00:30:00")) }; };
+const weekCases = ["2026-12-16", "2026-12-28", "2027-01-01", "2027-01-03", "2028-02-27", "2027-03-26", "2027-10-29", "2027-10-31"].flatMap((d) => { wkToday = d; const all = wkItems(); return [wkRun(d, all), wkRun(d, [...all].reverse()), wkRun(d, all.filter((x) => ["w1", "we", "wa"].includes(x.id))), wkRun(d, all.filter((x) => ["w3", "w6"].includes(x.id)))]; })
+  .concat([wkRun("2026-12-16", []), wkRun("2027-01-03", [], { wkd: "2026-12-28" }), wkRun("2027-01-04", [], { wkd: "2026-12-28" }), wkRun("2027-01-04", [], { wkd: "2027-01-04" }), wkRun("2026-12-16", [], { nt: {} }), wkRun("2026-12-16", [], { nt: { wk: 0 } }), wkRun("2026-12-16", [], { nt: { wk: 1 }, wkd: null })]);
+const yrItems = [{ id: "a", g: "auto", t: "rca", car: "k1", hist: [{ d: "2025-12-31", p: 800, km: 1 }, { d: "2026-01-01", p: "900.5" }, { d: "2026-12-31", p: null }, { d: "2027-01-01", p: 50 }] }, { id: "b", g: "auto", t: "itp", car: "k1", hist: [{ d: "2026-02-30", p: 5 }, { d: "2026-02-28", p: -5 }, { p: 5 }, { d: "2026-06-06", p: "abc" }, { d: "2028-02-29", p: 7 }] },
+  { id: "c", g: "fac", t: "cur", car: "k1", hist: [{ d: "2026-03-03", p: 230 }] }, { id: "d", g: "auto", t: "rov", car: "k2", hist: [{ d: "2026-05-05", p: 100 }] }, { id: "e", g: "auto", t: "rev", car: "k3" }, { id: "s1", g: "sub", t: "sub", p: 40, c: "m", k: true }, { id: "s2", g: "sub", t: "sub", p: 120, c: "y", k: 1 }, { id: "s3", g: "sub", p: 9, k: false }, { id: "s4", g: "sub", p: 9, k: true, ex: 1 }, { id: "s5", g: "fac", p: 9, k: true }];
+const yrState = { items: yrItems, ch: { on: true, m: { "2026-03": { t: "Olărit cu Ștefan" }, "2025-12": { t: "Escaladă" }, "2026-11": { t: "Patinaj" }, "2027-01": { t: "Schi" } } }, tl: [{ id: 1, dn: true }, { id: 2 }, { id: 3, dn: 0 }, { id: 4, dn: "da" }],
+  saved: [{ ts: Date.UTC(2026, 11, 31, 21, 59) }, { ts: Date.UTC(2026, 11, 31, 22, 0) }, { ts: Date.UTC(2025, 11, 31, 22, 30) }, { ts: String(Date.UTC(2026, 5, 1)) }, { ts: "abc" }, {}], ppl: { ana: { n: "Ana", given: [{ y: 2026, t: "Carte" }, { y: "2026", t: "Ceas" }, { y: 2025, t: "Vază" }, { t: "x" }] }, ion: { n: "Ion" } } };
+const yrStates = [yrState, { items: [] }, { items: [{ id: "a" }], ch: null, tl: null, saved: null, ppl: null }, { items: [], ch: {}, tl: [], saved: [], ppl: {} }];
+const yrZones = ["UTC", "Europe/Bucharest"], yrDays = ["2026-12-31", "2027-01-01", "2026-01-01", "2028-02-29", "2026-06-15"];
+writeFileSync(join(out, "recap-cases.json"), JSON.stringify({ weeks: weekCases, years: yrStates.flatMap((state) => yrDays.flatMap((today) => yrZones.map((zone) => ({ state, today, zone, out: in4(zone == "UTC" ? l4 : l4b, zone, (e) => e.year(state, today + "T00:30:00")) })))),
+  cars: ["k1", "k2", "k3", "nope"].flatMap((id) => ["2026-12-31", "2027-01-01", "2027-01-02", "2027-05-05", "2027-05-06", "2026-06-15", "2028-02-29", "2029-02-27", "2029-02-28", "2029-03-01"].map((today) => ({ id, today, out: l4b.car(yrState, id, today + "T00:30:00") }))), carState: yrState }));
+// Valorile implicite ale site-ului (RULES0, ghidurile, evenimentele, profilul, pașii), citite de :core la rulare; generate, nu copiate de mână.
 const mainRes = join(root, "android/core/src/main/resources/web");
 mkdirSync(mainRes, { recursive: true });
-writeFileSync(join(mainRes, "actions-defaults.json"), JSON.stringify({ rules: act.RULES0, guideTypes: act.guideTypes, guides: act.GUIDE0, svc: act.SVC, cxg: act.CXG, abc: act.ABC.map((a) => [a[0], a[1], a[2] ? a[2].source : null]), tip: act.TIP0, onom: act.ONOM, eun: act.EUN }));
+writeFileSync(join(mainRes, "actions-defaults.json"), JSON.stringify({ rules: act.RULES0, guideTypes: act.guideTypes, guides: act.GUIDE0, svc: act.SVC, cxg: act.CXG, abc: act.ABC.map((a) => [a[0], a[1], a[2] ? a[2].source : null]), tip: act.TIP0, onom: act.ONOM, eun: act.EUN, tyn: l4.TYN, lev: l4.LEV, prof: l4.PROF, psug: l4.PSUG, stp: l4.STP }));
 
 // Vederea agendei (2c): filtre, numărători, căutare, luna, zilele libere, insula. Utilizator gratuit (can()=false), deci mT(x)=max(1,maxT()).
 // Expresiile din agenda() (filtrul și numărătoarea chips) și din islPaint/islToggle (eticheta „când”) sunt inline în site, nu funcții: le copiez aici, iar verificările de mai jos pică dacă textul lor se schimbă.
@@ -649,7 +720,7 @@ const remSrc = [...["LOC", "td", "plus", "FMTC", "nice"].map((n) => grab(src, ne
   slice(q5c, "const HM=", ",EMRE", "HM q5c") + ";", grab(q5c, /^const ntH=.*;$/m, "ntH"), slice(q5c, "let RCUT=false;", "const dayW=", "remDays+remAt q5c"), slice(q5c, "function ntSet(k,v){", "/* ora memento-ului", "ntSet q5c"), slice(q5c, "function remCheck(){", "function pushBanner(", "remCheck q5c"),
   "function pushBanner(t,b){BAN=[t,b]}", slice(q5f, "const pb0=pushBanner;", "function nhAgo(", "istoric+pauză q5f"),
   slice(q7p, "function remPlan(){", "const remSync=", "remPlan q7p"), slice(q7x, "function wkPlan(){", "/* documente atașate", "wkPlan q7x"), a8Rules, grab(q8a, /^const MONL=.*;$/m, "MONL"), slice(q8a, "{const rd1=remDays;", "/* ---- prognoza", "remDays+remPlan q8a"),
-  grab(q8a, /^function fcData\(\)\{[\s\S]*?return\{M,tot,avg\}\}$/m, "fcData"), grab(q8b, /^const remTagX=.*;$/m, "remTagX"), grab(q8b, /^const actCode=.*;$/m, "actCode"), slice(q8b, "{const rp2=remPlan;", "/* memento de test", "remPlan q8b"),
+  grab(q8a, /^function fcData\(\)\{[\s\S]*?return\{M,tot,avg\}\}$/m, "fcData"), grab(q8b, /^const remTagX=.*;$/m, "remTagX"), grab(q8b, /^const actCode=.*;$/m, "actCode"), from142(q8b, /^const firstRem=.*;$/m, "firstRem"), slice(q8b, "{const rp2=remPlan;", "/* memento de test", "remPlan q8b"),
   grab(q8c, /^const MR_ON=.*;$/m, "MR_ON"), slice(q8c, "function mrPlan(){", "{const nv4=", "mrPlan q8c"), slice(q8e, "{const rp4=remPlan;", "</script>", "remPlan reînnoire q8e"),
   grab(q8e, /^const PAYS=.*;$/m, "PAYS"), grab(q8e, /^const ACX=.*;$/m, "ACX"), slice(q8e, "{const rp5=remPlan;", "/* retragerea", "remPlan probă q8e"), w9Guide, grab(q9wU, /^const snzOn=.*;$/m, "snzOn"), slice(q9w, "{const rpS=remPlan;", "/* pe card", "remPlan q9w")].join("\n");
 // O învelitoare nouă pe site trebuie să ajungă și aici: numărul atribuirilor e verificat, oricum ar fi scrise (`function`, săgeată, altă funcție).
@@ -663,7 +734,7 @@ const ${dayMs},WEB=true,SB=null,SBU=null,can=()=>true,gateGo=()=>false,render=()
 ${remSrc}
 const j=v=>JSON.parse(JSON.stringify(v)),set=(st,now,rules)=>{S=mig(structuredClone(st));NOW=+new RealDate(now);CNT=rules?{rules}:null;SAVED=false;BAN=null};
 return {TYN,GUIDE0,plan:(st,now,rules)=>{set(st,now,rules);return remPlan().map(r=>[r.at,r.title,r.body,r.tag])},
-days:(st,x,rules)=>{set(st,0,rules);return[remDays(x),RCUT]},at:(st,ds,k)=>{set(st,0);return remAt(ds,k).toISOString()},
+days:(st,x,rules)=>{set(st,0,rules);return[remDays(x),RCUT]},first:(st,x,now)=>{set(st,now);return firstRem(x)??null},at:(st,ds,k)=>{set(st,0);return remAt(ds,k).toISOString()},
 nt:(nt,k,v)=>{set({nt},0);S.nt=structuredClone(nt);ntSet(k,v);return SAVED?j(S.nt):null},
 paused:(st,now)=>{set(st,now);return pauseOn()},pause:(st,until,now)=>{set(st,now);pauseSet(until===null?0:until);return SAVED?S.np:null},
 banner:(st,now,rules)=>{set(st,now,rules);remCheck();return{nl:S.nl,nh:j(S.nh),ban:BAN}},
@@ -731,8 +802,12 @@ const banIn = [[ban()], [ban({ lang: "en" })], [ban({ onb: false })], [ban({ onb
   ...[["2026-12-14", 1], ["2026-12-16", 0], ["2026-12-17", 1], ["2026-12-23", 7]].map(([d, k]) => [ban({ nt: remNt({ d: k, day: true }), items: [remIt("b1", "fac", "cur", "Enel", d)] })]), [ban({ items: [remIt("b1", "fac", "cur", "Enel", "2026-12-23"), remIt("b2", "sub", "sub", "y".repeat(100), "2026-12-22")] })], [ban({ items: [remIt("b1", "fac", "cur", "Mut", "2026-12-23", { mu: true })] })], [ban({ nh: nh60.slice(0, 2), items: [remIt("b1", "fac", "cur", "Mut", "2026-12-22", { mu: true }), remIt("b2", "fac", "cur", "Enel", "2026-12-23")] })],
   [ban({ items: [remIt("b1", "fac", "cur", "Enel", "2027-03-28")], nt: remNt({ d: 0, h: "03:30" }) }), "2027-03-28T04:29:00"], [ban({ items: [remIt("b1", "fac", "cur", "Enel", "2027-03-28")], nt: remNt({ d: 0, h: "03:30" }) }), "2027-03-28T04:30:00"], [ban({ items: [remIt("b1", "auto", "rca", "Dacia", "2027-01-25")] }), N16, { early: { rca: 40 } }]];
 const remBanOut = banIn.map(([state, now = N16, rules = null]) => ({ state, now: new Date(now).toISOString(), rules, out: eB.banner(state, now, rules) }));
-const remParity = remZones.flatMap((zone) => { const e = remEnv(zone); return [N16, "2027-03-28T10:00:00", "2028-02-29T23:30:00"].map((now) => { const items = remItems(now.slice(0, 10)); return { zone, now: new Date(now).toISOString(), items, ...e.parity({ items }, now) }; }); });
-writeFileSync(join(out, "reminder-cases.json"), JSON.stringify({ tyn: eB.TYN, plan: remCases, leads: remLeads, days: remDaysOut, at: remAtOut, set: remSetOut, pause: remPauseOut, banner: remBanOut, parity: remParity }));
+const remParity = remZones.flatMap((zone) => { const e = remEnv(zone); return [N16, "2027-03-28T10:00:00", "2028-02-29T23:30:00"].map((now) => { const items = remItems(now.slice(0, 10)).filter((x) => !x.ex); return { zone, now: new Date(now).toISOString(), items, ...e.parity({ items }, now) }; }); });
+// primul memento care mai poate veni (1.42): RCA (și cu 30 de zile înainte) și o factură, cu setări diferite, în jurul fiecărei ore de memento
+const remFirst = remZones.slice(0, 2).flatMap((zone) => { const e = remEnv(zone); return [{}, { d: 0 }, { d: 45 }, { smart: false }, { rep: true, day: true }, { h: "00:00", day: true }, { h: "03:30", day: true }].flatMap((o) => ["2027-01-09", "2027-03-28", "2027-04-10", "", "2027-02-30"].flatMap((d) => ["rca", "cur"].flatMap((t) =>
+  ["2026-12-16T10:00:00", "2026-12-10T08:59:59", "2026-12-10T09:00:00", "2027-01-02T09:00:00", "2027-01-08T23:00:00", "2027-01-09T09:00:00", "2027-03-28T00:30:00", "2027-03-28T04:30:00", "2027-04-09T12:00:00", "2027-05-01T00:00:00"].map((now) => { const item = { t, d }, nt = remNt(o); return { zone, nt, item, now: new Date(now).toISOString(), out: e.first({ nt }, item, now) }; })))); });
+process.env.TZ = remB;
+writeFileSync(join(out, "reminder-cases.json"), JSON.stringify({ tyn: eB.TYN, first: remFirst, plan: remCases, leads: remLeads, days: remDaysOut, at: remAtOut, set: remSetOut, pause: remPauseOut, banner: remBanOut, parity: remParity }));
 
 // Mesajele partajate (3c): `ltParse` cu `ltDate`, `ltAmount`, `LKW` și `LSUB` (q9x), cu ziua de azi fixată.
 const q9x = readFileSync(join(root, "src/parts/q9x.html"), "utf8");

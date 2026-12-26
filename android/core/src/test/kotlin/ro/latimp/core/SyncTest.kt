@@ -54,4 +54,32 @@ class SyncTest {
             assertEquals(name(c), want, listOf(c.o("local"), c.o("remote"), obj(c.o("base")["s"])).map(Sync::realCount))
         }
     }
+
+    // Exemplele ies la încărcare, dar baza și contul le mai pot avea (site-ul publicat, copia de pe disc a unei versiuni vechi).
+    @Test fun examplesRemovedDoNotDeleteInCloud() {
+        fun item(id: String, more: String = "") = """{"id":"$id","g":"sub","t":"sub","n":"$id","p":10,"c":"m","d":"2026-12-20"$more}"""
+        fun raw(vararg l: String) = JsonObject(LtState.fresh() + Json.parseToJsonElement("""{"at":5,"items":[${l.joinToString(",")}]}""").jsonObject)
+        fun ids(s: JsonObject?) = s!!["items"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
+        val ex = item("e", ""","ex":1"""); val a = item("a"); val c = item("c"); val edited = item("e", ""","note":"al meu"""")
+        val base = Sync.Base(3, raw(ex, a)); val local = LtState.migrate(raw(ex, a))
+        fun pull(l: JsonObject, vararg r: String) = Sync.pulled(l, base, 4, raw(*r), 9)!!.also {
+            assertEquals("nimic de trimis la nesfârșit", it.push, !Sync.same(it.state, it.base.s)); assertEquals("niciun exemplu", ids(it.state).size, Sync.realCount(it.state))
+        }
+
+        assertEquals(listOf("a"), ids(local)); assertTrue("scoaterea exemplelor nu e o schimbare de trimis", Sync.same(local, base.s))
+        // exemplul pe care celălalt telefon l-a editat (deci a devenit termen adevărat, cu același id) nu se pierde
+        assertEquals(listOf("e", "a"), ids(pull(local, edited, a).state))
+        val changed = LtState.migrate(raw(ex, a, c))
+        pull(changed, edited, a).let { assertEquals(listOf("e", "a", "c"), ids(it.state)); assertTrue(it.push); assertTrue("note" in it.state["items"]!!.jsonArray[0].jsonObject) }
+        // și invers: editat aici cu o versiune mai veche, neatins dincolo
+        assertEquals(listOf("a", "e"), ids(pull(raw(edited, a), ex, a, item("g", ""","ex":true""")).state))
+        // celălalt telefon încă are exemple: nu se întorc, cu sau fără schimbări aici
+        assertEquals(listOf("a"), ids(pull(local, ex, a, item("g", ""","ex":1""")).state)); assertFalse(pull(local, ex, a).push)
+        assertEquals(listOf("a", "c"), ids(pull(changed, ex, a).state))
+        // o ștergere adevărată rămâne ștergere, în ambele sensuri
+        assertEquals(listOf("c"), ids(pull(LtState.migrate(raw(ex, c)), ex, a).state)); assertEquals(emptyList<String>(), ids(pull(local, ex).state))
+        // ce trimitem noi, citit de site-ul publicat (`merge3`): exemplele lui pleacă, termenele lui rămân
+        val up = Sync.up(changed)
+        assertEquals(listOf("a", "c", "d"), ids(Sync.merge(base.s, raw(ex, a, item("d")), up))); assertEquals(listOf("a", "c", "e"), ids(Sync.merge(base.s, raw(edited, a), up)))
+    }
 }
