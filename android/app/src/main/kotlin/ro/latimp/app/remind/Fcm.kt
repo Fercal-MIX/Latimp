@@ -157,16 +157,16 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
         prefs.edit { remove(ACCOUNT) }
     }
 
-    /** Sfârșitul sesiunii ([end]): rândul de pe server se șterge înainte, cât mai avem voie, dar cel mult [DROP_MS]; tokenul de la Firebase, după. */
-    suspend fun drop(end: suspend () -> Unit) {
+    /** Sfârșitul sesiunii ([end]): rândul de pe server se șterge înainte, cât mai avem voie, dar cel mult [DROP_MS], în același timp cu [other]; tokenul de la Firebase, după. */
+    suspend fun drop(other: Job?, end: suspend () -> Unit) {
         closing = true
         job?.cancel()
         try {
-            if (account != null && known.isNotEmpty()) {
+            val row = if (account != null && known.isNotEmpty()) {
                 registered = null
-                val row = core.scope.launch { known.forEach { remove(it) } } // separat: o cerere pornită nu se poate opri la mijloc
-                withTimeoutOrNull(DROP_MS) { row.join() }
-            }
+                core.scope.launch { known.forEach { remove(it) } } // separat: o cerere pornită nu se poate opri la mijloc
+            } else null
+            withTimeoutOrNull(DROP_MS) { row?.join(); other?.join() }
             end()
         } finally { closing = false; kick() }
     }

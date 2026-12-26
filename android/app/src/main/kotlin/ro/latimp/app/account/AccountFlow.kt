@@ -32,6 +32,7 @@ import ro.latimp.app.cloud.Supa
 import ro.latimp.app.cloud.SupaError
 import ro.latimp.app.cloud.SyncInfo
 import ro.latimp.app.data.AppState
+import ro.latimp.core.Family
 import ro.latimp.core.Sync
 
 /** Ce arată foaia contului (`AC.m` din q5c). [Choose]: câte termene are fiecare parte. */
@@ -56,7 +57,7 @@ data class Msg(@StringRes val id: Int, val n: Int = 0, val bad: Boolean = true)
  * [prefs] ține doar ce trebuie să treacă de oprirea aplicației: adresa și ora ultimului cod trimis (nu codul), și ora la care s-a cerut ștergerea contului, cât nu a venit un răspuns sigur.
  */
 class AccountFlow(private val app: AppState, private val supa: Supa, private val sync: CloudSync, private val scope: CoroutineScope, private val prefs: SharedPreferences,
-    private val ending: suspend (suspend () -> Unit) -> Unit = { it() }, // în jurul sfârșitului sesiunii: `PushLink.drop`, ca memento-urile contului să nu mai vină pe acest telefon
+    private val ending: suspend (suspend () -> Unit) -> Unit = { it() }, // în jurul sfârșitului sesiunii: `AppCore.ending`, ca memento-urile contului să nu mai vină pe acest telefon și familia să nu mai vadă ce distribuia
     private val now: () -> Long,
 ) {
     enum class Confirm { Out, Delete }
@@ -179,7 +180,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
         run(R.string.sync_checking) {
             // și un cont expirat iese din agendă înainte de sesiunea nouă, altfel sincronizarea ar porni înaintea alegerii
             val expired = acct()
-            if (expired != null) { before = expired; setAcct(JsonNull) }
+            if (expired != null) { before = expired; app.adopt(without(app.state.value)) }
             try {
                 supa.verify(email, code)
             } catch (e: SupaError) {
@@ -236,7 +237,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     /** Agenda din cont, cu data confirmării vârstei de aici. Codul familiei (cheia de criptare, nu ajunge în cont) rămâne doar la același cont: altfel termenele acestuia ar ajunge la familia celuilalt. */
     private fun takeCloud(row: Pair<Long, JsonObject>) {
         val s = app.state.value
-        val p = Sync.pulled(JsonObject(mapOf("fam" to (s["fam"]?.takeIf { sameAccount() } ?: JsonNull))), Sync.Base(-1, null), row.first, row.second, now())!! // `null` doar la aceeași versiune
+        val p = Sync.pulled(JsonObject(mapOf("fam" to (s["fam"]?.takeIf { sameAccount() || it.mail().equals(supa.session.value?.email, ignoreCase = true) } ?: JsonNull))), Sync.Base(-1, null), row.first, row.second, now())!! // `null` doar la aceeași versiune
         val confirmed = s["age16"]?.takeIf { !truthy(p.state["age16"]) }
         finish(R.string.acc_in_cloud, p.base, if (confirmed == null) p.state else JsonObject(p.state + ("age16" to confirmed)))
     }
@@ -245,7 +246,10 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     private fun finish(@StringRes msg: Int, base: Sync.Base? = null, state: JsonObject? = null) {
         val e = supa.session.value?.email.orEmpty().ifEmpty { email }.lowercase()
         val acct = buildJsonObject { put("p", "email"); put("e", e); put("n", ""); put("at", now()); put("v", true) }
-        app.update { cur -> JsonObject((state ?: cur) + ("acct" to acct)) }
+        app.update { cur ->
+            val s = state ?: cur; val owner = s["fam"].mail()
+            JsonObject((if (owner.isEmpty() || owner.equals(e, ignoreCase = true)) s else Family.left(s)) + ("acct" to acct)) // familia altui cont nu trece la acesta
+        }
         base?.let(sync::keepBase)
         before = null; choice = null; step = null
         prefs.edit { clear() }
@@ -297,10 +301,10 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     private fun leave(@StringRes msg: Int, deleted: Boolean) {
         app.update { s ->
             JsonObject(buildMap {
-                putAll(s)
+                putAll(if (deleted) Family.left(s) else without(s))
                 put("acct", JsonNull)
                 if (deleted) {
-                    put("fam", JsonNull); put("stats", JsonPrimitive(false))
+                    put("stats", JsonPrimitive(false))
                     (s["inv"] as? JsonObject)?.let { put("inv", JsonNull); put("pro", JsonPrimitive(truthy(it["was"]))) } // accesul prin invitație era al contului
                 }
             })
@@ -309,6 +313,13 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
         prefs.edit { clear() }
         step = null
         said.trySend(msg)
+    }
+
+    /** Fără cont în agendă. Codul familiei rămâne, dar ține minte al cui e (`e`, adresa): alt cont nu îl moștenește. */
+    private fun without(s: JsonObject): JsonObject {
+        val fam = s["fam"] as? JsonObject; val e = s["acct"].mail()
+        val kept = if (fam == null || e.isEmpty()) s else JsonObject(s + ("fam" to JsonObject(fam + ("e" to JsonPrimitive(e)))))
+        return JsonObject(kept + ("acct" to JsonNull))
     }
 
     private fun setAcct(a: JsonElement) = app.adopt(JsonObject(app.state.value + ("acct" to a)))

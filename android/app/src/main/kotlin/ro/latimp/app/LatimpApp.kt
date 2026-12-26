@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import ro.latimp.app.agenda.typeNames
 import ro.latimp.app.cloud.CloudSync
 import ro.latimp.app.cloud.ConfigCache
 import ro.latimp.app.cloud.SessionStore
@@ -27,6 +28,7 @@ import ro.latimp.app.cloud.keystoreKey
 import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
+import ro.latimp.app.family.FamilySync
 import ro.latimp.app.lock.Lock
 import ro.latimp.app.lock.Reset
 import ro.latimp.app.remind.FirebaseTokens
@@ -36,6 +38,7 @@ import ro.latimp.app.remind.PushLink
 import ro.latimp.app.remind.Scheduler
 import ro.latimp.app.remind.TokenSource
 import ro.latimp.app.remind.stopAutoInit
+import ro.latimp.app.ui.roContext
 import ro.latimp.core.Actions
 import ro.latimp.core.Config
 
@@ -60,7 +63,8 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     var sync: CloudSync? = null; private set
     /** Memento-urile de la server; ca [sync], există abia după [ready]. */
     var push: PushLink? = null; private set
-    var family: ro.latimp.app.family.FamilySync? = null; private set
+    /** Familia; există abia când se poate și scrie. */
+    var family: FamilySync? = null; private set
     val notifier = Notifier(ctx) { app.state.value }
     val scheduler = Scheduler(ctx, this) { clock() }
     val widget = WidgetData(ctx, this) { clock() }
@@ -100,7 +104,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
         complete = app.canWrite.value
         if (complete) {
             withContext(Dispatchers.IO) { notifier.takeOver(import::remindersOn); push!!.takeOver(import::pushToken) }
-            family = ro.latimp.app.family.FamilySync(app, supa, sync!!, scope, ctx.getSharedPreferences("family", Context.MODE_PRIVATE), config.fam, { emptyMap() }, { visible })
+            family = FamilySync(app, supa, sync!!, scope, ctx.getSharedPreferences("family", Context.MODE_PRIVATE), config.fam, { typeNames(roContext(ctx)) }, { visible })
             notifier.ready()
             scheduler.start()
             widget.start()
@@ -111,14 +115,17 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     /** Titlurile nu au voie pe ecranul principal: PIN pornit sau nu se știe încă. */
     internal fun locked(): Boolean = import.needed() || lock.on.value
 
+    /** Sfârșitul sesiunii ([end]): întâi pleacă de pe server, împreună și cel mult 5 s, legătura cu memento-urile și pachetul familiei. */
+    internal suspend fun ending(end: suspend () -> Unit) { family?.close { push!!.drop(it, end) } ?: push!!.drop(null, end) }
+
     /**
      * „Șterge datele de pe telefon”: sistemul golește tot ce ține aplicația, cu alarmele, permisiunile și WebView-ul din care s-ar prelua din nou datele vechi, și o închide.
-     * Întâi telefonul iese de la memento-urile contului: aplicația golită nu le-ar mai putea opri. Fără rețea se șterge oricum, după cel mult 5 s.
+     * Întâi telefonul iese de la memento-urile contului și din familie ([ending]): aplicația golită nu le-ar mai putea opri. Fără rețea se șterge oricum, după cel mult 5 s.
      * Se întoarce doar dacă sistemul a refuzat; atunci totul rămâne cum era. Se cheamă din [scope]: anulată la mijloc, ar lăsa widgetul gol.
      */
     internal suspend fun wipe() {
         widget.clear()
-        push!!.drop {
+        ending {
             if (runCatching { ctx.getSystemService(ActivityManager::class.java).clearApplicationUserData() }.getOrDefault(false)) awaitCancellation() // procesul se oprește; până atunci telefonul nu se leagă la loc
         }
         widget.restore()
@@ -134,6 +141,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
             sync.idle()
             if (app.canWrite.value) app.update { cur -> Actions.fxApply(cur, config.fx.value, Config.rl(config.rules.value)).takeIf { it !== cur } }
             push?.kick()
+            family?.kick()
         }
     }
 

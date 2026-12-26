@@ -39,7 +39,7 @@ class MainViewModel(ctx: Application, private val core: AppCore) : ViewModel() {
         // `Main`, nu `Main.immediate`: cu starea deja încărcată, rulează după `onResume` al activității, altfel agenda s-ar cere de două ori
         viewModelScope.launch(Dispatchers.Main) {
             core.ready(screen = true)
-            account = AccountFlow(app, core.supa, sync, viewModelScope, ctx.getSharedPreferences("account", Context.MODE_PRIVATE), { end -> core.push!!.drop(end) }, System::currentTimeMillis)
+            account = AccountFlow(app, core.supa, sync, viewModelScope, ctx.getSharedPreferences("account", Context.MODE_PRIVATE), core::ending, System::currentTimeMillis)
             _today.value = LocalDate.now()
             app.onResume(_today.value) // starea poate fi încărcată din altă zi
             _loaded.value = true

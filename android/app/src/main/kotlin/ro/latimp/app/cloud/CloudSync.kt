@@ -29,6 +29,14 @@ import ro.latimp.app.BuildConfig
 import ro.latimp.app.data.AppState
 import ro.latimp.core.Sync
 
+private const val MINUTE = 60_000L
+
+/** Pauza după [failures] eșecuri la rând: 1, 2, 4, apoi 5 minute; ce e de trimis rămâne pe telefon. */
+internal fun retryPause(failures: Int): Long = (MINUTE shl failures.coerceAtMost(3)).coerceAtMost(5 * MINUTE)
+
+/** Limita de cereri a serverului. */
+internal val SupaError.busy get() = status == 429 || code == "PT429"
+
 /** [Connecting] = înainte de prima verificare; [Expired] = există cont, dar sesiunea lui nu mai e valabilă. */
 enum class SyncStatus { None, Connecting, Checking, Saved, Failed, Expired }
 
@@ -232,12 +240,10 @@ class CloudSync(
         if (userId() != uid) return
         outcome = SyncStatus.Failed
         publish()
-        // agenda rămâne pe telefon; pauze de 1, 2, 4, apoi 5 minute
-        val wait = (MINUTE shl failures.coerceAtMost(3)).coerceAtMost(5 * MINUTE)
-        failures++
+        val wait = retryPause(failures++)
         retry?.cancel()
         retry = scope.launch { pause(wait); if (visible() || base?.let { it.first == uid && unsent(it.second) } == true) run(pull = false) } // fără o bază citită nu se știe ce e de trimis
-        if (e is SupaError && (e.status == 429 || e.code == "PT429") && busyAt?.let { now() - it < MINUTE } != true) {
+        if (e is SupaError && e.busy && busyAt?.let { now() - it < MINUTE } != true) {
             busyAt = now()
             _events.tryEmit(Event.Busy)
         }
@@ -273,7 +279,6 @@ class CloudSync(
     private companion object {
         const val SAVE_MS = 1_200L
         const val SLOW_MS = 700L
-        const val MINUTE = 60_000L
         const val ROUNDS = 3
         const val RETURN = "return=representation"
         val DEVICE = "LaTimp ${BuildConfig.VERSION_NAME}, Android ${Build.VERSION.RELEASE}, ${Build.MODEL}".take(80)
