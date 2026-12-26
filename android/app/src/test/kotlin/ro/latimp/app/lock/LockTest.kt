@@ -520,6 +520,13 @@ class LockTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test @Config(qualifiers = "en-w360dp-h2400dp") fun sensorKeyFitsLargeEnglishText() = sensorKey("Fingerprint|or face")
 
+    // Ieșirea din aplicație cu fereastra senzorului deschisă: o închide Android, nu omul, deci nu e nimic de spus.
+    @Test fun leavingWithTheSensorOpenIsNotAnError() {
+        Sensor.state = BiometricManager.BIOMETRIC_SUCCESS; old(); open(); unlock(); lock.bio = true; leave(); back(); asked(1); sensor(stopped); says(REFUSED)
+        rule.onNodeWithTag("key_bio").performClick(); asked(2); assertFalse("mesajul de dinainte", shown(REFUSED))
+        leave(); sensor { it.onAuthenticationError(BiometricPrompt.BIOMETRIC_ERROR_CANCELED, "") }; back(); quiet(2); assertFalse(shown(REFUSED)); assertCovered(); unlock()
+    }
+
     // ---- PIN uitat ----
 
     private val server = FakeServer()
