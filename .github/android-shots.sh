@@ -419,7 +419,7 @@ ui find "Gestionează" --scroll >/dev/null
 ui find "Copie salvată în cont" --has --scroll >/dev/null
 adb shell input swipe 540 1700 540 1100 300; sleep 1
 shot account-block
-ui tap "Gestionează" --scroll
+ui tap "Gestionează" --last --scroll # al contului; cel de mai sus e al Familiei
 ui find "Contul tău" >/dev/null
 shot account-me
 ui tap "Deconectează-te" --scroll; sleep 1
@@ -477,7 +477,7 @@ missing DoarAici
 adb shell cmd uimode night yes
 fresh
 ui tap "Mai mult" --last
-ui tap "Gestionează" --scroll
+ui tap "Gestionează" --last --scroll
 ui find "Contul tău" >/dev/null
 shot account-dark
 adb shell cmd uimode night no
@@ -650,7 +650,7 @@ step "12f. Deconectat: tokenul pleacă de pe server, memento-urile sună din nou
 mark=$(curl -s $FAKE/_log | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).length)')
 fresh
 ui tap "Mai mult" --last
-ui tap "Gestionează" --scroll
+ui tap "Gestionează" --last --scroll
 ui find "Contul tău" >/dev/null
 ui tap "Deconectează-te" --scroll; sleep 1
 ui tap "Apasă din nou ca să te deconectezi" --scroll
