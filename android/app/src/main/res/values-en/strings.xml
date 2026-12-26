@@ -704,4 +704,48 @@
     <string name="lock_wipe_again">Tap again: everything will be deleted</string>
     <string name="lock_wipe_failed">Couldn\'t delete the data. Try again.</string>
     <string name="lock_back">Back</string>
+    <!-- Familia -->
+    <string name="fam_title">Family</string>
+    <string name="fam_row_sub">Share chosen dates with people close to you.</string>
+    <string name="fam_start">Turn on</string>
+    <string name="fam_why">For family sharing you need an account, so you can find each other.</string>
+    <string name="fam_intro">You create a code and give it to people close to you. Everyone sees the dates others choose to share, but not subscription prices.</string>
+    <string name="fam_who">What do others call you?</string>
+    <string name="fam_who_ph">For example: Mum</string>
+    <string name="fam_create">Create the family code</string>
+    <string name="fam_have_code">Already have a code?</string>
+    <string name="fam_join">Join a family</string>
+    <string name="fam_bad_code">The code has 10 characters, for example XXXXX-XXXXX.</string>
+    <string name="fam_yours">Your family code. Give it only to people you trust.</string>
+    <string name="fam_copy">Copy invitation</string>
+    <string name="fam_copied">Invitation copied</string>
+    <string name="fam_invite">Join my family in LaTimp with the code %1$s.</string>
+    <plurals name="fam_others">
+        <item quantity="one">There is one more person in the family.</item>
+        <item quantity="other">There are %1$d more people in the family.</item>
+    </plurals>
+    <plurals name="fam_people">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <string name="fam_working">Looking for the family…</string>
+    <string name="fam_failed">Couldn\'t reach the server. Your dates will be sent on their own when the internet is back.</string>
+    <string name="fam_no_account">You\'re signed out, so the others can\'t see your dates. Sign in from More.</string>
+    <string name="fam_alone">No one else has joined yet.</string>
+    <string name="fam_alone_check">If someone gave you the code, check it with them.</string>
+    <string name="fam_alone_chars">Codes made by LaTimp never contain the letters I and O or the digits 0 and 1.</string>
+    <string name="fam_how">To share a date, tick “Share with family” on its screen.</string>
+    <string name="fam_safe">How it\'s protected</string>
+    <string name="fam_safe_body">Dates are encrypted on the device with this code before they leave. The code stays on this phone only and never reaches the server, so without it no one can read them, not even us. On another device of yours, join with the same code. If a code reaches the wrong person, tap “Change code”.</string>
+    <string name="fam_sign_out">If you sign out, the others no longer see your dates until you sign in again with the same account; with another account, the code is removed from this phone.</string>
+    <string name="fam_rotate">Change code</string>
+    <string name="fam_rotate_again">Tap again: the new code must be entered by the others and on your other phones too</string>
+    <string name="fam_rotated">The code has changed. Send it again to your family.</string>
+    <string name="fam_leave">Leave the family</string>
+    <string name="fam_leave_again">Tap again to leave</string>
+    <string name="fam_left">You left the family</string>
+    <string name="fam_nothing">No one has shared a date yet.</string>
+    <string name="fam_share">Share with family (only the title and date are visible)</string>
+    <string name="fam_tag">shared</string>
+    <string name="lock_wipe_family">The family code isn\'t saved in your account, so it is lost too. You can ask someone in the family for it again.</string>
 </resources>

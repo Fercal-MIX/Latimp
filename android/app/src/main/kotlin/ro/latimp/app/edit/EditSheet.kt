@@ -42,6 +42,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
 import ro.latimp.app.agenda.LocalRl
 import ro.latimp.app.agenda.OfficialLinks
+import ro.latimp.app.agenda.truthy
+import ro.latimp.app.family.LocalInFamily
 import ro.latimp.app.ui.LtSheet
 import ro.latimp.core.Config
 import ro.latimp.core.ItemRules
@@ -113,6 +115,7 @@ private fun EditSheetBody(
                 OfficialLinks(d, endPad = 0.dp, minHeight = 48.dp)  // `offLinks(cur)` după nota: linkurile oficiale ale tipului, în browser
                 if (Draft.showsMute(d)) CheckRow("f_mu", stringResource(R.string.f_mute), Draft.flag(d, "mu")) { set(Draft.with(d, "mu" to JsonPrimitive(it))) }
                 if (!Draft.flag(d, "ex") && !Draft.flag(d, "mu")) reminder(d)
+                if (LocalInFamily.current && g != "sub") CheckRow("f_sh", stringResource(R.string.fam_share), truthy(d["sh"])) { set(Draft.with(d, "sh" to JsonPrimitive(it))) }
                 Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SheetButton(stringResource(R.string.btn_save), primary = true, onClick = ::save)
                     SheetButton(stringResource(R.string.btn_cancel), onClick = onDismiss)

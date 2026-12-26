@@ -708,4 +708,50 @@
     <string name="lock_wipe_again">Apasă din nou: se șterge tot</string>
     <string name="lock_wipe_failed">Nu am putut șterge datele. Încearcă din nou.</string>
     <string name="lock_back">Înapoi</string>
+    <!-- Familia -->
+    <string name="fam_title">Familie</string>
+    <string name="fam_row_sub">Împarte termenele alese cu cei apropiați.</string>
+    <string name="fam_start">Pornește</string>
+    <string name="fam_why">Pentru familie ai nevoie de un cont, ca să vă găsiți unii pe alții.</string>
+    <string name="fam_intro">Creezi un cod și îl dai celor apropiați. Fiecare vede termenele pe care alege să le distribuie, nu și prețurile abonamentelor.</string>
+    <string name="fam_who">Cum te numesc ceilalți?</string>
+    <string name="fam_who_ph">De exemplu: Mama</string>
+    <string name="fam_create">Creează codul de familie</string>
+    <string name="fam_have_code">Ai deja un cod?</string>
+    <string name="fam_join">Intră în familie</string>
+    <string name="fam_bad_code">Codul are 10 caractere, de exemplu XXXXX-XXXXX.</string>
+    <string name="fam_yours">Codul tău de familie. Dă-l doar celor în care ai încredere.</string>
+    <string name="fam_copy">Copiază invitația</string>
+    <string name="fam_copied">Invitația a fost copiată</string>
+    <string name="fam_invite">Intră în familia mea din LaTimp cu codul %1$s.</string>
+    <plurals name="fam_others">
+        <item quantity="one">Mai este o persoană în familie.</item>
+        <item quantity="few">Mai sunt %1$d persoane în familie.</item>
+        <item quantity="other">Mai sunt %1$d de persoane în familie.</item>
+    </plurals>
+    <plurals name="fam_people">
+        <item quantity="one">%1$d persoană</item>
+        <item quantity="few">%1$d persoane</item>
+        <item quantity="other">%1$d de persoane</item>
+    </plurals>
+    <string name="fam_working">Căutăm familia…</string>
+    <string name="fam_failed">Nu am putut ajunge la server. Termenele se trimit singure când revine internetul.</string>
+    <string name="fam_no_account">Nu ești conectat la cont, deci ceilalți nu îți văd termenele. Conectează-te din Mai mult.</string>
+    <string name="fam_alone">Nimeni altcineva nu a intrat încă.</string>
+    <string name="fam_alone_check">Dacă ai primit codul de la cineva, verifică-l cu acea persoană.</string>
+    <string name="fam_alone_chars">Codurile făcute de LaTimp nu au literele I și O, nici cifrele 0 și 1.</string>
+    <string name="fam_how">Ca să distribui un termen, bifează „Distribuie cu familia” în ecranul lui.</string>
+    <string name="fam_safe">Cum e protejat</string>
+    <string name="fam_safe_body">Termenele sunt criptate pe dispozitiv cu acest cod înainte să plece. Codul rămâne doar pe acest telefon, nu ajunge pe server, așa că fără el nimeni nu le poate citi, nici noi. Pe alt dispozitiv al tău intri cu același cod. Dacă un cod ajunge la cine nu trebuie, apasă „Schimbă codul”.</string>
+    <string name="fam_sign_out">Dacă ieși din cont, ceilalți nu îți mai văd termenele până te conectezi iar cu același cont; cu alt cont, codul se șterge de pe telefon.</string>
+    <string name="fam_rotate">Schimbă codul</string>
+    <string name="fam_rotate_again">Apasă din nou: codul nou trebuie scris și de ceilalți, și pe celelalte telefoane ale tale</string>
+    <string name="fam_rotated">Codul s-a schimbat. Trimite-l din nou celor din familie.</string>
+    <string name="fam_leave">Ieși din familie</string>
+    <string name="fam_leave_again">Apasă din nou ca să ieși</string>
+    <string name="fam_left">Ai ieșit din familie</string>
+    <string name="fam_nothing">Încă nu a distribuit nimeni un termen.</string>
+    <string name="fam_share">Distribuie cu familia (se văd doar titlul și data)</string>
+    <string name="fam_tag">distribuit</string>
+    <string name="lock_wipe_family">Codul de familie nu e salvat în cont, deci se pierde și el. Îl poți cere din nou cuiva din familie.</string>
 </resources>

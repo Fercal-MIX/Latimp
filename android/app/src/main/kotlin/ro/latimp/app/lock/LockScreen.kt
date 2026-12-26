@@ -276,6 +276,7 @@ private fun Forgot(reset: Reset) {
             Modifier.padding(top = 8.dp).heightIn(min = 22.dp).testTag("lock_msg").semantics { liveRegion = LiveRegionMode.Assertive }, color = if (line?.bad == false) cs.onBackground else cs.error, fontSize = 14.sp, fontWeight = FontWeight.W700, textAlign = TextAlign.Center,
         )
         Body(stringResource(if (mail == null) R.string.lock_wipe_body else R.string.lock_wipe_account))
+        if (mail != null && reset.family) Body(stringResource(R.string.lock_wipe_family))
         SheetButton(stringResource(if (reset.sure) R.string.lock_wipe_again else R.string.lock_wipe), danger = true, card = true, enabled = !reset.busy, modifier = gap.testTag("lock_wipe"), onClick = reset::wipe)
         SheetButton(stringResource(R.string.lock_back), card = true, modifier = gap.testTag("lock_back"), onClick = reset::close)
     }

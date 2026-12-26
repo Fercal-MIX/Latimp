@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -85,6 +86,12 @@ import ro.latimp.app.agenda.item
 import ro.latimp.app.agenda.mapItem
 import ro.latimp.app.agenda.shortDate
 import ro.latimp.app.agenda.str
+import ro.latimp.app.family.FamilyCard
+import ro.latimp.app.family.FamilySheet
+import ro.latimp.app.family.FamilySync
+import ro.latimp.app.family.FamilyText
+import ro.latimp.app.family.LocalInFamily
+import ro.latimp.app.family.familyCode
 import ro.latimp.app.inbox.InboxSheet
 import ro.latimp.app.inbox.InboxText
 import ro.latimp.app.lock.LocalCover
@@ -168,6 +175,7 @@ fun Shell(
     mailRem: Boolean = false, // `app.mail_rem.on` din panou: memento-urile pe e-mail
     inbox: InboxText = remember { InboxText() }, // foaia „Trimite către LaTimp” și textul primit din „Partajează”
     lock: Lock? = null, reset: Reset? = null, // blocarea cu PIN și „Am uitat PIN-ul”; lipsesc doar în testele care nu le privesc
+    family: FamilySync? = null, familyText: FamilyText = remember { FamilyText() }, // Familia și ce e scris în foaia ei; `null` = oprită din panou sau nu se poate scrie
     unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă
@@ -311,6 +319,7 @@ fun Shell(
         note(it)
         // telefon nou, cont care vrea memento-uri: altfel ar tăcea fără să știe nimeni
         if (it in SIGNED_IN && notifier?.unasked == true) { notifier.chosen = true; primeJoined = true; prime = true }
+        if (it in SIGNED_IN && account.why == R.string.fam_why) familyText.isOpen = true
     } }
     LaunchedEffect(reset) { reset?.messages?.collect { note(it) } }
     if (notifier != null) LifecycleResumeEffect(canWrite, rl, locked) { // `remCheck` (q5b, q5c): la pornire, la fiecare revenire și după deblocare; mută `nl`, deci nu sub ecranul blocat
@@ -321,6 +330,8 @@ fun Shell(
         onPauseOrDispose { job?.cancel() }
     }
     fun openNotif() { tab = Tab.MORE; moneyOpen = false; notifOpen = true } // `notifGo`
+    // `famOpen` (q7f): codul deja făcut se vede și fără cont
+    fun openFamily() { if (latest.familyCode() == null && (latest["acct"] !is JsonObject || account?.expired == true)) account?.open(R.string.fam_why) else familyText.isOpen = true }
     // `mailTog` (q7y): alegerea pleacă la server cu programul ([PushLink]), care se reface la orice schimbare a stării
     fun mailTog() {
         if (latest["acct"] !is JsonObject) { account?.open(R.string.ntf_mail_why); return }
@@ -330,7 +341,7 @@ fun Shell(
     }
     // Atingerea unei notificări (`localNotificationActionPerformed`, q9n): termenul în editare, peste Agendă; dacă nu mai există, doar Agenda.
     // O foaie în care se poate scrie rămâne deschisă, cu ce e în ea; cererea așteaptă închiderea ei.
-    val form = sheet != null || carSheet != null || account?.step != null
+    val form = sheet != null || carSheet != null || account?.step != null || (family != null && familyText.isOpen)
     val writing = form || inbox.isOpen
     var pinMode by remember { mutableStateOf<LockMode?>(null) } // alegerea sau oprirea PIN-ului, din „Securitate”
     fun closeViews() { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; pinMode = null }
@@ -391,7 +402,7 @@ fun Shell(
         else if (t == Tab.MORE) { moneyOpen = false; moneyCat = ""; notifOpen = false } // `tab()` (q2): atingerea filei Mai mult te întoarce la vederea principală
         else if (t == Tab.AGENDA) navOpen = true // shortcut: meniurile Timp liber și Mai mult vin la etapele 5 și 7; până atunci atingerea filei active nu face nimic
     }
-    CompositionLocalProvider(LocalRl provides rl, LocalLocked provides locked, LocalCover provides cover, LocalBackdrop provides backdrop, LocalInAppDays provides if (reached) -1 else maxT, LocalSheetNote provides if (inbox.shared != null && busy) stringResource(R.string.inb_wait) else null) {
+    CompositionLocalProvider(LocalInFamily provides (family != null && state.familyCode() != null), LocalRl provides rl, LocalLocked provides locked, LocalCover provides cover, LocalBackdrop provides backdrop, LocalInAppDays provides if (reached) -1 else maxT, LocalSheetNote provides if (inbox.shared != null && busy) stringResource(R.string.inb_wait) else null) {
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
     BackHandler(enabled = tab != Tab.AGENDA) { tab = Tab.AGENDA }
     BackHandler(enabled = navOpen) { navOpen = false }
@@ -417,8 +428,9 @@ fun Shell(
                 onClose = { notifOpen = false }, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE,
             )
             else if (tab == Tab.MORE) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)) {
-                // shortcut: din Mai mult sunt aici doar blocurile Banii mei și contul, rândul Notificări și Securitate; grupurile (Familie, Cont și date, Setări, Ajutor) și rândul „Banii mei” din meniul barei vin la etapa 7
+                // shortcut: din Mai mult sunt aici doar blocurile Banii mei, Familie și contul, rândul Notificări și Securitate; grupurile (Cont și date, Setări, Ajutor) și rândul „Banii mei” din meniul barei vin la etapa 7
                 MoneyBlock(Money.sum((state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()), { moneyOpen = true }, still)
+                if (family != null) FamilyCard(family, state.familyCode() != null, today, ::openFamily)
                 if (account != null) AccountBlock(state["acct"] as? JsonObject, account.info.collectAsState().value, clock, canWrite) { account.open() }
                 NotifBlock(reminderSummary(state, today)) { notifOpen = true }
                 if (lock != null && canWrite) SecurityBlock(lock, { pinMode = it }) { note(it) }
@@ -466,13 +478,18 @@ fun Shell(
     if (account != null) {
         // Foaia deschisă se redeschide după ce Android a oprit aplicația (de exemplu cât utilizatorul citește codul în e-mail).
         var accountOpen by rememberSaveable { mutableStateOf(false) }
+        var forFamily by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(account) {
-            if (accountOpen && account.step == null) account.open()
-            snapshotFlow { account.step != null }.collect { accountOpen = it }
+            if (accountOpen && account.step == null) account.open(if (forFamily) R.string.fam_why else R.string.acc_why)
+            snapshotFlow { (account.step != null) to (account.why == R.string.fam_why) }.collect { (open, why) -> accountOpen = open; forFamily = why }
         }
         if (!locked) AccountSheet(account)
     }
-    if (prime && primeShown && !locked) {
+    // `rotate` și `leave` schimbă totul pe loc și apoi așteaptă serverul: foaia nu îl așteaptă
+    if (family != null && familyText.isOpen && !locked) FamilySheet(state, family, familyText, guard,
+        onRotate = { scope.launch(start = CoroutineStart.UNDISPATCHED) { family.rotate() } },
+        onLeave = { scope.launch(start = CoroutineStart.UNDISPATCHED) { family.leave() }; familyText.close(); note(R.string.fam_left) })
+    if (prime && primeShown && !locked && !(family != null && familyText.isOpen)) {
         val first = if (primeJoined) null else (state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().firstOrNull { !Agenda.isEx(it) }
         if (primeJoined || first != null) PrimeSheet(state, first, today, phone, still, if (mailRem && !truthy(state.nt["mail"])) ::mailTog else null) { prime = false }
         else LaunchedEffect(Unit) { prime = false } // termenul a dispărut între timp: întrebarea nearătată ar ține pe loc textul partajat

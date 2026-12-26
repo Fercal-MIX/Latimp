@@ -18,6 +18,7 @@ import ro.latimp.app.R
 import ro.latimp.app.account.Msg
 import ro.latimp.app.agenda.TapGuard
 import ro.latimp.app.cloud.SupaError
+import ro.latimp.app.family.familyCode
 
 /**
  * „Am uitat PIN-ul” (`lockForgot`, `lockSend`, `lockVerify`, `lockWipe`, q5c): codul pe e-mailul contului sau ștergerea datelor de pe telefon.
@@ -45,10 +46,14 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
     /** Adresa contului, de la deschidere; `null` = fără cont. */
     var mail by mutableStateOf<String?>(null); private set
 
+    /** Pe telefon e un cod de familie, care nu ajunge în cont. */
+    var family by mutableStateOf(false); private set
+
     fun open() {
         line = null; sure = false; code = ""; passed = null
         // o conectare neîncheiată are doar sesiune: contul intră în agendă la sfârșitul ei
         mail = (((core.app.state.value["acct"] as? JsonObject)?.get("e") as? JsonPrimitive)?.contentOrNull ?: core.supa.session.value?.email)?.ifEmpty { null }
+        family = core.app.state.value.familyCode() != null
         step = if (mail != null && now() - prefs.getLong(SENT, 0) in 0 until CODE_MS) Step.CODE else Step.ASK
     }
 

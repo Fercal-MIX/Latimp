@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -261,7 +262,7 @@ internal fun decimalOnly(t: String): String {
 }
 
 @Composable
-internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false, modifier: Modifier = Modifier, search: Boolean = false, enabled: Boolean = true, keyboard: KeyboardType = KeyboardType.Text, lines: Int = 1, onDone: (() -> Unit)? = null) {
+internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false, modifier: Modifier = Modifier, search: Boolean = false, enabled: Boolean = true, keyboard: KeyboardType = KeyboardType.Text, lines: Int = 1, code: Boolean = false, onDone: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     OutlinedTextField(
@@ -270,7 +271,7 @@ internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, pla
         onValueChange = { onChange((if (decimal) decimalOnly(it) else it).take(max)) },
         modifier = modifier.fillMaxWidth().testTag(tag), enabled = enabled, singleLine = lines == 1, minLines = lines, maxLines = lines, shape = RoundedCornerShape(12.dp),
         placeholder = if (placeholder.isEmpty()) null else ({ Text(placeholder) }),
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else keyboard, imeAction = if (search) ImeAction.Search else if (onDone != null) ImeAction.Done else ImeAction.Default),
+        keyboardOptions = KeyboardOptions(capitalization = if (code) KeyboardCapitalization.Characters else KeyboardCapitalization.Unspecified, autoCorrectEnabled = if (code) false else null, keyboardType = if (decimal) KeyboardType.Decimal else keyboard, imeAction = if (search) ImeAction.Search else if (onDone != null) ImeAction.Done else ImeAction.Default),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }, onDone = { onDone?.invoke(); focus.clearFocus() }), // Search și Gata închid tastatura
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
