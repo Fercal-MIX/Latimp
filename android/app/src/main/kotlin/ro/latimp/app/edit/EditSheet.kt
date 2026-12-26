@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -140,7 +141,7 @@ internal fun SheetButton(label: String, primary: Boolean = false, danger: Boolea
         modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (enabled) 1f else 0.6f).clip(RoundedCornerShape(16.dp)).then(if (brush != null) Modifier.background(brush) else Modifier.background(if (primary) c.primary else if (card) c.surfaceVariant else c.surface)).then(if (card) Modifier.border(1.dp, c.outline, RoundedCornerShape(16.dp)) else Modifier) // card: `.btn.alt` (q1) = --card cu inel --ln
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (brush != null) androidx.compose.ui.graphics.Color.White else if (primary) c.onPrimary else if (danger) c.error else c.onSurface, fontWeight = FontWeight.W700) }
+    ) { Text(label, color = if (brush != null) androidx.compose.ui.graphics.Color.White else if (primary) c.onPrimary else if (danger) c.error else c.onSurface, fontWeight = FontWeight.W700, textAlign = TextAlign.Center) } // și textul pe două rânduri
 }
 
 /** Foaia de jos a acțiunilor (Amână, Rezolvă, Cum anulezi, contul): același înveliș ca la [EditSheet]. */

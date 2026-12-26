@@ -4,6 +4,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -22,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -251,6 +254,13 @@ internal class FamilyScreenTest : FcmHarness() {
             click(tag); armed(tag); type("fam_who", "Ana $tag"); rule.onNodeWithTag(tag).assertTextEquals(label)
         }
         assertEquals(CODE, code())
+    }
+
+    // „Apasă din nou…” ține două rânduri; ca pe site, sunt centrate.
+    @Test fun longButtonIsCentered() {
+        inFamily(); open(); more(); click("fam_manage"); click("fam_rotate")
+        val l = mutableListOf<TextLayoutResult>(); rule.onNodeWithText("Apasă din nou: codul nou", substring = true, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(l)
+        assertEquals(TextAlign.Center, l.single().layoutInput.style.textAlign)
     }
 
     // Fără rețea: foaia nu așteaptă serverul.

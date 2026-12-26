@@ -55,17 +55,18 @@ fam_join() {
   at_more; ui tap "Împarte termenele alese" --has; ui find "Ai deja un cod?" >/dev/null; write 1 Ana; write 2 abcde23456
   hidekb; adb shell wm user-rotation lock 1; sleep 4; hidekb; shot fam-landscape; adb shell input swipe 1200 900 1200 300 500; sleep 1; shot fam-landscape-down; ui find abcde23456 >/dev/null; adb shell wm user-rotation lock 0; sleep 4; hidekb
   [ "$(ui edit 1 --text)" = Ana ]; [ "$(ui edit 2 --text)" = abcde23456 ]; hidekb; sleep 1; shot fam-typed
-  home; film fam-lock-join start; pad; covered; shot fam-pad; px hidden fam-typed.png fam-lock-join.mp4 10 fam-pad.png; pin 1234; gone "Introdu PIN-ul"; hidekb
+  home; film fam-lock-join start; pad; covered; shot fam-pad; pin 1234; gone "Introdu PIN-ul"; hidekb
   [ "$(ui edit 1 --text)" = Ana ]; [ "$(ui edit 2 --text)" = abcde23456 ]; hidekb
   ui tap "Intră în familie" --scroll; sees "ABCDE-23456"; sees "Mai sunt 2 persoane în familie." --scroll
   chk "s.fam.code==='$CODE' && s.fam.who==='Ana'"; packet $CODE 'p.w==="Ana" && p.it.length===0 && p.gc.length===0' # nimic bifat, nimic trimis
   close_family; open_family; shot fam-sheet; night fam-sheet-night "ABCDE-23456"
   for i in 1 2; do adb shell input swipe 540 1900 540 1000 300; done; shot fam-sheet-bottom
+  px hidden fam-typed.png fam-lock-join.mp4 25 fam-pad.png # înainte de deschidere filmul arată lansatorul, al cărui fundal închis seamănă cu voalul foii (17%); foaia însăși ar da aproape 100%
 }
 try fam_join "codul scris cu litere mici și fără liniuță; rotirea și blocarea păstrează ce e scris"
 
 fam_card() {
-  at_more; ui find "^Mama · Medic de familie[\s\S]*$(short "$(D 2)")" --re >/dev/null; sees "Mama · Ziua lui Andrei"; sees "3 persoane"
+  at_more; ui card "Mama · Medic de familie" "^$(short "$(D 2)")" >/dev/null; sees "Mama · Ziua lui Andrei"; sees "3 persoane"
   ui absent "Vizită la bunici" --has # al șaptelea rând
   sleep 5; shot fam-card; night fam-card-night "Medic de familie"
 }
@@ -82,10 +83,11 @@ try fam_share "doar termenul bifat pleacă: titlul și data, fără notă și pr
 
 fam_lock() {
   at_more; open_family; write 1 AnaMaria; kb; sleep 1; shot fam-lock-typed
-  home; film fam-lock start; pad; covered; shot fam-pad; px hidden fam-lock-typed.png fam-lock.mp4 10 fam-pad.png
+  home; film fam-lock start; pad; covered; shot fam-pad-2
   if kb_shown; then echo "tastatura foii e peste ecranul blocat"; false; fi
   pin 1234; gone "Introdu PIN-ul"; hidekb; sees "ABCDE-23456"; [ "$(ui edit 1 --text)" = AnaMaria ]
   close_family; chk 's.fam.who==="AnaMaria"'; packet $CODE 'p.w==="AnaMaria" && p.it.length===1'
+  px hidden fam-lock-typed.png fam-lock.mp4 25 fam-pad-2.png # 25: vezi fam_join
 }
 try fam_lock "blocarea cu foaia și codul la vedere: niciun cadru, iar numele scris rămâne"
 
@@ -144,13 +146,13 @@ try fam_english "în engleză"
 looks_end
 
 fam_leave() {
-  at_more; open_family; ui tap "Ieși din familie" --scroll; ui find "Apasă din nou ca să ieși" >/dev/null; sleep 1; shot fam-leave-again
+  at_more; open_family; ui tap "Ieși din familie" --scroll; sees "Apasă din nou ca să ieși" --scroll; sleep 1; shot fam-leave-again
   packet "$(cat fam-code.tmp)" 'p.it.length===1' # prima apăsare nu face nimic
-  ui tap "Apasă din nou ca să ieși"; adb exec-out screencap -p > fam-left.png
+  ui tap "Apasă din nou ca să ieși" --has; sleep 1.5; adb exec-out screencap -p > fam-left.png
   gone_packet; json _family 'x.length===2'; chk '!s.fam && f("Dentist") && s.items.every(x=>!x.sh)'; rchk 'f("Dentist") && s.items.every(x=>!x.sh) && !("fam" in s)'
   sees "Împarte termenele alese"; ui tap "Agendă" --last; ui card Dentist 'Programare' --scroll >/dev/null; ui absent distribuit --has; sleep 1; shot fam-no-tag
   # invitația copiată mai devreme, lipită întreagă: rămâne doar codul
-  top_more; ui tap "Împarte termenele alese" --has; ui edit 2 >/dev/null; adb shell input keyevent 279; sleep 1; [ "$(ui edit 2 --text)" = ABCDE-23456 ]; hidekb; shot fam-pasted
+  top_more; ui tap "Împarte termenele alese" --has; ui find "Ai deja un cod?" >/dev/null; ui absent "Ce ai bifat deja" --has; ui edit 2 >/dev/null; adb shell input keyevent 279; sleep 1; [ "$(ui edit 2 --text)" = ABCDE-23456 ]; hidekb; shot fam-pasted
   ui tap "Creează codul de familie" --scroll; sees "Nu e nimeni altcineva în familie acum." --scroll
   chk "/^[A-HJ-NP-Z2-9]{10}$/.test(s.fam.code) && s.fam.code!=='$CODE' && s.fam.who==='Eu'"
   disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).fam.code)' >> fam-code.tmp
