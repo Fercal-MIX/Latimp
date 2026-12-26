@@ -8,10 +8,11 @@ const out = join(root, "android/core/src/test/resources/web");
 const src = readFileSync(join(root, "src/parts/q2.html"), "utf8");
 const pick = (re, what) => { const m = src.match(re); if (!m) throw new Error(`nu găsesc ${what} în q2.html`); return m[0]; };
 const freshSrc = pick(/const fresh=.*;$/m, "fresh");
-// Versiunea 1.42 (agenda fără exemple, `firstRem`) e pe ramura `primul-termen`: din site dacă a ajuns acolo, altfel din copia ei. Copia stă în depozit fiindcă în CI ramura nu e descărcată.
+// Versiunea 1.42 (agenda fără exemple, `firstRem`) e pe ramura `primul-termen`: din site dacă a ajuns acolo; altfel din copia ei, dar numai cât site-ul are încă textul din 1.41 ([old]).
+// Copia stă în depozit fiindcă în CI ramura nu e descărcată.
 const v142 = readFileSync(join(root, "android/tools/primul-termen.html"), "utf8");
-const from142 = (site, re, what) => { const m = site.match(re) ?? v142.match(re); if (!m) throw new Error(`nu găsesc ${what} din 1.42`); return m[0]; };
-const migSrc = from142(src, /^function mig\(o\)\{[\s\S]*?x\.ex\)\);return s\}$/m, "mig");
+const from142 = (site, re, old, what) => { const m = site.match(re) ?? (site.includes(old) ? v142.match(re) : null); if (!m) throw new Error(`${what}: site-ul nu mai are textul din 1.41, iar cel nou nu se poate citi`); return m[0]; };
+const migSrc = from142(src, /^function mig\(o\)\{[\s\S]*?x\.ex\)\);return s\}$/m, 's.ui=Object.assign(b.ui,o.ui&&typeof o.ui=="object"?o.ui:{});return s}', "mig");
 const { fresh, mig } = new Function(`${freshSrc}\n${migSrc}\nreturn {fresh,mig}`)();
 
 const inputs = [
@@ -268,7 +269,7 @@ const d8Card = slice(q8d, "{const cd4=card;", "function howWas(", "card q8d");
 const w9Habit = slice(q9w, "function habit(){", "function snooze(id){", "habit+snzOpts q9w") + "\n" + slice(q9w, "function snzSet(", "/* termenul amânat", "snzSet q9w") + "\n" + grab(q9wU, /^const snzOn=.*;$/m, "snzOn");
 const w9Guide = slice(q9w, "const GUIDE0={", "const guideOf=", "GUIDE0 q9w") + "\n" + grab(q9w, /^const guideOf=.*;$/m, "guideOf");
 const a8Svc = slice(q8a, "const SVC=[", "const CXG=[0,", "SVC q8a") + "\n" + slice(q8a, "const CXG=[0,", "function svcPick(", "CXG q8a");
-const j8Cat = slice(q8j, "const ABC=[", "const ABCOL=", "ABC q8j") + "\n" + grab(q8j, /^const abCatOf=.*;$/m, "abCatOf");
+const j8Cat = slice(q8j, "const ABC=[", "const ABCOL=", "ABC q8j") + "\n" + grab(q9vM, /^ABC\.push\(\[.*?\]\);/m, "ABC.push q9v") + "\n" + grab(q8j, /^const abCatOf=.*;$/m, "abCatOf");
 const w9Card = slice(q9w, "{const cd=card;card=function(x){let h=cd.apply(this,arguments);if(!x||x.ex)return h;", "/* ---------- Weekly Briefing", "card q9w");
 const act = new Function(`const RealDate=globalThis.Date;let NOW=0;class FD extends RealDate{constructor(...a){if(a.length)super(...a);else super(NOW)}static now(){return NOW}}const Date=FD;
 let S,CNT=null,FX=null,TOAST=null,EDIT=null,FIELDS={},cur=null,grab=()=>{},drawItem=()=>{},CFG={flags:{gifts:true}};const WEB=false,mOK=()=>false,moOK=()=>false,save=()=>{},render=()=>{},closeSheet=()=>{},flashCard=()=>{},fxCard=()=>{},soft=()=>{},toast=m=>{TOAST=m},editItem=id=>{EDIT=id},nice=s=>s,can=()=>false,
@@ -397,9 +398,12 @@ const oc = { itpGo: goOut, rovDur: rovOut, euSet: euOut, onom: onomOut, tip: tip
 writeFileSync(join(out, "actions-cases.json"), JSON.stringify({ today: TODAY, now: NOW0, zone: "Europe/Bucharest", abCat: abCatOut, edit6: oc, renew: renewOut, snooze: { states: snzStates, cases: snzOut }, rl: rlOut, itp: itpOut, fx: fxOut, rate: rateOut, primary: { extras: primExtras, offs: primOffs, cases: primOut, odd: primOdd } }));
 // Etapa 4b: evenimentele de viață (q9w), profilul (q5f), pașii (q5f), săptămâna (q5c, cu învelitoarea din q9w), anul (q5f) și costul mașinii (q5e). Fiecare are o singură definiție pe site, cu excepțiile verificate mai jos.
 { const all = readFileSync(join(root, "src/build.sh"), "utf8").match(/^cat .*$/m)[0].match(/q\w+(?=\.html)/g).map((p) => readFileSync(join(root, `src/parts/${p}.html`), "utf8")).join("\n");
-  // profSkip: q5h adaugă doar redesenarea foii
-  for (const [fn, n] of Object.entries({ LEV: 1, lifeOpen: 1, lifeAdd: 1, PROF: 1, PSUG: 1, profSugs: 1, profSave: 1, profHide: 1, profSkip: 2, profAdd: 1, STP: 1, stepAdd: 1, stepTg: 1, stepDel: 1, stepTag: 1, wkKey: 1, wkBody: 2, wkCard: 1, yrData: 1, carCost: 1, habRec: 1 })) {
-    const k = all.match(new RegExp(`function ${fn}\\(|\\b${fn}\\s*=(?![=>])|\\b${fn}\\.(push|unshift|splice)\\(`, "g"))?.length; if (k !== n) throw new Error(`${fn}: ${k} definiții pe site, așteptam ${n}`); } }
+  // Numărul de scrieri pe site, cu tot cu proprietăți (`PSUG.apt=`), adăugări și `Object.assign`; toate sunt și în oracol. Un număr schimbat: o scriere nouă, de adus și aici. Tabelele din etapele vechi sunt și ele verificate.
+  // profSkip: q5h adaugă doar redesenarea foii.
+  for (const [fn, n] of Object.entries({ LEV: 1, lifeOpen: 1, lifeAdd: 1, PROF: 1, PSUG: 4, profSugs: 1, profSave: 1, profHide: 1, profSkip: 2, profAdd: 1, STP: 3, stepAdd: 1, stepTg: 1, stepDel: 1, stepTag: 1, wkKey: 1, wkBody: 2, wkCard: 1, yrData: 1, carCost: 1, habRec: 1,
+    TYN: 7, RULES0: 1, GUIDE0: 1, SVC: 1, CXG: 1, ABC: 2, TIP: 2, ONOM: 1, EUN: 1, XT: 3, AT: 2, PT: 2, GN: 2, GORD: 1 })) {
+    const at = `\\b${fn}(\\.\\w+|\\[[^\\]=]*\\]?\\])*`, k = all.match(new RegExp(`function ${fn}\\(|${at}\\s*=(?![=>])|${at}\\.(push|unshift|splice)\\(|Object\\.assign\\(${fn}\\b`, "g"))?.length;
+    if (k !== n) throw new Error(`${fn}: ${k} scrieri pe site, așteptam ${n}`); } }
 const hook = (t, at, add) => { if (t.split(at).length !== 2) throw new Error("nu găsesc o singură dată: " + at); return t.replace(at, () => add + at); };
 const wk4 = hook(slice(q5c, "const wkKey=", "function wkShow(", "wkKey+wkBody+wkCard q5c"), " if(!a.length)return `<div class=\"mu\"", " W={list:a.map(x=>x.id),subs:sum};\n")
   + hook(slice(q9w, "{const wb=wkBody;", "function jumpTo(", "wkBody q9w"), " return h+`<div class=\"wkb\"", " Object.assign(W,{days:days.map(d=>[fmt(d.d),d.n]),top:days.indexOf(top),pay,bd,pri:pri.map(x=>x.id)});\n");
@@ -409,6 +413,7 @@ const ${dayMs};${["td", "plus"].map((n) => grab(src, new RegExp(`^const ${n}=.*;
 ${q2Agenda.join("\n")}\n${lfc}\n${q3aAgenda.join("\n")}\n${q3cAgenda.join("\n")}\n${q8aTyn}\n${q8aTypes}\n${grab(q3c, /^const PAIDG=.*;$/m, "PAIDG")}\n${w9Guide}\n${grab(q9w, /^function habRec\(\)\{.*\}$/m, "habRec")}
 ${slice(q9w, "const LEV={", "/* în meniul „+”", "LEV+lifeOpen+lifeAdd q9w")}
 ${slice(q5f, "const PROF=[", "/* căutare în toată aplicația", "profil+pași q5f")}
+${grab(q8a, /^STP\.rgz=.*;$/m, "STP q8a")}\n${grab(q8a, /^PSUG\.apt=.*;$/m, "PSUG q8a")}
 ${wk4}
 ${grab(q4c, /^const addD=.*;$/m, "addD")}\n${slice(q5f, "function yrData(){", "function yrShow(", "yrData q5f")}\n${slice(q5e, "function carCost(k){", "/* calendar lunar", "carCost q5e")}
 const j=v=>JSON.parse(JSON.stringify(v)),set=(st,now)=>{S=structuredClone(st);NOW=+new RealDate(now);UC=0};
@@ -442,7 +447,7 @@ const pfStates = [{ items: [], prof: null }, { items: pfItems }, { items: pfItem
 writeFileSync(join(out, "profile-cases.json"), JSON.stringify({ cases: pfStates.map((state) => ({ state, sugs: l4.sugs(state), hide: l4.hide(state), select: [["car", "pet"], []].map((l) => [l, l4.sel(state, l)]), skip: state.prof ? l4.skip(state, "fac:cur") : null })),
   drafts: Object.values(l4.PSUG).flat().map(([g, t]) => ({ g, t, out: l4.draft(g + ":" + t) })) }));
 const stItems = [{ id: "a", g: "auto", t: "itp", n: "Dacia", d: "2027-01-05", zz: 1 }, { id: "b", g: "auto", t: "rca", ss: [{ t: "Compară oferte", dn: true, zz: 1 }, { t: "Sună la agent", dn: false }] }, { id: "c", g: "per", t: "alt", ss: "x" }, { id: "d", g: "doc", t: "pas", ss: Array.from({ length: 12 }, (_, i) => ({ t: "Pas " + i, dn: i % 2 == 0 })) },
-  { id: "e", g: "fis", t: "du", ss: [{ t: "Plătește", dn: 1 }, { t: "Adună actele", dn: true }, { t: "Completează declarația", dn: "da" }] }, { id: "f", ss: [] }, { id: "g", t: "zzz", ss: [{ t: 5 }, {}] }], stSt = { items: stItems, xyz: 1 };
+  { id: "e", g: "fis", t: "du", ss: [{ t: "Plătește", dn: 1 }, { t: "Adună actele", dn: true }, { t: "Completează declarația", dn: "da" }] }, { id: "f", ss: [] }, { id: "g", t: "zzz", ss: [{ t: 5 }, {}] }, { id: "h", g: "casa", t: "rgz", ss: [{ t: "Programează revizia", dn: true }] }, { id: "i", g: "fac", t: "idx" }], stSt = { items: stItems, xyz: 1 };
 const stIn = stItems.map((x) => x.id).flatMap((id) => [...["  Pas nou cu ăîșț ", "", "   ", "x".repeat(70), " " + "y".repeat(59) + "  z", "\u00a0nbsp\u00a0", "a".repeat(59) + "👍", "Compară oferte"].map((a) => [id, "add", a]), ...["toggle", "remove"].flatMap((f) => (Array.isArray(stItems.find((x) => x.id == id).ss) ? [0, 1, 11, 12] : []).map((i) => [id, f, i]))]).concat([["nope", "add", "x"], ["nope", "toggle", 0], ["nope", "remove", 0]]);
 writeFileSync(join(out, "steps-cases.json"), JSON.stringify({ state: stSt, items: stItems.map(({ id }) => ({ id, ...l4.steps(stSt, id) })), cases: stIn.map(([id, fn, a]) => ({ id, fn, a, out: l4.step(stSt, id, fn, a).items })) }));
 // Săptămâna: o agendă în jurul fiecărei zile (de la -1 la +8), în alt fel amestecată, cu sume scrise ca text, lipsă sau negative.
@@ -720,7 +725,7 @@ const remSrc = [...["LOC", "td", "plus", "FMTC", "nice"].map((n) => grab(src, ne
   slice(q5c, "const HM=", ",EMRE", "HM q5c") + ";", grab(q5c, /^const ntH=.*;$/m, "ntH"), slice(q5c, "let RCUT=false;", "const dayW=", "remDays+remAt q5c"), slice(q5c, "function ntSet(k,v){", "/* ora memento-ului", "ntSet q5c"), slice(q5c, "function remCheck(){", "function pushBanner(", "remCheck q5c"),
   "function pushBanner(t,b){BAN=[t,b]}", slice(q5f, "const pb0=pushBanner;", "function nhAgo(", "istoric+pauză q5f"),
   slice(q7p, "function remPlan(){", "const remSync=", "remPlan q7p"), slice(q7x, "function wkPlan(){", "/* documente atașate", "wkPlan q7x"), a8Rules, grab(q8a, /^const MONL=.*;$/m, "MONL"), slice(q8a, "{const rd1=remDays;", "/* ---- prognoza", "remDays+remPlan q8a"),
-  grab(q8a, /^function fcData\(\)\{[\s\S]*?return\{M,tot,avg\}\}$/m, "fcData"), grab(q8b, /^const remTagX=.*;$/m, "remTagX"), grab(q8b, /^const actCode=.*;$/m, "actCode"), from142(q8b, /^const firstRem=.*;$/m, "firstRem"), slice(q8b, "{const rp2=remPlan;", "/* memento de test", "remPlan q8b"),
+  grab(q8a, /^function fcData\(\)\{[\s\S]*?return\{M,tot,avg\}\}$/m, "fcData"), grab(q8b, /^const remTagX=.*;$/m, "remTagX"), grab(q8b, /^const actCode=.*;$/m, "actCode"), from142(q8b, /^const firstRem=.*;$/m, "d=remDays(x).filter(k=>k>=0).sort((a,b)=>b-a)[0]||0;", "firstRem"), slice(q8b, "{const rp2=remPlan;", "/* memento de test", "remPlan q8b"),
   grab(q8c, /^const MR_ON=.*;$/m, "MR_ON"), slice(q8c, "function mrPlan(){", "{const nv4=", "mrPlan q8c"), slice(q8e, "{const rp4=remPlan;", "</script>", "remPlan reînnoire q8e"),
   grab(q8e, /^const PAYS=.*;$/m, "PAYS"), grab(q8e, /^const ACX=.*;$/m, "ACX"), slice(q8e, "{const rp5=remPlan;", "/* retragerea", "remPlan probă q8e"), w9Guide, grab(q9wU, /^const snzOn=.*;$/m, "snzOn"), slice(q9w, "{const rpS=remPlan;", "/* pe card", "remPlan q9w")].join("\n");
 // O învelitoare nouă pe site trebuie să ajungă și aici: numărul atribuirilor e verificat, oricum ar fi scrise (`function`, săgeată, altă funcție).

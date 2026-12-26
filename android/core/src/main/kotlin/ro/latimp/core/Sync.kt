@@ -51,12 +51,13 @@ object Sync {
     /** Rândul din cont a ajuns pe telefon; `null` când are versiunea deja sincronizată. */
     fun pulled(local: JsonObject, base: Base, rev: Long, remote: JsonObject, now: Long): Pulled? {
         if (rev == base.rev) return null
-        val mine = !same(local, base.s)
+        val theirs = keepReal(local, remote)
+        val mine = theirs != remote || !same(local, base.s)
         val acct = local["acct"]
         // Exemplele ies din toate trei înainte de unire. Rămase în bază, lipsa lor de aici ar părea o ștergere, iar un exemplu devenit termen adevărat pe alt telefon (cu același id) s-ar pierde.
         val clean = LtState::withoutExamples
         val state = JsonObject(buildMap {
-            putAll(LtState.migrate(if (mine) merge(base.s?.let(clean), clean(local), clean(remote)) else remote))
+            putAll(LtState.migrate(if (mine) merge(base.s?.let(clean), clean(local), clean(theirs)) else remote))
             if (acct != null && !LtState.isFalsy(acct)) put("acct", acct)
             put("fam", local["fam"]?.takeUnless(LtState::isFalsy) ?: JsonNull)
             if (mine) put("at", JsonPrimitive(now))
@@ -64,6 +65,13 @@ object Sync {
         // cu schimbări locale, baza e ce are serverul, ca ele să rămână „de trimis”
         val stored = if (!mine) state else LtState.migrate(remote).let { JsonObject(if (acct == null) it - "acct" else it + ("acct" to acct)) }
         return Pulled(state, Base(rev, stored), mine)
+    }
+
+    /** Un telefon rămas pe site-ul 1.41 poate trimite exemplul lui peste termenul adevărat făcut din el (același id): rămâne termenul de aici și pleacă înapoi în cont. */
+    private fun keepReal(local: JsonObject, remote: JsonObject): JsonObject {
+        val items = remote["items"] as? JsonArray ?: return remote
+        val real = (LtState.withoutExamples(local)["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().filter { ItemRules.text(it["id"]) != null }.associateBy { it["id"] }
+        return JsonObject(remote + ("items" to JsonArray(items.map { e -> if (e is JsonObject && Agenda.isEx(e)) real[e["id"]] ?: e else e })))
     }
 
     private fun ided(e: JsonElement?): Boolean =

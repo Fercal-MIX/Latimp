@@ -602,6 +602,7 @@
     <string name="ntf_cancel">Anulează</string>
     <string name="ntf_now">LaTimp · acum</string>
     <string name="prm_title">Vrei să-ți amintim la timp?</string>
+    <string name="prm_what">Îți trimitem notificări despre termenele tale, chiar și cu aplicația închisă.</string>
     <string name="prm_what_0">Îți trimitem o notificare chiar în ziua „%1$s”, la %2$s, chiar și cu aplicația închisă.</string>
     <plurals name="prm_what_n">
         <item quantity="one">Îți trimitem o notificare cu o zi înainte de „%1$s”, la %2$s, chiar și cu aplicația închisă.</item>

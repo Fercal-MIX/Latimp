@@ -602,6 +602,7 @@
     <string name="ntf_cancel">Cancel</string>
     <string name="ntf_now">LaTimp · now</string>
     <string name="prm_title">Want us to remind you in time?</string>
+    <string name="prm_what">We\'ll send you notifications about your due dates, even with the app closed.</string>
     <string name="prm_what_0">We\'ll send you a notification on the day of “%1$s”, at %2$s, even with the app closed.</string>
     <plurals name="prm_what_n">
         <item quantity="one">We\'ll send you a notification 1 day before “%1$s”, at %2$s, even with the app closed.</item>

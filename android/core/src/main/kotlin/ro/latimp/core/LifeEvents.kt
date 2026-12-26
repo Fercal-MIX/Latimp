@@ -8,7 +8,8 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * „Eveniment de viață” (q9w): `lifeOpen` face planul, `lifeAdd` îl pune în agendă. Verificat cu `life-cases.json`, generat din codul site-ului.
- * Diferențe voite: zilele se numără în calendar (site-ul adună 24 de ore și greșește cu o zi peste schimbarea orei), iar „Impozit mașină” nu se dublează când există deja o mașină.
+ * Diferențe voite: zilele se numără în calendar (site-ul adună 24 de ore și greșește cu o zi peste schimbarea orei), iar „Impozit mașină” cade pe 31 martie, anul de după eveniment
+ * (regula există pe site, dar compară numele cu „imp” și nu se aplică), și nu se dublează când există deja o mașină.
  */
 object LifeEvents {
     enum class Kind { car, move, baby, wed, trip, job }
@@ -40,7 +41,7 @@ object LifeEvents {
     fun rows(state: JsonObject, kind: Kind, base: LocalDate, today: LocalDate): List<Row> {
         val car = firstCar(state)
         return plans.getValue(kind).mapIndexed { i, s ->
-            val d = base.plusDays(s.days) // și impozitul: pe site regula „31 martie anul viitor” compară numele cu „imp”, deci nu se aplică niciodată
+            val d = if (s.t == "imp") LocalDate.of(base.year + 1, 3, 31) else base.plusDays(s.days)
             val name = s.n.ifEmpty { ItemRules.text(Config.table("tyn")[s.t]) + (car?.let { " · " + ItemRules.text(it["n"]).orEmpty() } ?: "") }
             Row(i, s.g, s.t, name, if (d < today && kind != Kind.wed && kind != Kind.trip) today else d, s.rep, exists(state, s, car))
         }
