@@ -90,8 +90,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -123,11 +125,12 @@ internal enum class LockMode { UNLOCK, SET, OFF }
 internal fun LockScreen(lock: Lock, mode: LockMode, still: Boolean, reset: Reset?, onClose: () -> Unit, onDone: (Int) -> Unit) {
     val ctx = LocalContext.current; val parent = rememberCompositionContext(); val light = !isSystemInDarkTheme()
     val forgot by rememberUpdatedState(reset); val close by rememberUpdatedState(onClose); val done by rememberUpdatedState(onDone)
+    val screen = LocalLifecycleOwner.current // al ecranului: fereastra are ciclul ei, care nu se oprește la ieșirea din aplicație
     val dialog = remember(ctx) { ComponentDialog(ctx, R.style.Theme_LaTimp) }
     DisposableEffect(dialog) {
         dialog.setCancelable(false) // altfel Esc de pe o tastatură fizică îl închide
         dialog.onBackPressedDispatcher.addCallback(dialog) { if (forgot?.step != null) forgot?.close() else close() }
-        dialog.setContentView(ComposeView(ctx).apply { setParentCompositionContext(parent); setContent { forgot.let { r -> if (r?.step != null) Forgot(r) else Pad(lock, mode, still, r, { close() }, { done(it) }) } } })
+        dialog.setContentView(ComposeView(ctx).apply { setParentCompositionContext(parent); setContent { forgot.let { r -> if (r?.step != null) Forgot(r) else Pad(lock, mode, still, r, screen, { close() }, { done(it) }) } } })
         dialog.window!!.run {
             WindowCompat.setDecorFitsSystemWindows(this, false)
             setWindowAnimations(0) // de la început opac
@@ -143,7 +146,7 @@ internal fun LockScreen(lock: Lock, mode: LockMode, still: Boolean, reset: Reset
 }
 
 @Composable
-private fun Pad(lock: Lock, mode: LockMode, still: Boolean, reset: Reset?, onClose: () -> Unit, onDone: (Int) -> Unit) {
+private fun Pad(lock: Lock, mode: LockMode, still: Boolean, reset: Reset?, screen: LifecycleOwner, onClose: () -> Unit, onDone: (Int) -> Unit) {
     val cs = MaterialTheme.colorScheme; val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     // cifrele stau doar aici: nici în starea salvată, nici în model
     var typed by remember { mutableStateOf("") }
@@ -172,7 +175,7 @@ private fun Pad(lock: Lock, mode: LockMode, still: Boolean, reset: Reset?, onClo
     val bio = mode == LockMode.UNLOCK && lock.bio && remember { bioAvailable(ctx) }
     var asking by remember { mutableStateOf<Job?>(null) }
     fun ask() { asking?.cancel(); msg = ""; asking = scope.launch { if (bioCheck(ctx)) lock.unlock() else msg = ctx.getString(R.string.lock_bio_failed) } }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { asking?.cancel(); msg = "" } // ieșirea din aplicație închide fereastra cu același răspuns ca renunțarea; la întoarcere nu e nicio eroare de arătat
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP, screen) { asking?.cancel(); msg = "" } // ieșirea din aplicație închide fereastra cu același răspuns ca renunțarea; la întoarcere nu e nicio eroare de arătat
     if (bio) LaunchedEffect(Unit) { delay(350); if (typed.isEmpty() && !busy) ask() } // o dată la apariția tastaturii, nu la fiecare revenire în aplicație
     fun press(d: Char?) {
         if (busy) return
