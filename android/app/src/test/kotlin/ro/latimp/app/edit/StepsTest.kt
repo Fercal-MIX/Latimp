@@ -114,6 +114,7 @@ internal class StepsTest : FirstHarness() {
 
     @Test fun typedStepSurvivesRotationAndLock() {
         start(itp(), CAR, pin = true); edit(); type("step_new", "Pasneterminat"); RuntimeEnvironment.setQualifiers("+land"); settle(); assertEquals("Pasneterminat", typed("step_new"))
+        RuntimeEnvironment.setQualifiers("+port"); settle() // culcat, tastele PIN-ului n-ar încăpea pe ecranul de test
         leaveAndReturn(); assertTrue(has("lock")); assertFalse(has("step_new")); assertFalse(shown("Programare la stație")); unlock(); assertEquals("Pasneterminat", typed("step_new"))
         assertFalse("Pasneterminat" in saved()); assertEquals(0, steps().size)
     }

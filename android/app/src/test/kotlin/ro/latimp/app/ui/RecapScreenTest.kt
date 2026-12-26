@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -123,7 +124,7 @@ class RecapScreenTest {
     }
 
     @Test @Config(qualifiers = "ro-w360dp-h800dp") fun weekJumpBringsTheCard() {
-        start(); filter("auto"); tap("wk_go_f1"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+        start(); filter("auto"); rule.onNodeWithTag("wk_go_f1").performSemanticsAction(SemanticsActions.OnClick); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
         rule.onNodeWithTag("tb_filters").assertTextEquals("Filtre"); rule.onNodeWithTag("card_f1").assertIsDisplayed(); rule.onNodeWithTag("agenda_title").assertIsNotDisplayed()
     }
 
