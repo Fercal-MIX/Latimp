@@ -1,0 +1,7 @@
+android.appwidget.AppWidgetHostView [23,156,1057,533] text="" desc="Search"
+android.widget.TextView [230,1664,437,2041] text="Gallery" desc="Gallery"
+android.view.View [0,128,1080,2274] text="" desc="Home"
+android.widget.TextView [23,2106,230,2272] text="Phone" desc="Phone"
+android.widget.TextView [230,2106,437,2272] text="Messaging" desc="Messaging"
+android.widget.TextView [644,2106,851,2272] text="WebView Browser Tester" desc="WebView Browser Tester"
+android.widget.TextView [851,2106,1057,2272] text="Camera" desc="Camera"
