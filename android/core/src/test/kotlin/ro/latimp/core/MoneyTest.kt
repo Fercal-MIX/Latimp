@@ -39,6 +39,13 @@ class MoneyTest {
         assertEquals(dbl(s["est"]), m.est, eps); assertEquals(dbl(s["t"]), m.t, eps)
         assertTrue("$t fără NaN", got.all { it.v.isFinite() } && m.t.isFinite()) }
 
+    // Diferență voită: site-ul ar face două grupuri „Estimări”.
+    @Test fun chosenEstimatesJoinTheRarePayments() {
+        val its = Json.parseToJsonElement("""[{"id":"s1","g":"sub","n":"Donație","p":30,"c":"m","cat":"est","d":"2027-01-05"},{"id":"r1","g":"auto","t":"rca","n":"Logan","p":1200,"rep":12,"d":"2027-02-01"},{"id":"n1","g":"sub","n":"Netflix","p":60,"c":"m","d":"2027-01-09"}]""").jsonArray.map { it.jsonObject }
+        val c = Money.cats(its, names); assertEquals(listOf("est" to 130.0, "str" to 60.0), c.map { it.k to it.v }); assertEquals(listOf("r1", "s1"), c[0].pays.map { it.id })
+        assertEquals(listOf("est" to 30.0), Money.cats(its.take(1), names).map { it.k to it.v }); assertEquals(listOf("est" to 100.0), Money.cats(its.subList(1, 2), names).map { it.k to it.v })
+    }
+
     @Test fun totalMatchesWebOracle() = cases.forEachIndexed { i, c ->
         val got = Money.total(items(c), today(c)); val t = tag(c, i)
         val w = c["total"] ?: return@forEachIndexed assertTrue("$t fără NaN", got!!.total.isFinite()) // site-ul ar scrie NaN: nu e în oracol, dar la noi totalul rămâne finit
