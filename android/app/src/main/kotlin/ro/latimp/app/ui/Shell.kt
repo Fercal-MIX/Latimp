@@ -492,7 +492,7 @@ fun Shell(
         onLeave = { scope.launch(start = CoroutineStart.UNDISPATCHED) { family.leave() }; familyText.close(); island.show(ctx.getString(R.string.fam_left), Kind.INF, 6_000) }) // două propoziții: 3,2 s nu ajung de citit
     if (prime && primeShown && !locked && !(family != null && familyText.isOpen)) {
         val first = if (primeJoined) null else (state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().firstOrNull { !Agenda.isEx(it) }
-        if (primeJoined || first != null) PrimeSheet(state, first, today, phone, still, if (mailRem && !truthy(state.nt["mail"])) ::mailTog else null) { prime = false }
+        if (primeJoined || first != null) PrimeSheet(state, first, today, Instant.ofEpochMilli(clock()), phone, still, if (mailRem && !truthy(state.nt["mail"])) ::mailTog else null) { prime = false }
         else LaunchedEffect(Unit) { prime = false } // termenul a dispărut între timp: întrebarea nearătată ar ține pe loc textul partajat
     }
     if (forecastOpen) ForecastSheet(state, today) { forecastOpen = false }

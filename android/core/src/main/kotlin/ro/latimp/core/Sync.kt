@@ -19,8 +19,10 @@ object Sync {
     /** Ce pleacă pe server: fără `fam` (codul familiei este cheia de criptare). */
     fun up(state: JsonObject): JsonObject = JsonObject(state - "fam")
 
-    fun same(a: JsonObject?, b: JsonObject?): Boolean =
-        eq(JsonObject(a.orEmpty() - LOCAL), JsonObject(b.orEmpty() - LOCAL))
+    /** Exemplele nu contează: pe telefon ies la încărcare, dar baza salvată de o versiune veche și contul le pot avea încă. */
+    fun same(a: JsonObject?, b: JsonObject?): Boolean = eq(compared(a), compared(b))
+
+    private fun compared(o: JsonObject?) = LtState.withoutExamples(JsonObject(o.orEmpty() - LOCAL))
 
     /** Unire în trei: o cheie schimbată aici câștigă; listele cu `id` se unesc element cu element. */
     fun merge(base: JsonObject?, local: JsonObject, remote: JsonObject): JsonObject = JsonObject(buildMap {
@@ -51,8 +53,10 @@ object Sync {
         if (rev == base.rev) return null
         val mine = !same(local, base.s)
         val acct = local["acct"]
+        // Exemplele ies din toate trei înainte de unire. Rămase în bază, lipsa lor de aici ar părea o ștergere, iar un exemplu devenit termen adevărat pe alt telefon (cu același id) s-ar pierde.
+        val clean = LtState::withoutExamples
         val state = JsonObject(buildMap {
-            putAll(LtState.migrate(if (mine) merge(base.s, local, remote) else remote))
+            putAll(LtState.migrate(if (mine) merge(base.s?.let(clean), clean(local), clean(remote)) else remote))
             if (acct != null && !LtState.isFalsy(acct)) put("acct", acct)
             put("fam", local["fam"]?.takeUnless(LtState::isFalsy) ?: JsonNull)
             if (mine) put("at", JsonPrimitive(now))

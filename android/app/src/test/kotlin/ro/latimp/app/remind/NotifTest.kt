@@ -70,6 +70,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowActivity.PermissionsRequest
 import org.robolectric.util.ReflectionHelpers
+import ro.latimp.app.R
 import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
@@ -391,8 +392,15 @@ class NotifTest {
         openDayAndSave("Ana")
         text("Vrei să-ți amintim la timp?").assertExists(); assertEquals("2026-12-16", nt("ask")); text("„Ana”", true).assertExists()
         tap("prm_later"); tag("prm_later").assertDoesNotExist()
-        rule.runOnIdle { app.update { JsonObject(it + ("items" to JsonArray(it["items"]!!.jsonArray.take(1)))) } } // rămâne doar exemplul
-        openDayAndSave("Vlad", "2026-12-21"); assertEquals(2, app.state.value["items"]!!.jsonArray.size); tag("prm_later").assertDoesNotExist()
+        rule.runOnIdle { app.update { JsonObject(it + ("items" to JsonArray(emptyList()))) } } // agenda din nou goală
+        openDayAndSave("Vlad", "2026-12-21"); assertEquals(1, app.state.value["items"]!!.jsonArray.size); tag("prm_later").assertDoesNotExist()
+    }
+    // 1.42: se spune primul memento care mai poate veni, nu cel de peste 30 de zile când mai sunt 15; „de” de la 20 în sus.
+    @Test fun primeNamesTheFirstReminderStillAhead() {
+        start(items = "", nt = ""","ask":"","d":30,"rep":true,"n":4,"i":7""", on = false); openDayAndSave("Ana", "2026-12-31")
+        text("Îți trimitem o notificare cu 9 zile înainte de „Ana”, la 09:00, chiar și cu aplicația închisă.").assertExists()
+        for ((n, s) in mapOf(1 to "o zi", 2 to "2 zile", 19 to "19 zile", 20 to "20 de zile", 24 to "24 de zile", 100 to "100 de zile", 101 to "101 zile", 365 to "365 de zile"))
+            assertTrue(ctx.resources.getQuantityString(R.plurals.prm_what_n, n, "x", "09:00", n).startsWith("Îți trimitem o notificare cu $s înainte de"))
     }
     @Test fun primeSurvivesRotationOnce() {
         start(items = EXAMPLE, nt = ""","ask":""""", on = false)

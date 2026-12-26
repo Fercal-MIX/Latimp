@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -51,7 +52,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -140,7 +143,7 @@ internal fun ReminderBanner(b: ShownBanner, clock: () -> Long, still: Boolean, t
 
 /** „Vrei să-ți amintim la timp?” (`primeOpen`, q8b, cu previzualizarea din q8i), o singură dată, după primul termen, [x]; `null` = după conectare, când contul le vrea și telefonul nu le are. [onMail]: doar cât serverul trimite e-mailuri. */
 @Composable
-internal fun PrimeSheet(state: JsonObject, x: JsonObject?, today: LocalDate, phone: PhoneSwitch, still: Boolean, onMail: (() -> Unit)?, onDismiss: () -> Unit) = SheetScaffold(onDismiss) {
+internal fun PrimeSheet(state: JsonObject, x: JsonObject?, today: LocalDate, now: Instant, phone: PhoneSwitch, still: Boolean, onMail: (() -> Unit)?, onDismiss: () -> Unit) = SheetScaffold(onDismiss) {
     if (x != null) x.str("d")?.takeIf { Agenda.okDate(it) }?.let { LocalDate.parse(it) }?.let { due ->
         val p = remember { Animatable(if (still) 1f else 0f) }
         LaunchedEffect(Unit) { if (!still) { delay(160); p.animateTo(1f, spring(.55f, 220f)) } }
@@ -148,7 +151,7 @@ internal fun PrimeSheet(state: JsonObject, x: JsonObject?, today: LocalDate, pho
             Modifier.clearAndSetSemantics { }.graphicsLayer { translationY = -26.dp.toPx() * (1 - p.value); scaleX = .82f + .18f * p.value; scaleY = scaleX; alpha = p.value.coerceIn(0f, 1f) })
     }
     Text(stringResource(R.string.prm_title), Modifier.padding(top = 16.dp).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-    Text(if (x == null) stringResource(R.string.prm_account) else { val title = itemTitle(x); val h = Reminders.hour(state).toString(); when (val d = Reminders.days(state, x, LocalRl.current).first.max()) { 0 -> stringResource(R.string.prm_what_0, title, h); 1 -> stringResource(R.string.prm_what_1, title, h); else -> stringResource(R.string.prm_what_n, title, h, d) } }, Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(if (x == null) stringResource(R.string.prm_account) else { val title = itemTitle(x); val h = Reminders.hour(state).toString(); when (val d = Reminders.firstRem(state, x, now, ZoneId.systemDefault(), LocalRl.current) ?: 0) { 0 -> stringResource(R.string.prm_what_0, title, h); else -> pluralStringResource(R.plurals.prm_what_n, d, title, h, d) } }, Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     val gap = Modifier.padding(top = 8.dp)
     if (phone.push == PushState.Denied) {
         NoteText(stringResource(R.string.ntf_blocked))

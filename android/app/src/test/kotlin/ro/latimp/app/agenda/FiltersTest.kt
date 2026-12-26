@@ -290,32 +290,19 @@ class FiltersTest {
         rule.onAllNodesWithTag("next_strip").assertCountEquals(0)
     }
 
-    @Test fun upcomingTapJumpsToFirstNonExampleWithThatDate() { // `nxGo`: S.items.find(i => i.d == ds && !i.ex)
-        stripOf(sub("a1", "Hero", "2026-12-20") + "," + sub("e0", "Exemplu", "2027-01-20", ",\"ex\":1") + "," + sub("x1", "Alfa", "2027-01-20") + "," + sub("x2", "Beta", "2027-01-20"))
+    @Test fun upcomingTapJumpsToFirstWithThatDate() { // `nxGo`: S.items.find(i => i.d == ds)
+        stripOf(sub("a1", "Hero", "2026-12-20") + "," + sub("x1", "Alfa", "2027-01-20") + "," + sub("x2", "Beta", "2027-01-20"))
         rule.mainClock.autoAdvance = false
         rule.onAllNodesWithTag("next").filter(hasText("Beta"))[0].performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.advanceTimeBy(100)
         rule.onNodeWithTag("card_x1").assert(SemanticsMatcher.expectValue(CardFlash, true))
         rule.onNodeWithTag("card_x2").assert(SemanticsMatcher.expectValue(CardFlash, false))
-        rule.onNodeWithTag("card_e0").assert(SemanticsMatcher.expectValue(CardFlash, false))
     }
 
-    @Test fun examplesCardClearsOnlyExamples() {
+    @Test fun examplesAreGoneWhenTheAgendaLoads() { // 1.42; cardul „Exemplele sunt marcate.” nu mai are când să apară
         stripOf(sub("a1", "Netflix", "2026-12-20") + "," + sub("e0", "Exemplu", "2027-01-20", ",\"ex\":1"))
-        rule.onNodeWithTag("ex_card").assertExists()
-        rule.onNodeWithText("Exemplele sunt marcate.").assertExists()
-        rule.onNodeWithTag("ex_clear").performScrollTo().performClick(); rule.waitForIdle()
-        assertEquals(listOf("a1"), ids(disk()))
-        rule.onAllNodesWithTag("ex_card").assertCountEquals(0)
-        rule.onNodeWithText("Exemplele au fost șterse").assertExists()
-    }
-
-    @Test fun examplesCardAfterListOrEmptyCard() { // q3a: după lista (sau cardul „Nimic aici încă”), ca ultimul bloc al paginii
-        stripOf(sub("a1", "Netflix", "2026-12-20") + "," + sub("e0", "Exemplu", "2027-01-20", ",\"ex\":1"))
-        val lastCard = cards().fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
-        assertTrue("cardul Exemple vine după ultimul termen", rule.onNodeWithTag("ex_card").fetchSemanticsNode().boundsInRoot.top >= lastCard)
-        filter("fac") // niciun termen la Facturi: cardul „Nimic aici încă”, apoi Exemple
-        assertTrue("după cardul gol", rule.onNodeWithTag("ex_card").fetchSemanticsNode().boundsInRoot.top >= rule.onNodeWithTag("empty_card").fetchSemanticsNode().boundsInRoot.bottom)
+        assertEquals(listOf("a1"), ids(app.state.value))
+        rule.onAllNodesWithTag("ex_card").assertCountEquals(0); rule.onAllNodesWithTag("card_e0").assertCountEquals(0)
     }
 
     @Test fun noExamplesNoCard() { start(); rule.onAllNodesWithTag("ex_card").assertCountEquals(0) }

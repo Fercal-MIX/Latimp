@@ -14,6 +14,9 @@ object Config {
     private val defaults: JsonObject by lazy {
         Json.parseToJsonElement(Config::class.java.getResource("/web/actions-defaults.json")!!.readText()) as JsonObject
     }
+    /** Tabelele etapei 4b, tot din site: `lev` (LEV, q9w), `psug` și `prof` (q5f), `stp` (q5f), `tyn` (numele tipurilor, în română). */
+    internal fun table(k: String) = defaults.getValue(k) as JsonObject
+    internal fun list(k: String) = defaults.getValue(k) as JsonArray
     private val rules0: JsonObject get() = defaults["rules"] as JsonObject
 
     /** Tipurile de termen care au ghid („Rezolvă”): `GUIDE0` din q9w. shortcut: ghidurile din `content.rules.guides` (server) vin la etapa 3. */
