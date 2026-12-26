@@ -7,6 +7,7 @@ import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
@@ -27,6 +28,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -60,12 +62,13 @@ import ro.latimp.core.LtState
 
 private const val CODE = "ABCDE23456"
 private const val SHOWN = "ABCDE-23456"
-private const val ALONE = "Nimeni altcineva nu a intrat încă."
+private const val ALONE = "Nu e nimeni altcineva în familie acum."
 private const val CHECK = "Dacă ai primit codul de la cineva, verifică-l cu acea persoană."
 private const val CHARS = "Codurile făcute de LaTimp nu au literele I și O, nici cifrele 0 și 1."
 private const val LENGTH = "Codul are 10 caractere, de exemplu XXXXX-XXXXX."
 private const val WHY = "Pentru familie ai nevoie de un cont, ca să vă găsiți unii pe alții."
-private const val OFFLINE = "Nu am putut ajunge la server. Termenele se trimit singure când revine internetul."
+private const val OFFLINE = "Nu am putut trimite sau citi termenele acum. Încercăm din nou, cel târziu când revii în aplicație."
+private const val SIGNED_OUT = "Nu ești conectat la cont. Conectează-te din Mai mult, ca să trimiți termenele și să le vezi pe ale celorlalți."
 private const val CHECKBOX = "Distribuie cu familia (se văd doar titlul și data)"
 
 /** Ecranele Familiei, prin aplicația întreagă, cu tabelul `family_blobs` ținut de serverul local. */
@@ -172,6 +175,13 @@ internal class FamilyScreenTest : FcmHarness() {
         assertEquals(0, calls("family_blobs").size)
     }
 
+    // A doua apăsare cu același cod: un nod nou, ca TalkBack să-l anunțe iar; pe un ecran mic, eroarea se aduce la vedere.
+    @Test @Config(qualifiers = "ro-w320dp-h470dp") fun wrongLengthIsAnnouncedAgainAndVisible() {
+        account(); open(); sheet(); type("fam_code", "abcd-23"); click("fam_join"); rule.mainClock.advanceTimeBy(1000); settle()
+        val first = rule.onNodeWithText(LENGTH).assertIsDisplayed().fetchSemanticsNode().id
+        click("fam_join"); rule.mainClock.advanceTimeBy(1000); settle(); assertNotEquals(first, rule.onNodeWithText(LENGTH).assertIsDisplayed().fetchSemanticsNode().id)
+    }
+
     // Un cod greșit nu dă eroare: serverul nu știe care coduri există. Omul trebuie să afle că e singur.
     @Test fun aloneAfterJoinIsExplained() {
         other("u8", "Mama", code = "ABCDE23456"); down = true; account(); open(); sheet()
@@ -200,7 +210,12 @@ internal class FamilyScreenTest : FcmHarness() {
 
     @Test fun existingCodeNeedsNoAccount() {
         noAccount(""","fam":{"code":"$CODE","who":"Ana"}"""); open(); more(); click("fam_manage")
-        rule.onNodeWithTag("fam_code_box").assertTextEquals(SHOWN); assertTrue(shown("Nu ești conectat la cont, deci ceilalți nu îți văd termenele. Conectează-te din Mai mult.")); assertFalse(shown(ALONE))
+        rule.onNodeWithTag("fam_code_box").assertTextEquals(SHOWN); assertTrue(shown(SIGNED_OUT)); assertFalse(shown(ALONE))
+    }
+
+    // Sesiunea a expirat: pachetul e încă pe server, deci foaia nu are voie să spună că ceilalți nu văd nimic.
+    @Test fun expiredSessionSaysNothingAboutOthers() {
+        inFamily(); SessionStore(File(dir, "session.bin")) { aesKey() }.save(null); open(); more(); assertTrue(shown(SIGNED_OUT)); click("fam_manage"); assertTrue(has("fam_code_box")); assertTrue(shown(SIGNED_OUT)); assertFalse(shown("nu îți văd"))
     }
 
     @Test fun expiredSessionAsksToSignIn() {
@@ -217,6 +232,16 @@ internal class FamilyScreenTest : FcmHarness() {
         click("fam_rotate"); rule.onNodeWithTag("fam_leave").assertTextEquals("Ieși din familie"); rule.onNodeWithTag("fam_rotate").performClick(); settle(); assertEquals("atingere dublă", CODE, code())
         click("fam_rotate"); assertNotEquals(CODE, code()); rule.onNodeWithTag("fam_code_box").assertTextEquals(Family.format(code()!!)); assertTrue(shown("Codul s-a schimbat. Trimite-l din nou celor din familie."))
         rule.onNodeWithTag("fam_rotate").assertTextEquals("Schimbă codul"); until(ALONE); assertEquals(keys(code()!!).h, blobs["u1"]!!.first)
+    }
+
+    // O atingere peste câteva ore nu are voie să scoată telefonul din familie.
+    @Test fun leavingTheAppOrTypingDisarms() {
+        inFamily(); open(); more(); click("fam_manage")
+        for ((tag, label) in listOf("fam_leave" to "Ieși din familie", "fam_rotate" to "Schimbă codul")) {
+            click(tag); assertFalse(shown(label)); scenario!!.moveToState(Lifecycle.State.CREATED); settle(); scenario!!.moveToState(Lifecycle.State.RESUMED); settle(); rule.onNodeWithTag(tag).assertTextEquals(label)
+            click(tag); assertFalse(shown(label)); type("fam_who", "Ana $tag"); rule.onNodeWithTag(tag).assertTextEquals(label)
+        }
+        assertEquals(CODE, code())
     }
 
     // Fără rețea: foaia nu așteaptă serverul.
@@ -241,6 +266,7 @@ internal class FamilyScreenTest : FcmHarness() {
         val new = "QWERT98765"; val text = "Codul de familie a fost schimbat pe alt telefon al tău."
         other("u8", "Mama"); other("u9", "Tata", code = new); inFamily(); open(); more(); click("fam_manage"); until("Mai este o persoană în familie."); assertFalse(has("fam_code"))
         other("u1", "Ana", code = new); core.family!!.kick(); until(text); assertFalse(shown(ALONE) || shown("Mai este o persoană")); assertTrue(has("fam_code"))
+        assertFalse("codul vechi ar chema oameni în familia părăsită", has("fam_code_box") || has("fam_copy") || visible(SHOWN))
         type("fam_code", "QWERT"); click("fam_join"); assertTrue(shown(LENGTH)); assertEquals(CODE, code())
         type("fam_code", "qwert-98765"); click("fam_join"); assertEquals(new, code()); assertEquals("Ana", who()); assertEquals("true", items().first { it.text("id") == "vac2222" }.text("sh"))
         until("Mai este o persoană în familie."); assertFalse(shown(text) || has("fam_code")); assertEquals(listOf("vac2222"), packet()["it"]!!.jsonArray.map { it.jsonObject.text("n") })
@@ -273,8 +299,15 @@ internal class FamilyScreenTest : FcmHarness() {
 
     @Test fun subscriptionLosesShare() {
         inFamily(); open(); send(Intent(Intent.ACTION_SEND).setClass(ctx, MainActivity::class.java).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Factura Enel, total de plată 214,37 lei, scadentă 15.12.2099"))
-        press("Modifică"); click("f_sh"); rule.onNodeWithTag("f_sh").assertIsOn(); press("Abonamente"); assertFalse(has("f_sh")); press("Salvează")
+        press("Modifică"); click("f_sh"); rule.onNodeWithTag("f_sh").assertIsOn(); press("Abonamente"); assertFalse(has("f_sh")); press("Facturi"); rule.onNodeWithTag("f_sh").assertIsOn(); press("Abonamente"); press("Salvează")
         val x = items().last(); assertEquals("sub", x.text("g")); assertEquals("false", x.text("sh"))
+    }
+
+    // Fără căsuță, formularul nu are voie să schimbe ce nu arată.
+    @Test fun shareSurvivesAnEditWithoutTheCheckbox() {
+        account(); open(); fun sh() = items().first { it.text("id") == "vac2222" }.text("sh")
+        fun save(note: String) { edit("vac2222"); assertFalse(has("f_sh")); type("f_note", note); press("Salvează"); assertEquals(note, items().first { it.text("id") == "vac2222" }.text("note")); assertEquals("true", sh()) }
+        save("fără familie"); core.family!!.start(CODE, "Ana"); switch(false); save("oprită din panou")
     }
 
     @Test fun sharedTagOnCard() {
@@ -315,6 +348,27 @@ internal class FamilyScreenTest : FcmHarness() {
     @Test fun flagOffHidesFamily() {
         flag = "false"; File(dir, "config.json").writeText("""{"app":{"flags":{"fam":false}}}"""); inFamily(); open()
         assertFalse(shown("distribuit")); edit("den1111"); assertTrue(has("f_note")); assertFalse(has("f_sh")); press("Renunță"); more(); assertTrue(has("money_block")); assertFalse(has("fam_open") || has("fam_card") || shown("Familie"))
+    }
+
+    /** Funcția pornită sau oprită din panou, cu aplicația deschisă. */
+    private fun switch(on: Boolean) { soon("setările citite") { calls("app_config").isNotEmpty() }; pump(200); (core.config.fam as MutableStateFlow<Boolean>).value = on; settle() }
+
+    // Oprită din panou cu foaia deschisă sau în timpul conectării cerute de ea: la repornire nu apare singură.
+    @Test fun switchedOffSheetStaysClosed() {
+        account(); open(); sheet(); assertTrue(has("fam_create")); switch(false); assertFalse(has("fam_create")); switch(true); assertFalse(has("fam_create")); assertTrue(has("fam_open"))
+    }
+    @Test fun switchedOffDuringSignInStaysClosed() {
+        noAccount(); open(); sheet(); assertTrue(shown(WHY)); switch(false); signIn(); pump(200); settle(); switch(true); assertFalse(has("fam_create")); assertTrue(has("fam_open"))
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h2400dp") fun englishTroubles() {
+        inFamily(); open(); more(); click("fam_manage"); until("No one else is in the family right now."); assertTrue(shown("If someone gave you the code, check it with them."))
+        assertTrue(shown("If you sign out, the others no longer see your dates until you sign in again with the same account; with another account, the code is removed from this phone."))
+        down = true; core.family!!.kick(); until("Couldn't send or load the dates right now. We'll try again, at the latest when you come back to the app.")
+        lock(true); leaveAndReturn(); click("lock_forgot"); assertTrue(shown("The family code isn't saved in your account, so it is lost too. You can ask someone in the family for it again."))
+    }
+    @Test @Config(qualifiers = "en-w360dp-h2400dp") fun englishSignedOut() {
+        noAccount(""","fam":{"code":"$CODE","who":"Ana"}"""); open(); more(); assertTrue(shown("You're not signed in. Sign in from More to send your dates and see the others' dates."))
     }
 
     @Test @Config(qualifiers = "en-w360dp-h2400dp") fun englishTexts() {
