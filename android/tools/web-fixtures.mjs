@@ -79,10 +79,18 @@ const moneySrc = ["const render=()=>{};", grab(q8jM, /^const ABC=\[[\s\S]*?\]\];
   grab(q8jM, /^const ABCOL=.*;$/m, "ABCOL"), grab(q9vM, /^ABC\.push\(.*$/m, "ABC.push q9v"), grab(q9vM, /^\{const abD=abData;[\s\S]*?\n return l\}\}$/m, "abData q9v"),
   grab(q8jM, /^function abPack\(rs,cx,cy,lim\)\{[\s\S]*?\n return p\}$/m, "abPack"), grab(q5eV, /^function budSet\(k,v\)\{.*\}$/m, "budSet"),
   grab(q8a, /^function fcData\(\)\{[\s\S]*?return\{M,tot,avg\}\}$/m, "fcData"), mcData].join("\n");
+// Familia (4a): pachetul din `famPush` și citirea din `famPull` (q7f, varianta web), cadourile (q5e) și rândurile din `famCard` (q4b), cu textul necriptat în locul lui `encr`/`decr`.
+const q7f = readFileSync(join(root, "src/parts/q7f.html"), "utf8"), q4a2 = readFileSync(join(root, "src/parts/q4a2.html"), "utf8");
+const fcI = q4b.indexOf(" const rows=[];", q4b.indexOf("function famCard(){")), fcJ = q4b.indexOf(' return `<div class="card">', fcI);
+if (fcI < 0 || fcJ < 0) throw new Error("nu găsesc rândurile din famCard în q4b.html");
+const famSrc = [grab(q4a2, /^const clip=.*;$/m, "clip"), grab(q5eV, /^function famGifts\(\)\{.*\}$/m, "famGifts"),
+  `async function famPlain(){const FH="",FKEY=0,encr=(k,o)=>JSON.stringify(o);\n${grab(q7f, /^ const it=S\.items.*;$/m, "pachetul din famPush")}\n${grab(q7f, /^ const b=await encr\(.*;$/m, "encr din famPush")}\nreturn b}`,
+  `async function famRead(data){const SBU={id:"eu"},FKEY=0,decr=async(k,s)=>JSON.parse(s);\n${grab(q7f, /^  const out=\[\];for\(const r of data.*\}$/m, "citirea din famPull")}\nreturn out}`,
+  `function famRows(FAMV){\n${q4b.slice(fcI, fcJ)}\nreturn rows}`].join("\n");
 const ag = new Function(`let NOWMS=0;const Date=class extends globalThis.Date{static now(){return NOWMS}};let S,UC=0;const uid=()=>"u"+(++UC),save=()=>{};const ${dayMs};let TD=new Date(2026,11,16);const td=()=>new Date(TD);const can=()=>false;
 ${normCSrc}\n${findCarSrc}\n${carsMigrateSrc}
 ${q2Agenda.join("\n")}\n${lfc}\n${q3aAgenda.join("\n")}\n${q3cAgenda.join("\n")}\n${q8aTyn}\n${viewSrc}\n${urgSrc}
-${moneySrc}\nreturn {abCatOf,abMo,abData,moneySum,moneyData,fcData,abPack,budSet,setNow:v=>{NOWMS=v},urg,urgent,setS:v=>{S=v;UC=0},get S(){return S},roll,carsMigrate,maxT,sev,ttl,mon,okDate,left,stat,TYN,GN,...view}`)();
+${moneySrc}\n${famSrc}\nreturn {famPlain,famRead,famRows,abCatOf,abMo,abData,moneySum,moneyData,fcData,abPack,budSet,setNow:v=>{NOWMS=v},urg,urgent,setS:v=>{S=v;UC=0},get S(){return S},roll,carsMigrate,maxT,sev,ttl,mon,okDate,left,stat,TYN,GN,...view}`)();
 // stat() dă HTML: scot tipul (kind/verb/n) din textul lui.
 const VERBS = ["se reînnoiește", "expiră", "scadentă", "de plătit", "programat", "are loc"];
 const parseStat = (h) => { const t = h.replace(/<[^>]+>/g, ""); let m;
@@ -761,3 +769,39 @@ let ibSeed = 20261225; const ibRnd = (n) => (ibSeed = (ibSeed * 1103515245 + 123
 for (let i = 0; i < 700; i++) ibTexts.push(Array.from({ length: 2 + ibRnd(9) }, () => ibBits[ibRnd(ibBits.length)]).join([" ", " ", " ", "", "\n"][ibRnd(5)]));
 const ibYears = ["2026-12-31", "2027-01-01", "2027-03-15", "2027-03-16", "2027-03-17", "2028-02-29", "2028-03-15", "2028-03-16"], ibDates = ["31 decembrie", "16 decembrie", "15 decembrie", "1 ianuarie", "28 februarie", "29 februarie", "1 martie", "2 martie", "Netflix", "Netflix 29 feb"];
 writeFileSync(join(out, "inbox-cases.json"), JSON.stringify([...ibTexts.map((t) => [TODAY, t]), ...ibYears.flatMap((d) => ibDates.map((t) => [d, t]))].map(([today, text]) => ({ today, text, out: inbox(text, today) }))));
+
+// Familia (4a): stări și pachete străine. „SECRET” stă în tot ce nu are voie să plece. Titlurile lipsă cu totul (`n` absent) și tipurile la care cardul site-ului se strică sunt doar în FamilyTest.
+const fmFam = { code: "SECRETCODE", who: "Măriuca 👩‍👧 ș" }, fmHid = { note: "SECRET", p: 98765, hist: [{ d: "2020-01-02", p: 98765 }], att: [{ id: "x", n: "SECRET.pdf" }], car: "SECRET", snz: "2026-12-25", ad: 31 };
+const fmTypes = Object.entries({ auto: ["itp", "rca", "cas", "alt", "zzz"], fac: ["cur", "idx", "xf"], casa: ["cen", "rgz", "xc"], san: ["den", "xs"], doc: ["ci", "xd"], fis: ["imp2", "du", "xt"], per: ["zi", "onom", "anv", "prog", "alt"] }).flatMap(([g, l]) => l.map((t) => [g, t]));
+const fmItems = (n, o) => Array.from({ length: n }, (_, i) => ({ id: "i" + i, g: "per", t: "zi", n: `Ștefan „${i}” 🎂 <b>&"\\ țâșnește`, d: `2027-0${1 + i % 9}-1${i % 10}`, rep: i % 3 ? 12 : 0, auto: i % 2 == 0, sh: true, ...o }));
+const fmGifts = (n) => Array.from({ length: n }, (_, i) => ({ t: `Cadou ${i} 🎁`, d: "SECRET", me: i % 2 == 0, sh: i % 4 != 3, l: "SECRET" }));
+const fmStates = [
+  { fam: fmFam, ppl: {}, items: fmTypes.flatMap(([g, t], i) => [{ id: "a" + i, g, t, n: "Ană & Ion", d: "2027-01-31", rep: 24, auto: true, sh: true, ...fmHid }, { id: "b" + i, g, t, n: "", d: "2027-02-28", rep: 0, auto: false, sh: true, ...fmHid }, { id: "c" + i, g, t, n: "SECRET", d: "2027-03-01", sh: false, ...fmHid }]) },
+  { fam: fmFam, items: [{ id: "s", g: "sub", t: "sub", n: "SECRET", c: "m", d: "2027-01-01", sh: true, ...fmHid }, { id: "u", g: "per", t: "alt", n: "SECRET", d: "2027-01-01" }, { id: "z", g: "per", t: "alt", n: "SECRET", d: "2027-01-01", sh: 0 }, { id: "o", g: "per", t: "alt", n: "Bifat cu 1", d: "2027-01-01", sh: 1 },
+    { id: "x", g: "fac", t: "cur", n: "Exemplu", d: "", rep: null, ex: 1, sh: true }, { id: "y", g: "doc", t: "ci", n: "Fără dată", sh: true }, { id: "w", g: "auto", t: "itp", n: "linie\nnouă\t", d: "rea", auto: 1, rep: 6, sh: true }],
+    ppl: { ana: { n: "Ana", note: "SECRET", gifts: fmGifts(5), given: ["SECRET"] }, lung: { n: "ă".repeat(60), gifts: [{ t: "ț".repeat(120), sh: 1, me: 1 }] }, gol: { n: "SECRET", note: "" }, fara: { gifts: [{ sh: true }] } } },
+  { fam: fmFam, items: fmItems(260, {}).map((x, i) => (i % 5 == 1 ? { ...x, sh: false, n: "SECRET" } : i % 5 == 2 ? { ...x, g: "sub", t: "sub", n: "SECRET" } : x)), ppl: { ana: { n: "Ana", gifts: fmGifts(40) }, ion: { n: "Ion 👴", gifts: fmGifts(40) } } },
+  { fam: { code: "SECRETCODE", who: "Eu" }, items: [], ppl: null }, { fam: null, items: fmItems(2, {}), ppl: {} }, { items: fmItems(2, {}) },
+];
+ag.setTD(D0(TODAY));
+const fmOut = [];
+for (const state of fmStates) { ag.setS(structuredClone(state)); fmOut.push({ state, plain: state.fam ? await ag.famPlain() : null }); }
+const fmIt = (l) => JSON.stringify({ w: "Mama", it: l, gc: [] }), fmT = (o) => ({ n: "T", d: "2027-01-05", t: "zi", g: "per", rep: 12, a: 1, ...o });
+const fmPackets = [...fmOut.map((c) => c.plain).filter(Boolean),
+  "", "nu e json", "{", "null", "{}", '{"w":"Doar nume"}', '{"w":null,"it":null,"gc":null}', '{"w":5,"it":{"0":1},"gc":"x"}', JSON.stringify({ w: "👪".repeat(40), it: 7, gc: true }),
+  JSON.stringify({ w: "Mulți", it: fmItems(250, { a: 1 }), gc: fmGifts(120) }),
+  fmIt(["", "rea", "2027-02-30", "2027-1-5", "0001-01-01", "0999-12-31", "1000-01-01", "9999-12-31", " 2027-01-05", "2027-01-05T10:00", "x".repeat(5000), 20270105, null, true].map((d) => fmT({ d, n: "Dată " + d }))),
+  fmIt([5, null, true, "", "ț".repeat(5000), "👪".repeat(50)].map((n) => fmT({ n }))), fmIt([{}, { d: "2027-01-05" }, { n: "Fără dată" }]),
+  fmIt([0, -1, -12, null, 0.5, 1.5, 2.5, 1200].flatMap((rep) => [0, 1, true, false, "", "1", null].map((a) => fmT({ rep, a, d: "2026-01-31", n: `rep ${rep} a ${JSON.stringify(a)}` })))),
+  fmIt(["2024-02-29", "2023-12-31", "2026-01-31", "2026-08-31", "2026-10-30", "2026-12-15", "2026-12-16", "1950-05-31"].flatMap((d) => [1, 2, 6, 12, 24].flatMap((rep) => [0, 1].map((a) => fmT({ d, rep, a, n: `${d} la ${rep}, a ${a}` }))))),
+];
+const fmMembers = [];
+for (const plain of fmPackets) fmMembers.push({ plain, out: (await ag.famRead([{ user_id: "eu", blob: "{}" }, { user_id: "altul", blob: plain }]))[0] ?? null });
+const fmRows = ["2026-12-16", "2026-12-31", "2027-02-28", "2027-03-01", "2028-02-29", "2028-03-01"].map((today) => { ag.setTD(D0(today)); return { today, out: ag.famRows(fmMembers.map((m) => m.out).filter(Boolean)) }; });
+ag.setTD(D0(TODAY));
+// un pachet plin, criptat cu `derive` și `encr` ale site-ului (IV fix) și citit înapoi cu `decr` al lui
+const fmCrypto = new Function("crypto", [/^const b64=.*;$/m, /^const unb64=.*;$/m, /^const hex=.*;$/m, /^async function derive\(code\)\{[\s\S]*?h:hex\(h\)\}\}$/m, /^async function encr\(.*\}$/m, /^async function decr\(.*\}$/m].map((re) => grab(q4b, re, `${re} în q4b.html`)).join("\n") + "\nreturn {derive,encr,decr}")({ subtle, getRandomValues: (a) => { a.set(iv); return a; } });
+const fmKey = (await fmCrypto.derive(code)).key, fmCt = await fmCrypto.encr(fmKey, JSON.parse(fmOut[2].plain));
+if (JSON.stringify(await fmCrypto.decr(fmKey, fmCt)) !== fmOut[2].plain) throw new Error("decr nu citește ce a scris encr");
+const fmCodes = new Function([/^const FA=.*;$/m, /^const fmtCode=.*;$/m].map((re) => grab(q4b, re, `${re} în q4b.html`)).join("\n") + "\nreturn {FA,fmtCode}")();
+writeFileSync(join(out, "family-cases.json"), JSON.stringify({ today: TODAY, tyn: ag.TYN, alphabet: fmCodes.FA, formatted: fmCodes.fmtCode(code), payload: fmOut, members: fmMembers, rows: fmRows, ct: { of: 2, code, iv: b64(iv), blob: fmCt } }));
