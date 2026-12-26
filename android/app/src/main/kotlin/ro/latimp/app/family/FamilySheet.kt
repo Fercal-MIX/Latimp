@@ -6,20 +6,28 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.PersistableBundle
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +44,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import java.security.SecureRandom
 import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.R
@@ -87,10 +97,12 @@ internal fun FamilySheet(state: JsonObject, family: FamilySync, text: FamilyText
     /** `famWho`: numele se salvează la sfârșitul scrierii, nu la fiecare literă. */
     fun saveName() { text.who?.let { text.who = null; family.rename(it) } }
     fun close() { if (code != null) saveName(); text.close() }
+    val sure = remember(text.who, text.code) { mutableStateOf<String?>(null) } // butonul apăsat o dată; altă apăsare, scrisul sau ieșirea din aplicație îl uită
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { sure.value = null } // aici, nu în foaie: fereastra ei poate avea alt ciclu
     MaterialTheme(cs.copy(primary = cs.onSurface, onPrimary = cs.surface), typography = MaterialTheme.typography) {
         SheetScaffold(::close) {
             Text(stringResource(R.string.fam_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-            if (code == null) Join(family, text) else Joined(state, code, family, text, guard, ::saveName, onRotate, onLeave)
+            if (code == null) Join(family, text) else Joined(state, code, family, text, guard, sure, ::saveName, onRotate, onLeave)
             Alt("fam_close", R.string.cx_close, onClick = ::close)
         }
     }
@@ -107,28 +119,30 @@ private fun Join(family: FamilySync, text: FamilyText) {
 
 @Composable
 private fun EnterCode(text: FamilyText, onCode: (String) -> Unit) {
-    var short by remember { mutableStateOf(false) }
-    fun join() { if (FamilyCrypto.normCode(text.code).length == 10) onCode(text.code) else short = true }
+    var short by remember { mutableIntStateOf(0) } // de câte ori s-a apăsat cu codul scris acum, prea scurt sau prea lung
+    fun join() { if (FamilyCrypto.normCode(text.code).length == 10) onCode(text.code) else short++ }
     val label = stringResource(R.string.fam_have_code)
     FieldLabel(label)
-    TextBox("fam_code", text.code, { text.writeCode(it); short = false }, "XXXXX-XXXXX", code = true, onDone = ::join, modifier = Modifier.semantics { contentDescription = label })
+    TextBox("fam_code", text.code, { text.writeCode(it); short = 0 }, "XXXXX-XXXXX", code = true, onDone = ::join, modifier = Modifier.semantics { contentDescription = label })
     Alt("fam_join", R.string.fam_join, onClick = ::join)
-    if (short) Said(R.string.fam_bad_code, bad = true)
+    if (short > 0) key(short) { Said(R.string.fam_bad_code, bad = true) } // nod nou la fiecare apăsare, altfel TalkBack tace
 }
 
 @Composable
-private fun Joined(state: JsonObject, code: String, family: FamilySync, text: FamilyText, guard: TapGuard, saveName: () -> Unit, onRotate: () -> Unit, onLeave: () -> Unit) {
+private fun Joined(state: JsonObject, code: String, family: FamilySync, text: FamilyText, guard: TapGuard, armed: MutableState<String?>, saveName: () -> Unit, onRotate: () -> Unit, onLeave: () -> Unit) {
     val cs = MaterialTheme.colorScheme; val ctx = LocalContext.current
     val status by family.status.collectAsState(); val members by family.members.collectAsState()
-    var sure by remember { mutableStateOf<String?>(null) } // butonul apăsat o dată; altă apăsare îl uită
+    var sure by armed
     var said by remember { mutableStateOf<Int?>(null) }
     fun twice(tag: String, act: () -> Unit) { if (!guard.allow(tag)) return; said = null; if (sure == tag) { sure = null; act() } else sure = tag }
     val shape = RoundedCornerShape(14.dp); val shown = Family.format(code)
-    Intro(R.string.fam_yours)
-    Text(shown, Modifier.padding(vertical = 12.dp).fillMaxWidth().background(cs.background, shape).padding(14.dp).semantics { contentDescription = shown.toList().joinToString(" ") }.testTag("fam_code_box"),
-        fontSize = 26.sp, fontWeight = FontWeight.W800, letterSpacing = .06.em, textAlign = TextAlign.Center)
-    Alt("fam_copy", R.string.fam_copy) { sure = null; copy(ctx, ctx.getString(R.string.fam_invite, shown)); said = R.string.fam_copied }
-    if (said == R.string.fam_copied) Said(R.string.fam_copied)
+    if (status != Status.Elsewhere) { // codul vechi ar chema oameni în familia părăsită
+        Intro(R.string.fam_yours)
+        Text(shown, Modifier.padding(vertical = 12.dp).fillMaxWidth().background(cs.background, shape).padding(14.dp).semantics { contentDescription = shown.toList().joinToString(" ") }.testTag("fam_code_box"),
+            fontSize = 26.sp, fontWeight = FontWeight.W800, letterSpacing = .06.em, textAlign = TextAlign.Center)
+        Alt("fam_copy", R.string.fam_copy) { sure = null; copy(ctx, ctx.getString(R.string.fam_invite, shown)); said = R.string.fam_copied }
+        if (said == R.string.fam_copied) Said(R.string.fam_copied)
+    }
     Name(text.who ?: (state["fam"] as JsonObject).str("who").orEmpty(), { text.who = it }, saveName)
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         if (members.isNotEmpty()) NoteText(pluralStringResource(R.plurals.fam_others, members.size, members.size))
@@ -165,10 +179,14 @@ private fun Name(value: String, onChange: (String) -> Unit, onDone: () -> Unit =
 private fun Alt(tag: String, @StringRes label: Int, danger: Boolean = false, onClick: () -> Unit) =
     SheetButton(stringResource(label), card = true, danger = danger, modifier = Modifier.padding(top = 8.dp).testTag(tag), onClick = onClick)
 
-/** Răspunsul la o apăsare, lângă ea: foaia acoperă insula. */
+/** Răspunsul la o apăsare, lângă ea: foaia acoperă insula. Se aduce la vedere: pe un ecran mic ar rămâne dedesubt. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Said(@StringRes id: Int, bad: Boolean = false) =
-    Text(stringResource(id), Modifier.padding(start = 2.dp, top = 10.dp).semantics { liveRegion = if (bad) LiveRegionMode.Assertive else LiveRegionMode.Polite }, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.W700)
+private fun Said(@StringRes id: Int, bad: Boolean = false) {
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(view) { withFrameNanos { }; view.bringIntoView() } // după ce și-a primit locul
+    Text(stringResource(id), Modifier.bringIntoViewRequester(view).padding(start = 2.dp, top = 10.dp).semantics { liveRegion = if (bad) LiveRegionMode.Assertive else LiveRegionMode.Polite }, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.W700)
+}
 
 /** `famCopy`. Codul e o cheie: pe Android 13 și mai nou previzualizarea din clipboard nu îl arată. */
 private fun copy(ctx: Context, invite: String) {

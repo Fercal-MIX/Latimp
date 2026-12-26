@@ -267,7 +267,7 @@ internal class FamilyScreenTest : FcmHarness() {
         other("u8", "Mama"); other("u9", "Tata", code = new); inFamily(); open(); more(); click("fam_manage"); until("Mai este o persoană în familie."); assertFalse(has("fam_code"))
         other("u1", "Ana", code = new); core.family!!.kick(); until(text); assertFalse(shown(ALONE) || shown("Mai este o persoană")); assertTrue(has("fam_code"))
         assertFalse("codul vechi ar chema oameni în familia părăsită", has("fam_code_box") || has("fam_copy") || visible(SHOWN))
-        type("fam_code", "QWERT"); click("fam_join"); assertTrue(shown(LENGTH)); assertEquals(CODE, code())
+        click("fam_leave"); type("fam_code", "QWERT"); rule.onNodeWithTag("fam_leave").assertTextEquals("Ieși din familie"); click("fam_join"); assertTrue(shown(LENGTH)); assertEquals(CODE, code())
         type("fam_code", "qwert-98765"); click("fam_join"); assertEquals(new, code()); assertEquals("Ana", who()); assertEquals("true", items().first { it.text("id") == "vac2222" }.text("sh"))
         until("Mai este o persoană în familie."); assertFalse(shown(text) || has("fam_code")); assertEquals(listOf("vac2222"), packet()["it"]!!.jsonArray.map { it.jsonObject.text("n") })
         press("Închide"); other("u1", "Ana"); core.family!!.kick(); until(text) // și pe card

@@ -729,10 +729,10 @@
         <item quantity="other">%1$d people</item>
     </plurals>
     <string name="fam_working">Looking for the family…</string>
-    <string name="fam_failed">Couldn\'t reach the server. Your dates will be sent on their own when the internet is back.</string>
+    <string name="fam_failed">Couldn\'t send or load the dates right now. We\'ll try again, at the latest when you come back to the app.</string>
     <string name="fam_elsewhere">The family code was changed on another phone of yours. Enter the new code on this phone too, to see your family again.</string>
-    <string name="fam_no_account">You\'re signed out, so the others can\'t see your dates. Sign in from More.</string>
-    <string name="fam_alone">No one else has joined yet.</string>
+    <string name="fam_no_account">You\'re not signed in. Sign in from More to send your dates and see the others\' dates.</string>
+    <string name="fam_alone">No one else is in the family right now.</string>
     <string name="fam_alone_check">If someone gave you the code, check it with them.</string>
     <string name="fam_alone_chars">Codes made by LaTimp never contain the letters I and O or the digits 0 and 1.</string>
     <string name="fam_how">To share a date, tick “Share with family” on its screen.</string>

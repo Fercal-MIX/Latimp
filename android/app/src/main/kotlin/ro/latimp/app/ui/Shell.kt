@@ -343,6 +343,7 @@ fun Shell(
     // O foaie în care se poate scrie rămâne deschisă, cu ce e în ea; cererea așteaptă închiderea ei.
     val form = sheet != null || carSheet != null || account?.step != null || (family != null && familyText.isOpen)
     val writing = form || inbox.isOpen
+    LaunchedEffect(family == null, familyText.isOpen) { if (family == null) familyText.close() } // oprită din panou, foaia nu revine singură la repornire
     var pinMode by remember { mutableStateOf<LockMode?>(null) } // alegerea sau oprirea PIN-ului, din „Securitate”
     fun closeViews() { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; pinMode = null }
     fun closeOthers() { closeViews(); prime = false }
