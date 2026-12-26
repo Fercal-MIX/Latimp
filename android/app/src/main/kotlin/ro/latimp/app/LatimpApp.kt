@@ -4,10 +4,12 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.os.SystemClock
+import android.util.Log
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import javax.crypto.SecretKey
+import kotlin.time.measureTimedValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +43,7 @@ import ro.latimp.app.remind.stopAutoInit
 import ro.latimp.app.ui.roContext
 import ro.latimp.core.Actions
 import ro.latimp.core.Config
+import ro.latimp.core.FamilyCrypto
 
 open class LatimpApp : Application() {
     val core: AppCore by lazy { AppCore(this, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
@@ -104,7 +107,8 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
         complete = app.canWrite.value
         if (complete) {
             withContext(Dispatchers.IO) { notifier.takeOver(import::remindersOn); push!!.takeOver(import::pushToken) }
-            family = FamilySync(app, supa, sync!!, scope, ctx.getSharedPreferences("family", Context.MODE_PRIVATE), config.fam, { typeNames(roContext(ctx)) }, { visible })
+            family = FamilySync(app, supa, sync!!, scope, ctx.getSharedPreferences("family", Context.MODE_PRIVATE), config.fam, { typeNames(roContext(ctx)) }, { visible },
+                derive = { code -> measureTimedValue { FamilyCrypto.derive(code) }.also { Log.i("LaTimp", "family key: ${it.duration.inWholeMilliseconds} ms") }.value }) // doar durata, niciodată codul
             notifier.ready()
             scheduler.start()
             widget.start()
