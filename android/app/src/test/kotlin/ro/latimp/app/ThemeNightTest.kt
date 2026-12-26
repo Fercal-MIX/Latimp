@@ -3,6 +3,7 @@ package ro.latimp.app
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -19,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import ro.latimp.app.agenda.moreBtn
 import ro.latimp.app.ui.LtDark
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
@@ -41,6 +43,12 @@ class ThemeNightTest {
     @Test fun plainTextIsNotBlack() {
         rule.setContent { LtTheme { Text("simplu") } }
         assertEquals(LtDark.onBackground, rule.onNodeWithText("simplu").color())
+    }
+
+    // Butoanele din Mai mult: textul lor e alb; pe site fundalul lor aproape negru se pierde în foaia întunecată.
+    @Test fun moreButtonStandsOutFromTheSheet() {
+        var button = Color.Unspecified; rule.setContent { LtTheme { button = (moreBtn() as SolidColor).value } }; rule.waitForIdle()
+        readable("butonul", Color.White, button); assertTrue("$button pe foaie: ${contrast(button, LtDark.surfaceContainer)}", contrast(button, LtDark.surfaceContainer) >= 2.5f)
     }
 
     @Test fun agendaTextsAreReadable() {

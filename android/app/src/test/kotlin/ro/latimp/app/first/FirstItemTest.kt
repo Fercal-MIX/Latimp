@@ -4,9 +4,12 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
 import androidx.activity.ComponentDialog
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
@@ -17,6 +20,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -25,10 +29,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -63,6 +69,7 @@ import ro.latimp.app.LatimpApp
 import ro.latimp.app.MainActivity
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
+import ro.latimp.app.remind.Notifier
 import ro.latimp.core.LtState
 
 /** PIN-ul 7391, ca în `LockTest`. */
@@ -96,6 +103,13 @@ internal abstract class FirstHarness {
     }
     protected fun leaveAndReturn() { scenario.moveToState(Lifecycle.State.CREATED); settle(); scenario.moveToState(Lifecycle.State.RESUMED); settle() }
     protected fun unlock() { for (d in "7391") rule.onNodeWithTag("key_$d").performClick(); until("deblocat") { !has("lock") } }
+    /** Cu aplicația pornită: singleTask, deci `onNewIntent`. */
+    protected fun send(i: Intent) { scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, i) }; settle() }
+    protected fun share(t: String) = send(Intent(Intent.ACTION_SEND).setClass(ctx, MainActivity::class.java).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t))
+    /** Meniul Agendei: agenda goală nu are bara de unelte. */
+    protected fun menu(item: String) { rule.onNodeWithTag("tab_agenda").performClick(); settle(); rule.onNodeWithTag(item).performClick(); settle() }
+    /** Întrebarea de după primul termen, cu jumătatea ei de secundă. */
+    protected fun asked(): Boolean { rule.mainClock.advanceTimeBy(1000); settle(); return has("prm_later") }
     protected fun rotate() { scenario.recreate(); settle() }
     /** Înapoi, în fereastra foii deschise (calendarul închis e și el în listă). */
     protected fun back() { (ShadowDialog.getShownDialogs().last { it.isShowing } as ComponentDialog).onBackPressedDispatcher.onBackPressed(); settle() }
@@ -245,6 +259,57 @@ internal class FirstItemTest : FirstHarness() {
         twice("tut_next"); assertEquals(1, items().size)
     }
 
+    // `ItemRules.save` refuză „Altă factură” fără nume: numele se cere aici, nu la salvare.
+    @Test fun otherBillNeedsAName() {
+        start(); click("start_bill"); assertTrue(shown("Furnizor (opțional)"))
+        rule.onNodeWithText("Altă factură").performClick(); settle(); assertFalse(shown("(opțional)"))
+        next(); step(1); assertTrue(shown("Scrie un nume.")); rule.onNodeWithTag("f_n").assertIsFocused()
+        rule.onNodeWithText("Curent").performClick(); settle(); assertFalse("alt tip, altă regulă", shown("Scrie un nume.")); rule.onNodeWithText("Altă factură").performClick(); settle()
+        type("f_n", "Paza"); next(); pick("f_d", today.plusDays(12)); next(); assertTrue(has("tut_card")); next()
+        assertEquals(listOf("fac", "xf", "Paza"), listOf("g", "t", "n").map { items().single().s(it) })
+    }
+
+    // Orice alt refuz al regulii de salvare se spune, nu se înghite: aici un nume dintr-un semn care nu se vede.
+    @Test fun refusedSaveIsExplained() {
+        start(); click("start_rca"); type("f_n", "\uFEFF"); next(); pick("f_d", today.plusDays(12)); next(); step(3)
+        next(); step(3); assertTrue(shown("Completează numărul sau numele mașinii")); assertEquals(0, items().size)
+    }
+
+    // Termenul primit se deschide după foaie, cu ce era scris în ea neatins.
+    @Test fun notificationAndSharedTextWait() {
+        start(ONE); filter("sub"); click("first_guided"); type("f_n", "Sala")
+        send(Intent(ctx, MainActivity::class.java).putExtra(Notifier.ITEM, "p1")); share("Factura Digi, total 50 lei, scadentă 20.12.2099")
+        step(1); assertEquals("Sala", typed("f_n")); assertFalse(has("inbox_text")); assertFalse(has("f_note")); assertTrue(has("sheet_note"))
+        click("tut_back"); assertEquals("Dentist", typed("f_n")); assertTrue(has("f_note")); click2("Renunță"); assertTrue(has("inbox_text")); assertEquals(1, items().size)
+    }
+
+    // Cardul din previzualizare nu ia nici focusul unei tastaturi fizice.
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun previewCardIsSkippedByTheTabKey() {
+        start(); click("start_rca"); type("f_n", "Logan"); next(); pick("f_d", today.plusDays(24)); next(); InstrumentationRegistry.getInstrumentation().setInTouchMode(false); settle()
+        val seen = mutableSetOf<String>()
+        repeat(12) {
+            rule.onNodeWithTag("tut_next").performKeyInput { pressKey(Key.Tab) }; settle()
+            if (rule.onAllNodes(isFocused() and hasAnyAncestor(hasTestTag("tut_card")), useUnmergedTree = true).fetchSemanticsNodes(false).isNotEmpty()) seen += "card"
+            for (t in listOf("tut_next", "tut_back")) if (rule.onNodeWithTag(t).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true) seen += t
+        }
+        assertEquals(setOf("tut_next", "tut_back"), seen)
+    }
+
+    // Întrebarea vorbește despre un termen care mai primește un memento, nu despre unul trecut.
+    @Test fun questionAfterAPastFirstItemNamesNoDay() {
+        start(asked = false); click("start_rca"); type("f_n", "Logan"); next(); pick("f_d", today.minusDays(3)); next(); next()
+        assertTrue(asked()); assertFalse(shown("A expirat pe")); assertTrue(shown("Îți trimitem notificări despre termenele tale, chiar și cu aplicația închisă."))
+    }
+    @Test fun questionFollowsSharedTextOnAnEmptyAgenda() {
+        start(asked = false); share("Factura Digi, total 50 lei, scadentă 20.12.2099"); click2("Salvează"); assertEquals(1, items().size); assertTrue(asked()); assertTrue(shown("cu 7 zile înainte de"))
+    }
+    @Test fun questionFollowsTheTaxPackOnAnEmptyAgenda() {
+        start(asked = false); menu("nav_f_fis"); click("fis_pack"); assertEquals(3, items().size); assertTrue(asked())
+        val first = items().minBy { it.s("d")!! }.s("t"); assertTrue(first, shown(mapOf("imp" to "„Impozit local”", "imp2" to "„Impozit local, rata a doua”", "du" to "„Declarația unică”").getValue(first!!)))
+        click("prm_later"); clear(); click("fis_pack"); assertFalse("o singură dată", asked())
+    }
+
     // Mașina rămasă după ce termenele ei au fost șterse e propusă; alt nume face altă mașină, nu se pierde.
     @Test fun carNameIsProposedAndCanChange() {
         start(); rule.runOnUiThread { core.app.update { JsonObject(it + ("cars" to LtState.parse("""{"cars":[{"id":"k1","n":"Logan"}]}""")["cars"]!!)) } }; settle()
@@ -257,9 +322,8 @@ internal class FirstItemTest : FirstHarness() {
     @Test fun noExamplesAnywhere() {
         start("""{"id":"e1","g":"sub","t":"sub","n":"Netflix","p":40,"c":"m","d":"2099-01-01","ex":1}""")
         assertTrue(has("first_card")); for (t in listOf("Netflix", "exemplu", "Exemplele", "Primii pași")) assertFalse(t, shown(t))
-        filter2("sub"); assertTrue(shown("Adaugă primul tău abonament")); assertEquals(1, rule.onAllNodesWithText("Netflix", substring = true).fetchSemanticsNodes().size) // doar în îndemn
+        menu("nav_f_sub"); assertTrue(shown("Adaugă primul tău abonament")); assertEquals(1, rule.onAllNodesWithText("Netflix", substring = true).fetchSemanticsNodes().size) // doar în îndemn
     }
-    private fun filter2(g: String) { rule.onNodeWithTag("tab_agenda").performClick(); settle(); rule.onNodeWithTag("nav_f_$g").performClick(); settle() }
 
     // ---- profilul ----
 
@@ -322,7 +386,7 @@ internal class FirstItemTest : FirstHarness() {
         start()
         for (t in listOf("Add your first due date", "Pick something you don't want to forget. We'll guide you in three short steps.", "RCA", "ITP", "Bill", "Subscription", "ID card", "Birthday", "Something else", "Not sure where to start?")) assertTrue(t, shown(t))
         click("start_rca"); for (t in listOf("Step 1 of 3", "Which car is the insurance for?", "Continue", "Cancel")) assertTrue(t, shown(t))
-        next(); assertTrue(shown("Enter the plate number or a name for the car.")); type("f_n", "Logan"); next(); assertTrue(shown("How long is it valid?")); assertTrue(shown("The date is on the insurance policy."))
+        next(); assertTrue(shown("Enter the plate number or a name for the car.")); type("f_n", "Logan"); next(); assertTrue(shown("Until when is it valid?")); assertTrue(shown("The date is on the insurance policy."))
         next(); assertTrue(shown("Pick a date.")); pick("f_d", today.plusDays(24), "en"); next()
         for (t in listOf("This is how it looks in your agenda", "24 days left. The countdown runs by itself.", "We can remind you 7 days before.", "When it gets close, “Solve” shows the papers to prepare and the steps.", "Save to agenda", "Back")) assertTrue(t, shown(t))
         next(); assertTrue(shown("What should we track for you?")); click("prof_choose"); for (t in listOf("What's in your life?", "I have a car", "I live in a flat", "I have a house", "I rent", "I have kids", "I have a pet", "Suggest dates")) assertTrue(t, shown(t))
@@ -333,16 +397,22 @@ internal class FirstItemTest : FirstHarness() {
 
     /** Cuvintele butoanelor nu se rup în două: o coloană când două nu încap. */
     private fun wholeWords(vararg words: Pair<String, String>) {
-        for ((k, t) in words) {
-            val l = mutableListOf<TextLayoutResult>()
-            rule.onNode(hasText(t) and hasAnyAncestor(hasTestTag("start_$k")), useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(l)
-            for (i in 0 until l.single().lineCount - 1) l.single().getLineEnd(i).let { assertTrue("$t, rândul $i: rupt la $it", t[it - 1].isWhitespace() || t.getOrNull(it)?.isWhitespace() != false) }
-        }
+        for ((k, t) in words) whole(t, rule.onNode(hasText(t) and hasAnyAncestor(hasTestTag("start_$k")), useUnmergedTree = true))
+    }
+    private fun whole(t: String, node: SemanticsNodeInteraction) {
+        val l = mutableListOf<TextLayoutResult>(); node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(l)
+        for (i in 0 until l.single().lineCount - 1) l.single().getLineEnd(i).let { assertTrue("$t, rândul $i: rupt la $it", t[it - 1].isWhitespace() || t.getOrNull(it)?.isWhitespace() != false) }
     }
     private val labels = arrayOf("sub" to "Abonament", "bill" to "Factură", "id" to "Buletin", "birthday" to "Zi de naștere")
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun startsFitOnACommonPhone() { start(); wholeWords(*labels) }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-w360dp-h2400dp") fun startsFitInEnglish() { start(); wholeWords("sub" to "Subscription", "birthday" to "Birthday", "id" to "ID card") }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h2400dp") fun startsFitOnASmallPhone() { start(); wholeWords(*labels) }
+    // La 320 dp și text de două ori mai mare, butoanele coboară sub nume, care rămâne cu cuvintele întregi.
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h2400dp") fun proposalNamesFitWithHugeText() {
+        RuntimeEnvironment.setFontScale(2f); start(ONE, sel("apt"))
+        for (t in listOf("Verificare centrală", "Verificare instalație gaz", "Asigurare PAD")) whole(t, rule.onNode(hasText(t) and hasAnyAncestor(hasTestTag("prof_card")), useUnmergedTree = true))
+        click("prof_skip_casa_cen"); assertFalse(has("prof_add_casa_cen"))
+    }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun startsFitWithLargeText() { RuntimeEnvironment.setFontScale(1.3f); start(); wholeWords(*labels) }
 
     // Pe un ecran scund, fiecare pas se deschide de sus, iar mesajul greșelii se vede.

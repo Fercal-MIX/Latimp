@@ -1,6 +1,9 @@
 package ro.latimp.app.edit
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +88,20 @@ class EditSheetTest {
         rule.onNodeWithText("Completează numele și prețul").assertExists()
         assertNull(o.saved); assertFalse(o.dismissed)
     }
+
+    // `roll` la salvare: o dată trecută devine următoarea la ce se repetă singur, cu ziua scrisă păstrată; restul rămâne cum e.
+    @Test fun pastDatesMoveToTheNextOne() {
+        fun saved(g: String, t: String?, d: String, vararg more: Pair<String, String>): List<String> {
+            val o = Out(); val draft = JsonObject(withD(ItemRules.draftNew(g, t, TODAY), d) + more.associate { (k, v) -> k to JsonPrimitive(v) })
+            current = { EditSheet(state(), draft, false, TODAY, { f -> f(state())?.also { o.saved = it } }, null, { o.dismissed = true }, newId = { "u1" }) }; rule.waitForIdle()
+            tap("Salvează"); rule.waitForIdle(); return items(o).single().jsonObject.let { x -> listOf("d", "ad").map { (x[it] as? JsonPrimitive)?.content ?: "-" } }
+        }
+        rule.setContent { LtTheme { current() } }
+        assertEquals(listOf("2027-05-17", "17"), saved("per", "zi", "1990-05-17", "n" to "Ana")); assertEquals(listOf("2027-02-28", "29"), saved("per", "zi", "1992-02-29", "n" to "Dan"))
+        assertEquals(listOf("2026-12-31", "31"), saved("sub", null, "2026-10-31", "n" to "Sala", "p" to "150"))
+        assertEquals(listOf("2026-10-31", "31"), saved("fac", "cur", "2026-10-31")); assertEquals(listOf("2026-10-31", "-"), saved("auto", "rca", "2026-10-31", "n" to "Logan"))
+    }
+    private var current by mutableStateOf<@Composable () -> Unit>({ })
 
     @Test fun newCarChipCreatesCar() {
         val o = show(withD(ItemRules.draftNew("auto", null, TODAY), "2027-02-01"), state(cars = """[{"id":"c1","n":"Dacia"}]"""))

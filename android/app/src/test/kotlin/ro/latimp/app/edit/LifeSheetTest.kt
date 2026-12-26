@@ -20,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import ro.latimp.app.first.FirstHarness
 import ro.latimp.app.first.ONE
@@ -67,6 +68,12 @@ internal class LifeSheetTest : FirstHarness() {
         start(ONE); life(); click("life_wed"); pick("life_date", today.plusDays(20)); click("life_go"); assertEquals("${today.minusDays(160)}", items()[1].s("d"))
     }
 
+    // Întrebarea vine și când primele termene sunt mai multe odată; vorbește despre cel mai apropiat pentru care mai vine un memento, nu despre pașii trecuți.
+    @Test fun questionFollowsALifeEventOnAnEmptyAgenda() {
+        start(asked = false); life(); click("life_wed"); pick("life_date", today.plusDays(40)); click("life_go"); assertEquals(4, items().size)
+        assertTrue(asked()); assertFalse(shown("A expirat pe")); assertTrue(shown("cu 7 zile înainte de „Actele la starea civilă”"))
+    }
+
     // „Eveniment de viață” stă înaintea lui „Din mesaj sau e-mail” și „Altceva”, ca pe site; opțiunile sunt butoane de ales unul.
     @Test fun menuOrderAndRoles() {
         start(ONE); rule.onNodeWithContentDescription("Adaugă un termen").performClick(); settle()
@@ -85,8 +92,9 @@ internal class LifeSheetTest : FirstHarness() {
         start(ONE); life("Add a due date")
         for (t in listOf("What's changing in your life?", "Pick the event and LaTimp makes the plan. You just confirm.", "New car", "Moving", "Baby", "Wedding", "Trip", "New job", "Road tax", "Car tax", "Add 5 dates")) assertTrue(t, shown(t))
         for (k in LifeEvents.Kind.entries) { click("life_$k"); LifeEvents.rows(state(), k, today, today).forEach { r -> if (r.name !in setOf("RCA", "ITP")) assertFalse("${r.name} netradus", rule.onAllNodesWithText(r.name).fetchSemanticsNodes(false).isNotEmpty()) } }
-        click("life_baby"); assertTrue(shown("Birth certificate")); click("life_go"); island("4 dates added from the “Baby” plan"); assertTrue("Birth certificate" in items().map { it.s("n") })
-        life("Add a due date"); click("life_baby"); for (i in 0..3) row(i).assertIsNotEnabled(); assertTrue(shown("already in your agenda")) // și numele englezești se recunosc
+        click("life_baby"); assertTrue(shown("Birth certificate")); click("life_go"); island("4 dates added from the “Baby” plan"); assertTrue("Certificat de naștere" in items().map { it.s("n") }) // în agendă rămân numele site-ului
+        life("Add a due date"); click("life_baby"); for (i in 0..3) row(i).assertIsNotEnabled(); assertTrue(shown("already in your agenda")); back()
+        RuntimeEnvironment.setQualifiers("ro-w360dp-h2400dp"); rotate(); life(); click("life_baby"); for (i in 0..3) row(i).assertIsNotEnabled(); rule.onNodeWithTag("life_go").assertIsNotEnabled()
         assertEquals(5, state()["items"]!!.jsonArray.size)
     }
 }

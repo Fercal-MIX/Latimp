@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 object LifeEvents {
     enum class Kind { car, move, baby, wed, trip, job }
 
-    /** Un rând din plan: [i] = locul lui în `LEV`, [name] = textul din foaie, [rep] = repetarea în luni, [dup] = există deja în agendă. */
+    /** Un rând din plan: [i] = locul lui în `LEV`, [name] = textul din foaie (în agendă ajunge cel românesc), [rep] = repetarea în luni, [dup] = există deja în agendă. */
     data class Row(val i: Int, val g: String, val t: String, val name: String, val date: LocalDate, val rep: Int, val dup: Boolean)
 
     private class Step(val g: String, val t: String, val n: String, val days: Long, val rep: Int)
@@ -30,8 +30,8 @@ object LifeEvents {
     private fun firstCar(state: JsonObject) = (state["cars"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().firstOrNull { ItemRules.text(it["id"]) != null }
 
     // pe site condiția cu mașina se cere și impozitului, care n-are `car`, deci el nu era niciodată găsit
-    private fun exists(state: JsonObject, s: Step, car: JsonObject?, name: String) = (state["items"] as? JsonArray).orEmpty().any { x ->
-        x is JsonObject && !Agenda.isEx(x) && ItemRules.text(x["g"]) == s.g && ItemRules.text(x["t"]) == s.t && (s.n.isEmpty() || ItemRules.text(x["n"]).let { it == s.n || it == name }) &&
+    private fun exists(state: JsonObject, s: Step, car: JsonObject?) = (state["items"] as? JsonArray).orEmpty().any { x ->
+        x is JsonObject && !Agenda.isEx(x) && ItemRules.text(x["g"]) == s.g && ItemRules.text(x["t"]) == s.t && (s.n.isEmpty() || ItemRules.text(x["n"]) == s.n) &&
             (s.g != "auto" || car == null || ItemRules.text(x["car"]) == ItemRules.text(car["id"]))
     }
 
@@ -40,13 +40,13 @@ object LifeEvents {
     /** Numele unui rând: al lui din `LEV` sau, când n-are, al tipului. */
     private val ownName = { t: String, n: String -> n.ifEmpty { ItemRules.text(Config.table("tyn")[t]).orEmpty() } }
 
-    /** Planul pentru [kind], de la ziua [base]. [name] traduce numele (tipul și numele românesc); în altă limbă, un pas deja adăugat se recunoaște după oricare din ele. O dată trecută devine azi, în afară de nuntă și călătorie, unde se vede că pasul a întârziat. */
+    /** Planul pentru [kind], de la ziua [base]. [name] traduce numele din foaie (tipul și numele românesc). O dată trecută devine azi, în afară de nuntă și călătorie, unde se vede că pasul a întârziat. */
     fun rows(state: JsonObject, kind: Kind, base: LocalDate, today: LocalDate, name: (String, String) -> String = ownName): List<Row> {
         val car = firstCar(state)
         return plans.getValue(kind).mapIndexed { i, s ->
             val d = if (s.t == "imp") LocalDate.of(base.year + 1, 3, 31) else base.plusDays(s.days)
             val nm = name(s.t, s.n) + if (s.n.isEmpty() && car != null) " · " + ItemRules.text(car["n"]).orEmpty() else ""
-            Row(i, s.g, s.t, nm, if (d < today && kind != Kind.wed && kind != Kind.trip) today else d, s.rep, exists(state, s, car, nm))
+            Row(i, s.g, s.t, nm, if (d < today && kind != Kind.wed && kind != Kind.trip) today else d, s.rep, exists(state, s, car))
         }
     }
 
@@ -56,13 +56,13 @@ object LifeEvents {
      */
     fun add(state: JsonObject, kind: Kind, rows: List<Row>, now: LocalDateTime, newId: () -> String): JsonObject {
         val had = firstCar(state); val plan = plans.getValue(kind)
-        val new = rows.filter { !exists(state, plan[it.i], had, it.name) }
+        val new = rows.filter { !exists(state, plan[it.i], had) }
         if (new.isEmpty()) return state
         val car = had ?: if (kind == Kind.car) JsonObject(mapOf("id" to JsonPrimitive(newId()), "n" to JsonPrimitive("Mașina mea"))) else null
         val items = (state["items"] as? JsonArray).orEmpty().filterNot { it is JsonObject && Agenda.isEx(it) } + new.map { r ->
             JsonObject(buildMap {
                 put("id", JsonPrimitive(newId())); put("g", JsonPrimitive(r.g)); put("t", JsonPrimitive(r.t))
-                put("n", if (r.g == "auto") car?.get("n") ?: JsonPrimitive("") else JsonPrimitive(r.name))
+                put("n", if (r.g == "auto") car?.get("n") ?: JsonPrimitive("") else JsonPrimitive(plan[r.i].n))
                 put("d", JsonPrimitive("${r.date}")); put("rep", JsonPrimitive(r.rep)); put("note", JsonPrimitive(""))
                 if (r.g == "auto") put("car", car!!.getValue("id"))
                 if (r.g == "per") put("auto", JsonPrimitive(false))
