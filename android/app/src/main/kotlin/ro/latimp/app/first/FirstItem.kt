@@ -211,9 +211,9 @@ private fun Drawing() {
     }
 }
 
-/** Tutorialul primului termen (`tutDraw`, `tutNext`, q9z): numele, data, cum arată în agendă. Până la [onSave] nu se scrie nimic. */
+/** Tutorialul primului termen (`tutDraw`, `tutNext`, q9z): numele, data, cum arată în agendă. Până la [onSave] nu se scrie nimic; el spune ce lipsește sau `null` = salvat. */
 @Composable
-internal fun Tutorial(state: JsonObject, text: FirstText, guard: TapGuard, today: LocalDate, now: Instant, onSave: () -> Unit) {
+internal fun Tutorial(state: JsonObject, text: FirstText, guard: TapGuard, today: LocalDate, now: Instant, onSave: () -> Int?) {
     val q = text.start ?: return
     val cs = MaterialTheme.colorScheme; val step = text.step
     var miss by remember(step) { mutableStateOf<Int?>(null) }
@@ -221,15 +221,16 @@ internal fun Tutorial(state: JsonObject, text: FirstText, guard: TapGuard, today
     val focus = remember { FocusRequester() }
     LaunchedEffect(misses) { if (misses > 0 && text.step == 1) focus.requestFocus() }
     fun put(k: String, v: String) { text.draft = text.draft.with(k, JsonPrimitive(v)); miss = null }
+    fun other() = text.draft.str("t") == "xf" // „Altă factură” e doar un nume, deci îl cere (`ItemRules.save`)
     fun next() {
         if (!guard.allow("tut")) return // „Continuă” și „Salvează” stau în același loc
-        val d = text.draft
+        val d = text.draft; val missing = if (other()) R.string.tut_no_name else q.missing
         miss = when (text.step) {
-            1 -> if (q.missing != null && Draft.text(d, "n").isBlank()) q.missing else if (q == Start.SUB && Draft.text(d, "p").toDoubleOrNull()?.let { it >= 0 } != true) R.string.tut_no_price else null
+            1 -> if (missing != null && Draft.text(d, "n").isBlank()) missing else if (q == Start.SUB && Draft.text(d, "p").toDoubleOrNull()?.let { it >= 0 } != true) R.string.tut_no_price else null
             2 -> if (Agenda.okDate(d.str("d"))) null else R.string.tut_no_date
-            else -> null
+            else -> onSave()
         }
-        if (miss != null) misses++ else if (text.step < 3) text.step++ else onSave()
+        if (miss != null) misses++ else if (text.step < 3) text.step++
     }
     SheetScaffold(text::end, onBack = text::back, scroll = remember(step) { ScrollState(0) }) {
         val title = stringResource(if (step == 1) q.who else if (step == 2) q.whenIs else R.string.tut_looks)
@@ -241,8 +242,8 @@ internal fun Tutorial(state: JsonObject, text: FirstText, guard: TapGuard, today
             Text(title, style = MaterialTheme.typography.headlineSmall)
         }
         if (step == 1) {
-            val label = stringResource(q.field)
-            if (q == Start.BILL) { val names = typeNames(); Pills { Draft.types("fac").forEach { t -> Pill(names[t] ?: t, text.draft.str("t") == t, minHeight = 48.dp) { text.draft = Draft.setT(text.draft, t) } } } }
+            val label = stringResource(if (other()) R.string.f_name else q.field)
+            if (q == Start.BILL) { val names = typeNames(); Pills { Draft.types("fac").forEach { t -> Pill(names[t] ?: t, text.draft.str("t") == t, minHeight = 48.dp) { text.draft = Draft.setT(text.draft, t); miss = null } } } }
             FieldLabel(label)
             TextBox("f_n", Draft.text(text.draft, "n"), { put("n", it) }, stringResource(q.hint), max = 40, onDone = ::next,
                 modifier = (if (miss != R.string.tut_no_price) Modifier.focusRequester(focus) else Modifier).semantics { contentDescription = label })

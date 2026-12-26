@@ -277,8 +277,8 @@ internal class FirstItemTest : FirstHarness() {
 
     // Termenul primit se deschide după foaie, cu ce era scris în ea neatins.
     @Test fun notificationAndSharedTextWait() {
-        start(ONE); filter("sub"); click("first_guided"); type("f_n", "Sala")
-        send(Intent(ctx, MainActivity::class.java).putExtra(Notifier.ITEM, "p1")); share("Factura Digi, total 50 lei, scadentă 20.12.2099")
+        start(ONE.replace("p1", "pro1111")); filter("sub"); click("first_guided"); type("f_n", "Sala")
+        send(Intent(ctx, MainActivity::class.java).putExtra(Notifier.ITEM, "pro1111")); share("Factura Digi, total 50 lei, scadentă 20.12.2099")
         step(1); assertEquals("Sala", typed("f_n")); assertFalse(has("inbox_text")); assertFalse(has("f_note")); assertTrue(has("sheet_note"))
         click("tut_back"); assertEquals("Dentist", typed("f_n")); assertTrue(has("f_note")); click2("Renunță"); assertTrue(has("inbox_text")); assertEquals(1, items().size)
     }

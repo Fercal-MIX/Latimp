@@ -58,6 +58,12 @@ import ro.latimp.core.Saved
 internal fun saveDraft(state: JsonObject, draft: JsonObject, today: LocalDate, newId: () -> String): Saved =
     ItemRules.save(state, draft, today, newId).let { if (it is Saved.Ok) it.copy(state = Agenda.roll(it.state, today)) else it }
 
+/** Mesajele din [Saved.Err], în limba aplicației. */
+internal val SAVE_ERRORS = mapOf(
+    "Alege o dată validă" to R.string.err_date, "Alege luna și anul" to R.string.err_month, "Completează numele și prețul" to R.string.err_name_price,
+    "Completează un nume" to R.string.err_name, "Completează numărul sau numele mașinii" to R.string.err_car, "Alege data la care se termină proba" to R.string.err_trial,
+)
+
 /**
  * Foaia „Termen nou” / „Editează” (`drawItem` din q3b, suprascris în q3c, q8a, q8b, q8i, q8j), fără ce intră la etapele următoare.
  * [draft] e obiectul `cur`; [editing] ascunde grupurile ca pe site. „Salvează” trece prin `ItemRules.save`: la `Err` apare mesajul site-ului și foaia rămâne,
@@ -84,11 +90,7 @@ private fun EditSheetBody(
     var confirmDelete by remember { mutableStateOf(false) } // `cur.del` din delItem: primul tap cere confirmarea, al doilea șterge
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val msgs = mapOf(
-        "Alege o dată validă" to stringResource(R.string.err_date), "Alege luna și anul" to stringResource(R.string.err_month),
-        "Completează numele și prețul" to stringResource(R.string.err_name_price), "Completează un nume" to stringResource(R.string.err_name),
-        "Completează numărul sau numele mașinii" to stringResource(R.string.err_car), "Alege data la care se termină proba" to stringResource(R.string.err_trial),
-    )
+    val msgs = SAVE_ERRORS.mapValues { stringResource(it.value) }
     val set: (JsonObject) -> Unit = { d = Draft.carInit(it, cars) }
     val rl = LocalRl.current
     val rate = remember(fx, rl) { Draft.rate(fx, rl) }

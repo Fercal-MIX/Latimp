@@ -2,8 +2,11 @@ package ro.latimp.app.first
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -81,15 +84,18 @@ internal fun ProfileCard(state: JsonObject, act: ProfileActs) {
 internal fun CloseButton(tag: String, about: String, onClick: () -> Unit) =
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = about }.testTag(tag), Alignment.Center) { Icon(IC_CLOSE, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
-/** `profRows`. shortcut: „fac parte din Control” lipsește; etapa 6. */
+/** `profRows`; butoanele coboară sub nume când nu mai au loc. shortcut: „fac parte din Control” lipsește; etapa 6. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Proposals(l: List<Pair<String, String>>, act: ProfileActs) {
     val names = typeNames()
-    for ((g, t) in l) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    for ((g, t) in l) FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
         val name = names[t] ?: t
-        Text(name, Modifier.weight(1f))
-        TextLink("prof_add_${g}_$t", R.string.prof_add, about = name) { act.add(g, t) }
-        TextLink("prof_skip_${g}_$t", R.string.prof_no, quiet = true, about = name) { act.skip(g, t) }
+        Text(name)
+        Row {
+            TextLink("prof_add_${g}_$t", R.string.prof_add, about = name) { act.add(g, t) }
+            TextLink("prof_skip_${g}_$t", R.string.prof_no, quiet = true, about = name) { act.skip(g, t) }
+        }
     }
 }
 

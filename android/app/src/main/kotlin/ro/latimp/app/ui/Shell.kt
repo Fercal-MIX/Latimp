@@ -32,6 +32,7 @@ import ro.latimp.app.edit.AddFab
 import ro.latimp.app.edit.EditSheet
 import ro.latimp.app.edit.LifeSheet
 import ro.latimp.app.edit.lifeLabel
+import ro.latimp.app.edit.SAVE_ERRORS
 import ro.latimp.app.edit.saveDraft
 import ro.latimp.app.edit.addDraftArgs
 import ro.latimp.core.ItemRules
@@ -305,17 +306,10 @@ fun Shell(
             Btn.CANCEL_HOW -> panel = Panel.CANCEL to id
         }
     }
-    // `addForCar` (q3a): foaia de termen nou, cu mașina aleasă. `fisPack` (q3c): termenele fiscale obișnuite care lipsesc.
+    // `addForCar` (q3a): foaia de termen nou, cu mașina aleasă.
     fun addForCar(carId: String) {
         val k = (state["cars"] as? JsonArray)?.firstOrNull { (it as? JsonObject)?.get("id").let { v -> v is JsonPrimitive && v.content == carId } } as? JsonObject ?: return
         sheet = JsonObject(linkedMapOf("g" to JsonPrimitive("auto"), "t" to JsonPrimitive("itp"), "n" to (k["n"] ?: JsonPrimitive("")), "car" to JsonPrimitive(carId), "d" to JsonPrimitive(""), "rep" to JsonPrimitive(24), "note" to JsonPrimitive(""))) to false
-    }
-    fun fisPack() {
-        if (!canWrite) return
-        var n = 0
-        onUpdate { cur -> val (s, k) = ItemRules.fisPack(cur, today); n = k; s.takeIf { k > 0 } }
-        fil = "fis"
-        if (n == 0) note(R.string.fis_have) else note(if (n == 1) R.string.fis_added_one else R.string.fis_added_many, n)
     }
     // `jumpTo` (q9w): filtrul pe „Toate”, vederea pe „Listă”, apoi cardul în centru și clipește (AgendaScreen așteaptă să fie așezat).
     fun setCalv(v: String) { calv = v; cday = "" } // `viewSeg` (q5e): `CALV=…;CDAY=''`
@@ -386,23 +380,34 @@ fun Shell(
         if (openItem != null && !inbox.isOpen) return@LaunchedEffect
         closeOthers(); inbox.shared = null; inbox.open(text)
     }
-    // `inboxSave`
-    fun saveInbox(o: JsonObject) {
-        if (!canWrite || !inbox.isOpen) return // foaia s-a închis: a doua atingere
-        val id = ItemRules.uid()
-        val x = onUpdate { cur -> Inbox.add(cur, o, id, today) }?.item(id) ?: return
-        inbox.close(); jumpTo(id); note(R.string.inb_added, Agenda.title(x, typeNames(ctx)))
-    }
-    // `primeOpen`, o singură dată, după primul termen adevărat: semnul se pune acum, nu după cele 500 ms, ca o rotire între ele să nu piardă întrebarea
+    // `primeOpen`, o singură dată, după primele termene adevărate, oricâte vin odată: semnul se pune acum, nu după cele 500 ms, ca o rotire între ele să nu piardă întrebarea
     fun askAfterFirst() {
         if (notifier != null && !reached && !truthy(latest.nt["ask"])) { notifier.chosen = true; primeJoined = false; prime = onUpdate { cur -> cur.with("nt", cur.nt.with("ask", JsonPrimitive(today.toString()))) } != null }
     }
-    // „Salvează în agendă” din tutorial, pe drumul formularului
-    fun saveFirst() {
-        if (!canWrite || firstText.start == null) return // foaia s-a închis: a doua atingere
-        val d = firstText.draft; val none = Sync.realCount(latest) == 0
-        onUpdate { cur -> (saveDraft(cur, d, today, ItemRules::uid) as? Saved.Ok)?.state } ?: return
+    // `fisPack` (q3c): termenele fiscale obișnuite care lipsesc
+    fun fisPack() {
+        if (!canWrite) return
+        var n = 0; val none = Sync.realCount(latest) == 0
+        onUpdate { cur -> val (s, k) = ItemRules.fisPack(cur, today); n = k; s.takeIf { k > 0 } }
+        fil = "fis"
+        if (none && n > 0) askAfterFirst()
+        if (n == 0) note(R.string.fis_have) else note(if (n == 1) R.string.fis_added_one else R.string.fis_added_many, n)
+    }
+    // `inboxSave`
+    fun saveInbox(o: JsonObject) {
+        if (!canWrite || !inbox.isOpen) return // foaia s-a închis: a doua atingere
+        val id = ItemRules.uid(); val none = Sync.realCount(latest) == 0
+        val x = onUpdate { cur -> Inbox.add(cur, o, id, today) }?.item(id) ?: return
+        inbox.close(); jumpTo(id); note(R.string.inb_added, Agenda.title(x, typeNames(ctx))); if (none) askAfterFirst()
+    }
+    // „Salvează în agendă” din tutorial, pe drumul formularului; întoarce de ce nu s-a salvat
+    fun saveFirst(): Int? {
+        if (!canWrite || firstText.start == null) return null // foaia s-a închis: a doua atingere
+        val d = firstText.draft; val none = Sync.realCount(latest) == 0; var refused: Saved.Err? = null
+        onUpdate { cur -> saveDraft(cur, d, today, ItemRules::uid).also { refused = it as? Saved.Err }.let { (it as? Saved.Ok)?.state } }
+        refused?.let { return SAVE_ERRORS[it.message] ?: R.string.save_failed }
         firstText.end(); note(R.string.item_added); if (none) askAfterFirst()
+        return null
     }
     val profile = ProfileActs(
         open = { proposals = false; firstText.profile = Profile.selected(latest) }, list = { proposals = true },
@@ -421,10 +426,10 @@ fun Shell(
     fun addLife(rows: List<LifeEvents.Row>) {
         val kind = firstText.life?.kind ?: return // foaia s-a închis: a doua atingere
         if (!canWrite) return
-        var n = 0
+        var n = 0; val none = Sync.realCount(latest) == 0
         onUpdate { cur -> LifeEvents.add(cur, kind, rows, LocalDateTime.now(), ItemRules::uid).takeIf { it !== cur }?.also { n = Sync.realCount(it) - Sync.realCount(cur) } }
         firstText.life = null
-        if (n > 0) { fil = "all"; tab = Tab.AGENDA; noteCount(R.plurals.life_added, n, ctx.getString(lifeLabel(kind))) }
+        if (n > 0) { fil = "all"; tab = Tab.AGENDA; noteCount(R.plurals.life_added, n, ctx.getString(lifeLabel(kind))); if (none) askAfterFirst() }
     }
     fun weekGo(x: JsonObject) { weekOpen = false; if (solves(x)) act(Btn.SOLVE, x) else x.str("id")?.let(::jumpTo) }
     val nav = AgendaNav(
@@ -524,7 +529,7 @@ fun Shell(
     }
     sheet?.takeIf { canWrite }?.let { (draft, editing) ->
         val first = remember { booleanArrayOf(false) } // salvarea a adus primul termen adevărat (`saveItem`, q8b)
-        EditSheet(state, draft, editing, today, { f -> onUpdate(f).also { s -> first[0] = !editing && s != null && Sync.realCount(state) == 0 && Sync.realCount(s) == 1 } }, onSaved = {
+        EditSheet(state, draft, editing, today, { f -> onUpdate(f).also { s -> first[0] = !editing && s != null && Sync.realCount(state) == 0 } }, onSaved = {
             note(if (editing) R.string.item_saved else R.string.item_added)
             if (first[0]) askAfterFirst()
         }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
@@ -554,8 +559,8 @@ fun Shell(
         onRotate = { scope.launch(start = CoroutineStart.UNDISPATCHED) { family.rotate() } },
         onLeave = { scope.launch(start = CoroutineStart.UNDISPATCHED) { family.leave() }; familyText.close(); island.show(ctx.getString(R.string.fam_left), Kind.INF, 6_000) }) // două propoziții: 3,2 s nu ajung de citit
     if (prime && primeShown && !locked && !(family != null && familyText.isOpen)) {
-        val first = if (primeJoined) null else (state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().firstOrNull { !Agenda.isEx(it) }
-        if (primeJoined || first != null) PrimeSheet(state, first, today, Instant.ofEpochMilli(clock()), phone, still, if (mailRem && !truthy(state.nt["mail"])) ::mailTog else null) { prime = false }
+        val now = Instant.ofEpochMilli(clock())
+        if (primeJoined || Sync.realCount(state) > 0) PrimeSheet(state, if (primeJoined) null else remember(state) { Reminders.example(state, now, ZoneId.systemDefault(), rl) }, primeJoined, today, now, phone, still, if (mailRem && !truthy(state.nt["mail"])) ::mailTog else null) { prime = false }
         else LaunchedEffect(Unit) { prime = false } // termenul a dispărut între timp: întrebarea nearătată ar ține pe loc textul partajat
     }
     if (forecastOpen) ForecastSheet(state, today) { forecastOpen = false }

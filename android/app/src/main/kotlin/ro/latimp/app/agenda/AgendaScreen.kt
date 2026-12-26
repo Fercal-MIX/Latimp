@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -109,10 +110,9 @@ internal val HeroLight = listOf(Color(0xFF11523A), Color(0xFF1C7752))
 internal val HeroDark = listOf(Color(0xFF0D4A33), Color(0xFF17694A))
 /** `--hc1/--hc2` pe fila Mai mult (q1:6,8): butoanele `.btn` de acolo sunt închise la culoare, nu verzi. */
 internal val MoreLight = listOf(Color(0xFF29281C), Color(0xFF4A4830))
-internal val MoreDark = listOf(Color(0xFF1E1D12), Color(0xFF3A3925))
-/** `.btn` pe fila Mai mult: culoare plină `--hc1` (q1 1.25: `--gr:var(--h1)`), fără degradeu. */
+/** `.btn` pe fila Mai mult: culoare plină `--hc1` (q1 1.25: `--gr:var(--h1)`), fără degradeu. Deviere: noaptea, verdele Agendei; aproape negrul site-ului se pierde în foaie. */
 @Composable
-internal fun moreBtn(): Brush = SolidColor((if (isSystemInDarkTheme()) MoreDark else MoreLight).first())
+internal fun moreBtn(): Brush = SolidColor(if (isSystemInDarkTheme()) HeroDark.last() else MoreLight.first())
 
 /** Pagina lungă a listei (`LIM`, q5i): atâtea carduri, apoi „Arată încă”. */
 internal const val LEDGER_PAGE = 60
@@ -276,7 +276,7 @@ private fun SavingsCard(monthly: Double, loc: java.util.Locale) {
 }
 
 /** Cardul „Nimic aici încă” (`emptyX`, q3c, pentru grupurile plătite; altfel cel generic din `agenda()`). */
-// shortcut: butonul lat „Adaugă” cât agenda n-are elemente reale (q9y) lipsește; „+” e mereu la îndemână, iar „Din poză” vine cu etapa 3
+// shortcut: butonul lat „Adaugă” cât agenda n-are elemente reale (q9y) lipsește; „+” e mereu la îndemână, iar „Din poză” vine cu etapa 5
 @Composable
 private fun EmptyCard(fil: String, canWrite: Boolean, onFisPack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -292,12 +292,12 @@ private fun EmptyCard(fil: String, canWrite: Boolean, onFisPack: () -> Unit) {
     }
 }
 
-/** Cardul termenului [x], doar de privit (tutorialul): nu se atinge, iar TalkBack spune numele și data în locul butoanelor. */
+/** Cardul termenului [x], doar de privit (tutorialul): nu se atinge, nu ia focusul tastaturii, iar TalkBack spune numele și data în locul butoanelor. */
 @Composable
 internal fun CardPreview(x: JsonObject, state: JsonObject, today: LocalDate, modifier: Modifier) {
     val loc = appLocale(); val names = typeNames(); val shape = RoundedCornerShape(18.dp)
     val said = Agenda.title(x, names) + ", " + shortDate(LocalDate.parse(x.date!!), loc)
-    Box(modifier.clearAndSetSemantics { contentDescription = said }.clip(shape).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape)) {
+    Box(modifier.clearAndSetSemantics { contentDescription = said }.focusProperties { canFocus = false }.clip(shape).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape)) {
         ItemCard(x, 0, today, Agenda.maxT(state), loc, names, true, false, 0, false, remember { Places() }) { _, _ -> }
         Box(Modifier.matchParentSize().pointerInput(Unit) { }) // atingerile se opresc aici, dar foaia se poate derula
     }

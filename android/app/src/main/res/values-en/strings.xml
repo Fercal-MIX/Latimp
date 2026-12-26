@@ -766,7 +766,7 @@
     <string name="tut_zi_who">Whose birthday?</string>
     <string name="tut_name_opt">Name (optional)</string>
     <string name="tut_sub_ph">For example: Netflix or the gym</string>
-    <string name="tut_valid">How long is it valid?</string>
+    <string name="tut_valid">Until when is it valid?</string>
     <string name="tut_bill_when">When is it due?</string>
     <string name="tut_sub_when">When is the next payment?</string>
     <string name="tut_id_when">When does it expire?</string>

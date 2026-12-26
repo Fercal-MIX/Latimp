@@ -228,4 +228,13 @@ class RemindersTest {
         assertEquals("$t luni", c["months"]!!.jsonArray.map { str(it.jsonArray[0]) }, months.map { it.d.toString() })
         c["months"]!!.jsonArray.zip(months).forEach { (w, m) -> assertEquals("$t ${m.d}", w.jsonArray[1].jsonPrimitive.double, m.v, 1e-9) }
     }
+
+    // Întrebarea de după primele termene nu ia ca exemplu unul trecut sau fără memento.
+    @Test fun exampleIsTheNearestStillReminded() {
+        val zone = ZoneId.of("Europe/Bucharest"); val now = java.time.LocalDateTime.of(2026, 12, 16, 10, 0).atZone(zone).toInstant()
+        fun pick(vararg items: String) = Reminders.example(Json.parseToJsonElement("""{"nt":{"d":7,"h":"09:00"},"items":[${items.joinToString()}]}""").jsonObject, now, zone, Config.rl(null))?.get("id")?.jsonPrimitive?.content
+        fun x(id: String, d: String, more: String = "") = """{"id":"$id","g":"per","t":"alt","n":"$id","d":"$d"$more}"""
+        val past = x("past", "2026-07-01"); val soon = x("soon", "2026-12-18"); val far = x("far", "2027-05-01"); val next = x("next", "2027-01-10")
+        assertEquals("next", pick(past, far, soon, next)); assertEquals("soon", pick(past, soon)); assertEquals(null, pick(past)); assertEquals("far", pick(x("quiet", "2027-01-05", ",\"mu\":true"), x("ex", "2027-01-04", ",\"ex\":1"), x("bad", "2027-02-31"), far))
+    }
 }

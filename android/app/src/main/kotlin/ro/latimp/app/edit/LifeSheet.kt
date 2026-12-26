@@ -78,13 +78,13 @@ internal fun LifeSheet(state: JsonObject, text: FirstText, today: LocalDate, onA
         Column(Modifier.padding(top = 10.dp)) {
             for (r in rows) Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(r in on, enabled = !r.dup, role = Role.Checkbox) { yes -> text.life = text.life?.let { it.copy(off = if (yes) it.off - r.i else it.off + r.i) } }
-                    .testTag("life_row_${r.i}").padding(vertical = 9.dp).alpha(if (r.dup) .6f else 1f),
+                    .testTag("life_row_${r.i}").padding(vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(r in on, null, enabled = !r.dup)
                 Column(Modifier.padding(start = 10.dp)) {
                     val day = shortDate(r.date, loc) + if (r.date.year != today.year) " ${r.date.year}" else ""
-                    Text(r.name)
+                    Text(r.name, Modifier.alpha(if (r.dup) .6f else 1f)) // motivul de dedesubt rămâne citeț
                     Text(if (r.dup) stringResource(R.string.life_dup) else if (r.rep > 0) stringResource(R.string.life_repeats, day) else day, color = cs.onSurfaceVariant, fontSize = 13.sp)
                 }
             }
