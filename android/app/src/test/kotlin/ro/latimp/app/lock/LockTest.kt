@@ -525,7 +525,9 @@ class LockTest {
     @Test fun leavingWithTheSensorOpenIsNotAnError() {
         Sensor.state = BiometricManager.BIOMETRIC_SUCCESS; old(); open(); unlock(); lock.bio = true; leave(); back(); asked(1); sensor(stopped); says(REFUSED)
         rule.onNodeWithTag("key_bio").performClick(); asked(2); assertFalse("mesajul de dinainte", shown(REFUSED))
-        leave(); sensor { it.onAuthenticationError(BiometricPrompt.BIOMETRIC_ERROR_CANCELED, "") }; back(); quiet(2); assertFalse(shown(REFUSED)); assertCovered(); unlock()
+        // pe Android 15, „Acasă” dă același cod ca renunțarea, înainte sau după ce ecranul s-a oprit
+        sensor(stopped); leave(); back(); quiet(2); assertFalse("răspunsul dinainte de oprire", shown(REFUSED))
+        rule.onNodeWithTag("key_bio").performClick(); asked(3); leave(); sensor(stopped); back(); quiet(3); assertFalse("răspunsul de după oprire", shown(REFUSED)); assertCovered(); unlock()
     }
 
     // ---- PIN uitat ----
