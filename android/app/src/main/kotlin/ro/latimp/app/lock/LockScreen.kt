@@ -179,7 +179,7 @@ private fun Pad(lock: Lock, mode: LockMode, still: Boolean, reset: Reset?, onClo
         typed = if (d == null) typed.dropLast(1) else typed + d
         if (typed.length < 4) return
         busy = true
-        scope.launch { try { enter(typed) } finally { typed = ""; busy = false } }
+        scope.launch { try { enter(typed) } finally { busy = false; typed = "" } }
     }
 
     val focus = remember { FocusRequester() }

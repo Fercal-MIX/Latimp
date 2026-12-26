@@ -186,7 +186,8 @@ class LockTest {
     private fun type(pin: String) { for (d in pin) rule.onNodeWithTag("key_$d").performClick(); settle() }
     private fun unlock(pin: String = PIN) { type(pin); until("deblocat") { !has("lock") }; assertFalse(lock.locked) }
     private fun title(t: String) = rule.onNodeWithTag("lock_title").assertTextEquals(t)
-    private fun says(t: String) { until(t) { rule.onAllNodesWithTag("lock_msg").fetchSemanticsNodes(false).any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true } } }
+    /** Apoi și tastatura gata: în teste răspunsul vine pe alt fir, deci mesajul se poate vedea cu o clipă înainte ca ea să primească iar cifre. */
+    private fun says(t: String) { until(t) { rule.onAllNodesWithTag("lock_dots").fetchSemanticsNodes(false).all { it.config.getOrNull(SemanticsProperties.ContentDescription)?.first()?.startsWith("0 ") == true } && rule.onAllNodesWithTag("lock_msg").fetchSemanticsNodes(false).any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true } } }
     private fun island(t: String) = until("insula: $t") { rule.onAllNodes(hasText(t) and hasAnyAncestor(hasTestTag("island")), useUnmergedTree = true).fetchSemanticsNodes(false).isNotEmpty() }
 
     /** Titlurile din agendă, în orice fereastră, scrise, în câmpuri sau în descrieri. Arborele îmbinat: cel neîmbinat arată și ce e acoperit, dar TalkBack nu-l primește. */
