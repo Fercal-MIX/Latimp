@@ -66,7 +66,7 @@ fam_join() {
 try fam_join "codul scris cu litere mici și fără liniuță; rotirea și blocarea păstrează ce e scris"
 
 fam_card() {
-  at_more; ui find "^Mama · Medic de familie[\s\S]*$(short "$(D 2)")" --re >/dev/null; sees "Mama · Ziua lui Andrei"; sees "3 persoane"
+  at_more; ui card "Mama · Medic de familie" "^$(short "$(D 2)")" >/dev/null; sees "Mama · Ziua lui Andrei"; sees "3 persoane"
   ui absent "Vizită la bunici" --has # al șaptelea rând
   sleep 5; shot fam-card; night fam-card-night "Medic de familie"
 }
@@ -146,13 +146,13 @@ try fam_english "în engleză"
 looks_end
 
 fam_leave() {
-  at_more; open_family; ui tap "Ieși din familie" --scroll; ui find "Apasă din nou ca să ieși" >/dev/null; sleep 1; shot fam-leave-again
+  at_more; open_family; ui tap "Ieși din familie" --scroll; sees "Apasă din nou ca să ieși" --scroll; sleep 1; shot fam-leave-again
   packet "$(cat fam-code.tmp)" 'p.it.length===1' # prima apăsare nu face nimic
-  ui tap "Apasă din nou ca să ieși"; adb exec-out screencap -p > fam-left.png
+  ui tap "Apasă din nou ca să ieși" --has; sleep 1.5; adb exec-out screencap -p > fam-left.png
   gone_packet; json _family 'x.length===2'; chk '!s.fam && f("Dentist") && s.items.every(x=>!x.sh)'; rchk 'f("Dentist") && s.items.every(x=>!x.sh) && !("fam" in s)'
   sees "Împarte termenele alese"; ui tap "Agendă" --last; ui card Dentist 'Programare' --scroll >/dev/null; ui absent distribuit --has; sleep 1; shot fam-no-tag
   # invitația copiată mai devreme, lipită întreagă: rămâne doar codul
-  top_more; ui tap "Împarte termenele alese" --has; ui edit 2 >/dev/null; adb shell input keyevent 279; sleep 1; [ "$(ui edit 2 --text)" = ABCDE-23456 ]; hidekb; shot fam-pasted
+  top_more; ui tap "Împarte termenele alese" --has; ui find "Ai deja un cod?" >/dev/null; ui absent "Ce ai bifat deja" --has; ui edit 2 >/dev/null; adb shell input keyevent 279; sleep 1; [ "$(ui edit 2 --text)" = ABCDE-23456 ]; hidekb; shot fam-pasted
   ui tap "Creează codul de familie" --scroll; sees "Nu e nimeni altcineva în familie acum." --scroll
   chk "/^[A-HJ-NP-Z2-9]{10}$/.test(s.fam.code) && s.fam.code!=='$CODE' && s.fam.who==='Eu'"
   disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).fam.code)' >> fam-code.tmp
