@@ -61,6 +61,7 @@ import ro.latimp.app.LatimpApp
 import ro.latimp.app.MainActivity
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
+import ro.latimp.core.LtState
 
 /** PIN-ul 7391, ca în `LockTest`. */
 private const val PIN = """{"s":"0123456789abcdef0123456789abcdef","h":"841e0b5d6280fe6a607161181617df1bdd00abf8662a10566d694fa436bcb630","b":true,"t":0}"""
@@ -242,7 +243,7 @@ internal class FirstItemTest : FirstHarness() {
 
     // Mașina rămasă după ce termenele ei au fost șterse e propusă; alt nume face altă mașină, nu se pierde.
     @Test fun carNameIsProposedAndCanChange() {
-        start(); rule.runOnUiThread { core.app.update { JsonObject(it + ("cars" to ro.latimp.core.LtState.parse("""{"cars":[{"id":"k1","n":"Logan"}]}""")["cars"]!!)) } }; settle()
+        start(); rule.runOnUiThread { core.app.update { JsonObject(it + ("cars" to LtState.parse("""{"cars":[{"id":"k1","n":"Logan"}]}""")["cars"]!!)) } }; settle()
         fun save() { next(); pick("f_d", today.plusDays(5)); next(); next() }
         click("start_rca"); assertEquals("Logan", typed("f_n")); save(); assertEquals("k1", items().single().s("car"))
         rule.runOnUiThread { core.app.update { JsonObject(it + ("items" to JsonArray(emptyList()))) } }; settle()
@@ -294,7 +295,7 @@ internal class FirstItemTest : FirstHarness() {
     @Test fun profileAddOpensDraft() {
         start(ONE, sel("car", "kids")); click("prof_add_auto_ulei"); assertTrue(shown("Termen nou")); rule.onNodeWithText("Schimb ulei").assertIsSelected(); click2("Renunță")
         val three = ONE.replace("p1", "p2") + "," + ONE.replace("p1", "p3")
-        rule.runOnUiThread { core.app.update { JsonObject(it + ("items" to ro.latimp.core.LtState.parse("""{"items":[$ONE,$three]}""")["items"]!!)) } }; settle()
+        rule.runOnUiThread { core.app.update { JsonObject(it + ("items" to LtState.parse("""{"items":[$ONE,$three]}""")["items"]!!)) } }; settle()
         click("prof_row"); click("prof_add_per_zi"); assertFalse(has("prof_hide")); assertTrue(shown("Termen nou")); rule.onNodeWithText("Zi de naștere").assertIsSelected()
     }
 
@@ -333,11 +334,11 @@ internal class FirstItemTest : FirstHarness() {
             for (i in 0 until l.single().lineCount - 1) l.single().getLineEnd(i).let { assertTrue("$t, rândul $i: rupt la $it", t[it - 1].isWhitespace() || t.getOrNull(it)?.isWhitespace() != false) }
         }
     }
-    private val ro = arrayOf("sub" to "Abonament", "bill" to "Factură", "id" to "Buletin", "birthday" to "Zi de naștere")
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun startsFitOnACommonPhone() { start(); wholeWords(*ro) }
+    private val labels = arrayOf("sub" to "Abonament", "bill" to "Factură", "id" to "Buletin", "birthday" to "Zi de naștere")
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun startsFitOnACommonPhone() { start(); wholeWords(*labels) }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-w360dp-h2400dp") fun startsFitInEnglish() { start(); wholeWords("sub" to "Subscription", "birthday" to "Birthday", "id" to "ID card") }
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h2400dp") fun startsFitOnASmallPhone() { start(); wholeWords(*ro) }
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun startsFitWithLargeText() { RuntimeEnvironment.setFontScale(1.3f); start(); wholeWords(*ro) }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h2400dp") fun startsFitOnASmallPhone() { start(); wholeWords(*labels) }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun startsFitWithLargeText() { RuntimeEnvironment.setFontScale(1.3f); start(); wholeWords(*labels) }
 
     // Pe un ecran scund, fiecare pas se deschide de sus, iar mesajul greșelii se vede.
     @Test @Config(qualifiers = "ro-w320dp-h470dp") fun smallScreenShowsTheError() {
