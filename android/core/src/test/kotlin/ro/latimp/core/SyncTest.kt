@@ -72,12 +72,22 @@ class SyncTest {
         val changed = LtState.migrate(raw(ex, a, c))
         pull(changed, edited, a).let { assertEquals(listOf("e", "a", "c"), ids(it.state)); assertTrue(it.push); assertTrue("note" in it.state["items"]!!.jsonArray[0].jsonObject) }
         // și invers: editat aici cu o versiune mai veche, neatins dincolo
-        assertEquals(listOf("a", "e"), ids(pull(raw(edited, a), ex, a, item("g", ""","ex":true""")).state))
+        assertEquals(listOf("e", "a"), ids(pull(raw(edited, a), ex, a, item("g", ""","ex":true""")).state))
         // celălalt telefon încă are exemple: nu se întorc, cu sau fără schimbări aici
         assertEquals(listOf("a"), ids(pull(local, ex, a, item("g", ""","ex":1""")).state)); assertFalse(pull(local, ex, a).push)
         assertEquals(listOf("a", "c"), ids(pull(changed, ex, a).state))
         // o ștergere adevărată rămâne ștergere, în ambele sensuri
         assertEquals(listOf("c"), ids(pull(LtState.migrate(raw(ex, c)), ex, a).state)); assertEquals(emptyList<String>(), ids(pull(local, ex).state))
+        // un telefon pe site-ul 1.41 a schimbat exemplul fără să-l editeze și îl trimite peste termenul adevărat, deja sincronizat aici: termenul rămâne și pleacă înapoi
+        val here = LtState.migrate(raw(edited, a)); val marked = item("e", ""","ex":1,"k":true"""); val old = Sync.merge(base.s, raw(marked, a), Sync.up(here))
+        assertEquals("așa îl trimite site-ul", Json.parseToJsonElement(marked), old["items"]!!.jsonArray[0])
+        for (mine in listOf(here, LtState.migrate(raw(edited, a, c)))) {
+            val got = Sync.pulled(mine, Sync.Base(4, here), 5, old, 9)!!
+            assertEquals(ids(mine), ids(got.state)); assertEquals(Json.parseToJsonElement(edited), got.state["items"]!!.jsonArray[0]); assertTrue("pleacă înapoi în cont", got.push); assertFalse(Sync.same(got.state, got.base.s))
+            assertEquals("și ajunge pe celălalt telefon", Json.parseToJsonElement(edited), Sync.merge(old, old, Sync.up(got.state))["items"]!!.jsonArray[0])
+        }
+        // șters aici, exemplul lui nu îl readuce
+        assertEquals(listOf("a"), ids(Sync.pulled(LtState.migrate(raw(a)), Sync.Base(4, here), 5, old, 9)!!.state))
         // ce trimitem noi, citit de site-ul publicat (`merge3`): exemplele lui pleacă, termenele lui rămân
         val up = Sync.up(changed)
         assertEquals(listOf("a", "c", "d"), ids(Sync.merge(base.s, raw(ex, a, item("d")), up))); assertEquals(listOf("a", "c", "e"), ids(Sync.merge(base.s, raw(edited, a), up)))

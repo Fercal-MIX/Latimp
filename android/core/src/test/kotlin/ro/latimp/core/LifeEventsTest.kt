@@ -25,7 +25,10 @@ class LifeEventsTest {
             val today = LocalDate.parse(str(c["today"])); val base = LocalDate.parse(str(c["base"]))
             if (c["asked"] is JsonNull) assertEquals(name(c), base, LifeEvents.defaultDate(kind(c), today))
             val want = c["rows"]!!.jsonArray.map { r -> r.jsonArray.let { LifeEvents.Row(it[0].jsonPrimitive.int, str(it[1]), str(it[2]), str(it[3]), LocalDate.parse(str(it[4])), it[5].jsonPrimitive.int, it[6].jsonPrimitive.boolean) } }
-            assertEquals(name(c), want, LifeEvents.rows(state(c), kind(c), base, today))
+            val got = LifeEvents.rows(state(c), kind(c), base, today)
+            assertEquals(name(c), want.map { if (it.t == "imp") it.copy(date = taxDay(base, today)) else it }, got)
+            // ce scrie site-ul azi, ca diferența să se vadă dacă regula lui se repară
+            want.filter { it.t == "imp" }.forEach { assertEquals(name(c), maxOf(base.minusDays(1), today), it.date) }
             // Diferență voită: site-ul adună 24 de ore, deci peste schimbarea orei data iese cu o zi mai devreme; noi numărăm zile.
             c["ro"]!!.jsonArray.zip(want).forEach { (ro, w) -> if (str(ro) != "${w.date}") { early++; assertEquals(name(c), w.date.minusDays(1), LocalDate.parse(str(ro))) } }
         }
@@ -33,10 +36,18 @@ class LifeEventsTest {
         assertEquals(LifeEvents.Kind.entries.map { it.name }.toSet(), cases("rows").map { str(it["kind"]) }.toSet())
     }
 
+    /**
+     * Diferență voită: impozitul cade pe 31 martie, anul de după eveniment. Asta vrea și codul din `lifeOpen`, dar el compară numele cu „imp”, nu tipul,
+     * deci pe site regula nu se aplică și impozitul cade în ziua dinaintea evenimentului sau azi.
+     */
+    private fun taxDay(base: LocalDate, today: LocalDate) = maxOf(LocalDate.of(base.year + 1, 3, 31), today)
+
     @Test fun lifeAddMatchesWebOracle() = cases("adds").forEach { c ->
         val now = LocalDateTime.parse(str(c["now"])); val off = c["off"]!!.jsonArray.map { it.jsonPrimitive.int }
         val rows = LifeEvents.rows(state(c), kind(c), LocalDate.parse(str(c["base"])), now.toLocalDate()).filter { !it.dup && it.i !in off }
-        assertEquals(name(c), c["out"], LifeEvents.add(state(c), kind(c), rows, now, ids()))
+        val web = c["out"]!!.jsonObject
+        val want = web["items"]!!.jsonArray.map { e -> if ((e.jsonObject["id"] as? JsonPrimitive)?.content?.startsWith("u") == true && e.jsonObject["t"] == JsonPrimitive("imp")) JsonObject(e.jsonObject + ("d" to JsonPrimitive("${taxDay(LocalDate.parse(str(c["base"])), now.toLocalDate())}"))) else e }
+        assertEquals(name(c), JsonObject(web + ("items" to JsonArray(want))), LifeEvents.add(state(c), kind(c), rows, now, ids()))
     }
 
     // A doua atingere vine cu aceleași rânduri; foaia redeschisă, cu rânduri noi. „Impozit mașină” n-are mașină pe el, iar site-ul îl dublează; noi nu.
@@ -59,6 +70,12 @@ class LifeEventsTest {
         val all = LifeEvents.add(LifeEvents.add(none, LifeEvents.Kind.car, rows.take(1), now, id), LifeEvents.Kind.car, rows, now, id)
         assertEquals(1, all["cars"]!!.jsonArray.size); assertEquals(rows.map { it.t }, items(all).map { str(it["t"]) })
         assertEquals(setOf(str(all["cars"]!!.jsonArray[0].jsonObject["id"])), items(all).filter { str(it["g"]) == "auto" }.map { str(it["car"]) }.toSet())
+    }
+
+    @Test fun carTaxIsDueOnTheLastDayOfMarchAfterTheEvent() {
+        fun tax(base: String, today: String) = LifeEvents.rows(obj("""{"items":[]}"""), LifeEvents.Kind.car, LocalDate.parse(base), LocalDate.parse(today)).single { it.t == "imp" }.let { "${it.date}" to it.rep }
+        assertEquals("2027-03-31" to 12, tax("2026-12-31", "2026-12-16")); assertEquals("2028-03-31" to 12, tax("2027-01-01", "2026-12-16")); assertEquals("2029-03-31" to 12, tax("2028-02-29", "2026-12-16"))
+        assertEquals("o mașină luată demult: azi", "2026-12-16" to 12, tax("2024-05-05", "2026-12-16"))
     }
 
     @Test fun weddingInLessThanHalfAYearKeepsThePastDate() {

@@ -23,11 +23,18 @@ class ProfileTest {
         for (d in fx["drafts"]!!.jsonArray.map { it.jsonObject }) assertEquals(d["out"], Profile.draft(obj("{}"), str(d["g"]), str(d["t"]), LocalDate.of(2026, 12, 16)))
     }
 
+    // q8a adaugă la listele din q5f
+    @Test fun laterAdditionsOfTheSiteAreIn() {
+        fun of(k: String) = Profile.suggestions(Profile.select(obj("{}"), listOf(k)))
+        assertEquals(listOf("fis" to "imp"), of("car").drop(4)); assertEquals(listOf("casa" to "igz"), of("apt").drop(4))
+        assertEquals(listOf("casa" to "igz", "casa" to "rgz", "fis" to "imp"), of("house").drop(5))
+    }
+
     @Test fun wrongTypesDoNotThrow() {
         for (bad in listOf("null", "5", "\"x\"", "[]", """{"sel":"car","skip":5}""", """{"sel":[null,{},5],"skip":[null,{}]}""")) {
             val s = obj("""{"items":$bad,"prof":$bad}""")
             assertEquals(bad, emptyList<Pair<String, String>>(), Profile.suggestions(s))
-            assertEquals(bad, listOf("auto" to "rca", "auto" to "rov", "auto" to "ulei"), Profile.suggestions(Profile.skip(Profile.select(Profile.hide(s), listOf("car")), "auto", "itp")))
+            assertEquals(bad, listOf("auto" to "rca", "auto" to "rov", "auto" to "ulei", "fis" to "imp"), Profile.suggestions(Profile.skip(Profile.select(Profile.hide(s), listOf("car")), "auto", "itp")))
         }
     }
 }

@@ -25,6 +25,12 @@ class StepsTest {
         }
     }
 
+    // q8a adaugă la `STP`
+    @Test fun laterAdditionsOfTheSiteAreIn() {
+        fun of(t: String) = Steps.suggested(JsonObject(mapOf("t" to JsonPrimitive(t))))
+        assertEquals(listOf("Sună o firmă autorizată ANRE", "Programează revizia"), of("rgz")); assertEquals(listOf("Citește indexul", "Trimite-l în aplicația furnizorului"), of("idx"))
+    }
+
     @Test fun wrongTypesDoNotThrow() {
         for (bad in listOf("null", "5", "\"x\"", "{}", "[null,5,\"x\",[1]]")) {
             val s = Json.parseToJsonElement("""{"items":[null,7,{"id":"a","t":$bad,"ss":$bad}]}""").jsonObject; val x = s["items"]!!.jsonArray[2].jsonObject
