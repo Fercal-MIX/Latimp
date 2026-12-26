@@ -237,9 +237,10 @@ internal class FamilyScreenTest : FcmHarness() {
     // O atingere peste câteva ore nu are voie să scoată telefonul din familie.
     @Test fun leavingTheAppOrTypingDisarms() {
         inFamily(); open(); more(); click("fam_manage")
+        fun armed(tag: String) = assertTrue(rule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].first().text.startsWith("Apasă din nou"))
         for ((tag, label) in listOf("fam_leave" to "Ieși din familie", "fam_rotate" to "Schimbă codul")) {
-            click(tag); assertFalse(shown(label)); scenario!!.moveToState(Lifecycle.State.CREATED); settle(); scenario!!.moveToState(Lifecycle.State.RESUMED); settle(); rule.onNodeWithTag(tag).assertTextEquals(label)
-            click(tag); assertFalse(shown(label)); type("fam_who", "Ana $tag"); rule.onNodeWithTag(tag).assertTextEquals(label)
+            click(tag); armed(tag); scenario!!.moveToState(Lifecycle.State.CREATED); settle(); scenario!!.moveToState(Lifecycle.State.RESUMED); settle(); rule.onNodeWithTag(tag).assertTextEquals(label)
+            click(tag); armed(tag); type("fam_who", "Ana $tag"); rule.onNodeWithTag(tag).assertTextEquals(label)
         }
         assertEquals(CODE, code())
     }
