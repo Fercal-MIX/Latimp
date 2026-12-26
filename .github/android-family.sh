@@ -43,9 +43,9 @@ fam_join() {
   write 1 Ana; write 2 abcd-23; hidekb; ui tap "Intră în familie" --scroll; says '^Codul are 10 caractere'; sleep 1; shot fam-code-bad
   [ "$(own_row)" = null ]
   write 2 abcde23456; kb; sleep 1; shot fam-keyboard
-  top=$(kb_top); box=$(ui edit 2 --box); type=$(adb shell dumpsys input_method | grep -oE 'inputType=0x[0-9a-f]+' | head -1); echo "tastatura începe la $top; câmpul codului: $box; $type"
-  [ "${box##* }" -le "$top" ]; node -e 'const t=Number(process.argv[1]);process.exit(t&0x1000&&!(t&0x8000)?0:1)' "${type#*=}" # majuscule, fără corectare automată
-  hidekb; adb shell wm user-rotation lock 1; sleep 4; hidekb; shot fam-landscape; sees "abcde23456" --scroll; adb shell wm user-rotation lock 0; sleep 4; hidekb
+  top=$(kb_top); box=$(ui edit 2 --box); type=$(adb shell dumpsys input_method | grep -oE 'inputType=0x[0-9a-f]+' | sort -u | paste -sd' '); echo "tastatura începe la $top; câmpul codului: $box; $type"
+  [ "${box##* }" -le "$top" ]; node -e 'const l=process.argv[1].match(/0x[0-9a-f]+/g).map(Number).filter(Boolean);process.exit(l.length&&l.every(t=>t&0x1000&&!(t&0x8000))?0:1)' "$type" # majuscule, fără corectare automată; 0 = câmpurile neatinse ale sistemului
+  hidekb; adb shell wm user-rotation lock 1; sleep 4; hidekb; shot fam-landscape; adb shell input swipe 1200 900 1200 300 500; sleep 1; shot fam-landscape-down; ui find abcde23456 >/dev/null; adb shell wm user-rotation lock 0; sleep 4; hidekb
   [ "$(ui edit 1 --text)" = Ana ]; [ "$(ui edit 2 --text)" = abcde23456 ]; hidekb; sleep 1; shot fam-typed
   home; film fam-lock-join start; pad; covered; shot fam-pad; px hidden fam-typed.png fam-lock-join.mp4 10 fam-pad.png; pin 1234; gone "Introdu PIN-ul"; hidekb
   [ "$(ui edit 1 --text)" = Ana ]; [ "$(ui edit 2 --text)" = abcde23456 ]; hidekb
