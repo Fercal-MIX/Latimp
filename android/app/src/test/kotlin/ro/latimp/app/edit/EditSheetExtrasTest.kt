@@ -223,6 +223,15 @@ class EditSheetExtrasTest {
         assertNull(items(o).single().jsonObject["cat"])
     }
 
+    // `ABC` primește „Estimări” în q9v, deci site-ul o oferă și la un abonament: editarea nu are voie să o șteargă.
+    @Test fun categoryChosenOnTheSiteStays() {
+        val st = state("""[{"id":"c1","g":"sub","t":"sub","n":"Netflix","p":40,"c":"m","d":"2026-12-23","cat":"est"}]""")
+        val o = show(ItemRules.draftEdit(st, "c1")!!, st, editing = true)
+        rule.onNodeWithTag("f_cat").performScrollTo().assertTextContains("Estimări")
+        type("f_p", "41"); tap("Salvează")
+        assertEquals(s("est"), items(o).single().jsonObject["cat"])
+    }
+
     @Test @Config(qualifiers = "en") fun categoryStringsInEnglish() {
         show(ItemRules.draftNew("sub", null, TODAY))
         rule.onNodeWithText("Category").assertExists()

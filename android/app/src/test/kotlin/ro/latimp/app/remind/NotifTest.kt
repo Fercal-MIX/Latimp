@@ -390,7 +390,9 @@ class NotifTest {
     @Test fun primeAsksOnceAfterFirstItem() {
         start(items = EXAMPLE, nt = ""","ask":""""", on = false)
         openDayAndSave("Ana")
-        text("Vrei să-ți amintim la timp?").assertExists(); assertEquals("2026-12-16", nt("ask")); text("„Ana”", true).assertExists()
+        text("Vrei să-ți amintim la timp?").assertExists(); assertEquals("2026-12-16", nt("ask"))
+        // 4 zile, iar memento-ul e cu 7 înainte: nu se spune o zi care nu mai vine
+        text("Îți trimitem notificări despre termenele tale, chiar și cu aplicația închisă.").assertExists(); text("chiar în ziua", true).assertDoesNotExist()
         tap("prm_later"); tag("prm_later").assertDoesNotExist()
         rule.runOnIdle { app.update { JsonObject(it + ("items" to JsonArray(emptyList()))) } } // agenda din nou goală
         openDayAndSave("Vlad", "2026-12-21"); assertEquals(1, app.state.value["items"]!!.jsonArray.size); tag("prm_later").assertDoesNotExist()
@@ -401,6 +403,10 @@ class NotifTest {
         text("Îți trimitem o notificare cu 9 zile înainte de „Ana”, la 09:00, chiar și cu aplicația închisă.").assertExists()
         for ((n, s) in mapOf(1 to "o zi", 2 to "2 zile", 19 to "19 zile", 20 to "20 de zile", 24 to "24 de zile", 100 to "100 de zile", 101 to "101 zile", 365 to "365 de zile"))
             assertTrue(ctx.resources.getQuantityString(R.plurals.prm_what_n, n, "x", "09:00", n).startsWith("Îți trimitem o notificare cu $s înainte de"))
+    }
+    @Test fun primeNamesTheDayWhenTheReminderIsOnIt() {
+        start(items = "", nt = ""","ask":"","d":0""", on = false); openDayAndSave("Ana")
+        text("Îți trimitem o notificare chiar în ziua „Ana”, la 09:00, chiar și cu aplicația închisă.").assertExists()
     }
     @Test fun primeSurvivesRotationOnce() {
         start(items = EXAMPLE, nt = ""","ask":""""", on = false)
