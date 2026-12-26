@@ -83,7 +83,7 @@ class RecapScreenTest {
     @Test fun weekCardFollowsTheSwitch() {
         start(wk = false); assertFalse(has("wk_card")); filter("auto"); assertFalse(has("wk_card")); filter("all")
         rule.runOnIdle { app.update { s -> JsonObject(s + ("nt" to JsonObject((s["nt"] as JsonObject) + ("wk" to JsonPrimitive(true))))) } }; rule.waitForIdle()
-        for (t in listOf("Săptămâna ta", "7 termene în următoarele 7 zile, 50 lei de plătit pe abonamente.", "și încă 2", "Cea mai plină zi: vineri.")) assertTrue(t, shown(t))
+        for (t in listOf("Săptămâna ta", "6 termene în următoarele 7 zile, 50 lei de plătit pe abonamente.", "și încă 1", "Cea mai plină zi: vineri.")) assertTrue(t, shown(t))
         val rows = (0..4).map { rule.onNodeWithTag("wk_row_$it") }; assertFalse(has("wk_row_5"))
         for ((r, t) in rows.zip(listOf("Netflix" to "17 dec.", "Ana" to "18 dec.", "ITP · Logan" to "18 dec.", "Curent · Enel" to "20 dec.", "Control medical" to "21 dec."))) r.assertTextContains(t.first).assertTextContains(t.second)
         rule.onNodeWithTag("wk_n").assertTextEquals("6", "termene"); rule.onNodeWithTag("wk_pay").assertTextEquals("170", "lei de plătit"); rule.onNodeWithTag("wk_birthdays").assertTextEquals("1", "zi de naștere")
@@ -99,8 +99,9 @@ class RecapScreenTest {
     }
 
     @Test fun quietWeek() {
-        start("""{"id":"d1","g":"per","t":"prog","n":"Dentist","d":"2026-12-23"}"""); assertTrue(shown("Un termen în următoarele 7 zile.")); for (t in listOf("wk_bars", "wk_n")) assertFalse(t, has(t)) // a șaptea zi e în listă, nu în bare
-        rule.runOnIdle { today = TODAY.minusDays(1) }; rule.waitForIdle(); assertTrue(shown("Nimic de rezolvat în următoarele 7 zile."))
+        // săptămâna e azi și încă șase zile, la fel în propoziție, în listă, în bare și în cifre
+        start("""{"id":"d1","g":"sub","t":"sub","n":"Sala","p":50,"c":"m","d":"2026-12-23"}"""); assertTrue(shown("Nimic de rezolvat în următoarele 7 zile.")); for (t in listOf("wk_row_0", "wk_bars", "wk_n")) assertFalse(t, has(t))
+        rule.runOnIdle { today = TODAY.plusDays(1) }; rule.waitForIdle(); assertTrue(shown("Un termen în următoarele 7 zile, 50 lei de plătit pe abonamente.")); rule.onNodeWithTag("wk_n").assertTextEquals("1", "termen"); rule.onNodeWithTag("wk_pay").assertTextEquals("50", "lei de plătit")
         rule.runOnIdle { today = LocalDate.of(2026, 12, 23) }; rule.waitForIdle(); rule.onNodeWithTag("wk_row_0").assertTextContains("azi"); assertFalse("o singură zi plină nu se laudă", shown("Cea mai plină zi"))
         assertFalse(has("wk_go_d1"))
     }
@@ -133,8 +134,10 @@ class RecapScreenTest {
         tap("ntf_week_look"); assertTrue(shown("Apare luni în Agendă, până îl închizi.")); assertTrue(has("wk_bars")); assertFalse("doar foaia", has("wk_close")); tap("wk_done"); assertFalse(has("wk_bars"))
         tap("ntf_week_look"); tap("wk_go_i1"); assertFalse(has("wk_bars")); assertTrue(has("rz_tab_1"))
     }
-    @Test fun weekPreviewJumpsToTheAgenda() {
-        start(); tap("wk_close"); press("tab_more"); tap("ntf_open"); tap("ntf_week_look"); tap("wk_go_f1"); assertFalse(has("wk_bars")); assertTrue(has("card_f1"))
+    @Test @Config(qualifiers = "ro-w360dp-h800dp") fun weekPreviewJumpsToTheAgenda() {
+        fun act(tag: String) { rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle() } // derulat, butonul ar sta sub bara plutitoare
+        start(); act("wk_close"); press("tab_more"); act("ntf_open"); act("ntf_week_look"); act("wk_go_f1"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+        assertFalse(has("wk_bars")); rule.onNodeWithTag("card_f1").assertIsDisplayed(); rule.onNodeWithTag("agenda_title").assertIsNotDisplayed()
     }
 
     @Test fun carYearCost() {
@@ -145,7 +148,7 @@ class RecapScreenTest {
 
     @Test @Config(qualifiers = "en-w360dp-h3600dp") fun englishTexts() {
         start()
-        for (t in listOf("Your week", "7 dates in the next 7 days, 50 lei to pay for subscriptions.", "and 2 more", "Busiest day: Friday.", "Solve: ITP · Logan", "Electricity · Enel")) assertTrue(t, shown(t))
+        for (t in listOf("Your week", "6 dates in the next 7 days, 50 lei to pay for subscriptions.", "and 1 more", "Busiest day: Friday.", "Solve: ITP · Logan", "Electricity · Enel")) assertTrue(t, shown(t))
         assertEquals("Dates by day: Thursday 1, Friday 2, Sunday 1, Monday 1, Tuesday 1", said("wk_bars")); rule.onNodeWithTag("wk_n").assertTextEquals("6", "dates"); rule.onNodeWithTag("wk_pay").assertTextEquals("170", "lei to pay"); rule.onNodeWithTag("wk_birthdays").assertTextEquals("1", "birthday")
         filter("auto"); assertTrue(shown("Last 12 months: 180 lei, from 1 recorded payment."))
         press("tab_more"); tap("ntf_open"); tap("ntf_week_look"); for (t in listOf("See preview", "Shows up on Monday in Agenda, until you close it.", "Close")) assertTrue(t, shown(t))
@@ -161,6 +164,11 @@ class RecapScreenTest {
     }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h3600dp") fun figuresFitOnASmallPhone() { start(); wholeWords("wk_n", "wk_pay", "wk_birthdays") }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun figuresFitWithLargeText() { RuntimeEnvironment.setFontScale(1.6f); start(); wholeWords("wk_n", "wk_pay", "wk_birthdays") }
+    private val big = WEEK.replace("\"p\":120", "\"p\":12295") + """,{"id":"z2","g":"per","t":"zi","n":"Dan","d":"2026-12-19","rep":12,"auto":true}"""
+    private fun bigFigures(scale: Float, birthdays: String) { RuntimeEnvironment.setFontScale(scale); start(big); rule.onNodeWithTag("wk_birthdays").assertTextEquals("2", birthdays); wholeWords("wk_n", "wk_pay", "wk_birthdays") }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun bigSumFitsWithLargeText() = bigFigures(1.3f, "zile de naștere")
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-w320dp-h3600dp") fun bigSumFitsInEnglish() = bigFigures(1.15f, "birthdays")
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-w320dp-h3600dp") fun bigSumFitsOnASmallPhone() = bigFigures(1f, "birthdays")
 }
 
 /** „Anul tău” (`yrShow`, `yrCopy`, q5f) și rezumatele sub blocare, în aplicația întreagă. */
@@ -191,7 +199,7 @@ internal class YearSheetTest : FirstHarness() {
 
     private fun weekOn() { rule.runOnUiThread { core.app.update { JsonObject(it + ("nt" to JsonObject((it["nt"] as JsonObject) + ("wk" to JsonPrimitive(true))))) } }; settle() }
     @Test fun hiddenWhileLocked() {
-        start(done, site, pin = true); weekOn(); assertTrue(has("wk_card")); leaveAndReturn(); assertTrue(has("lock")); for (t in listOf("wk_card", "wk_row_0", "wk_bars")) assertFalse(t, has(t)); unlock(); assertTrue(has("wk_card"))
+        start("""$done,{"id":"w1","g":"per","t":"prog","n":"Dentist","d":"${today.plusDays(2)}"}""", site, pin = true); weekOn(); for (t in listOf("wk_card", "wk_row_0", "wk_bars")) assertTrue(t, has(t)); leaveAndReturn(); assertTrue(has("lock")); for (t in listOf("wk_card", "wk_row_0", "wk_bars")) assertFalse(t, has(t)); unlock(); assertTrue(has("wk_card"))
         openYear(); leaveAndReturn(); assertTrue(has("lock")); assertFalse(has("yr_done")); assertFalse(shown("Olărit")); unlock(); assertFalse(has("yr_done"))
         click("ntf_open"); click("ntf_week_look"); assertTrue(has("wk_done")); leaveAndReturn(); assertFalse(has("wk_done")); unlock(); assertFalse(has("wk_done"))
     }

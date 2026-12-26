@@ -59,6 +59,22 @@ internal class StepsTest : FirstHarness() {
         edit(); type("f_note", "altceva"); click("step_1"); press("Renunță"); assertEquals("Talonul e în mașină", note()); assertEquals(listOf("+Sună la stație", "+Benzină"), steps())
     }
 
+    // Ce e scris în „Pas nou” intră și fără „Adaugă”, dar numai odată cu termenul.
+    @Test fun saveAddsTheTypedStep() {
+        start(itp(step("Plata")), CAR); edit(); type("f_note", "notat"); type("step_new", " Benzină "); press("Salvează"); assertFalse(has("f_note")); assertEquals("notat", note()); assertEquals(listOf("Plata", "Benzină"), steps())
+        edit(); type("step_new", "Renunțat"); press("Renunță"); assertEquals(listOf("Plata", "Benzină"), steps()); edit(); assertEquals("", typed("step_new")); press("Salvează"); assertEquals(2, steps().size)
+    }
+    @Test fun refusedSaveKeepsTheTypedStep() {
+        start(ONE); edit("p1"); type("f_n", ""); type("step_new", "Analize"); press("Salvează"); assertTrue(shown("Completează un nume")); assertEquals(0, steps().size); assertEquals("Analize", typed("step_new"))
+        rule.mainClock.advanceTimeBy(5000); type("f_n", "Medic"); press("Salvează"); assertFalse(has("f_n")); assertEquals("Medic", items().single().s("n")); assertEquals(listOf("Analize"), steps())
+    }
+    @Test fun typedStepIsNotLostWhenTheListFills() {
+        start(itp((1..11).joinToString(",") { step("Pas $it") }), CAR); edit(); type("f_note", "notat"); type("step_new", "Fără loc"); click("step_sug_0"); assertEquals(12, steps().size)
+        assertEquals("textul rămâne la vedere", "Fără loc", typed("step_new")); click("step_add"); assertEquals("Fără loc", typed("step_new")); assertTrue(shown("Pasul scris nu mai are loc.")); rule.mainClock.advanceTimeBy(5000)
+        press("Salvează"); assertEquals("Fără loc", typed("step_new")); assertTrue(shown("Pasul scris nu mai are loc.")); assertEquals("", note()); assertEquals("Programare la stație", steps().last()); rule.mainClock.advanceTimeBy(5000)
+        click("step_del_0"); press("Salvează"); assertFalse(has("f_note")); assertEquals("notat", note()); assertEquals(listOf("Programare la stație", "Fără loc"), steps().takeLast(2)); assertEquals(12, steps().size)
+    }
+
     @Test fun doubleTapChangesOneStep() {
         start(itp(step("Unu") + "," + step("Doi") + "," + step("Trei")), CAR); edit()
         twice("step_del_0"); assertEquals(listOf("Doi", "Trei"), steps()); twice("step_sug_0"); assertEquals(listOf("Doi", "Trei", "Programare la stație"), steps())
@@ -134,6 +150,14 @@ internal class StepsTest : FirstHarness() {
     }
     @Test fun historySaysWhenItIsEmpty() {
         start(itp(), CAR); edit(); assertTrue(shown("Istoric")); assertTrue(shown("După primul „Am reînnoit”, aici apar datele și sumele de până acum."))
+    }
+    // „Gata” scoate o programare, iar un act fără repetare cere altă dată: niciunul nu lasă istoric, deci nu se promite.
+    @Test fun historyIsNotPromisedWhereNoneIsKept() {
+        start(ONE); edit("p1"); assertFalse(shown("Istoric")); press("Renunță")
+        fun open(x: String) { rule.runOnUiThread { fromCloud(x) }; settle(); edit("x1") }
+        open("""{"id":"x1","g":"doc","t":"pas","n":"Ana","d":"2099-03-20","rep":0}"""); assertFalse(shown("Istoric")); press("Renunță")
+        open("""{"id":"x1","g":"doc","t":"pas","n":"Ana","d":"2099-03-20","rep":0,"hist":[{"d":"2021-03-01"}]}"""); assertTrue(shown("Istoric")); press("Renunță")
+        open("""{"id":"x1","g":"fac","t":"cur","n":"Enel","d":"2099-03-20","rep":1}"""); assertTrue(shown("După primul „Am plătit”"))
     }
 
     @Test @Config(qualifiers = "en-w360dp-h3000dp") fun englishTexts() {
