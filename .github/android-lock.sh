@@ -5,11 +5,11 @@
 set -eE
 . .github/android-common.sh
 stop_app() { closed; } # aici nimic nu oprește aplicația cu forța: ar opri și alarmele, și widgetul
-failed=()
+failed=() ran=0
 # try <funcție> <ce dovedește>: `set -e` rămâne pornit înăuntru, deci nu merge în `if` sau `||`
 try() {
   if [[ ! $1 =~ ${PASI:-.} ]]; then return 0; fi # rulare parțială, cerută din „pasi”
-  FAIL=fail-$1; step "$1: $2"; set +e; trap - ERR
+  ran=$((ran + 1)); FAIL=fail-$1; step "$1: $2"; set +e; trap - ERR
   (set -eE; trap 'diag >&2' ERR; "$1"); local rc=$?
   set -e; trap 'diag >&2' ERR; FAIL=fail
   if [ $rc = 0 ]; then echo "=== BUN: $1"; else failed+=("$1"); echo "=== PICAT: $1"; fi
@@ -330,7 +330,8 @@ try finger "amprenta adevărată a emulatorului"
 
 firebase_end() { left=$(files); if grep PersistedInstallation <<<"$left"; then echo "aplicația a pornit biblioteca Firebase după ștergere"; false; fi; gate; }
 try firebase_end "sfârșitul: Firebase neatins, fără ANR sau crash"
-if [ -n "$PASI" ]; then echo "PROBĂ PARȚIALĂ: doar pașii /$PASI/"; fi
+if [ -n "$PASI" ]; then echo "PROBĂ PARȚIALĂ: doar pașii /$PASI/, $ran la număr"; fi
+if [ $ran = 0 ]; then echo "niciun pas nu se potrivește cu /$PASI/"; false; fi
 echo "Pași picați: ${failed[*]:-niciunul}"
 trap - ERR
 [ ${#failed[@]} = 0 ]
