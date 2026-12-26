@@ -101,6 +101,8 @@ class FamilySync(
     }
     /** Codul din agendă: [CHOSEN] = ales aici și încă neajuns la server, trece peste orice; [LOST] = părăsit; `null` = cel obișnuit. */
     private var mark: String? get() = prefs.getString(MARK, null); set(v) { if (mark != v) prefs.edit(commit = true) { putString(MARK, v) } }
+    /** Codul de aici e părăsit, oricare ar fi [status]: deconectat de la cont, acesta e [Status.NoAccount]. Se schimbă doar odată cu codul sau cu [status]. */
+    val lost: Boolean get() = mark == LOST
 
     // ---- din ecran ----
 
@@ -170,7 +172,8 @@ class FamilySync(
         }
         val uid = now.first ?: return
         if (closing) return
-        if (fam != null && !there(uid)) own(uid, own(uid).ifEmpty { setOf(ANY) }, there = true)
+        // un cod ales aici nu vine din aplicația veche: pachetul de pe server poate fi doar al altui telefon sau al site-ului
+        if (fam != null && !there(uid)) own(uid, own(uid).ifEmpty { if (mark == CHOSEN) emptySet() else setOf(ANY) }, there = true)
         if (!visible() || fam != null && now.second == null || fam == null && !there(uid)) return
         timer?.cancel()
         timer = scope.launch { delay(SEND_MS); run() }
@@ -240,7 +243,7 @@ class FamilySync(
         if (!same(uid, code)) { again = true; return false }
         if (mark != CHOSEN) {
             val row = supa.rest("GET", "family_blobs?user_id=eq.$uid&select=group_hash", null, null) as? JsonArray ?: throw SupaError(200, null)
-            if (!same(uid, code)) { again = true; return false }
+            if (!same(uid, code) || mark == CHOSEN) { again = true; return false } // ales din nou între timp, chiar același cod
             val hash = row.firstOrNull()?.text("group_hash")
             if (hash != k.h && (mark == LOST || hash != null && hash !in own(uid))) {
                 mark = LOST
@@ -280,7 +283,8 @@ class FamilySync(
 
     private suspend fun remove(uid: String) {
         val own = own(uid)
-        supa.rest("DELETE", "family_blobs?user_id=eq.$uid" + if (ANY in own) "" else "&group_hash=in.(${own.joinToString(",")})", null, null)
+        // fără nicio amprentă, de aici nu a plecat nimic: rândul, dacă există, nu e al nostru
+        if (own.isNotEmpty()) supa.rest("DELETE", "family_blobs?user_id=eq.$uid" + if (ANY in own) "" else "&group_hash=in.(${own.joinToString(",")})", null, null)
         sent = null
         if (supa.session.value?.userId == uid) own(uid, own - ANY, there = false) // sesiune încheiată între timp: cererea a plecat fără cont și nu a șters nimic
     }

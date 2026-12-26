@@ -710,6 +710,7 @@
     <string name="fam_start">Turn on</string>
     <string name="fam_why">For family sharing you need an account, so you can find each other.</string>
     <string name="fam_intro">You create a code and give it to people close to you. Everyone sees the dates others choose to share, but not subscription prices.</string>
+    <string name="fam_ticked">What you already ticked for the family is shared as soon as you create a code or join with one.</string>
     <string name="fam_who">What do others call you?</string>
     <string name="fam_who_ph">For example: Mum</string>
     <string name="fam_create">Create the family code</string>
@@ -730,21 +731,21 @@
     </plurals>
     <string name="fam_working">Looking for the family…</string>
     <string name="fam_failed">Couldn\'t send or load the dates right now. We\'ll try again, at the latest when you come back to the app.</string>
-    <string name="fam_elsewhere">The family code was changed on another phone of yours. Enter the new code on this phone too, to see your family again.</string>
+    <string name="fam_elsewhere">The family code was changed on another phone of yours or on the site. Enter the new code on this phone too, to see your family again.</string>
     <string name="fam_no_account">You\'re not signed in. Sign in from More to send your dates and see the others\' dates.</string>
     <string name="fam_alone">No one else is in the family right now.</string>
     <string name="fam_alone_check">If someone gave you the code, check it with them.</string>
     <string name="fam_alone_chars">Codes made by LaTimp never contain the letters I and O or the digits 0 and 1.</string>
     <string name="fam_how">To share a date, tick “Share with family” on its screen.</string>
     <string name="fam_safe">How it\'s protected</string>
-    <string name="fam_safe_body">Dates are encrypted on the device with this code before they leave. The code stays on this phone only and never reaches the server, so without it no one can read them, not even us. On another device of yours, join with the same code. If a code reaches the wrong person, tap “Change code”.</string>
-    <string name="fam_sign_out">If you sign out, the others no longer see your dates until you sign in again with the same account; with another account, the code is removed from this phone.</string>
+    <string name="fam_safe_body">What you share is encrypted on the phone with the family code, and the code never reaches the server. The same dates are also in the agenda in your account, saved without this encryption. On another device of yours, join with the same code. If the wrong person gets it, tap “Change code”.</string>
+    <string name="fam_sign_out">When you sign out, your dates disappear for the others and come back when you sign in with the same account. They stay visible if, for example, you\'re offline or also use the account on another phone or on the site. If you sign in with another account, the code is removed from this phone.</string>
     <string name="fam_rotate">Change code</string>
-    <string name="fam_rotate_again">Tap again: the new code must be entered by the others and on your other phones too</string>
+    <string name="fam_rotate_again">Tap again: the new code must be entered by the others and by you, on your other phones and on the site</string>
     <string name="fam_rotated">The code has changed. Send it again to your family.</string>
     <string name="fam_leave">Leave the family</string>
-    <string name="fam_leave_again">Tap again to leave</string>
-    <string name="fam_left">You left the family</string>
+    <string name="fam_leave_again">Tap again to leave: your dates get unticked on all your devices</string>
+    <string name="fam_left">You left the family. What you shared disappears for the others once you\'re online and signed in.</string>
     <string name="fam_nothing">No one has shared a date yet.</string>
     <string name="fam_share">Share with family (only the title and date are visible)</string>
     <string name="fam_tag">shared</string>

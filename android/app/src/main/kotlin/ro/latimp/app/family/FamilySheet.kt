@@ -102,16 +102,17 @@ internal fun FamilySheet(state: JsonObject, family: FamilySync, text: FamilyText
     MaterialTheme(cs.copy(primary = cs.onSurface, onPrimary = cs.surface), typography = MaterialTheme.typography) {
         SheetScaffold(::close) {
             Text(stringResource(R.string.fam_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-            if (code == null) Join(family, text) else Joined(state, code, family, text, guard, sure, ::saveName, onRotate, onLeave)
+            if (code == null) Join(state, family, text) else Joined(state, code, family, text, guard, sure, ::saveName, onRotate, onLeave)
             Alt("fam_close", R.string.cx_close, onClick = ::close)
         }
     }
 }
 
 @Composable
-private fun Join(family: FamilySync, text: FamilyText) {
+private fun Join(state: JsonObject, family: FamilySync, text: FamilyText) {
     fun start(code: String) { val who = text.who.orEmpty(); text.who = null; text.code = ""; family.start(code, who) }
     Intro(R.string.fam_intro)
+    if (remember(state) { Family.ticked(state) }) NoteText(stringResource(R.string.fam_ticked)) // bifele stau în agendă, deci pot rămâne de la o familie dinainte
     Name(text.who.orEmpty(), { text.who = it })
     SheetButton(stringResource(R.string.fam_create), primary = true, brush = moreBtn(), modifier = Modifier.padding(top = 14.dp).testTag("fam_create")) { start(Family.newCode(SecureRandom())) }
     EnterCode(text, ::start)
@@ -136,7 +137,7 @@ private fun Joined(state: JsonObject, code: String, family: FamilySync, text: Fa
     var said by remember { mutableStateOf<Int?>(null) }
     fun twice(tag: String, act: () -> Unit) { if (!guard.allow(tag)) return; said = null; if (sure == tag) { sure = null; act() } else sure = tag }
     val shape = RoundedCornerShape(14.dp); val shown = Family.format(code)
-    if (status != Status.Elsewhere) { // codul vechi ar chema oameni în familia părăsită
+    if (status != Status.Elsewhere && !family.lost) { // codul vechi ar chema oameni în familia părăsită
         Intro(R.string.fam_yours)
         Text(shown, Modifier.padding(vertical = 12.dp).fillMaxWidth().background(cs.background, shape).padding(14.dp).semantics { contentDescription = shown.toList().joinToString(" ") }.testTag("fam_code_box"),
             fontSize = 26.sp, fontWeight = FontWeight.W800, letterSpacing = .06.em, textAlign = TextAlign.Center)

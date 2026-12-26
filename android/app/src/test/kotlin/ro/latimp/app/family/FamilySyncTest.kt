@@ -30,6 +30,7 @@ import ro.latimp.app.MainViewModel
 import ro.latimp.app.account.Step
 import ro.latimp.app.cloud.Req
 import ro.latimp.app.cloud.SessionStore
+import ro.latimp.app.cloud.SyncStatus
 import ro.latimp.app.cloud.aesKey
 import ro.latimp.app.data.StateStore
 import ro.latimp.app.family.FamilySync.Status
@@ -210,6 +211,14 @@ internal class FamilySyncTest : FcmHarness() {
         fun stays(what: String) { val seen = mutableSetOf<Status>(); val j = c.scope.launch { c.family!!.status.collect { seen += it } }; pump(500); j.cancel(); assertEquals(what, setOf(Status.Elsewhere), seen) }
         val n = calls("family_blobs").size; c.wake(); until("întrebat") { calls("family_blobs").size > n }; stays("rețea căzută"); c = open(); stays("la pornire, fără răspuns")
         down = { null }; c.family!!.start(NEW, "Ana"); c.settled(); c = open(); c.settled()
+    }
+
+    // Codul de aici, scris din nou cât serverul e întrebat al cui e rândul: răspunsul venit după aceea nu are voie să anuleze alegerea.
+    @Test fun codeRetypedDuringTheCheckIsSent() {
+        val c = inFamily(); rotatedElsewhere(); c.wake(); c.elsewhere(); pump(300)
+        val hold = CountDownLatch(1); down = { if (lookup(it)) hold.await(8, TimeUnit.SECONDS); null }
+        val n = calls("family_blobs").size; c.family!!.kick(); until("întrebarea") { calls("family_blobs").size == n + 1 }
+        c.family!!.start(CODE, "Ana"); hold.countDown(); c.settled(); assertEquals(keys(CODE).h, blobs["u1"]!!.hash)
     }
 
     // Cheia se calculează o dată pe cod; codul schimbat între timp oprește calculul.
@@ -436,6 +445,14 @@ internal class FamilySyncTest : FcmHarness() {
         c.edit { it.plus(shared("nou3333")) }; later(1_600); c.failed(); c = open(); c.failed(); assertEquals(listOf("Mama"), c.names()); assertEquals("pachetul de dinainte", listOf("vac1111"), packet().titles())
         c.waitFor { rotate() }; assertNull("codul vechi nu mai merge", blobs["u1"]); assertEquals(Status.Failed, c.family!!.status.value); assertEquals(emptyList<String>(), c.names())
         refuse = mine; later(60_100); c.settled(); assertEquals(listOf("vac1111", "nou3333"), packet(c.code()!!).titles())
+    }
+
+    // Prima intrare de pe telefonul acesta, cu agenda refuzată: pachetul de pe server e al site-ului sau al altui telefon și rămâne până îl înlocuiește unul de aici.
+    @Test fun firstJoinSparesAnotherPhonesPacket() {
+        other("u1", "Ana"); other("u8", "Mama"); val mine = refuse; refuse = { r -> if ("user_state" in r.path && r.method == "PATCH") 413 to """{"code":"PT413"}""" else mine(r) }
+        imported(state(shared("vac1111"), nt = QUIET)); val c = open(); c.edit { it.plus(shared("nou3333")) }; later(1_600); until("refuzată") { c.sync!!.info.value.status == SyncStatus.Failed }
+        c.family!!.start(CODE, "Ana"); c.failed(); assertEquals(listOf("Mama"), c.names()); c.edit { it.plus(shared("nou4444")) }; later(1_600); pump(300)
+        c.waitFor { leave() }; assertTrue("u1" in blobs); assertFalse("nimic de aici pe server", "DELETE" in asked()); assertEquals("nici de ținut minte", emptySet<String>(), noted())
     }
 
     // Limita serverului: o schimbare sau o revenire în aplicație nu trimit nimic până la reluare.

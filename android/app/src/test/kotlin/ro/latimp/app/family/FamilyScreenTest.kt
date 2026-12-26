@@ -151,10 +151,18 @@ internal class FamilyScreenTest : FcmHarness() {
         soon("codul") { has("fam_code_box") }; val c = code()!!; assertEquals(10, c.length); assertEquals("Ana", who()); rule.onNodeWithTag("fam_code_box").assertTextEquals(Family.format(c))
         until(ALONE); assertTrue(shown(CHECK)); assertFalse("codul e făcut aici", shown(CHARS)); assertTrue(shown("Cum e protejat")); assertEquals("Ana", packet().text("w"))
         // de spus omului: ce pățește familia la ieșirea din cont
-        assertTrue(shown("Dacă ieși din cont, ceilalți nu îți mai văd termenele până te conectezi iar cu același cont; cu alt cont, codul se șterge de pe telefon."))
+        assertTrue(shown("Când ieși din cont, termenele tale dispar de la ceilalți și revin când te conectezi cu același cont. Rămân la vedere dacă, de exemplu, nu ai internet sau folosești contul și pe alt telefon ori pe site. Dacă te conectezi cu alt cont, codul se șterge de pe telefon."))
+        assertTrue(shown("Aceleași termene sunt și în agenda din contul tău, salvată fără această criptare.")); assertFalse("agenda o putem citi", shown("nici noi"))
         press("Închide"); assertFalse(has("fam_code_box")); assertTrue(has("fam_card")); assertTrue(shown("Încă nu a distribuit nimeni un termen.")); assertTrue(shown("1 persoană"))
         assertFalse("codul nu apare pe card", shown(Family.format(c)) || shown(c))
         click("fam_manage"); assertTrue(shown(Family.format(c)))
+    }
+
+    // Bifele stau în agendă, codul nu: la o familie nouă, ce era bifat pleacă imediat.
+    @Test fun earlierTicksAreAnnounced() {
+        val text = "Ce ai bifat deja pentru familie se distribuie imediat ce creezi un cod sau intri cu unul."
+        account(); open(); sheet(); assertTrue(shown(text)); click("fam_create"); soon("codul") { has("fam_code_box") }; assertFalse(shown(text))
+        core.scope.launch { core.family!!.leave() }; soon("fără familie") { has("fam_create") }; assertFalse("nimic bifat", shown(text))
     }
 
     @Test fun joinNormalizesCode() {
@@ -226,7 +234,7 @@ internal class FamilyScreenTest : FcmHarness() {
 
     @Test fun rotateNeedsSecondPress() {
         other("u8", "Mama"); inFamily(); open(); more(); click("fam_manage"); until("Mai este o persoană în familie.")
-        val again = "Apasă din nou: codul nou trebuie scris și de ceilalți, și pe celelalte telefoane ale tale"
+        val again = "Apasă din nou: codul nou trebuie scris de ceilalți și de tine, pe celelalte telefoane și pe site"
         click("fam_rotate"); assertEquals(CODE, code()); rule.onNodeWithTag("fam_rotate").assertTextEquals(again)
         click("fam_leave"); rule.onNodeWithTag("fam_rotate").assertTextEquals("Schimbă codul"); assertEquals(CODE, code())
         click("fam_rotate"); rule.onNodeWithTag("fam_leave").assertTextEquals("Ieși din familie"); rule.onNodeWithTag("fam_rotate").performClick(); settle(); assertEquals("atingere dublă", CODE, code())
@@ -247,8 +255,8 @@ internal class FamilyScreenTest : FcmHarness() {
 
     // Fără rețea: foaia nu așteaptă serverul.
     @Test fun leaveNeedsSecondPress() {
-        inFamily(); open(); down = true; more(); click("fam_manage"); click("fam_leave"); rule.onNodeWithTag("fam_leave").assertTextEquals("Apasă din nou ca să ieși"); assertEquals(CODE, code())
-        click("fam_leave"); assertEquals(JsonNull, core.app.state.value["fam"]); assertFalse(has("fam_leave")); assertTrue(has("fam_open")); island("Ai ieșit din familie"); assertTrue(items().none { "sh" in it })
+        inFamily(); open(); down = true; more(); click("fam_manage"); click("fam_leave"); rule.onNodeWithTag("fam_leave").assertTextEquals("Apasă din nou ca să ieși: termenele se debifează pe toate dispozitivele tale"); assertEquals(CODE, code())
+        click("fam_leave"); assertEquals(JsonNull, core.app.state.value["fam"]); assertFalse(has("fam_leave")); assertTrue(has("fam_open")); island("Ai ieșit din familie. Ce ai distribuit dispare de la ceilalți când ai internet și ești conectat."); assertTrue(items().none { "sh" in it })
     }
 
     @Test fun nameIsSavedOnceWhenDone() {
@@ -264,7 +272,7 @@ internal class FamilyScreenTest : FcmHarness() {
 
     // Codul schimbat pe alt telefon al aceluiași cont se scrie chiar aici, fără să se iasă din familie.
     @Test fun codeChangedElsewhereIsEnteredHere() {
-        val new = "QWERT98765"; val text = "Codul de familie a fost schimbat pe alt telefon al tău."
+        val new = "QWERT98765"; val text = "Codul de familie a fost schimbat pe alt telefon al tău sau pe site."
         other("u8", "Mama"); other("u9", "Tata", code = new); inFamily(); open(); more(); click("fam_manage"); until("Mai este o persoană în familie."); assertFalse(has("fam_code"))
         other("u1", "Ana", code = new); core.family!!.kick(); until(text); assertFalse(shown(ALONE) || shown("Mai este o persoană")); assertTrue(has("fam_code"))
         assertFalse("codul vechi ar chema oameni în familia părăsită", has("fam_code_box") || has("fam_copy") || visible(SHOWN))
@@ -272,6 +280,14 @@ internal class FamilyScreenTest : FcmHarness() {
         type("fam_code", "qwert-98765"); click("fam_join"); assertEquals(new, code()); assertEquals("Ana", who()); assertEquals("true", items().first { it.text("id") == "vac2222" }.text("sh"))
         until("Mai este o persoană în familie."); assertFalse(shown(text) || has("fam_code")); assertEquals(listOf("vac2222"), packet()["it"]!!.jsonArray.map { it.jsonObject.text("n") })
         press("Închide"); other("u1", "Ana", code = "MNPRS45678"); core.family!!.kick(); until(text) // și pe card
+    }
+
+    // Codul părăsit nu se arată nici după ce sesiunea a expirat; unul ales atunci, da.
+    @Test fun givenUpCodeStaysHiddenSignedOut() {
+        inFamily(); open(); more(); click("fam_manage"); until(ALONE); other("u1", "Ana", code = "QWERT98765"); core.family!!.kick(); until("Codul de familie a fost schimbat")
+        val mine = refuse; refuse = { r -> if ("/auth/v1/token" in r.path) 400 to """{"error_code":"refresh_token_not_found"}""" else if ("/rest/" in r.path) 401 to "" else mine(r) }
+        core.family!!.kick(); until(SIGNED_OUT); assertFalse(has("fam_code_box") || has("fam_copy") || visible(SHOWN))
+        click("fam_rotate"); click("fam_rotate"); assertNotEquals(CODE, code()); rule.onNodeWithTag("fam_code_box").assertTextEquals(Family.format(code()!!)); assertTrue(has("fam_copy"))
     }
 
     @Test fun copyIsMarkedSensitive() {
@@ -364,7 +380,7 @@ internal class FamilyScreenTest : FcmHarness() {
 
     @Test @Config(qualifiers = "en-w360dp-h2400dp") fun englishTroubles() {
         inFamily(); open(); more(); click("fam_manage"); until("No one else is in the family right now."); assertTrue(shown("If someone gave you the code, check it with them."))
-        assertTrue(shown("If you sign out, the others no longer see your dates until you sign in again with the same account; with another account, the code is removed from this phone."))
+        assertTrue(shown("When you sign out, your dates disappear for the others and come back when you sign in with the same account. They stay visible if, for example, you're offline or also use the account on another phone or on the site. If you sign in with another account, the code is removed from this phone."))
         down = true; core.family!!.kick(); until("Couldn't send or load the dates right now. We'll try again, at the latest when you come back to the app.")
         lock(true); leaveAndReturn(); click("lock_forgot"); assertTrue(shown("The family code isn't saved in your account, so it is lost too. You can ask someone in the family for it again."))
     }
@@ -374,11 +390,12 @@ internal class FamilyScreenTest : FcmHarness() {
 
     @Test @Config(qualifiers = "en-w360dp-h2400dp") fun englishTexts() {
         val today = LocalDate.now(); other("u8", "Mama", "RCA" to today.plusDays(2)); account(); open(); assertFalse(shown("shared")); sheet()
+        assertTrue(shown("What you already ticked for the family is shared as soon as you create a code or join with one."))
         for (t in listOf("Family", "You create a code and give it to people close to you.", "What do others call you?", "Create the family code", "Already have a code?", "Join a family")) assertTrue(t, shown(t))
         click("fam_join"); assertTrue(shown("The code has 10 characters, for example XXXXX-XXXXX.")); type("fam_code", CODE); click("fam_join"); until("There is one more person in the family.")
-        for (t in listOf("Your family code. Give it only to people you trust.", "Copy invitation", "How it's protected", "Change code", "Leave the family", "If you sign out")) assertTrue(t, shown(t))
-        click("fam_rotate"); assertTrue(shown("Tap again: the new code must be entered by the others and on your other phones too")); click("fam_leave"); assertTrue(shown("Tap again to leave"))
-        other("u1", "Ana", code = "QWERT98765"); core.family!!.kick(); until("The family code was changed on another phone of yours. Enter the new code on this phone too, to see your family again.")
+        for (t in listOf("Your family code. Give it only to people you trust.", "Copy invitation", "How it's protected", "Change code", "Leave the family", "What you share is encrypted on the phone with the family code, and the code never reaches the server. The same dates are also in the agenda in your account, saved without this encryption.")) assertTrue(t, shown(t))
+        click("fam_rotate"); assertTrue(shown("Tap again: the new code must be entered by the others and by you, on your other phones and on the site")); click("fam_leave"); assertTrue(shown("Tap again to leave: your dates get unticked on all your devices"))
+        other("u1", "Ana", code = "QWERT98765"); core.family!!.kick(); until("The family code was changed on another phone of yours or on the site. Enter the new code on this phone too, to see your family again.")
         other("u1", "Ana"); core.family!!.kick(); until("There is one more person in the family.")
         press("Close"); assertTrue(shown("2 people")); assertTrue(shown("Manage")); rule.onNodeWithTag("tab_agenda").performClick(); settle(); assertTrue(shown("shared")); edit("vac2222"); assertTrue(shown("Share with family (only the title and date are visible)"))
     }

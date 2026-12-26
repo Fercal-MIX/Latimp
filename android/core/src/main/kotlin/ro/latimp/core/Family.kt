@@ -44,6 +44,9 @@ object Family {
         return JsonObject(mapOf("w" to JsonPrimitive(ItemRules.text(fam["who"]) ?: ""), "it" to JsonArray(items), "gc" to JsonArray(gifts)))
     }
 
+    /** Fără familie încă: e bifat ceva ce ar pleca imediat ce există una. */
+    fun ticked(state: JsonObject): Boolean = payload(JsonObject(state + ("fam" to JsonObject(emptyMap()))), emptyMap())!!.let { p -> listOf("it", "gc").any { (p[it] as JsonArray).isNotEmpty() } }
+
     /**
      * Ieșirea din familie (`famLeave`): fără cod și cu totul debifat, ca la altă familie să nu plece singur ce se distribuia în asta.
      * Site-ul uită cadourile bifate, iar ele ar ajunge la familia următoare. Ce nu era bifat rămâne neatins (site-ul scoate `sh` și de acolo):
