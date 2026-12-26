@@ -29,10 +29,10 @@ covered() { ui absent "$SECRET" --re --all; } # nimic din agendă, în nicio fer
 unlock() { pad; covered; pin 1234; gone "Introdu PIN-ul"; }
 says() { ui find "$1" --re >/dev/null; }
 px() { node android/tools/px.mjs "$@"; }
-# film <nume> <comandă…>: tot ce apare pe ecran în 8 s în jurul comenzii, cadru cu cadru
+# film <nume> <comandă…>: tot ce apare pe ecran în 10 s în jurul comenzii, cadru cu cadru. Comanda e scurtă (fără `ui`, care caută secunde întregi), ca filmul să prindă deschiderea
 film() {
   local n=$1 p; shift; adb shell rm -f /data/local/tmp/film.mp4
-  adb shell screenrecord --time-limit 8 /data/local/tmp/film.mp4 & p=$!
+  adb shell screenrecord --time-limit 10 /data/local/tmp/film.mp4 & p=$!
   sleep 2; "$@"; wait $p; adb pull /data/local/tmp/film.mp4 $n.mp4 >/dev/null
   ffmpeg -v error -y -i $n.mp4 -vf "mpdecimate,scale=216:-1,tile=8x2" -frames:v 1 film-$n.png
 }
@@ -53,7 +53,8 @@ widget_data() { adb shell run-as $W cat shared_prefs/latimp_widget.xml; }
 # on_home <expresie>: textul se vede pe ecranul principal, deci în widgetul desenat de lansator
 on_home() { home; ui find "$1" --re >/dev/null; }
 not_home() { home; gone "$1" --re; }
-files() { adb shell "run-as $W find . -type f" | tr -d '\r'; }
+# files: fișierele aplicației; pică dacă nu are cum să le vadă, ca o listă goală să însemne într-adevăr „nimic” (se cere cu left=$(files), nu cu `if files | …`)
+files() { adb shell run-as $W pwd | grep -q $W; adb shell "run-as $W find . -type f" | tr -d '\r'; }
 pkg_alarms() { adb shell dumpsys alarm | tr -d '\r' | grep -E 'Alarm\{[0-9a-f]+ type [0-9]+ .*ro\.latimp\.app' | sed 's/^ *//' | sort -u || true; }
 log_size() { curl -s $FAKE/_log | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).length)'; }
 more() { ui tap "Mai mult" --last >/dev/null; sleep 1; for i in 1 2 3; do adb shell input swipe 540 1700 540 600 300; done; sleep 1; }
@@ -73,6 +74,14 @@ old_app
 for t in 1 2 3; do node android/tools/seed-webview.mjs 9222 $FAKE $(($(phone_now) + 259200)) 09:00 1234 >/dev/null && break; [ $t = 3 ] && exit 1; sleep 5; done
 sleep 3
 widget_data | grep -q Dentist # scris de aplicația veche, prin pluginul ei
+
+# app_icon <nume>: pictograma și numele aplicației, din ecranul ei din setările telefonului
+app_icon() {
+  local x y x2 y2; adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$W >/dev/null; sleep 3
+  read -r x y x2 y2 < <(ui find LaTimp --box); shot $1; ffmpeg -v error -y -i $1.png -vf "crop=1080:$((y2 - 150)):0:150" $1-crop.png; home
+}
+icon_old() { app_icon icon-old; }
+try icon_old "pictograma aplicației vechi"
 
 widget_placed() {
   home; shot widget-1-home
@@ -97,15 +106,18 @@ sleep 5
 
 widget_survives() {
   widget | tee >(cat >&2) | cmp - widget.before; [ -s widget.before ]
-  if files | grep -E 'buzunar|legacy|lock\.json|lock-tries'; then echo "ceva a fost preluat fără ecran"; false; fi
+  left=$(files); if grep -E 'buzunar|legacy|lock\.json|lock-tries' <<<"$left"; then echo "ceva a fost preluat fără ecran"; false; fi
   adb logcat -d -b events | grep -E 'am_proc_start.*,ro\.latimp\.app,.*LtWidget|am_proc_start.*,ro\.latimp\.app,' | tail -3 || true
   on_home Dentist; ui find Netflix >/dev/null; shot widget-updated
 }
 try widget_survives "același widget, cu datele vechi, înainte de prima deschidere"
 
+icon_same() { app_icon icon-new; px same icon-old-crop.png icon-new-crop.png; }
+try icon_same "după actualizare, aceeași pictogramă"
+
 first_open() {
   home
-  if [ -s widget.before ]; then film first ui tap Dentist; else film first start; fi # atingerea widgetului deschide aplicația
+  if [ -s widget.before ]; then read -r x y < <(ui find Dentist); film first adb shell input tap $x $y; else film first start; fi # atingerea widgetului deschide aplicația
   pad; covered; front | grep -q $W; shot pad
   adb shell run-as $W cat files/lock-tries.json | tee >(cat >&2) | grep -q '"n":1' # greșeala din aplicația veche
   if adb shell run-as $W cat files/legacy-localstorage.json | grep -q 'latimp.lock\|latimp.lkf'; then echo "PIN-ul vechi a rămas în copie"; false; fi
@@ -117,7 +129,7 @@ first_open() {
   sleep 30; pin 1234; gone "Introdu PIN-ul"
   ui find "$SECRET" --re --all >/dev/null # aceeași privire care mai sus nu găsea nimic
   ui find "Adaugă un termen" >/dev/null; sleep 6; shot agenda
-  px hidden agenda.png first.mp4 10; px hidden agenda.png pad.png
+  px hidden agenda.png first.mp4 10 pad.png; px hidden agenda.png pad.png
   chk 'f("Netflix") && f("Buletin nou") && s.acct.e==="ana@test.ro"'
 }
 try first_open "PIN-ul vechi blochează de la primul cadru, cu tot cu greșeala veche, apoi deblochează"
@@ -132,7 +144,7 @@ try widget_new "cu PIN, widgetul arată „Termen”"
 return_film() {
   closed; start; unlock; ui find "Adaugă un termen" >/dev/null; sleep 6; shot agenda
   home; film return start; pad; covered; shot pad-return
-  px same pad.png pad-return.png; px hidden agenda.png return.mp4 10
+  px same pad.png pad-return.png; px hidden agenda.png return.mp4 10 pad.png
   pin 1234; gone "Introdu PIN-ul"
 }
 try return_film "la întoarcere, niciun cadru cu agenda înainte de PIN"
@@ -143,7 +155,7 @@ pad_over_form() {
   write 1 TextulMeu; kb; shot form-typed
   home; film form start; pad; covered; shot pad-over-form
   if kb_shown; then echo "tastatura formularului e peste ecranul blocat"; false; fi
-  px same pad.png pad-over-form.png; px hidden form-typed.png form.mp4 10
+  px same pad.png pad-over-form.png; px hidden form-typed.png form.mp4 10 pad.png
   back; background; [ -n "$(app_pid)" ]; shot back-home
   start; unlock; [ "$(ui edit 1 --text)" = TextulMeu ]; shot form-back
   # un text partajat cât formularul e deschis și aplicația blocată
@@ -161,7 +173,7 @@ try pad_over_form "ecranul blocat peste formular; Înapoi; textul partajat aște
 
 share_locked() {
   closed; film share share "Programare la dentist, cabinetul din centru"; pad; covered; shot pad-share
-  px same pad.png pad-share.png; px hidden agenda.png share.mp4 10
+  px same pad.png pad-share.png; px hidden agenda.png share.mp4 10 pad.png
   pin 1234; gone "Introdu PIN-ul"; ui find "Trimite către LaTimp" >/dev/null; ui find "nu am găsit-o" >/dev/null; sleep 1; shot share-no-date
   back; ui tap "Adaugă un termen"; ui find "Din mesaj sau e-mail" >/dev/null; sleep 1; shot add-menu
   ui tap "Din mesaj sau e-mail"; ui find "Trimite către LaTimp" >/dev/null; sleep 1; hidekb; shot share-empty
@@ -174,7 +186,7 @@ notif_locked() {
   IFS='|' read -r title body < <(adb shell run-as $W cat files/remind.json | node -e 'const p=JSON.parse(require("fs").readFileSync(0,"utf8")).plan[0];console.log(p.title+"|"+p.body)')
   closed; rings_at $t "$title" "$body"; closed
   adb shell cmd statusbar expand-notifications; ui find "$title" >/dev/null; shot notif-shade
-  film notif ui tap "$title"; pad; covered; shot pad-notif; px same pad.png pad-notif.png; px hidden agenda.png notif.mp4 12
+  read -r x y < <(ui find "$title"); film notif adb shell input tap $x $y; pad; covered; shot pad-notif; px same pad.png pad-notif.png; px hidden agenda.png notif.mp4 12 pad.png
   pin 1234; gone "Introdu PIN-ul"; ui find "Nume sau titlu" >/dev/null; [ "$(ui edit 1 --text)" = "$title" ]; hidekb; shot notif-form
   back
 }
@@ -300,12 +312,13 @@ finger() {
   # renunțare, apoi din nou din tastă; ieșire și întoarcere cu fereastra deschisă
   ui tap 'Amprentă sau' --has; ui tap "Folosește PIN-ul"; gone "Deblochează LaTimp"; pad; covered
   ui tap 'Amprentă sau' --has; ui find "Deblochează LaTimp" >/dev/null; home; start; sleep 3; shot finger-return; covered
+  ui absent "Nu am putut verifica. Scrie PIN-ul." # fereastra a închis-o Android la ieșire
   if ui tap "Folosește PIN-ul" --once 2>/dev/null; then sleep 1; fi
   pin 1234; gone "Introdu PIN-ul"
 }
 try finger "amprenta adevărată a emulatorului"
 
-firebase_end() { if files | grep PersistedInstallation; then echo "aplicația a pornit biblioteca Firebase după ștergere"; false; fi; gate; }
+firebase_end() { left=$(files); if grep PersistedInstallation <<<"$left"; then echo "aplicația a pornit biblioteca Firebase după ștergere"; false; fi; gate; }
 try firebase_end "sfârșitul: Firebase neatins, fără ANR sau crash"
 echo "Pași picați: ${failed[*]:-niciunul}"
 trap - ERR
