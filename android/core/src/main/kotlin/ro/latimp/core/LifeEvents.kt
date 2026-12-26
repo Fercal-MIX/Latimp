@@ -40,7 +40,7 @@ object LifeEvents {
     fun rows(state: JsonObject, kind: Kind, base: LocalDate, today: LocalDate): List<Row> {
         val car = firstCar(state)
         return plans.getValue(kind).mapIndexed { i, s ->
-            val d = if (kind == Kind.car && s.t == "imp") LocalDate.of(base.year + 1, 3, 31) else base.plusDays(s.days)
+            val d = base.plusDays(s.days) // și impozitul: pe site regula „31 martie anul viitor” compară numele cu „imp”, deci nu se aplică niciodată
             val name = s.n.ifEmpty { ItemRules.text(Config.table("tyn")[s.t]) + (car?.let { " · " + ItemRules.text(it["n"]).orEmpty() } ?: "") }
             Row(i, s.g, s.t, name, if (d < today && kind != Kind.wed && kind != Kind.trip) today else d, s.rep, exists(state, s, car))
         }

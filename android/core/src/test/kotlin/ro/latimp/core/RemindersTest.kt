@@ -136,8 +136,12 @@ class RemindersTest {
     }
 
     // 1.42: „cu 30 de zile înainte” nu se promite când mai sunt 24. `null` = nu mai vine niciunul.
-    @Test fun firstReminderMatchesWebOracle() = cases("first").forEach { c ->
-        assertEquals("${c["now"]} ${c["zone"]} ${c["nt"]} ${c["item"]}", c["out"]!!.jsonPrimitive.intOrNull, Reminders.firstRem(JsonObject(mapOf("nt" to c["nt"]!!)), c["item"]!!.jsonObject, now(c), zone(c), Config.rl(null)))
+    @Test fun firstReminderMatchesWebOracle() {
+        cases("first").forEach { c ->
+            assertEquals("${c["now"]} ${c["zone"]} ${c["nt"]} ${c["item"]}", c["out"]!!.jsonPrimitive.intOrNull, Reminders.firstRem(JsonObject(mapOf("nt" to c["nt"]!!)), c["item"]!!.jsonObject, now(c), zone(c), Config.rl(null)))
+        }
+        // o dată imposibilă nu e o dată (site-ul ar citi 2 martie, dar nici acolo nu ajunge vreuna aici)
+        for (d in listOf("\"2027-02-30\"", "5", "null", "{}")) assertNull(Reminders.firstRem(LtState.fresh(), Json.parseToJsonElement("""{"t":"rca","d":$d}""").jsonObject, Instant.EPOCH, bucharest, Config.rl(null)))
     }
 
     // Un memento ratat se arată cu zilele rămase în ziua aceea; „Expired on” e traducerea din i18n-en.js.
