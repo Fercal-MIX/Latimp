@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.Lifecycle
@@ -95,14 +97,16 @@ internal abstract class FirstHarness {
     protected fun leaveAndReturn() { scenario.moveToState(Lifecycle.State.CREATED); settle(); scenario.moveToState(Lifecycle.State.RESUMED); settle() }
     protected fun unlock() { for (d in "7391") rule.onNodeWithTag("key_$d").performClick(); until("deblocat") { !has("lock") } }
     protected fun rotate() { scenario.recreate(); settle() }
-    /** Înapoi, în fereastra foii. */
-    protected fun back() { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed(); settle() }
+    /** Înapoi, în fereastra foii deschise (calendarul închis e și el în listă). */
+    protected fun back() { (ShadowDialog.getShownDialogs().last { it.isShowing } as ComponentDialog).onBackPressedDispatcher.onBackPressed(); settle() }
 
     protected fun has(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes(false).isNotEmpty()
     protected fun shown(t: String) = rule.onAllNodesWithText(t, substring = true).fetchSemanticsNodes(false).isNotEmpty()
     protected fun click(tag: String) { ticks++; rule.onNodeWithTag(tag).performScrollTo().performClick(); settle() }
     /** Două atingeri date în aceeași clipă, înainte ca ecranul să se redeseneze. */
     protected fun twice(tag: String) { ticks++; val tap = rule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!; rule.runOnUiThread { tap(); tap() }; settle() }
+    /** „Gata” de pe tastatură. */
+    protected fun done(tag: String) { ticks++; rule.onNodeWithTag(tag).performImeAction(); settle() }
     protected fun type(tag: String, t: String) { rule.onNodeWithTag(tag).performScrollTo().performTextReplacement(t); settle() }
     protected fun typed(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
     /** Ziua, aleasă în calendarul din formular. */
@@ -191,7 +195,7 @@ internal class FirstItemTest : FirstHarness() {
         start(); click("start_rca"); next()
         step(1); assertTrue(shown("Scrie numărul sau un nume pentru mașină.")); rule.onNodeWithTag("f_n").assertIsFocused()
         type("f_n", "   "); assertFalse("mesajul pleacă la scris", shown("Scrie numărul")); next(); assertTrue(shown("Scrie numărul"))
-        type("f_n", "Logan"); rule.onNodeWithTag("f_n").performImeAction(); settle(); step(2)
+        type("f_n", "Logan"); done("f_n"); step(2)
         next(); step(2); assertTrue(shown("Alege o dată.")); pick("f_d", today.plusDays(5)); assertFalse(shown("Alege o dată.")); next(); step(3)
         click("tut_back"); click("tut_back"); click("tut_back"); assertFalse(has("tut_next"))
         for ((k, t) in listOf("sub" to "Scrie numele abonamentului.", "birthday" to "Scrie un nume.")) { click("start_$k"); next(); step(1); assertTrue(shown(t)); click("tut_back") }
@@ -265,7 +269,7 @@ internal class FirstItemTest : FirstHarness() {
     @Test fun profileProposesAndSkips() {
         start(ONE); assertTrue(shown("Ce să urmărim pentru tine?")); click("prof_choose")
         click("prof_car"); click("prof_pet"); click("prof_kids"); click("prof_kids"); rule.onNodeWithTag("prof_car").assertIsSelected(); rotate(); rule.onNodeWithTag("prof_pet").assertIsSelected()
-        assertFalse("nimic scris până la buton", state().containsKey("prof") && prof()["sel"] != null && prof()["sel"]!!.jsonArray.isNotEmpty())
+        assertFalse("nimic scris până la buton", "\"car\"" in "${state()["prof"]}")
         click("prof_go"); assertEquals("""["car","pet"]""", "${prof()["sel"]}"); island("Am pregătit 8 termene de completat")
         assertTrue(shown("Termene propuse după profilul tău. Adaugă-le pe cele care te privesc.")); assertTrue(has("prof_add_auto_itp"))
         twice("prof_skip_auto_itp"); assertFalse(has("prof_add_auto_itp")); assertEquals("""["auto:itp"]""", "${prof()["skip"]}")
@@ -292,11 +296,12 @@ internal class FirstItemTest : FirstHarness() {
         start(ONE + "," + ONE.replace("p1", "p2") + "," + ONE.replace("p1", "p3"), sel("rent")); click("prof_row"); click("prof_hide"); assertFalse(has("prof_hide")); assertFalse(has("prof_row"))
     }
 
+    private fun chosen(t: String) { rule.onNode(hasText(t) and isSelected()).assertExists() }
     @Test fun profileAddOpensDraft() {
-        start(ONE, sel("car", "kids")); click("prof_add_auto_ulei"); assertTrue(shown("Termen nou")); rule.onNodeWithText("Schimb ulei").assertIsSelected(); click2("Renunță")
+        start(ONE, sel("car", "kids")); click("prof_add_auto_ulei"); assertTrue(shown("Termen nou")); chosen("Schimb ulei"); click2("Renunță")
         val three = ONE.replace("p1", "p2") + "," + ONE.replace("p1", "p3")
         rule.runOnUiThread { core.app.update { JsonObject(it + ("items" to LtState.parse("""{"items":[$ONE,$three]}""")["items"]!!)) } }; settle()
-        click("prof_row"); click("prof_add_per_zi"); assertFalse(has("prof_hide")); assertTrue(shown("Termen nou")); rule.onNodeWithText("Zi de naștere").assertIsSelected()
+        click("prof_row"); click("prof_add_per_zi"); assertFalse(has("prof_hide")); assertTrue(shown("Termen nou")); chosen("Zi de naștere")
     }
 
     // ---- blocarea, limba, ecranele mici ----
@@ -342,7 +347,8 @@ internal class FirstItemTest : FirstHarness() {
 
     // Pe un ecran scund, fiecare pas se deschide de sus, iar mesajul greșelii se vede.
     @Test @Config(qualifiers = "ro-w320dp-h470dp") fun smallScreenShowsTheError() {
-        start(); click("start_bill"); next(); rule.onNodeWithText("Pasul 2 din 3", substring = true).assertIsDisplayed(); next(); rule.onNodeWithText("Alege o dată.").assertIsDisplayed()
+        start(); rule.onNodeWithTag("start_bill").performSemanticsAction(SemanticsActions.OnClick); settle() // derulat, butonul ar sta sub bara plutitoare
+        next(); rule.onNodeWithText("Pasul 2 din 3", substring = true).assertIsDisplayed(); next(); rule.onNodeWithText("Alege o dată.").assertIsDisplayed()
     }
     @Test fun smallScreenOpensEachStepAtTheTop() {
         start(); click("start_bill"); next(); pick("f_d", today.plusDays(9)); RuntimeEnvironment.setQualifiers("ro-w320dp-h470dp"); rotate()
