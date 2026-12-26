@@ -730,6 +730,7 @@
     </plurals>
     <string name="fam_working">Looking for the family…</string>
     <string name="fam_failed">Couldn\'t reach the server. Your dates will be sent on their own when the internet is back.</string>
+    <string name="fam_elsewhere">The family code was changed on another phone of yours. Enter the new code on this phone too, to see your family again.</string>
     <string name="fam_no_account">You\'re signed out, so the others can\'t see your dates. Sign in from More.</string>
     <string name="fam_alone">No one else has joined yet.</string>
     <string name="fam_alone_check">If someone gave you the code, check it with them.</string>

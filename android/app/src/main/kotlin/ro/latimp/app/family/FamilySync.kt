@@ -54,7 +54,7 @@ class FamilySync(
     private val derive: (String) -> FamilyCrypto.Keys = FamilyCrypto::derive, // injectabil în teste
 ) {
     /** [Off] = fără familie (sau oprită din panou); [NoAccount] = are cod, dar nu e conectat; [Working] = codul e nou și grupul nu s-a citit încă; [Failed] ține până la următoarea reușită. */
-    enum class Status { Off, NoAccount, Working, Ready, Failed }
+    enum class Status { Off, NoAccount, Working, Ready, Failed, Elsewhere }
 
     private val _members = MutableStateFlow(emptyList<Family.Member>())
     private val _status = MutableStateFlow(Status.Off)

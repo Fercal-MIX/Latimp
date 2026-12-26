@@ -83,7 +83,8 @@ function api(method, url, body, headers) {
     if (anon) return method === "POST" ? [401, { code: "42501" }] : [200, []];
     if (method === "GET") {
       const mine = family.get(USER.id)?.group_hash;
-      return [200, [...family].filter(([id, r]) => (id === USER.id || r.group_hash === mine) && q.get("group_hash") === `eq.${r.group_hash}`).map(([user_id, r]) => ({ user_id, blob: r.blob }))];
+      const wanted = (k, v) => !q.has(k) || q.get(k) === `eq.${v}`;
+      return [200, [...family].filter(([id, r]) => (id === USER.id || r.group_hash === mine) && wanted("group_hash", r.group_hash) && wanted("user_id", id)).map(([user_id, r]) => ({ user_id, ...r }))];
     }
     if (method === "POST") {
       const { user_id, group_hash, blob } = body ?? {};

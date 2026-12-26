@@ -736,6 +736,7 @@
     </plurals>
     <string name="fam_working">Căutăm familia…</string>
     <string name="fam_failed">Nu am putut ajunge la server. Termenele se trimit singure când revine internetul.</string>
+    <string name="fam_elsewhere">Codul de familie a fost schimbat pe alt telefon al tău. Scrie codul nou și pe acest telefon, ca să vezi din nou familia.</string>
     <string name="fam_no_account">Nu ești conectat la cont, deci ceilalți nu îți văd termenele. Conectează-te din Mai mult.</string>
     <string name="fam_alone">Nimeni altcineva nu a intrat încă.</string>
     <string name="fam_alone_check">Dacă ai primit codul de la cineva, verifică-l cu acea persoană.</string>

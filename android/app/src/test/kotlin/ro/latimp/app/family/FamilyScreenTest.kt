@@ -85,7 +85,7 @@ internal class FamilyScreenTest : FcmHarness() {
     private fun table(r: Req): Pair<Int, String> = when (r.method) {
         "POST" -> { json(r.body).let { blobs[it.text("user_id")] = it.text("group_hash") to it.text("blob") }; 201 to "" }
         "DELETE" -> { blobs.remove("u1"); 204 to "" }
-        else -> 200 to blobs.filter { (_, x) -> "group_hash=eq.${x.first}&" in r.path }.map { (id, x) -> """{"user_id":"$id","blob":"${x.second}"}""" }.toString()
+        else -> if ("?user_id=eq.u1&" in r.path) 200 to (blobs["u1"]?.let { """[{"group_hash":"${it.first}"}]""" } ?: "[]") else 200 to blobs.filter { (_, x) -> "group_hash=eq.${x.first}&" in r.path }.map { (id, x) -> """{"user_id":"$id","blob":"${x.second}"}""" }.toString()
     }
     private fun other(user: String, name: String, vararg items: Pair<String, LocalDate>, code: String = CODE) {
         val it = items.joinToString(",") { (n, d) -> """{"n":"$n","d":"$d","t":"prog","g":"per","rep":0,"a":0}""" }
@@ -236,6 +236,17 @@ internal class FamilyScreenTest : FcmHarness() {
         down = false; later(60_100); click("fam_manage"); until("Mai este o persoană în familie."); assertFalse(shown(OFFLINE)); assertTrue("u1" in blobs)
     }
 
+    // Codul schimbat pe alt telefon al aceluiași cont se scrie chiar aici, fără să se iasă din familie.
+    @Test fun codeChangedElsewhereIsEnteredHere() {
+        val new = "QWERT98765"; val text = "Codul de familie a fost schimbat pe alt telefon al tău."
+        other("u8", "Mama"); other("u9", "Tata", code = new); inFamily(); open(); more(); click("fam_manage"); until("Mai este o persoană în familie."); assertFalse(has("fam_code"))
+        other("u1", "Ana", code = new); core.family!!.kick(); until(text); assertFalse(shown(ALONE) || shown("Mai este o persoană")); assertTrue(has("fam_code"))
+        type("fam_code", "QWERT"); click("fam_join"); assertTrue(shown(LENGTH)); assertEquals(CODE, code())
+        type("fam_code", "qwert-98765"); click("fam_join"); assertEquals(new, code()); assertEquals("Ana", who()); assertEquals("true", items().first { it.text("id") == "vac2222" }.text("sh"))
+        until("Mai este o persoană în familie."); assertFalse(shown(text) || has("fam_code")); assertEquals(listOf("vac2222"), packet()["it"]!!.jsonArray.map { it.jsonObject.text("n") })
+        press("Închide"); other("u1", "Ana"); core.family!!.kick(); until(text) // și pe card
+    }
+
     @Test fun copyIsMarkedSensitive() {
         inFamily(); open(); more(); click("fam_manage"); click("fam_copy")
         val clip = ctx.getSystemService(ClipboardManager::class.java).primaryClip!!
@@ -312,6 +323,8 @@ internal class FamilyScreenTest : FcmHarness() {
         click("fam_join"); assertTrue(shown("The code has 10 characters, for example XXXXX-XXXXX.")); type("fam_code", CODE); click("fam_join"); until("There is one more person in the family.")
         for (t in listOf("Your family code. Give it only to people you trust.", "Copy invitation", "How it's protected", "Change code", "Leave the family", "If you sign out")) assertTrue(t, shown(t))
         click("fam_rotate"); assertTrue(shown("Tap again: the new code must be entered by the others and on your other phones too")); click("fam_leave"); assertTrue(shown("Tap again to leave"))
+        other("u1", "Ana", code = "QWERT98765"); core.family!!.kick(); until("The family code was changed on another phone of yours. Enter the new code on this phone too, to see your family again.")
+        other("u1", "Ana"); core.family!!.kick(); until("There is one more person in the family.")
         press("Close"); assertTrue(shown("2 people")); assertTrue(shown("Manage")); rule.onNodeWithTag("tab_agenda").performClick(); settle(); assertTrue(shown("shared")); edit("vac2222"); assertTrue(shown("Share with family (only the title and date are visible)"))
     }
 }

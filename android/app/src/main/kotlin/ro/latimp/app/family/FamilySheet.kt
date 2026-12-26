@@ -76,6 +76,7 @@ internal fun familyTrouble(status: Status): String? = when (status) {
     Status.Working -> R.string.fam_working
     Status.Failed -> R.string.fam_failed
     Status.NoAccount -> R.string.fam_no_account
+    Status.Elsewhere -> R.string.fam_elsewhere
     Status.Ready, Status.Off -> null
 }?.let { stringResource(it) }
 

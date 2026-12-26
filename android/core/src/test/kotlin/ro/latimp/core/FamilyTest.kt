@@ -58,6 +58,18 @@ class FamilyTest {
         assertEquals("cizme", str(left["ppl"]!!.jsonObject["ana"]!!.jsonObject["gifts"]!!.jsonArray[0].jsonObject["t"])); assertEquals(2, left["items"]!!.jsonArray.size)
     }
 
+    // Formularul scrie `sh: false` pe orice termen nebifat: ieșirea nu are voie să atingă ce nu era bifat, altfel la unire ar câștiga agenda veche de aici.
+    @Test fun leavingKeepsTheOtherPhonesChanges() {
+        fun state(items: String, ppl: String) = obj("""{"fam":null,"items":[$items],"ppl":$ppl}""")
+        fun item(id: String, d: String, sh: Boolean) = """{"id":"$id","g":"per","t":"alt","n":"$id","d":"$d","sh":$sh}"""
+        val people = """{"ana":{"n":"Ana","note":"","gifts":[{"t":"cizme","sh":false},{"t":"carte"}]}}"""; val base = state(listOf(item("mutat", "2027-01-05", false), item("sters", "2027-01-06", false), item("bifat", "2027-01-07", true)).joinToString(","), people)
+        val local = Family.left(JsonObject(base + ("fam" to obj("""{"code":"ABCDE12345","who":"Ana"}"""))))
+        val merged = Sync.merge(base, local, state(item("mutat", "2027-02-20", false) + "," + item("bifat", "2027-01-07", true), people.replace("\"note\":\"\"", "\"note\":\"nou\"")))
+        assertEquals(mapOf("mutat" to "2027-02-20", "bifat" to "2027-01-07"), merged["items"]!!.jsonArray.associate { str(it.jsonObject["id"]) to str(it.jsonObject["d"]) })
+        assertFalse("sh" in merged["items"]!!.jsonArray.first { str(it.jsonObject["id"]) == "bifat" }.jsonObject)
+        assertEquals("nou", str(merged["ppl"]!!.jsonObject["ana"]!!.jsonObject["note"]))
+    }
+
     @Test fun noteAndPriceNeverLeave() {
         val sent = payloads.mapNotNull { Family.payload(it["state"]!!.jsonObject, names) }
         assertEquals(4, sent.size)

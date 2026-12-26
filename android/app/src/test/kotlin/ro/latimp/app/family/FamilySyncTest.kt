@@ -63,10 +63,14 @@ internal class FamilySyncTest : FcmHarness() {
                     else { blobs[id] = row; 201 to "" }
                 }
                 "DELETE" -> { if (me != null && r.path.endsWith("?user_id=eq.$me")) blobs.remove(me); 204 to "" }
-                else -> 200 to blobs.filter { (id, x) -> me != null && (id == me || x.hash == blobs[me]?.hash) && r.path.contains("group_hash=eq.${x.hash}&") }.map { (id, x) -> """{"user_id":"$id","blob":"${x.blob}"}""" }.toString()
+                else -> if (lookup(r)) 200 to (me?.takeIf { "user_id=eq.$it&" in r.path }?.let { blobs[it] }?.let { """[{"group_hash":"${it.hash}"}]""" } ?: "[]")
+                    else 200 to blobs.filter { (id, x) -> me != null && (id == me || x.hash == blobs[me]?.hash) && r.path.contains("group_hash=eq.${x.hash}&") }.map { (id, x) -> """{"user_id":"$id","blob":"${x.blob}"}""" }.toString()
             }
         }
     }
+
+    /** Citirea rândului propriu, înaintea unei trimiteri pe care nu a cerut-o omul. */
+    private fun lookup(r: Req) = r.method == "GET" && "?user_id=eq." in r.path
 
     @Before fun family() {
         fcm = "false"
@@ -92,22 +96,24 @@ internal class FamilySyncTest : FcmHarness() {
     private fun shared(id: String, more: String = "") = item(id, "2027-03-20", ""","sh":true$more""")
     /** Aplicația deschisă pe un ecran, cu ce e pe disc. */
     private fun open(): AppCore = process().also { c -> var done = false; c.scope.launch { c.ready(screen = true); c.wake(); done = true }; until("pornit") { done } }
-    private fun inFamily(): AppCore { imported(state(shared("vac1111"), item("ascuns1", "2027-03-22"), nt = QUIET, more = fam())); return open().also { it.settled() } }
+    private fun inFamily(): AppCore { imported(state(shared("vac1111"), item("ascuns1", "2027-03-22", ""","sh":false"""), nt = QUIET, more = fam())); return open().also { it.settled() } }
     private fun AppCore.settled() = until("familia, ${family!!.status.value}") { family!!.status.value == Status.Ready }
     private fun AppCore.failed() = until("eșec, ${family!!.status.value}") { family!!.status.value == Status.Failed }
     private fun AppCore.waitFor(f: suspend FamilySync.() -> Unit) { var done = false; scope.launch { family!!.f(); done = true }; until("răspunsul") { done } }
     private fun AppCore.items() = app.state.value["items"]!!.jsonArray.map { it.jsonObject }
     private fun AppCore.code() = (app.state.value["fam"] as? JsonObject)?.text("code")
-    private fun asked() = calls("family_blobs").map { it.method }
-    private fun owed() = ctx.getSharedPreferences("family", 0).getStringSet("owed", null).orEmpty()
-    private fun quiet(what: String, ms: Long = 10_000) { val n = asked(); later(ms); pump(200); assertEquals(what, n, asked()) }
+    private fun asked() = calls("family_blobs").filterNot(::lookup).map { it.method }
+    /** Conturile care, după telefonul acesta, pot avea un pachet pe server. */
+    private fun noted() = ctx.getSharedPreferences("family", 0).all.keys.filter { it.startsWith("row.") }.map { it.removePrefix("row.") }.toSet()
+    private fun quiet(what: String, ms: Long = 10_000) { val n = calls("family_blobs").size; later(ms); pump(200); assertEquals(what, n, calls("family_blobs").size) }
+    private fun ticked(s: JsonObject) = s["items"]!!.jsonArray.map { it.jsonObject }.filter { it["sh"].toString() == "true" }.map { it.text("id") }
 
     // ---- trimiterea și citirea ----
 
     @Test fun writesThenReadsGroup() {
         other("u8", "Mama"); other("u9", "Străin", NEW); blobs["u7"] = Row(keys(CODE).h, "nu e un pachet")
         val c = inFamily()
-        assertEquals(listOf("POST", "GET"), asked().take(2)); val sent = calls("family_blobs")[0]
+        assertEquals(listOf("POST", "GET"), asked().take(2)); val sent = calls("family_blobs").first { it.method == "POST" }
         assertEquals("/rest/v1/family_blobs?on_conflict=user_id", sent.path); assertEquals("resolution=merge-duplicates", sent.header("Prefer")); assertEquals("Bearer acc", sent.header("Authorization"))
         assertEquals(setOf("user_id", "group_hash", "blob", "updated_at"), json(sent.body).keys); assertEquals(keys(CODE).h, json(sent.body).text("group_hash"))
         assertEquals("Ana", packet().text("w")); assertEquals(listOf("vac1111"), packet().titles())
@@ -140,6 +146,32 @@ internal class FamilySyncTest : FcmHarness() {
     @Test fun packetDeletedElsewhereIsPutBack() {
         other("u8", "Mama"); val c = inFamily(); blobs.remove("u1")
         c.wake(); until("pus la loc") { "u1" in blobs }; pump(300); assertEquals(listOf("Mama"), c.names()); quiet("o singură dată")
+    }
+
+    // ---- două telefoane cu același cont ----
+
+    private fun AppCore.elsewhere() = until("schimbat pe alt telefon, ${family!!.status.value}") { family!!.status.value == Status.Elsewhere }
+    /** Alt telefon al aceluiași cont a schimbat codul: rândul e unul singur. */
+    private fun rotatedElsewhere() { other("u1", "Ana", NEW) }
+
+    @Test fun rotationOnAnotherPhoneIsNotUndone() {
+        other("u8", "Mama"); var c = inFamily(); rotatedElsewhere(); c.wake(); c.elsewhere()
+        assertEquals(keys(NEW).h, blobs["u1"]!!.hash); assertEquals("cei cu codul vechi nu mai sunt familia lui", emptyList<String>(), c.names()); assertEquals(CODE, c.code())
+        c.edit { it.plus(shared("nou3333")) }; later(1_600); pump(300); assertEquals("nici la o schimbare", keys(NEW).h, blobs["u1"]!!.hash); c.elsewhere()
+        c = open(); c.elsewhere(); assertEquals("nici la prima trimitere după repornire", keys(NEW).h, blobs["u1"]!!.hash)
+        // celălalt telefon s-a întors la codul de aici: starea trece singură
+        other("u1", "Ana"); c.wake(); c.settled(); assertEquals(listOf("vac1111", "nou3333"), packet().titles()); assertEquals(listOf("Mama"), c.names())
+    }
+
+    @Test fun codeChosenHereAlwaysWins() {
+        other("u9", "Tata", NEW); var c = inFamily(); rotatedElsewhere(); c.wake(); c.elsewhere()
+        c.family!!.start(NEW, "Ana"); c.settled(); assertEquals(listOf("Tata"), c.names()); assertEquals("bifele rămân", listOf("vac1111"), packet(NEW).titles())
+        other("u1", "Ana"); c.wake(); c.elsewhere(); c.family!!.start(NEW, "Ana"); c.settled(); assertEquals("și același cod, scris din nou", keys(NEW).h, blobs["u1"]!!.hash)
+        // ales fără rețea, iar aplicația a fost oprită înainte să plece
+        down = { 503 to "" }; c.waitFor { rotate() }; val code = c.code()!!; other("u1", "Ana", NEW); down = { null }
+        c = open(); c.settled(); assertEquals(keys(code).h, blobs["u1"]!!.hash)
+        // ajuns la server, nu mai e o alegere nouă
+        other("u1", "Ana", NEW); c = open(); c.elsewhere(); assertEquals(keys(NEW).h, blobs["u1"]!!.hash)
     }
 
     // Cheia se calculează o dată pe cod; codul schimbat între timp oprește calculul.
@@ -187,7 +219,7 @@ internal class FamilySyncTest : FcmHarness() {
             pump(300); assertEquals("așteaptă", n + 1, asked().size); down = { null }; hold.countDown(); until("gata") { done }
             if (leave) assertNull(blobs["u1"]) else assertEquals(keys(c.code()!!).h, blobs["u1"]!!.hash)
         }
-        quiet("și rămâne așa"); assertEquals(emptySet<String>(), owed())
+        quiet("și rămâne așa"); assertEquals(emptySet<String>(), noted())
     }
 
     // Refuzat de server, de exemplu prea mare: nu se încearcă la nesfârșit, iar cei cu codul vechi nu mai văd nimic.
@@ -203,18 +235,18 @@ internal class FamilySyncTest : FcmHarness() {
     @Test fun leaveDeletesPacketAndUnchecks() {
         other("u8", "Mama"); val c = inFamily(); c.waitFor { leave() }
         assertNull(blobs["u1"]); assertEquals(Status.Off, c.family!!.status.value); assertEquals(emptyList<String>(), c.names())
-        for (s in listOf(c.app.state.value, StateStore(dir).load())) { assertEquals(JsonNull, s["fam"]); assertEquals(2, s["items"]!!.jsonArray.size); assertTrue(s["items"]!!.jsonArray.none { "sh" in it.jsonObject }) }
-        assertEquals(emptySet<String>(), owed()); c.wake(); quiet("nimic după ieșire")
+        for (s in listOf(c.app.state.value, StateStore(dir).load())) { assertEquals(JsonNull, s["fam"]); assertEquals(2, s["items"]!!.jsonArray.size); assertEquals(emptyList<String>(), ticked(s)) }
+        assertEquals(emptySet<String>(), noted()); c.wake(); quiet("nimic după ieșire")
         // altă familie: nimic din ce se distribuia în cea veche
         c.family!!.start(NEW, "Ana"); c.settled(); assertEquals(emptyList<String>(), packet(NEW).titles())
     }
 
     @Test fun leaveOfflineDeletesLater() {
         var c = inFamily(); down = { 503 to "" }; c.waitFor { leave() }
-        assertEquals(JsonNull, StateStore(dir).load()["fam"]); assertEquals(Status.Off, c.family!!.status.value); assertTrue("u1" in blobs); assertEquals(setOf("u1"), owed())
+        assertEquals(JsonNull, StateStore(dir).load()["fam"]); assertEquals(Status.Off, c.family!!.status.value); assertTrue("u1" in blobs); assertEquals(setOf("u1"), noted())
         val n = asked().size; later(59_000); pump(100); assertEquals(n, asked().size); later(1_100); until("reluat") { asked().size == n + 1 }
         c = open(); until("și după repornire") { asked().size == n + 2 }; pump(200); c.screens = 0
-        down = { null }; later(60_100); until("șters, chiar fără ecran") { blobs.isEmpty() }; pump(200); assertEquals(emptySet<String>(), owed()); quiet("o singură dată", 600_000)
+        down = { null }; later(60_100); until("șters, chiar fără ecran") { blobs.isEmpty() }; pump(200); assertEquals(emptySet<String>(), noted()); quiet("o singură dată", 600_000)
     }
 
     // Sesiunea a expirat: se iese din familie și așa, iar pachetul se șterge când același cont se conectează din nou.
@@ -222,16 +254,16 @@ internal class FamilySyncTest : FcmHarness() {
         other("u8", "Mama"); val c = inFamily(); val vm = screen(c); val mine = refuse
         refuse = { r -> if ("/auth/v1/token" in r.path) 400 to """{"error_code":"refresh_token_not_found"}""" else if ("/rest/" in r.path) 401 to "" else mine(r) }
         c.wake(); until("expirat") { c.family!!.status.value == Status.NoAccount }; assertEquals(emptyList<String>(), c.names()); refuse = mine
-        c.waitFor { leave() }; assertEquals(setOf("u1"), owed()); assertTrue("u1" in blobs)
+        c.waitFor { leave() }; assertEquals(setOf("u1"), noted()); assertTrue("u1" in blobs)
         vm.account.open(); vm.account.age = true; vm.account.send(); until("codul") { vm.account.step == Step.Code && vm.account.busy == null }
         vm.account.code = "12345678"; vm.account.verify(); until("conectat") { c.sync!!.signedIn && vm.account.busy == null }; later(1_600)
-        until("șters") { "u1" !in blobs && owed().isEmpty() }; assertNull(c.code())
+        until("șters") { "u1" !in blobs && noted().isEmpty() }; assertNull(c.code())
     }
 
     // Altă familie înainte să se fi șters pachetul vechi: cel nou îi ia locul și nu mai e șters.
     @Test fun newFamilyCancelsTheOwedDelete() {
         val c = inFamily(); down = { 503 to "" }; c.waitFor { leave() }; down = { null }
-        c.family!!.start(NEW, "Ana"); c.settled(); assertEquals(keys(NEW).h, blobs["u1"]!!.hash); assertEquals(emptySet<String>(), owed())
+        c.family!!.start(NEW, "Ana"); c.settled(); assertEquals(keys(NEW).h, blobs["u1"]!!.hash)
         quiet("rămâne", 600_000); open().settled(); assertEquals(keys(NEW).h, blobs["u1"]!!.hash)
     }
 
@@ -255,8 +287,8 @@ internal class FamilySyncTest : FcmHarness() {
     @Test fun signOutDeletesPacket() {
         other("u8", "Mama"); val c = linkedFamily(); val vm = screen(c); twice { vm.account.signOut() }
         until("deconectat") { c.supa.session.value == null && vm.account.busy == null }
-        assertNull(blobs["u1"]); assertEquals(Status.NoAccount, c.family!!.status.value); assertEquals(emptyList<String>(), c.names()); assertEquals(CODE, c.code()); assertEquals(emptySet<String>(), owed())
-        val order = server.requests.mapNotNull { r -> listOf("family_blobs?user_id", "fcm_tokens", "logout").firstOrNull { it in r.path } }
+        assertNull(blobs["u1"]); assertEquals(Status.NoAccount, c.family!!.status.value); assertEquals(emptyList<String>(), c.names()); assertEquals(CODE, c.code()); assertEquals(emptySet<String>(), noted())
+        val order = server.requests.filterNot(::lookup).mapNotNull { r -> listOf("family_blobs?user_id", "fcm_tokens", "logout").firstOrNull { it in r.path } }
         assertEquals(setOf("family_blobs?user_id", "fcm_tokens"), order.take(2).toSet()); assertEquals("logout", order[2]); quiet("nimic fără cont")
         vm.connect("a@b.ro", fromCloud = true); assertEquals(CODE, c.code()); later(1_600); c.settled()
         assertEquals(listOf("vac1111"), packet().titles()); assertEquals(listOf("Mama"), c.names())
@@ -268,8 +300,28 @@ internal class FamilySyncTest : FcmHarness() {
         refuse = { r -> if (r.method == "DELETE") { hold.await(20, TimeUnit.SECONDS); 503 to "" } else mine(r) }
         twice { vm.account.signOut() }; until("amândouă deodată") { calls("fcm_tokens").size == 1 && "DELETE" in asked() }; pump(200); assertEquals(0, calls("logout").size)
         later(5_000); until("deconectat") { c.supa.session.value == null && vm.account.busy == null }; hold.countDown(); refuse = mine
-        assertTrue("u1" in blobs); assertEquals(setOf("u1"), owed()); assertEquals(emptyList<String>(), c.names())
-        vm.connect("a@b.ro", fromCloud = false); assertEquals(CODE, c.code()); later(1_600); c.settled(); assertEquals(emptySet<String>(), owed()); quiet("rămâne", 600_000); assertTrue("u1" in blobs)
+        assertTrue("u1" in blobs); assertEquals(setOf("u1"), noted()); assertEquals(emptyList<String>(), c.names())
+        vm.connect("a@b.ro", fromCloud = false); assertEquals(CODE, c.code()); later(1_600); c.settled(); quiet("rămâne", 600_000); assertTrue("u1" in blobs)
+    }
+
+    // ---- sesiunea expirată: pachetul nu se poate șterge acum, dar nu se uită ----
+
+    private fun expire(c: AppCore) {
+        val mine = refuse
+        refuse = { r -> if ("/auth/v1/token" in r.path) 400 to """{"error_code":"refresh_token_not_found"}""" else if ("/rest/" in r.path) 401 to "" else mine(r) }
+        c.wake(); until("expirat") { c.family!!.status.value == Status.NoAccount }; refuse = mine
+    }
+
+    @Test fun signOutThenLeaveWithExpiredSessionDeletesLater() {
+        val c = inFamily(); val vm = screen(c); expire(c); vm.account.open(); twice { vm.account.signOut() }; until("deconectat") { c.app.state.value["acct"] == JsonNull && vm.account.busy == null }
+        c.waitFor { leave() }; assertTrue("u1" in blobs); assertNull(c.code())
+        vm.connect("a@b.ro", fromCloud = true); later(1_600); until("șters") { "u1" !in blobs }; pump(200); assertEquals(emptySet<String>(), noted()); assertEquals(Status.Off, c.family!!.status.value)
+    }
+
+    @Test fun otherAccountAfterAnExpiredOneLeavesTheDeleteOwed() {
+        val c = inFamily(); val vm = screen(c); expire(c); vm.connect("alt@b.ro", fromCloud = false); assertNull(c.code()); later(1_600); pump(200); assertTrue("al altuia, nu se poate șterge", "u1" in blobs)
+        vm.account.open(); twice { vm.account.signOut() }; until("deconectat") { c.supa.session.value == null && vm.account.busy == null }
+        screen(c).connect("a@b.ro", fromCloud = false); later(1_600); until("șters") { "u1" !in blobs }; pump(200); assertEquals(emptySet<String>(), noted())
     }
 
     private fun otherAccount(fromCloud: Boolean, expired: Boolean) {
@@ -294,7 +346,7 @@ internal class FamilySyncTest : FcmHarness() {
             else -> mine(r)
         } }
         twice { vm.account.delete() }; until("șters") { c.supa.session.value == null && vm.account.busy == null }
-        for (s in listOf(c.app.state.value, StateStore(dir).load())) { assertEquals(JsonNull, s["fam"]); assertTrue(s["items"]!!.jsonArray.none { "sh" in it.jsonObject }) }
+        for (s in listOf(c.app.state.value, StateStore(dir).load())) { assertEquals(JsonNull, s["fam"]); assertEquals(emptyList<String>(), ticked(s)) }
         assertEquals(Status.Off, c.family!!.status.value); assertEquals(emptyList<String>(), c.names()); c.wake(); quiet("nimic", 600_000); assertEquals(setOf("u8"), blobs.keys)
     }
 
@@ -320,10 +372,18 @@ internal class FamilySyncTest : FcmHarness() {
         down = { 503 to "" }; c.wake(); c.failed(); assertEquals(listOf("Mama"), c.names())
     }
 
+    // Agenda care nu s-a putut uni cu contul poate avea bifat ce s-a debifat pe alt telefon.
+    @Test fun packetWaitsForTheMergedAgenda() {
+        imported(state(shared("vac1111"), shared("ramane2"), nt = QUIET, more = fam())); synchronized(this) { rev = 6; cloud = state(item("vac1111", "2027-03-20", ""","sh":false"""), shared("ramane2"), nt = QUIET) }
+        val mine = refuse; refuse = { r -> if ("user_state" in r.path) 503 to "" else mine(r) }
+        val c = open(); c.failed(); later(1_600); pump(300); assertEquals(emptyMap<String, Row>(), blobs.toMap())
+        refuse = mine; later(60_100); c.settled(); assertEquals(listOf("ramane2"), packet().titles())
+    }
+
     // Limita serverului: o schimbare sau o revenire în aplicație nu trimit nimic până la reluare.
     @Test fun rateLimitIsNotBeaten() {
         val c = inFamily(); down = { 429 to """{"code":"PT429"}""" }; c.edit { it.plus(shared("nou3333")) }; later(1_600); c.failed()
-        val n = asked().size; c.edit { it.plus(shared("nou4444")) }; c.wake(); later(50_000); pump(300); assertEquals(n, asked().size)
+        val n = calls("family_blobs").size; c.edit { it.plus(shared("nou4444")) }; c.wake(); later(50_000); pump(300); assertEquals(n, calls("family_blobs").size)
         down = { null }; later(10_100); c.settled(); assertEquals(3, packet().titles().size)
     }
 
@@ -333,6 +393,8 @@ internal class FamilySyncTest : FcmHarness() {
         flag = "false"; File(dir, "config.json").writeText("""{"app":{"flags":{"fam":false}}}""")
         imported(state(shared("vac1111"), nt = QUIET, more = fam())); val c = open()
         c.edit { it.plus(shared("nou3333")) }; c.wake(); later(5_000); pump(300); assertEquals(emptyList<String>(), asked()); assertEquals(Status.Off, c.family!!.status.value); assertEquals(CODE, c.code())
+        // ce era deja trimis rămâne pe server cât familia e doar oprită din panou
+        other("u1", "Ana"); val off = open(); off.wake(); later(5_000); pump(300); assertEquals(emptyList<String>(), asked()); assertTrue("u1" in blobs)
         flag = "true"; val on = open(); on.settled(); assertEquals(listOf("vac1111", "nou3333"), packet().titles())
     }
 
@@ -355,7 +417,7 @@ internal class FamilySyncTest : FcmHarness() {
             assertFalse(server.requests.any { r -> secret in r.path || secret in r.body || r.headers.values.any { secret in it } })
             assertFalse(ShadowLog.getLogs().any { secret in it.msg.orEmpty() || secret in it.throwable?.stackTraceToString().orEmpty() })
             for (f in files) assertFalse(f.path, secret in f.readText(Charsets.ISO_8859_1))
-            assertFalse(secret in "${c.family} ${c.family!!.status.value} ${owed()}")
+            assertFalse(secret in "${c.family} ${c.family!!.status.value} ${ctx.getSharedPreferences("family", 0).all}")
         }
     }
 }
