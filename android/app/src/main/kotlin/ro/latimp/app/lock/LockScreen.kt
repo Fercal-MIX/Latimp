@@ -169,7 +169,7 @@ private fun Pad(lock: Lock, mode: LockMode, still: Boolean, reset: Reset?, onClo
     // `lockBio`: o cifră apăsată închide fereastra sistemului, deci PIN-ul merge și cu un senzor care nu mai răspunde
     val bio = mode == LockMode.UNLOCK && lock.bio && remember { bioAvailable(ctx) }
     var asking by remember { mutableStateOf<Job?>(null) }
-    fun ask() { asking?.cancel(); asking = scope.launch { if (bioCheck(ctx)) lock.unlock() else msg = ctx.getString(R.string.lock_bio_failed) } }
+    fun ask() { asking?.cancel(); msg = ""; asking = scope.launch { when (bioCheck(ctx)) { true -> lock.unlock(); false -> msg = ctx.getString(R.string.lock_bio_failed); null -> { } } } }
     if (bio) LaunchedEffect(Unit) { delay(350); if (typed.isEmpty() && !busy) ask() } // o dată la apariția tastaturii, nu la fiecare revenire în aplicație
     fun press(d: Char?) {
         if (busy) return
@@ -316,7 +316,7 @@ internal fun SecurityBlock(lock: Lock, onOpen: (LockMode) -> Unit, onNote: (Int)
                 Line()
                 // fără senzor se poate doar opri
                 SwitchRow("lock_bio", R.string.lock_bio, if (sensor) R.string.lock_bio_sub else R.string.lock_bio_none, lock.bio, sensor || lock.bio) {
-                    if (lock.bio) bio(false) else scope.launch { if (bioCheck(ctx)) bio(true) else onNote(R.string.lock_bio_not_on) }
+                    if (lock.bio) bio(false) else scope.launch { when (bioCheck(ctx)) { true -> bio(true); false -> onNote(R.string.lock_bio_not_on); null -> { } } }
                 }
                 Line()
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pictograma din aplicația veche, cu fișierele din APK-ul ei publicat (făcute de capacitor-assets din mobile/assets): o actualizare nu o schimbă. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background><inset android:drawable="@mipmap/ic_launcher_background" android:inset="16.7%" /></background>
+    <foreground><inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="16.7%" /></foreground>
+</adaptive-icon>

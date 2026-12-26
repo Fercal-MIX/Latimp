@@ -333,8 +333,9 @@ fun Shell(
     val form = sheet != null || carSheet != null || account?.step != null
     val writing = form || inbox.isOpen
     var pinMode by remember { mutableStateOf<LockMode?>(null) } // alegerea sau oprirea PIN-ului, din „Securitate”
-    fun closeOthers() { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; prime = false; pinMode = null }
-    LaunchedEffect(locked) { if (locked) { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; pinMode = null } } // formularul și întrebarea despre notificări rămân și revin
+    fun closeViews() { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; pinMode = null }
+    fun closeOthers() { closeViews(); prime = false }
+    LaunchedEffect(locked) { if (locked) closeViews() } // formularul și întrebarea despre notificări rămân și revin
     LaunchedEffect(openItem, writing, locked) {
         if (openItem == null || locked) return@LaunchedEffect
         val open = (sheet?.first?.get("id") as? JsonPrimitive)?.content == openItem // chiar termenul cerut
