@@ -98,13 +98,18 @@ internal fun FamilySheet(state: JsonObject, family: FamilySync, text: FamilyText
 
 @Composable
 private fun Join(family: FamilySync, text: FamilyText) {
-    var short by remember { mutableStateOf(false) }
     fun start(code: String) { val who = text.who.orEmpty(); text.who = null; text.code = ""; family.start(code, who) }
-    fun join() { if (FamilyCrypto.normCode(text.code).length == 10) start(text.code) else short = true }
-    val label = stringResource(R.string.fam_have_code)
     Intro(R.string.fam_intro)
     Name(text.who.orEmpty(), { text.who = it })
     SheetButton(stringResource(R.string.fam_create), primary = true, brush = moreBtn(), modifier = Modifier.padding(top = 14.dp).testTag("fam_create")) { start(Family.newCode(SecureRandom())) }
+    EnterCode(text, ::start)
+}
+
+@Composable
+private fun EnterCode(text: FamilyText, onCode: (String) -> Unit) {
+    var short by remember { mutableStateOf(false) }
+    fun join() { if (FamilyCrypto.normCode(text.code).length == 10) onCode(text.code) else short = true }
+    val label = stringResource(R.string.fam_have_code)
     FieldLabel(label)
     TextBox("fam_code", text.code, { text.writeCode(it); short = false }, "XXXXX-XXXXX", code = true, onDone = ::join, modifier = Modifier.semantics { contentDescription = label })
     Alt("fam_join", R.string.fam_join, onClick = ::join)
@@ -134,6 +139,7 @@ private fun Joined(state: JsonObject, code: String, family: FamilySync, text: Fa
             NoteText(stringResource(R.string.fam_alone_check) + if (code.any { it in "IO01" }) " " + stringResource(R.string.fam_alone_chars) else "")
         }
     }
+    if (status == Status.Elsewhere) EnterCode(text) { c -> val who = text.who ?: (state["fam"] as JsonObject).str("who").orEmpty(); text.who = null; text.code = ""; family.start(c, who) }
     NoteText(stringResource(R.string.fam_how))
     Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(cs.background, shape).padding(12.dp)) {
         Text(stringResource(R.string.fam_safe), fontSize = 14.sp, fontWeight = FontWeight.W700)

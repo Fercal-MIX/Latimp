@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -31,6 +32,7 @@ import kotlinx.serialization.json.put
 import ro.latimp.app.cloud.CloudSync
 import ro.latimp.app.cloud.Supa
 import ro.latimp.app.cloud.SupaError
+import ro.latimp.app.cloud.SyncStatus
 import ro.latimp.app.cloud.busy
 import ro.latimp.app.cloud.retryPause
 import ro.latimp.app.data.AppState
@@ -44,7 +46,10 @@ import ro.latimp.core.FamilyCrypto
  * O singură cerere odată: una pornită nu se mai poate opri, iar o trimitere veche ajunsă după ștergere sau după cea cu codul nou ar aduce pachetul vechi înapoi.
  * De aceea orice schimbare de cod sau de cont se vede imediat aici ([observe]), dar serverul o află după cererea în lucru, iar răspunsul acesteia se aruncă ([same]).
  *
- * Doar un ecran ([visible]) pornește ceva; ce a rămas de trimis sau de șters se reia și fără el. [prefs] ține doar conturile al căror pachet e de șters ([OWED]), niciodată codul.
+ * Doar un ecran ([visible]) pornește ceva; ce a rămas de trimis sau de șters se reia și fără el.
+ *
+ * [prefs], fără cod: ce conturi pot avea un pachet pe server și cu ce amprentă l-a trimis telefonul acesta ([note]), și dacă un cod ales aici mai are de trimis ([chosen]).
+ * Nota se pune înaintea trimiterii și pleacă doar cu ștergerea reușită. Fără familie în agendă, contul conectat care are notă își șterge pachetul, oricum s-ar fi ajuns aici.
  */
 class FamilySync(
     private val app: AppState, private val supa: Supa, private val sync: CloudSync, private val scope: CoroutineScope, private val prefs: SharedPreferences,
@@ -53,7 +58,8 @@ class FamilySync(
     private val visible: () -> Boolean,
     private val derive: (String) -> FamilyCrypto.Keys = FamilyCrypto::derive, // injectabil în teste
 ) {
-    /** [Off] = fără familie (sau oprită din panou); [NoAccount] = are cod, dar nu e conectat; [Working] = codul e nou și grupul nu s-a citit încă; [Failed] ține până la următoarea reușită. */
+    /** [Off] = fără familie (sau oprită din panou); [NoAccount] = are cod, dar nu e conectat; [Working] = codul e nou și grupul nu s-a citit încă; [Failed] ține până la următoarea reușită;
+     * [Elsewhere] = pachetul contului are alt cod, pus de pe alt telefon: nu se scrie peste el decât cu un cod ales aici ([start], [rotate]). */
     enum class Status { Off, NoAccount, Working, Ready, Failed, Elsewhere }
 
     private val _members = MutableStateFlow(emptyList<Family.Member>())
@@ -85,10 +91,11 @@ class FamilySync(
     private val code: String? get() = if (on.value) (fam?.get("code") as? JsonPrimitive)?.contentOrNull?.ifEmpty { null } else null
     private fun same(uid: String, code: String) = account == uid && this.code == code
 
-    /** Contul [uid] mai are pe server un pachet care nu trebuie să fie acolo. */
-    private fun owes(uid: String) = uid in owed
-    private val owed get() = prefs.getStringSet(OWED, null).orEmpty()
-    private fun owe(uid: String, yes: Boolean) { if (owes(uid) != yes) prefs.edit(commit = yes) { putStringSet(OWED, if (yes) owed + uid else owed - uid) } } // pe disc înainte să plece codul din agendă
+    /** Amprenta ultimei trimiteri de aici pentru contul [uid], reușită sau nu; goală = familia e din aplicația veche; `null` = nu are ce fi pe server. */
+    private fun note(uid: String) = prefs.getString(ROW + uid, null)
+    private fun note(uid: String, hash: String?) { if (note(uid) != hash) prefs.edit(commit = hash != null) { if (hash == null) remove(ROW + uid) else putString(ROW + uid, hash) } }
+    /** Codul a fost ales pe acest telefon și nu a ajuns încă la server: trece peste orice cod pus de pe alt telefon, și după o repornire. */
+    private var chosen: Boolean get() = prefs.getBoolean(CHOSEN, false); set(v) { if (chosen != v) prefs.edit(commit = v) { putBoolean(CHOSEN, v) } }
 
     // ---- din ecran ----
 
@@ -97,24 +104,30 @@ class FamilySync(
 
     /** Creare și intrare: [code] cum l-a scris omul, 10 caractere după curățare. Fără internet codul rămâne valabil, iar trimiterea se reia. */
     fun start(code: String, who: String) {
-        save(JsonObject(mapOf("code" to JsonPrimitive(FamilyCrypto.normCode(code)), "who" to name(who))))
-        observe(); run()
+        choose(JsonObject(mapOf("code" to JsonPrimitive(FamilyCrypto.normCode(code)), "who" to name(who))))
     }
 
     fun rename(who: String) { fam?.let { save(JsonObject(it + ("who" to name(who)))) } }
 
     /** Cod nou: rândul contului e unul singur, deci pachetul nou îl înlocuiește pe cel vechi. Se întoarce după ce serverul a răspuns sau încercarea a eșuat. */
     suspend fun rotate() {
-        save(JsonObject((fam ?: return) + ("code" to JsonPrimitive(Family.newCode(SecureRandom())))))
-        observe(); run(); job?.join()
+        choose(JsonObject((fam ?: return) + ("code" to JsonPrimitive(Family.newCode(SecureRandom())))))
+        job?.join()
     }
 
     /** Familia pleacă de pe telefon imediat; pachetul, când răspunde serverul. Se întoarce ca [rotate]. */
     suspend fun leave() {
         if (!app.canWrite.value) return
-        sync.owner()?.let { owe(it, true) } // și cu sesiunea expirată
         app.update(Family::left)
         observe(); run(); job?.join()
+    }
+
+    private fun choose(fam: JsonObject) {
+        chosen = true
+        save(fam)
+        observe()
+        sent = null // și același cod, scris din nou, se trimite
+        run()
     }
 
     private fun save(fam: JsonObject) { if (app.canWrite.value) app.update { JsonObject(it + ("fam" to fam)) } }
@@ -128,8 +141,7 @@ class FamilySync(
         closing = true
         timer?.cancel(); job?.cancel()
         val uid = account; val before = job; var gone: Job? = null
-        if (uid != null && (fam != null || owes(uid))) {
-            owe(uid, true)
+        if (uid != null && note(uid) != null) {
             gone = scope.launch {
                 withContext(NonCancellable) { before?.join() }
                 try { remove(uid) } catch (_: SupaError) { }
@@ -152,7 +164,9 @@ class FamilySync(
             _status.value = if (now.second == null) Status.Off else if (now.first == null) Status.NoAccount else Status.Working
         }
         val uid = now.first ?: return
-        if (closing || !visible() || now.second == null && !owes(uid)) return
+        if (closing) return
+        if (fam != null && note(uid) == null) note(uid, "") // pachetul poate fi deja pe server, de la aplicația veche
+        if (!visible() || fam != null && now.second == null || fam == null && note(uid) == null) return
         timer?.cancel()
         timer = scope.launch { delay(SEND_MS); run() }
     }
@@ -174,20 +188,22 @@ class FamilySync(
     }
 
     private suspend fun work() {
-        sync.idle() // din agenda unită cu contul: una veche ar distribui din nou ce s-a debifat pe alt telefon
+        sync.idle()
         val uid = account ?: return
-        val code = code
-        if (code == null) { if (owes(uid)) remove(uid); return settled() }
+        if (fam == null) { if (note(uid) != null) remove(uid); return settled() }
+        val code = code ?: return settled() // oprită din panou: ce e pe server rămâne
         if (keys?.first != code) keys = derived()
         val k = keys?.second
         if (k == null || keys?.first != code || !same(uid, code)) { again = true; return }
-        val packet = Family.payload(app.state.value, names()).toString()
+        if (packet() != sent) inStep()
+        if (!same(uid, code)) { again = true; return }
+        val packet = packet()
         val fresh = packet != sent
         if (fresh && !send(uid, code, k, packet)) return
         if (fresh || pull) {
             pull = false
             // rândul nostru lipsește: alt telefon cu același cont a ieșit din cont sau din familie; fără el serverul nu ne arată grupul
-            if (!read(uid, code, k) && !fresh && send(uid, code, k, packet)) read(uid, code, k)
+            if (!read(uid, code, k) && !fresh) { if (!send(uid, code, k, packet)) return; read(uid, code, k) }
         }
         if (!same(uid, code)) { again = true; return }
         _status.value = Status.Ready
@@ -196,25 +212,44 @@ class FamilySync(
 
     private fun settled() { failures = 0; retry?.cancel() }
 
+    private fun packet() = Family.payload(app.state.value, names()).toString()
+
+    /** Pachetul se face doar dintr-o agendă la zi cu contul: una veche ar distribui din nou ce s-a debifat pe alt telefon. Neunită, e un eșec ca oricare altul, care se reia. */
+    private suspend fun inStep() {
+        if (sync.info.value.status != SyncStatus.Saved) { sync.kick(); sync.idle() }
+        if (sync.info.value.status != SyncStatus.Saved) throw SupaError(0, null)
+    }
+
     /** Cheia codului de acum; dacă el se schimbă între timp, calculul se oprește și începe al celui nou. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun derived() = app.state.map { code }.distinctUntilChanged().mapLatest { c -> c?.let { it to runInterruptible(Dispatchers.Default) { derive(it) } } }.first()
 
-    /** `false` = s-a schimbat codul sau contul între timp. */
+    /** `false` = nu s-a trimis: s-a schimbat codul sau contul între timp ([again]) sau pachetul contului are codul pus de pe alt telefon ([Status.Elsewhere]). */
     private suspend fun send(uid: String, code: String, k: FamilyCrypto.Keys, packet: String): Boolean {
         val blob = withContext(Dispatchers.Default) { FamilyCrypto.encrypt(k, packet) }
         if (!same(uid, code)) { again = true; return false }
+        if (!chosen) {
+            val own = supa.rest("GET", "family_blobs?user_id=eq.$uid&select=group_hash", null, null) as? JsonArray ?: throw SupaError(200, null)
+            if (!same(uid, code)) { again = true; return false }
+            val hash = own.firstOrNull()?.text("group_hash")
+            if (hash != null && hash != k.h && hash != note(uid)) {
+                _members.value = emptyList(); sent = null; _status.value = Status.Elsewhere
+                settled()
+                return false
+            }
+        }
+        note(uid, k.h) // înaintea cererii: răspunsul ei se poate pierde
         try {
             if (blob.length > MAX) throw SupaError(413, null) // limita tabelului
             val row = buildJsonObject { put("user_id", uid); put("group_hash", k.h); put("blob", blob); put("updated_at", Instant.now().toString()) }
             supa.rest("POST", "family_blobs?on_conflict=user_id", row, "resolution=merge-duplicates")
         } catch (e: SupaError) {
             // pe server a rămas unul mai vechi, poate cu termene debifate de atunci sau pentru codul dinainte
-            if (e.refused && account == uid) { owe(uid, true); remove(uid) }
+            if (e.refused && account == uid) remove(uid)
             throw e
         }
         if (!same(uid, code)) { again = true; return false }
-        owe(uid, false)
+        chosen = false
         sent = packet
         return true
     }
@@ -222,17 +257,18 @@ class FamilySync(
     /** `false` = rândul nostru nu e în grup. */
     private suspend fun read(uid: String, code: String, k: FamilyCrypto.Keys): Boolean {
         val rows = (supa.rest("GET", "family_blobs?group_hash=eq.${k.h}&select=user_id,blob", null, null) as? JsonArray ?: throw SupaError(200, null)).filterIsInstance<JsonObject>()
-        fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
         val others = withContext(Dispatchers.Default) { rows.filter { it.text("user_id") != uid }.mapNotNull { r -> FamilyCrypto.decrypt(k, r.text("blob"))?.let { Family.member(r.text("user_id"), it) } } }
         if (!same(uid, code)) { again = true; return true }
         _members.value = others
         return rows.any { it.text("user_id") == uid }
     }
 
+    private fun JsonElement.text(key: String) = ((this as? JsonObject)?.get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
+
     private suspend fun remove(uid: String) {
         supa.rest("DELETE", "family_blobs?user_id=eq.$uid", null, null)
         sent = null
-        if (supa.session.value?.userId == uid) owe(uid, false) // sesiune încheiată între timp: cererea a plecat fără cont și nu a șters nimic
+        if (supa.session.value?.userId == uid) note(uid, null) // sesiune încheiată între timp: cererea a plecat fără cont și nu a șters nimic
     }
 
     private fun failed(e: Exception) {
@@ -246,13 +282,14 @@ class FamilySync(
         retry = scope.launch { delay(wait); held = false; if (visible() || unsent()) run() }
     }
 
-    private fun unsent(): Boolean = account?.let { uid -> if (code == null) owes(uid) else Family.payload(app.state.value, names()).toString() != sent } == true
+    private fun unsent(): Boolean = account?.let { uid -> if (fam == null) note(uid) != null else code != null && packet() != sent } == true
 
     private val SupaError.refused get() = status in 400..499 && status != 401 && !busy
 
     private companion object {
         const val SEND_MS = 1_500L
         const val MAX = 400_000
-        const val OWED = "owed"
+        const val ROW = "row."
+        const val CHOSEN = "chosen"
     }
 }
