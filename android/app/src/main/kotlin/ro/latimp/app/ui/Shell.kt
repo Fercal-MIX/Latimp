@@ -130,6 +130,7 @@ import ro.latimp.core.Config
 import ro.latimp.core.LifeEvents
 import ro.latimp.core.Money
 import ro.latimp.core.Profile
+import ro.latimp.core.Recap
 import ro.latimp.core.Saved
 import ro.latimp.app.money.ForecastSheet
 import ro.latimp.app.money.MoneyBlock
@@ -158,6 +159,9 @@ import androidx.compose.ui.text.style.TextAlign
 import ro.latimp.app.agenda.SearchSheet
 import ro.latimp.app.agenda.SnoozeSheet
 import ro.latimp.app.agenda.SolveSheet
+import ro.latimp.app.agenda.WeekCard
+import ro.latimp.app.agenda.WeekSheet
+import ro.latimp.app.agenda.solves
 import ro.latimp.app.agenda.toggleCheck
 
 private const val FADE_MS = 240
@@ -229,6 +233,8 @@ fun Shell(
     var jumpId by remember { mutableStateOf<String?>(null) } // `jumpTo`: cererea de „du-mă la card”; [jumpSeq] o repetă și pentru același id
     var jumpSeq by remember { mutableIntStateOf(0) } // nu se salvează: la rotire n-are voie să repete saltul
     var forecastOpen by remember { mutableStateOf(false) } // „Următoarele 12 luni”
+    var weekOpen by remember { mutableStateOf(false) } // „Săptămâna ta”, din Notificări
+    var yearOpen by remember { mutableStateOf(false) } // „Anul tău în LaTimp”
     var moneyOpen by rememberSaveable { mutableStateOf(false) } // ecranul Banii mei, în fila Mai mult (`VIEW=="abst"`); stare de ecran, nu se scrie în `buzunar.v2`
     var moneyCat by rememberSaveable { mutableStateOf("") } // `ABOPEN`: categoria împărțită, "" = toate
     var notifOpen by rememberSaveable { mutableStateOf(false) } // ecranul Notificări (`VIEW=="notif"`)
@@ -356,7 +362,7 @@ fun Shell(
     LaunchedEffect(family == null, familyText.isOpen) { if (family == null) familyText.close() } // oprită din panou, foaia nu revine singură la repornire
     var pinMode by remember { mutableStateOf<LockMode?>(null) } // alegerea sau oprirea PIN-ului, din „Securitate”
     var proposals by remember { mutableStateOf(false) } // „De completat”, ca listă
-    fun closeViews() { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; pinMode = null; proposals = false }
+    fun closeViews() { navOpen = false; searchOpen = false; forecastOpen = false; weekOpen = false; yearOpen = false; panel = null; pinMode = null; proposals = false }
     fun closeOthers() { closeViews(); prime = false }
     LaunchedEffect(locked) { if (locked) closeViews() } // formularul și întrebarea despre notificări rămân și revin
     LaunchedEffect(openItem, writing, locked) {
@@ -420,6 +426,7 @@ fun Shell(
         firstText.life = null
         if (n > 0) { fil = "all"; tab = Tab.AGENDA; noteCount(R.plurals.life_added, n, ctx.getString(lifeLabel(kind))) }
     }
+    fun weekGo(x: JsonObject) { weekOpen = false; if (solves(x)) act(Btn.SOLVE, x) else x.str("id")?.let(::jumpTo) }
     val nav = AgendaNav(
         fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true }, onJumpDone = { jumpId = null },
         onCalv = ::setCalv, cmo = cmo, cday = cday, onMonth = { m, d -> cmo = m; cday = d },
@@ -428,6 +435,7 @@ fun Shell(
         onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack,
         onStart = { if (canWrite) firstText.begin(it, latest, today) }, onOther = { if (canWrite) sheet = ItemRules.draftNew("all", null, today) to false },
         onUnsure = profile.open.takeIf { Profile.selected(state).isEmpty() }, profile = { ProfileCard(state, profile) },
+        week = { if (Recap.showWeek(state, today)) WeekCard(state, today, onClose = { onUpdate { cur -> cur.with("wkd", JsonPrimitive(Recap.weekKey(today))) } }, onGo = ::weekGo) },
         // `budSet` (q5e): scrie `bud` o singură dată, cu valoarea normalizată; câmpul cheamă doar la confirmare
         onBudget = { k, raw -> if (canWrite) onUpdate { cur -> cur.with("bud", Money.budSet(cur["bud"] as? JsonObject, k, raw)) } },
         onForecast = { forecastOpen = true },
@@ -472,13 +480,13 @@ fun Shell(
             )
             else if (tab == Tab.MORE && notifOpen) NotifScreen(
                 state, today, phone, mailRem, canWrite, clock, { f -> if (canWrite) onUpdate(f) }, ::mailTog, { id, a -> if (a == null) note(id) else note(id, a) },
-                onClose = { notifOpen = false }, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE,
+                onWeek = { weekOpen = true }, onClose = { notifOpen = false }, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE,
             )
             else if (tab == Tab.MORE) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)) {
                 // shortcut: din Mai mult sunt aici doar blocurile Banii mei, Familie și contul, rândul Notificări și Securitate; grupurile (Cont și date, Setări, Ajutor) și rândul „Banii mei” din meniul barei vin la etapa 7
                 MoneyBlock(Money.sum((state["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()), { moneyOpen = true }, still)
                 if (family != null) FamilyCard(family, state.familyCode() != null, today, ::openFamily)
-                if (account != null) AccountBlock(state["acct"] as? JsonObject, account.info.collectAsState().value, clock, canWrite) { account.open() }
+                if (account != null) AccountBlock(state["acct"] as? JsonObject, account.info.collectAsState().value, clock, canWrite, onYear = { yearOpen = true }) { account.open() }
                 NotifBlock(reminderSummary(state, today)) { notifOpen = true }
                 if (lock != null && canWrite) SecurityBlock(lock, { pinMode = it }) { note(it) }
                 Text(stringResource(tab.label), Modifier.fillMaxWidth().padding(top = 48.dp).testTag("tab_title"), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
@@ -520,7 +528,7 @@ fun Shell(
             note(if (editing) R.string.item_saved else R.string.item_added)
             if (first[0]) askAfterFirst()
         }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
-            reminder = { d -> if (notifier != null) ReminderLine(state, d, phone) },
+            reminder = { d -> if (notifier != null) ReminderLine(state, d, phone) }, guard = guard,
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
     }
     if (canWrite && !locked) {
@@ -551,6 +559,8 @@ fun Shell(
         else LaunchedEffect(Unit) { prime = false } // termenul a dispărut între timp: întrebarea nearătată ar ține pe loc textul partajat
     }
     if (forecastOpen) ForecastSheet(state, today) { forecastOpen = false }
+    if (weekOpen) WeekSheet(state, today, ::weekGo) { weekOpen = false }
+    if (yearOpen) YearSheet(state, today) { yearOpen = false }
     if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onDismiss = { searchOpen = false })
     carSheet?.takeIf { canWrite }?.let { cid -> CarSheet(state, cid.takeIf { it.isNotEmpty() }, onUpdate, onDone = { note(it) }, onDismiss = { carSheet = null }) }
     panel?.takeIf { canWrite }?.let { (p, id) ->

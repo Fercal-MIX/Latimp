@@ -156,8 +156,11 @@ internal fun <T> Tiles(items: List<T>, columns: Int, tile: @Composable (T, Modif
 
 /** `.lkb` și `.acts button`: text colorat, cu ținta de 48 dp; [quiet] = `.g`. [about]: despre ce e vorba, pentru TalkBack, când același buton se repetă. */
 @Composable
-internal fun TextLink(tag: String, @StringRes label: Int, quiet: Boolean = false, about: String? = null, onClick: () -> Unit) {
-    val cs = MaterialTheme.colorScheme; val text = stringResource(label)
+internal fun TextLink(tag: String, @StringRes label: Int, quiet: Boolean = false, about: String? = null, onClick: () -> Unit) = TextLink(tag, stringResource(label), quiet, about, onClick)
+
+@Composable
+internal fun TextLink(tag: String, text: String, quiet: Boolean = false, about: String? = null, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
     Box(Modifier.defaultMinSize(48.dp, 48.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).testTag(tag).then(if (about != null) Modifier.semantics { contentDescription = "$text: $about" } else Modifier).padding(horizontal = 6.dp), Alignment.Center) {
         Text(text, color = if (quiet) cs.onSurfaceVariant else cs.primary, fontSize = 15.sp, fontWeight = FontWeight.W700, textAlign = TextAlign.Center)
     }

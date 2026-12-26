@@ -872,4 +872,106 @@
     <string name="life_s_contract">Contract and job description</string>
     <string name="life_s_salary">First salary</string>
     <string name="life_s_trial">End of the probation period</string>
+    <string name="steps">Steps</string>
+    <string name="step_new">New step</string>
+    <string name="step_remove">Remove step: %1$s</string>
+    <string name="step_missing">Write the step</string>
+    <string name="steps_full">A date can have at most 12 steps.</string>
+    <string name="steps_tag">%1$d/%2$d steps</string>
+    <string name="hist">History</string>
+    <string name="hist_none">After the first “%1$s”, dates and amounts so far appear here.</string>
+    <string name="hist_km">%1$s km</string>
+    <string name="wk_title">Your week</string>
+    <string name="wk_hide">Hide the weekly summary</string>
+    <string name="wk_none">Nothing due in the next 7 days.</string>
+    <string name="wk_more">and %1$d more</string>
+    <string name="wk_bars">Dates by day: %1$s</string>
+    <string name="wk_pay">lei to pay</string>
+    <string name="wk_top">Busiest day: %1$s.</string>
+    <string name="wk_solve">Solve: %1$s</string>
+    <string name="wk_note">Shows up on Monday in Agenda, until you close it.</string>
+    <string name="wk_look">See preview</string>
+    <string name="yr_row">Your year in LaTimp</string>
+    <string name="yr_title">Your year in LaTimp, %1$d</string>
+    <string name="yr_save">saved per year, from subscriptions to cancel</string>
+    <string name="yr_save_none">to save: mark the subscriptions you don\'t use</string>
+    <string name="yr_things">New things: %1$s.</string>
+    <string name="yr_copy">Copy summary</string>
+    <string name="yr_copied">Summary copied</string>
+    <string name="yr_note">Counted from what you ticked in the app this year.</string>
+    <string name="yr_text">My year in LaTimp, %1$d: %2$s.</string>
+    <string name="yr_text_save">%1$s lei saved per year</string>
+    <string name="btn_close">Close</string>
+    <plurals name="car_year">
+        <item quantity="one">Last 12 months: %1$s lei, from 1 recorded payment.</item>
+        <item quantity="other">Last 12 months: %1$s lei, from %2$d recorded payments.</item>
+    </plurals>
+    <plurals name="wk_sum">
+        <item quantity="one">1 date in the next 7 days.</item>
+        <item quantity="other">%1$d dates in the next 7 days.</item>
+    </plurals>
+    <plurals name="wk_sum_subs">
+        <item quantity="one">1 date in the next 7 days, %2$s lei to pay for subscriptions.</item>
+        <item quantity="other">%1$d dates in the next 7 days, %2$s lei to pay for subscriptions.</item>
+    </plurals>
+    <plurals name="wk_n">
+        <item quantity="one">date</item>
+        <item quantity="other">dates</item>
+    </plurals>
+    <plurals name="wk_birthdays">
+        <item quantity="one">birthday</item>
+        <item quantity="other">birthdays</item>
+    </plurals>
+    <plurals name="yr_done">
+        <item quantity="one">date handled on time</item>
+        <item quantity="other">dates handled on time</item>
+    </plurals>
+    <plurals name="yr_new">
+        <item quantity="one">new thing tried</item>
+        <item quantity="other">new things tried</item>
+    </plurals>
+    <plurals name="yr_lists">
+        <item quantity="one">ticked from your lists to try</item>
+        <item quantity="other">ticked from your lists to try</item>
+    </plurals>
+    <plurals name="yr_ideas">
+        <item quantity="one">saved idea</item>
+        <item quantity="other">saved ideas</item>
+    </plurals>
+    <plurals name="yr_gifts">
+        <item quantity="one">gift noted</item>
+        <item quantity="other">gifts noted</item>
+    </plurals>
+    <string name="st_station">Book at the station</string>
+    <string name="st_carpapers">Registration documents</string>
+    <string name="st_payment">Payment</string>
+    <string name="st_compare">Compare offers</string>
+    <string name="st_pay_policy">Pay the policy</string>
+    <string name="st_keep_policy">Keep the policy</string>
+    <string name="st_official">Buy on the official site</string>
+    <string name="st_proof">Keep the proof of payment</string>
+    <string name="st_garage">Book the garage</string>
+    <string name="st_oil">Oil and filters</string>
+    <string name="st_checklist">Checklist</string>
+    <string name="st_online">Book online</string>
+    <string name="st_photos">Photos and documents</string>
+    <string name="st_fee">The fee</string>
+    <string name="st_appointment">Appointment</string>
+    <string name="st_papers">Documents</string>
+    <string name="st_medical">Medical certificate</string>
+    <string name="st_card_arrived">Check the new card arrived</string>
+    <string name="st_card_on">Activate the card</string>
+    <string name="st_townhall">Check the amount at the town hall</string>
+    <string name="st_pay">Pay</string>
+    <string name="st_second">Pay the second instalment</string>
+    <string name="st_gather">Gather the documents</string>
+    <string name="st_return">Fill in the return</string>
+    <string name="st_firm">Call the service company</string>
+    <string name="st_visit">Book the visit</string>
+    <string name="st_vet">Book the vet</string>
+    <string name="st_booklet">Health booklet</string>
+    <string name="st_anre">Call an ANRE-authorised company</string>
+    <string name="st_overhaul">Book the overhaul</string>
+    <string name="st_meter">Read the meter</string>
+    <string name="st_send_meter">Send it in the supplier\'s app</string>
 </resources>

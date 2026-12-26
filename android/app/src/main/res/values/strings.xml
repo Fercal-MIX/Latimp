@@ -885,4 +885,117 @@
     <string name="life_s_contract">Contract și fișa postului</string>
     <string name="life_s_salary">Primul salariu</string>
     <string name="life_s_trial">Sfârșitul perioadei de probă</string>
+    <!-- 4b: pașii, istoricul, „Săptămâna ta”, „Anul tău” -->
+    <string name="steps">Pași</string>
+    <string name="step_new">Pas nou</string>
+    <string name="step_remove">Scoate pasul: %1$s</string>
+    <string name="step_missing">Scrie pasul</string>
+    <string name="steps_full">Un termen poate avea cel mult 12 pași.</string>
+    <string name="steps_tag">%1$d/%2$d pași</string>
+    <string name="hist">Istoric</string>
+    <string name="hist_none">După primul „%1$s”, aici apar datele și sumele de până acum.</string>
+    <string name="hist_km">%1$s km</string>
+    <string name="wk_title">Săptămâna ta</string>
+    <string name="wk_hide">Ascunde rezumatul săptămânii</string>
+    <string name="wk_none">Nimic de rezolvat în următoarele 7 zile.</string>
+    <string name="wk_more">și încă %1$d</string>
+    <string name="wk_bars">Termene pe zile: %1$s</string>
+    <string name="wk_pay">lei de plătit</string>
+    <string name="wk_top">Cea mai plină zi: %1$s.</string>
+    <string name="wk_solve">Rezolvă: %1$s</string>
+    <string name="wk_note">Apare luni în Agendă, până îl închizi.</string>
+    <string name="wk_look">Vezi cum arată</string>
+    <string name="yr_row">Anul tău în LaTimp</string>
+    <string name="yr_title">Anul tău în LaTimp, %1$d</string>
+    <string name="yr_save">economie pe an, din abonamentele de anulat</string>
+    <string name="yr_save_none">de economisit: marchează abonamentele pe care nu le folosești</string>
+    <string name="yr_things">Lucruri noi: %1$s.</string>
+    <string name="yr_copy">Copiază rezumatul</string>
+    <string name="yr_copied">Rezumat copiat</string>
+    <string name="yr_note">Se numără din ce ai bifat în aplicație anul acesta.</string>
+    <string name="yr_text">Anul meu în LaTimp, %1$d: %2$s.</string>
+    <string name="yr_text_save">%1$s lei economisiți pe an</string>
+    <string name="btn_close">Închide</string>
+    <plurals name="car_year">
+        <item quantity="one">Ultimele 12 luni: %1$s lei, dintr-o plată notată.</item>
+        <item quantity="few">Ultimele 12 luni: %1$s lei, din %2$d plăți notate.</item>
+        <item quantity="other">Ultimele 12 luni: %1$s lei, din %2$d de plăți notate.</item>
+    </plurals>
+    <plurals name="wk_sum">
+        <item quantity="one">Un termen în următoarele 7 zile.</item>
+        <item quantity="few">%1$d termene în următoarele 7 zile.</item>
+        <item quantity="other">%1$d de termene în următoarele 7 zile.</item>
+    </plurals>
+    <plurals name="wk_sum_subs">
+        <item quantity="one">Un termen în următoarele 7 zile, %2$s lei de plătit pe abonamente.</item>
+        <item quantity="few">%1$d termene în următoarele 7 zile, %2$s lei de plătit pe abonamente.</item>
+        <item quantity="other">%1$d de termene în următoarele 7 zile, %2$s lei de plătit pe abonamente.</item>
+    </plurals>
+    <plurals name="wk_n">
+        <item quantity="one">termen</item>
+        <item quantity="few">termene</item>
+        <item quantity="other">de termene</item>
+    </plurals>
+    <plurals name="wk_birthdays">
+        <item quantity="one">zi de naștere</item>
+        <item quantity="few">zile de naștere</item>
+        <item quantity="other">de zile de naștere</item>
+    </plurals>
+    <plurals name="yr_done">
+        <item quantity="one">termen rezolvat la timp</item>
+        <item quantity="few">termene rezolvate la timp</item>
+        <item quantity="other">de termene rezolvate la timp</item>
+    </plurals>
+    <plurals name="yr_new">
+        <item quantity="one">lucru nou încercat</item>
+        <item quantity="few">lucruri noi încercate</item>
+        <item quantity="other">de lucruri noi încercate</item>
+    </plurals>
+    <plurals name="yr_lists">
+        <item quantity="one">bifat din listele de încercat</item>
+        <item quantity="few">bifate din listele de încercat</item>
+        <item quantity="other">bifate din listele de încercat</item>
+    </plurals>
+    <plurals name="yr_ideas">
+        <item quantity="one">idee salvată</item>
+        <item quantity="few">idei salvate</item>
+        <item quantity="other">de idei salvate</item>
+    </plurals>
+    <plurals name="yr_gifts">
+        <item quantity="one">cadou notat</item>
+        <item quantity="few">cadouri notate</item>
+        <item quantity="other">de cadouri notate</item>
+    </plurals>
+    <string name="st_station">Programare la stație</string>
+    <string name="st_carpapers">Talonul și cartea mașinii</string>
+    <string name="st_payment">Plata</string>
+    <string name="st_compare">Compară oferte</string>
+    <string name="st_pay_policy">Plătește polița</string>
+    <string name="st_keep_policy">Păstrează polița</string>
+    <string name="st_official">Cumpără de pe site-ul oficial</string>
+    <string name="st_proof">Păstrează dovada plății</string>
+    <string name="st_garage">Programare la service</string>
+    <string name="st_oil">Ulei și filtre</string>
+    <string name="st_checklist">Lista de verificat</string>
+    <string name="st_online">Programare online</string>
+    <string name="st_photos">Poze și acte</string>
+    <string name="st_fee">Taxa</string>
+    <string name="st_appointment">Programare</string>
+    <string name="st_papers">Acte</string>
+    <string name="st_medical">Fișa medicală</string>
+    <string name="st_card_arrived">Verifică dacă a sosit cardul nou</string>
+    <string name="st_card_on">Activează cardul</string>
+    <string name="st_townhall">Verifică suma la primărie</string>
+    <string name="st_pay">Plătește</string>
+    <string name="st_second">Plătește a doua rată</string>
+    <string name="st_gather">Adună actele</string>
+    <string name="st_return">Completează declarația</string>
+    <string name="st_firm">Sună firma de service</string>
+    <string name="st_visit">Programează vizita</string>
+    <string name="st_vet">Programare la veterinar</string>
+    <string name="st_booklet">Carnetul de sănătate</string>
+    <string name="st_anre">Sună o firmă autorizată ANRE</string>
+    <string name="st_overhaul">Programează revizia</string>
+    <string name="st_meter">Citește indexul</string>
+    <string name="st_send_meter">Trimite-l în aplicația furnizorului</string>
 </resources>

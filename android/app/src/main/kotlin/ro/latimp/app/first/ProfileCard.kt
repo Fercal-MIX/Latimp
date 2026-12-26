@@ -66,7 +66,7 @@ internal fun ProfileCard(state: JsonObject, act: ProfileActs) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(if (asks) R.string.prof_ask else R.string.prof_title), Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.W700)
                     val hide = stringResource(if (asks) R.string.prof_dismiss else R.string.prof_hide)
-                    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = act.hide).semantics { contentDescription = hide }.testTag("prof_dismiss"), Alignment.Center) { Icon(IC_CLOSE, null, Modifier.size(16.dp), tint = cs.onSurfaceVariant) }
+                    CloseButton("prof_dismiss", hide, act.hide)
                 }
                 Text(stringResource(if (asks) R.string.prof_ask_body else R.string.prof_body), Modifier.padding(end = 12.dp, bottom = 4.dp), color = cs.onSurfaceVariant, fontSize = 14.sp)
                 if (!asks) Proposals(l.take(12), act)
@@ -75,6 +75,11 @@ internal fun ProfileCard(state: JsonObject, act: ProfileActs) {
         }
     }
 }
+
+/** `.x`: „✕” cu ținta de 48 dp; [about] = ce spune TalkBack. */
+@Composable
+internal fun CloseButton(tag: String, about: String, onClick: () -> Unit) =
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = about }.testTag(tag), Alignment.Center) { Icon(IC_CLOSE, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
 /** `profRows`. shortcut: „fac parte din Control” lipsește; etapa 6. */
 @Composable

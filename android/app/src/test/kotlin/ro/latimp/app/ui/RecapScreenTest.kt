@@ -153,7 +153,7 @@ class RecapScreenTest {
 
     /** Cuvintele din [tag] nu se rup la jumătate. */
     private fun wholeWords(vararg tags: String) {
-        for (tag in tags) for (n in rule.onAllNodes(SemanticsMatcher("text") { SemanticsProperties.Text in it.config } and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).fetchSemanticsNodes()) {
+        for (tag in tags) assertTrue(tag, has(tag)); for (tag in tags) for (n in rule.onAllNodes(SemanticsMatcher("text") { SemanticsProperties.Text in it.config } and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).fetchSemanticsNodes()) {
             val l = mutableListOf<TextLayoutResult>(); n.config[SemanticsActions.GetTextLayoutResult].action!!(l); val t = l.single().layoutInput.text.text
             for (i in 0 until l.single().lineCount - 1) l.single().getLineEnd(i).let { assertTrue("$t, rândul $i: rupt la $it", t[it - 1].isWhitespace() || t.getOrNull(it)?.isWhitespace() != false) }
         }

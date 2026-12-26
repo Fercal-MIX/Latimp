@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * shortcut: pe site sunt Control (`can("steps")`); aici sunt deschiși, `gate` vine la etapa 6.
  */
 object Steps {
-    private const val MAX = 12
+    const val MAX = 12
     private const val LENGTH = 60
 
     private fun list(x: JsonObject) = (x["ss"] as? JsonArray).orEmpty()

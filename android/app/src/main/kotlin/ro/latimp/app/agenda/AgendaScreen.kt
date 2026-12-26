@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -97,6 +98,8 @@ import ro.latimp.app.edit.IC_CAR
 import ro.latimp.app.edit.SheetButton
 import ro.latimp.core.AgendaView
 import ro.latimp.core.ItemRules
+import ro.latimp.core.Recap
+import ro.latimp.core.Steps
 
 private fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
 private val JsonObject.date: String? get() = s("d")?.takeIf { Agenda.okDate(it) }
@@ -129,6 +132,7 @@ class AgendaNav(
     val onFlash: (String) -> Unit = {}, val onEditCar: (String?) -> Unit = {}, val onAddForCar: (String) -> Unit = {}, val onFisPack: () -> Unit = {},
     val onStart: (Start) -> Unit = {}, val onOther: () -> Unit = {}, val onUnsure: (() -> Unit)? = null, // ecranul gol: tutorialul, formularul și „Nu știi cu ce să începi?” (doar fără profil)
     val profile: @Composable () -> Unit = {}, // cardul profilului (`profCard`)
+    val week: @Composable () -> Unit = {}, // „Săptămâna ta” (`wkCard`)
 )
 
 /** Pozițiile cardurilor desenate, ca „Ce urmează” să poată aduce un card în centru (`scrollIntoView({block:"center"})`). */
@@ -209,7 +213,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
             }
         }
         AgendaToolbar(nav.fil, nav.calv, nav.onSearch, nav.onCalv, nav.onFilters)
-        if (canWrite) nav.profile()
+        if (canWrite) { nav.week(); nav.profile() }
         // `moneyCard()+budCard()` după bara de unelte, doar la Abonamente și Facturi (q3a:93)
         // shortcut: `useCard` („Mai folosești …?”) lipsește: pe server `still_using` e oprit din panou; vine la etapa 6
         if (nav.fil == "sub" || nav.fil == "fac") {
@@ -221,7 +225,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
             nav.calv == "month" -> MonthView(a, today, maxT, nav.cmo, nav.cday, canWrite, fadeMs == 0, nav.onMonth, nav.onAddOn) { day ->
                 Ledger(day, today, maxT, loc, names, canWrite, fadingId, fadeMs, flashId, places, false, onAction)
             }
-            nav.fil == "auto" && cars.isNotEmpty() -> AutoView(cars, a, today, maxT, loc, names, canWrite, fadingId, fadeMs, flashId, places, nav, onAction)
+            nav.fil == "auto" && cars.isNotEmpty() -> AutoView(state, cars, a, today, maxT, loc, names, canWrite, fadingId, fadeMs, flashId, places, nav, onAction)
             a.isNotEmpty() -> {
                 Ledger(a.take(nav.lim), today, maxT, loc, names, canWrite, fadingId, fadeMs, flashId, places, true, onAction)
                 if (a.size > nav.lim) { // `ledgerPage` (q5i)
@@ -301,7 +305,7 @@ internal fun CardPreview(x: JsonObject, state: JsonObject, today: LocalDate, mod
 
 /** `autoView` (q3a): termenele grupate pe mașini, fiecare cu titlul, „Editează” și „Adaugă un termen” când n-are niciunul; la urmă „Adaugă mașină”. */
 @Composable
-private fun AutoView(cars: List<JsonObject>, a: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fadingId: String?, fadeMs: Int, flashId: String?, places: Places, nav: AgendaNav, onAction: (Btn, JsonObject) -> Unit) {
+private fun AutoView(state: JsonObject, cars: List<JsonObject>, a: List<JsonObject>, today: LocalDate, maxT: Int, loc: java.util.Locale, names: Map<String, String>, canWrite: Boolean, fadingId: String?, fadeMs: Int, flashId: String?, places: Places, nav: AgendaNav, onAction: (Btn, JsonObject) -> Unit) {
     val cs = MaterialTheme.colorScheme
     cars.forEach { k ->
         val kid = k.s("id") ?: return@forEach
@@ -317,7 +321,10 @@ private fun AutoView(cars: List<JsonObject>, a: List<JsonObject>, today: LocalDa
                 modifier = Modifier.testTag("car_edit_$kid").clickable(enabled = canWrite, role = Role.Button) { nav.onEditCar(kid) }.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).wrapContentHeight(Alignment.CenterVertically),
             )
         }
-        // shortcut: `carCost` („Ultimele 12 luni: …”) cere `can("item_history")`, deci nu apare pe planul gratuit; etapa 6
+        // shortcut: `can("item_history")` vine la etapa 6; până atunci costul e deschis tuturor
+        Recap.carYear(state, kid, today)?.let { (sum, n) ->
+            Text(pluralStringResource(R.plurals.car_year, n, money(sum, loc), n), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp).testTag("car_cost_$kid"), color = cs.onSurfaceVariant, fontSize = 13.sp)
+        }
         if (l.isNotEmpty()) Ledger(l, today, maxT, loc, names, canWrite, fadingId, fadeMs, flashId, places, false, onAction)
         else Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant).border(BorderStroke(1.dp, cs.outline), RoundedCornerShape(20.dp)).padding(16.dp)) {
             Text(stringResource(R.string.car_none), color = cs.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.testTag("car_empty_$kid"))
@@ -460,6 +467,7 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
                 else groupName(g)?.let { Tag(it, true) }
                 if (truthy(x["k"])) Tag(stringResource(R.string.tag_to_cancel), false, cs.primary) // `x.k` → „de anulat” (q3c)
                 priceChange(x, today)?.let { df -> Tag(stringResource(if (df > 0) R.string.det_up else R.string.det_down, money(Math.abs(df), loc)), false, if (df > 0) cs.tertiary else cs.primary) } // `phTag` (q3c): scumpire sau ieftinire din ultimele 60 de zile
+                Steps.progress(x)?.let { (n, all) -> Tag(stringResource(R.string.steps_tag, n, all), false, if (n == all) cs.primary else null) } // `stepTag` (q5f)
                 if (LocalInFamily.current && g != "sub" && truthy(x["sh"])) Tag(stringResource(R.string.fam_tag), false)
                 Text(
                     statusText(st), fontSize = 13.sp, color = statusColor,

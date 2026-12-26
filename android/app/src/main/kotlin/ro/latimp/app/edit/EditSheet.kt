@@ -44,6 +44,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
 import ro.latimp.app.agenda.LocalRl
 import ro.latimp.app.agenda.OfficialLinks
+import ro.latimp.app.agenda.TapGuard
+import ro.latimp.app.agenda.item
 import ro.latimp.app.agenda.truthy
 import ro.latimp.app.family.LocalInFamily
 import ro.latimp.app.ui.LtSheet
@@ -67,14 +69,15 @@ fun EditSheet(
     onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit,
     newId: () -> String = { ItemRules.uid() }, fx: JsonObject? = null, onSaved: () -> Unit = {},
     reminder: @Composable (JsonObject) -> Unit = {}, // `chLine` (q8b): linia „Memento: …” a ciornei
+    guard: TapGuard = remember { TapGuard(System::currentTimeMillis) }, // atingerea dublă la pași
     onCarField: (ref: JsonElement?, k: String, v: String) -> Unit = { _, _, _ -> }, // `k.fr=v;save()` / `k.eu=v;save()` (q8a): se scrie pe mașină imediat, nu la „Salvează”
-) = key(draft) { EditSheetBody(state, draft, editing, today, onUpdate, onDelete, onDismiss, newId, fx, onSaved, reminder, onCarField) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
+) = key(draft) { EditSheetBody(state, draft, editing, today, onUpdate, onDelete, onDismiss, newId, fx, onSaved, reminder, guard, onCarField) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSheetBody(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
-    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onSaved: () -> Unit, reminder: @Composable (JsonObject) -> Unit, onCarField: (JsonElement?, String, String) -> Unit,
+    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onSaved: () -> Unit, reminder: @Composable (JsonObject) -> Unit, guard: TapGuard, onCarField: (JsonElement?, String, String) -> Unit,
 ) {
     val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
     var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
@@ -118,11 +121,17 @@ private fun EditSheetBody(
                 FieldLabel(stringResource(R.string.f_note))
                 TextBox("f_note", Draft.text(d, "note"), { set(Draft.with(d, "note" to JsonPrimitive(it))) },
                     stringResource(if (g == "auto") R.string.ph_note_auto else R.string.ph_note), max = 80)
-                // shortcut: memento propriu (f_rd), km, cost, pași, istoric și atașamente sunt în spatele can()/fHid() (q3c:75-77, q5f:33, q5e:64, q3c:230); etapa 6
+                // shortcut: memento propriu (f_rd), km și cost sunt în spatele can()/fHid() (q3c:75-77); etapa 6. Atașamentele (q3c:230) vin la etapa 4c
                 OfficialLinks(d, endPad = 0.dp, minHeight = 48.dp)  // `offLinks(cur)` după nota: linkurile oficiale ale tipului, în browser
                 if (Draft.showsMute(d)) CheckRow("f_mu", stringResource(R.string.f_mute), Draft.flag(d, "mu")) { set(Draft.with(d, "mu" to JsonPrimitive(it))) }
                 if (!Draft.flag(d, "ex") && !Draft.flag(d, "mu")) reminder(d)
                 if (LocalInFamily.current && g != "sub") CheckRow("f_sh", stringResource(R.string.fam_share), truthy(d["sh"])) { set(Draft.with(d, "sh" to JsonPrimitive(it))) }
+                // shortcut: `can("steps")` și `can("item_history")` vin la etapa 6; până atunci pașii și istoricul sunt deschise tuturor
+                if (editing) state.item(Draft.text(draft, "id"))?.let { x -> // termenul șters între timp nu mai are nici pași
+                    val missing = stringResource(R.string.step_missing)
+                    StepsBlock(x, guard, onUpdate) { toast(missing) }
+                    HistoryBlock(x, g)
+                }
                 Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SheetButton(stringResource(R.string.btn_save), primary = true, onClick = ::save)
                     SheetButton(stringResource(R.string.btn_cancel), onClick = onDismiss)
