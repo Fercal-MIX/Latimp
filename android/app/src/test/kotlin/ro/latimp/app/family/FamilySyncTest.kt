@@ -217,6 +217,17 @@ internal class FamilySyncTest : FcmHarness() {
         down = { null }; later(60_100); until("șters, chiar fără ecran") { blobs.isEmpty() }; pump(200); assertEquals(emptySet<String>(), owed()); quiet("o singură dată", 600_000)
     }
 
+    // Sesiunea a expirat: se iese din familie și așa, iar pachetul se șterge când același cont se conectează din nou.
+    @Test fun leaveWithExpiredSessionDeletesAfterSignIn() {
+        other("u8", "Mama"); val c = inFamily(); val vm = screen(c); val mine = refuse
+        refuse = { r -> if ("/auth/v1/token" in r.path) 400 to """{"error_code":"refresh_token_not_found"}""" else if ("/rest/" in r.path) 401 to "" else mine(r) }
+        c.wake(); until("expirat") { c.family!!.status.value == Status.NoAccount }; assertEquals(emptyList<String>(), c.names()); refuse = mine
+        c.waitFor { leave() }; assertEquals(setOf("u1"), owed()); assertTrue("u1" in blobs)
+        vm.account.open(); vm.account.age = true; vm.account.send(); until("codul") { vm.account.step == Step.Code && vm.account.busy == null }
+        vm.account.code = "12345678"; vm.account.verify(); until("conectat") { c.sync!!.signedIn && vm.account.busy == null }; later(1_600)
+        until("șters") { "u1" !in blobs && owed().isEmpty() }; assertNull(c.code())
+    }
+
     // Altă familie înainte să se fi șters pachetul vechi: cel nou îi ia locul și nu mai e șters.
     @Test fun newFamilyCancelsTheOwedDelete() {
         val c = inFamily(); down = { 503 to "" }; c.waitFor { leave() }; down = { null }
@@ -299,6 +310,7 @@ internal class FamilySyncTest : FcmHarness() {
 
     @Test fun offlineRetries() {
         imported(state(shared("vac1111"), nt = QUIET)); val c = open(); assertEquals(Status.Off, c.family!!.status.value); down = { 503 to "" }
+        until("pornirea") { calls("app_config").isNotEmpty() && calls("user_state").isNotEmpty() }; pump(500) // [AppCore.wake] citește și ea grupul la sfârșit
         c.family!!.start(CODE, "Ana"); c.failed(); assertEquals(CODE, c.code()); assertEquals(CODE, (StateStore(dir).load()["fam"] as JsonObject).text("code"))
         assertEquals(1, asked().size)
         for ((i, min) in listOf(1L, 2L, 4L, 5L).withIndex()) { later(min * 60_000 - 1_000); pump(100); assertEquals("$min", i + 1, asked().size); later(1_100); until("reluat") { asked().size == i + 2 }; pump(300) }
