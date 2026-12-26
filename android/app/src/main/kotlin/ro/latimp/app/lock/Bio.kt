@@ -24,10 +24,10 @@ internal fun bioAvailable(ctx: Context): Boolean = runCatching {
     }
 }.getOrDefault(false)
 
-/** `bioCheck` (q7y), cu fereastra sistemului. `false` = renunțare, trei refuzuri sau un senzor care nu merge: rămâne PIN-ul. `null` = a închis-o Android, de obicei la ieșirea din aplicație. Anulată, închide fereastra. */
-internal suspend fun bioCheck(ctx: Context): Boolean? = if (!bioAvailable(ctx)) false else suspendCancellableCoroutine { cont ->
+/** `bioCheck` (q7y), cu fereastra sistemului. `false` = renunțare, trei refuzuri sau un senzor care nu merge: rămâne PIN-ul. Anulată, închide fereastra. */
+internal suspend fun bioCheck(ctx: Context): Boolean = bioAvailable(ctx) && suspendCancellableCoroutine { cont ->
     val signal = CancellationSignal(); var refused = 0
-    fun end(ok: Boolean?) { if (cont.isActive) cont.resume(ok) }
+    fun end(ok: Boolean) { if (cont.isActive) cont.resume(ok) }
     cont.invokeOnCancellation { signal.cancel() }
     runCatching {
         BiometricPrompt.Builder(ctx).setTitle(ctx.getString(R.string.lock_bio_title)).setNegativeButton(ctx.getString(R.string.lock_bio_pin), ctx.mainExecutor) { _, _ -> end(false) }
@@ -35,7 +35,7 @@ internal suspend fun bioCheck(ctx: Context): Boolean? = if (!bioAvailable(ctx)) 
             .authenticate(signal, ctx.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) = end(true)
                 override fun onAuthenticationFailed() { if (++refused == 3) { end(false); signal.cancel() } }
-                override fun onAuthenticationError(code: Int, text: CharSequence?) = end(if (code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED) null else false)
+                override fun onAuthenticationError(code: Int, text: CharSequence?) = end(false)
             })
     }.onFailure { end(false) }
 }

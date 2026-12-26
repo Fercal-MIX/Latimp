@@ -54,7 +54,7 @@ widget_data() { adb shell run-as $W cat shared_prefs/latimp_widget.xml; }
 on_home() { home; ui find "$1" --re >/dev/null; }
 not_home() { home; gone "$1" --re; }
 # files: fișierele aplicației; pică dacă nu are cum să le vadă, ca o listă goală să însemne într-adevăr „nimic” (se cere cu left=$(files), nu cu `if files | …`)
-files() { adb shell run-as $W pwd | grep -q $W; adb shell "run-as $W find . -type f" | tr -d '\r'; }
+files() { adb shell run-as $W pwd | grep -q $W || return 1; adb shell "run-as $W find . -type f" | tr -d '\r'; }
 pkg_alarms() { adb shell dumpsys alarm | tr -d '\r' | grep -E 'Alarm\{[0-9a-f]+ type [0-9]+ .*ro\.latimp\.app' | sed 's/^ *//' | sort -u || true; }
 log_size() { curl -s $FAKE/_log | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).length)'; }
 more() { ui tap "Mai mult" --last >/dev/null; sleep 1; for i in 1 2 3; do adb shell input swipe 540 1700 540 600 300; done; sleep 1; }
