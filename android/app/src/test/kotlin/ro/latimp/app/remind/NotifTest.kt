@@ -34,6 +34,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -430,7 +431,8 @@ class NotifTest {
 
     /** Termen nou din calendar, ca data să fie deja aleasă. */
     private fun openDayAndSave(name: String, day: String = "2026-12-20", wait: Long = 1500) {
-        tap("tb_month"); tap("cday_$day"); tap("cal_empty_add"); settle(300)
+        if (rule.onAllNodesWithTag("first_card").fetchSemanticsNodes().isEmpty()) tap("tb_month") else { rule.onNodeWithTag("tab_agenda").performClick(); settle(300); rule.onNodeWithTag("nav_v_month").performClick(); settle(300) } // agenda goală nu are bara de unelte
+        tap("cday_$day"); tap("cal_empty_add"); settle(300)
         tag("f_n").performScrollTo().performTextReplacement(name); tag("f_p").performScrollTo().performTextReplacement("5")
         if (wait < 500) rule.mainClock.autoAdvance = false // altfel ceasul merge cu închiderea foii și trece de cele 500 ms
         rule.onNodeWithText("Salvează").performScrollTo().performClick(); settle(wait)

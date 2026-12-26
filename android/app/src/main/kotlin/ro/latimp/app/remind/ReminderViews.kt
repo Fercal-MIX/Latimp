@@ -74,7 +74,7 @@ import ro.latimp.app.ui.roContext
 import ro.latimp.core.Agenda
 import ro.latimp.core.Reminders
 
-private val IC_BELL = siteIcon("bell", "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z", "M10 20.5a2 2 0 0 0 4 0")
+internal val IC_BELL = siteIcon("bell", "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z", "M10 20.5a2 2 0 0 0 4 0")
 
 // ---------------------------------------------------------------- istoricul, în limba ecranului
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,9 +47,14 @@ import ro.latimp.app.agenda.OfficialLinks
 import ro.latimp.app.agenda.truthy
 import ro.latimp.app.family.LocalInFamily
 import ro.latimp.app.ui.LtSheet
+import ro.latimp.core.Agenda
 import ro.latimp.core.Config
 import ro.latimp.core.ItemRules
 import ro.latimp.core.Saved
+
+/** Salvarea din formular și din tutorial: `saveItem`, apoi `roll`, pe care site-ul îl rulează la desenare (o zi de naștere din 1990 devine aniversarea care vine). */
+internal fun saveDraft(state: JsonObject, draft: JsonObject, today: LocalDate, newId: () -> String): Saved =
+    ItemRules.save(state, draft, today, newId).let { if (it is Saved.Ok) it.copy(state = Agenda.roll(it.state, today)) else it }
 
 /**
  * Foaia „Termen nou” / „Editează” (`drawItem` din q3b, suprascris în q3c, q8a, q8b, q8i, q8j), fără ce intră la etapele următoare.
@@ -91,7 +97,7 @@ private fun EditSheetBody(
     fun save() {
         if (saved) return
         var res: Saved? = null
-        onUpdate { cur -> ItemRules.save(cur, Draft.grab(d, rate, draft), today, newId).also { res = it }.let { (it as? Saved.Ok)?.state } }
+        onUpdate { cur -> saveDraft(cur, Draft.grab(d, rate, draft), today, newId).also { res = it }.let { (it as? Saved.Ok)?.state } }
         when (val r = res) {
             null -> {}
             is Saved.Ok -> { saved = true; onSaved(); onDismiss() }
@@ -144,10 +150,10 @@ internal fun SheetButton(label: String, primary: Boolean = false, danger: Boolea
     ) { Text(label, color = if (brush != null) androidx.compose.ui.graphics.Color.White else if (primary) c.onPrimary else if (danger) c.error else c.onSurface, fontWeight = FontWeight.W700, textAlign = TextAlign.Center) } // și textul pe două rânduri
 }
 
-/** Foaia de jos a acțiunilor (Amână, Rezolvă, Cum anulezi, contul): același înveliș ca la [EditSheet]. */
+/** Foaia de jos a acțiunilor (Amână, Rezolvă, Cum anulezi, contul): același înveliș ca la [EditSheet]. [onBack]: vezi [LtSheet]. */
 @Composable
-internal fun SheetScaffold(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    LtSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
+internal fun SheetScaffold(onDismiss: () -> Unit, onBack: (() -> Unit)? = null, scroll: ScrollState = rememberScrollState(), content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    LtSheet(onDismiss, onBack) {
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
     }
 }

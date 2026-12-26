@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
@@ -73,6 +75,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
 import ro.latimp.app.family.LocalInFamily
+import ro.latimp.app.first.FirstCard
+import ro.latimp.app.first.Start
 import ro.latimp.app.lock.LocalLocked
 import ro.latimp.app.ui.BackdropEffect
 import ro.latimp.app.ui.menuContainer
@@ -122,7 +126,9 @@ class AgendaNav(
     val cmo: Int = 0, val cday: String = "", // `CMO` (luni față de azi) și `CDAY` (ziua aleasă, "" = niciuna) din calendar
     val onMonth: (Int, String) -> Unit = { _, _ -> }, val onAddOn: (String) -> Unit = {}, // schimbă luna și ziua deodată; `calAdd`: foaia nouă cu data aleasă
     val onBudget: (String, String) -> Unit = { _, _ -> }, val onForecast: () -> Unit = {}, // „Bugetul lunii” (cheia și textul din câmp) și „Următoarele 12 luni”
-    val onFlash: (String) -> Unit = {}, val onEditCar: (String?) -> Unit = {}, val onAddForCar: (String) -> Unit = {}, val onFisPack: () -> Unit = {}, val onClearEx: () -> Unit = {},
+    val onFlash: (String) -> Unit = {}, val onEditCar: (String?) -> Unit = {}, val onAddForCar: (String) -> Unit = {}, val onFisPack: () -> Unit = {},
+    val onStart: (Start) -> Unit = {}, val onOther: () -> Unit = {}, val onUnsure: (() -> Unit)? = null, // ecranul gol: tutorialul, formularul și „Nu știi cu ce să începi?” (doar fără profil)
+    val profile: @Composable () -> Unit = {}, // cardul profilului (`profCard`)
 )
 
 /** Pozițiile cardurilor desenate, ca „Ce urmează” să poată aduce un card în centru (`scrollIntoView({block:"center"})`). */
@@ -180,7 +186,15 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp).semantics { heading() }.testTag("agenda_title"),
         )
         Text(stringResource(R.string.agenda_sub), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 3.dp, bottom = 12.dp).testTag("agenda_subtitle"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-        if (nav.fil == "sub") {
+        // Fără scriere nu se știe ce e în agendă (preluare eșuată), deci nu cere primul termen. În calendar rămâne vederea obișnuită: din meniul Agendei n-ar face altfel nimic.
+        if (canWrite && raw.isEmpty() && nav.fil == "all" && nav.calv != "month") {
+            FirstCard(false, nav.onStart, nav.onOther, nav.onUnsure)
+            if (nav.onUnsure == null) nav.profile()
+            return@Column
+        }
+        val noSubs = canWrite && nav.fil == "sub" && raw.none { it.s("g") == "sub" }
+        if (noSubs) FirstCard(true, nav.onStart, nav.onOther, null)
+        else if (nav.fil == "sub") {
             val subs = raw.filter { it.s("g") == "sub" } // `a` de pe site nu scoate datele invalide din totaluri
             SubHero(subs.sumOf { Agenda.monthly(it) }, subs.size, loc)
         } else if (!heroInIsland) Hero(hero, today, loc, names)
@@ -195,6 +209,7 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
             }
         }
         AgendaToolbar(nav.fil, nav.calv, nav.onSearch, nav.onCalv, nav.onFilters)
+        if (canWrite) nav.profile()
         // `moneyCard()+budCard()` după bara de unelte, doar la Abonamente și Facturi (q3a:93)
         // shortcut: `useCard` („Mai folosești …?”) lipsește: pe server `still_using` e oprit din panou; vine la etapa 6
         if (nav.fil == "sub" || nav.fil == "fac") {
@@ -214,11 +229,11 @@ fun AgendaScreen(state: JsonObject, today: LocalDate, canWrite: Boolean = true, 
                     SheetButton(stringResource(R.string.ledger_more, minOf(LEDGER_PAGE, rest), rest), modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).testTag("ledger_more"), onClick = nav.onMore)
                 }
             }
-            else -> EmptyCard(nav.fil, canWrite, nav.onFisPack)
+            !noSubs -> EmptyCard(nav.fil, canWrite, nav.onFisPack)
         }
         // după listă și înaintea cardului de sponsor, ca în `agenda()` (q3a); `toolsCard` ar sta chiar înaintea lui: `!S.pro` = invitația la Control; pentru `S.pro`, doar la „Toate”, grupul „Instrumente”, cu „Următoarele 12 luni” primul, mutat de q9v (`navHarvest`) în meniul Agendei
+        // shortcut: cardul de sponsor/exemplu (`!S.pro && (all|sub)`, q3a, la urma paginii) vine cu etapa 6 (planul gratuit și parteneri)
         // shortcut: rândul „Următoarele 12 luni” (și restul Instrumentelor) din meniul Agendei vine la etapa 6; până atunci previziunea se deschide doar din cardul „Pe lună, în total”
-        if (raw.any { truthy(it["ex"]) }) ExamplesCard(canWrite, nav.onClearEx)
     }
 }
 
@@ -273,14 +288,14 @@ private fun EmptyCard(fil: String, canWrite: Boolean, onFisPack: () -> Unit) {
     }
 }
 
-/** „Exemplele sunt marcate.” + „Șterge exemplele” (q3a, `clearEx`): apare oricui are elemente de exemplu, în orice filtru. */
-// shortcut: cardul de sponsor/exemplu (`!S.pro && (all|sub)`, q3a, la urma paginii) vine cu etapa 6 (planul gratuit și parteneri)
+/** Cardul termenului [x], doar de privit (tutorialul): nu se atinge, iar TalkBack spune numele și data în locul butoanelor. */
 @Composable
-private fun ExamplesCard(canWrite: Boolean, onClear: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant).border(BorderStroke(1.dp, cs.outline), RoundedCornerShape(20.dp)).padding(16.dp).testTag("ex_card")) {
-        Text(stringResource(R.string.ex_marked), color = cs.onSurfaceVariant, fontSize = 14.sp)
-        SheetButton(stringResource(R.string.ex_clear), modifier = Modifier.padding(top = 8.dp).testTag("ex_clear"), enabled = canWrite, onClick = onClear)
+internal fun CardPreview(x: JsonObject, state: JsonObject, today: LocalDate, modifier: Modifier) {
+    val loc = appLocale(); val names = typeNames(); val shape = RoundedCornerShape(18.dp)
+    val said = Agenda.title(x, names) + ", " + shortDate(LocalDate.parse(x.date!!), loc)
+    Box(modifier.clearAndSetSemantics { contentDescription = said }.clip(shape).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape)) {
+        ItemCard(x, 0, today, Agenda.maxT(state), loc, names, true, false, 0, false, remember { Places() }) { _, _ -> }
+        Box(Modifier.matchParentSize().pointerInput(Unit) { }) // atingerile se opresc aici, dar foaia se poate derula
     }
 }
 

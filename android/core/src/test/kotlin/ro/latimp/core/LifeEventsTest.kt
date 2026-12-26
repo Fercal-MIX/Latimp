@@ -72,6 +72,18 @@ class LifeEventsTest {
         assertEquals(setOf(str(all["cars"]!!.jsonArray[0].jsonObject["id"])), items(all).filter { str(it["g"]) == "auto" }.map { str(it["car"]) }.toSet())
     }
 
+    // Aplicația în engleză scrie numele traduse; un pas adăugat în română (sau de pe site) și unul adăugat în engleză se recunosc amândouă.
+    @Test fun translatedNamesAreNotDoubled() {
+        val now = LocalDateTime.of(2026, 12, 16, 10, 0); val today = now.toLocalDate(); val en = { t: String, n: String -> "en " + n.ifEmpty { t } }
+        for (kind in LifeEvents.Kind.entries) {
+            val id = ids(); val s0 = obj("""{"cars":[{"id":"k1","n":"Dacia"}],"items":[]}"""); val rows = LifeEvents.rows(s0, kind, today, today, en)
+            assertTrue("$kind", rows.all { it.name.startsWith("en ") && (it.g == "auto") == it.name.endsWith(" · Dacia") })
+            val once = LifeEvents.add(s0, kind, rows, now, id); assertEquals(rows.filter { it.g != "auto" }.map { it.name }, items(once).filter { str(it["g"]) != "auto" }.map { str(it["n"]) })
+            assertTrue("$kind", LifeEvents.rows(once, kind, today, today, en).all { it.dup }); assertEquals("$kind", once, LifeEvents.add(once, kind, rows, now, id))
+            assertTrue("$kind: adăugate în română", LifeEvents.rows(LifeEvents.add(s0, kind, LifeEvents.rows(s0, kind, today, today), now, id), kind, today, today, en).all { it.dup })
+        }
+    }
+
     @Test fun carTaxIsDueOnTheLastDayOfMarchAfterTheEvent() {
         fun tax(base: String, today: String) = LifeEvents.rows(obj("""{"items":[]}"""), LifeEvents.Kind.car, LocalDate.parse(base), LocalDate.parse(today)).single { it.t == "imp" }.let { "${it.date}" to it.rep }
         assertEquals("2027-03-31" to 12, tax("2026-12-31", "2026-12-16")); assertEquals("2028-03-31" to 12, tax("2027-01-01", "2026-12-16")); assertEquals("2029-03-31" to 12, tax("2028-02-29", "2026-12-16"))

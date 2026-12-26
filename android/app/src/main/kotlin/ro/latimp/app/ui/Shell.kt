@@ -7,6 +7,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalView
@@ -29,6 +30,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import ro.latimp.app.edit.AddFab
 import ro.latimp.app.edit.EditSheet
+import ro.latimp.app.edit.LifeSheet
+import ro.latimp.app.edit.lifeLabel
+import ro.latimp.app.edit.saveDraft
 import ro.latimp.app.edit.addDraftArgs
 import ro.latimp.core.ItemRules
 import androidx.compose.foundation.background
@@ -92,6 +96,12 @@ import ro.latimp.app.family.FamilySync
 import ro.latimp.app.family.FamilyText
 import ro.latimp.app.family.LocalInFamily
 import ro.latimp.app.family.familyCode
+import ro.latimp.app.first.FirstText
+import ro.latimp.app.first.ProfileActs
+import ro.latimp.app.first.ProfileCard
+import ro.latimp.app.first.ProfileList
+import ro.latimp.app.first.ProfileSheet
+import ro.latimp.app.first.Tutorial
 import ro.latimp.app.inbox.InboxSheet
 import ro.latimp.app.inbox.InboxText
 import ro.latimp.app.lock.LocalCover
@@ -117,7 +127,10 @@ import ro.latimp.app.agenda.LEDGER_PAGE
 import ro.latimp.app.agenda.LocalNowMs
 import ro.latimp.app.agenda.LocalRl
 import ro.latimp.core.Config
+import ro.latimp.core.LifeEvents
 import ro.latimp.core.Money
+import ro.latimp.core.Profile
+import ro.latimp.core.Saved
 import ro.latimp.app.money.ForecastSheet
 import ro.latimp.app.money.MoneyBlock
 import ro.latimp.app.money.MoneyScreen
@@ -176,6 +189,7 @@ fun Shell(
     inbox: InboxText = remember { InboxText() }, // foaia „Trimite către LaTimp” și textul primit din „Partajează”
     lock: Lock? = null, reset: Reset? = null, // blocarea cu PIN și „Am uitat PIN-ul”; lipsesc doar în testele care nu le privesc
     family: FamilySync? = null, familyText: FamilyText = remember { FamilyText() }, // Familia și ce e scris în foaia ei; `null` = oprită din panou sau nu se poate scrie
+    firstText: FirstText = remember { FirstText() }, // tutorialul primului termen, profilul și „Eveniment de viață”: ce e scris și ales în foile lor
     unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă
@@ -185,6 +199,7 @@ fun Shell(
     // Mesajele simple (`toast` pe site) trec prin insulă; textul se arată în limba aplicației, dar felul (verde, roșu, teracotă) se alege după textul românesc, ca `kind()`.
     val island = remember { IslandMessages(scope) { hapticFor(view, it) } }
     fun note(@StringRes id: Int, vararg a: Any) = island.show(ctx.getString(id, *a), kind(roText(ctx, id, *a)))
+    fun noteCount(@PluralsRes id: Int, n: Int, vararg a: Any) = island.show(ctx.resources.getQuantityString(id, n, n, *a), kind(roContext(ctx).resources.getQuantityString(id, n, n, *a)))
     // Cu preluarea eșuată nu se știe niciun PIN, dar nici agenda nu e încărcată: rămâne mesajul ei, nu un ecran de care nu se poate trece.
     val locked = canWrite && lock?.locked == true
     val writes = rememberUpdatedState(canWrite); val cover = remember(lock) { { writes.value && lock?.hidden == true } }
@@ -296,11 +311,6 @@ fun Shell(
         fil = "fis"
         if (n == 0) note(R.string.fis_have) else note(if (n == 1) R.string.fis_added_one else R.string.fis_added_many, n)
     }
-    fun clearEx() {
-        if (!canWrite) return
-        val s = onUpdate { cur -> JsonObject(cur + ("items" to JsonArray(((cur["items"] as? JsonArray).orEmpty()).filterNot { truthy((it as? JsonObject)?.get("ex")) }))) }
-        if (s != null) note(R.string.ex_cleared)
-    }
     // `jumpTo` (q9w): filtrul pe „Toate”, vederea pe „Listă”, apoi cardul în centru și clipește (AgendaScreen așteaptă să fie așezat).
     fun setCalv(v: String) { calv = v; cday = "" } // `viewSeg` (q5e): `CALV=…;CDAY=''`
     fun jumpTo(id: String) { fil = "all"; setCalv("list"); tab = Tab.AGENDA; jumpId = id; jumpSeq++ }
@@ -341,11 +351,12 @@ fun Shell(
     }
     // Atingerea unei notificări (`localNotificationActionPerformed`, q9n): termenul în editare, peste Agendă; dacă nu mai există, doar Agenda.
     // O foaie în care se poate scrie rămâne deschisă, cu ce e în ea; cererea așteaptă închiderea ei.
-    val form = sheet != null || carSheet != null || account?.step != null || (family != null && familyText.isOpen)
+    val form = sheet != null || carSheet != null || account?.step != null || (family != null && familyText.isOpen) || firstText.isOpen
     val writing = form || inbox.isOpen
     LaunchedEffect(family == null, familyText.isOpen) { if (family == null) familyText.close() } // oprită din panou, foaia nu revine singură la repornire
     var pinMode by remember { mutableStateOf<LockMode?>(null) } // alegerea sau oprirea PIN-ului, din „Securitate”
-    fun closeViews() { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; pinMode = null }
+    var proposals by remember { mutableStateOf(false) } // „De completat”, ca listă
+    fun closeViews() { navOpen = false; searchOpen = false; forecastOpen = false; panel = null; pinMode = null; proposals = false }
     fun closeOthers() { closeViews(); prime = false }
     LaunchedEffect(locked) { if (locked) closeViews() } // formularul și întrebarea despre notificări rămân și revin
     LaunchedEffect(openItem, writing, locked) {
@@ -376,12 +387,47 @@ fun Shell(
         val x = onUpdate { cur -> Inbox.add(cur, o, id, today) }?.item(id) ?: return
         inbox.close(); jumpTo(id); note(R.string.inb_added, Agenda.title(x, typeNames(ctx)))
     }
+    // `primeOpen`, o singură dată, după primul termen adevărat: semnul se pune acum, nu după cele 500 ms, ca o rotire între ele să nu piardă întrebarea
+    fun askAfterFirst() {
+        if (notifier != null && !reached && !truthy(latest.nt["ask"])) { notifier.chosen = true; primeJoined = false; prime = onUpdate { cur -> cur.with("nt", cur.nt.with("ask", JsonPrimitive(today.toString()))) } != null }
+    }
+    // „Salvează în agendă” din tutorial, pe drumul formularului
+    fun saveFirst() {
+        if (!canWrite || firstText.start == null) return // foaia s-a închis: a doua atingere
+        val d = firstText.draft; val none = Sync.realCount(latest) == 0
+        onUpdate { cur -> (saveDraft(cur, d, today, ItemRules::uid) as? Saved.Ok)?.state } ?: return
+        firstText.end(); note(R.string.item_added); if (none) askAfterFirst()
+    }
+    val profile = ProfileActs(
+        open = { proposals = false; firstText.profile = Profile.selected(latest) }, list = { proposals = true },
+        hide = { proposals = false; if (canWrite) onUpdate { cur -> Profile.hide(cur) } },
+        add = { g, t -> proposals = false; if (canWrite) sheet = Profile.draft(g, t) to false },
+        skip = { g, t -> if (canWrite && guard.allow("prof_skip")) onUpdate { cur -> Profile.skip(cur, g, t) }?.let { if (Profile.suggestions(it).isEmpty()) proposals = false } }, // rândurile urcă: a doua atingere ar cădea pe următorul
+    )
+    fun saveProfile() {
+        val keys = firstText.profile ?: return
+        if (!canWrite) return
+        val s = onUpdate { cur -> Profile.select(cur, keys) } ?: return
+        firstText.profile = null; fil = "all"
+        if (keys.isNotEmpty()) Profile.suggestions(s).size.let { n -> if (n > 0) noteCount(R.plurals.prof_ready, n) else note(R.string.prof_all) }
+    }
+    // `lifeAdd`
+    fun addLife(rows: List<LifeEvents.Row>) {
+        val kind = firstText.life?.kind ?: return // foaia s-a închis: a doua atingere
+        if (!canWrite) return
+        var n = 0
+        onUpdate { cur -> LifeEvents.add(cur, kind, rows, LocalDateTime.now(), ItemRules::uid).takeIf { it !== cur }?.also { n = Sync.realCount(it) - Sync.realCount(cur) } }
+        firstText.life = null
+        if (n > 0) { fil = "all"; tab = Tab.AGENDA; noteCount(R.plurals.life_added, n, ctx.getString(lifeLabel(kind))) }
+    }
     val nav = AgendaNav(
         fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true }, onJumpDone = { jumpId = null },
         onCalv = ::setCalv, cmo = cmo, cday = cday, onMonth = { m, d -> cmo = m; cday = d },
         // `calAdd` (q5e): `editItem()` (grupul filtrului activ; `draftNew` cade pe abonament la „Toate”) cu data zilei alese
         onAddOn = { d -> if (canWrite) sheet = ItemRules.draftNew(fil, null, today).with("d", JsonPrimitive(d)) to false },
-        onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack, onClearEx = ::clearEx,
+        onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack,
+        onStart = { if (canWrite) firstText.begin(it, latest, today) }, onOther = { if (canWrite) sheet = ItemRules.draftNew("all", null, today) to false },
+        onUnsure = profile.open.takeIf { Profile.selected(state).isEmpty() }, profile = { ProfileCard(state, profile) },
         // `budSet` (q5e): scrie `bud` o singură dată, cu valoarea normalizată; câmpul cheamă doar la confirmare
         onBudget = { k, raw -> if (canWrite) onUpdate { cur -> cur.with("bud", Money.budSet(cur["bud"] as? JsonObject, k, raw)) } },
         onForecast = { forecastOpen = true },
@@ -446,7 +492,11 @@ fun Shell(
             // textul de așteptare rămâne la vedere; doar „+” alunecă afară la derulare
             if (!canWrite) Text(stringResource(R.string.loading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             AnimatedVisibility(fabShown, exit = slideOutVertically { it * 2 } + fadeOut()) {
-                AddFab(canWrite) { k -> if (k == "inbox") { inbox.open(""); return@AddFab }; val (g, t) = addDraftArgs(k); sheet = ItemRules.draftNew(g, t, today) to false }
+                AddFab(canWrite) { k ->
+                    if (k == "inbox") { inbox.open(""); return@AddFab }
+                    if (k == "life") { firstText.life = FirstText.Life(LifeEvents.Kind.car, LifeEvents.defaultDate(LifeEvents.Kind.car, today)); return@AddFab }
+                    val (g, t) = addDraftArgs(k); sheet = ItemRules.draftNew(g, t, today) to false
+                }
             }
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().backdropBlur(backdrop, still, exempt = navOpen), Alignment.BottomCenter) {
@@ -468,11 +518,16 @@ fun Shell(
         val first = remember { booleanArrayOf(false) } // salvarea a adus primul termen adevărat (`saveItem`, q8b)
         EditSheet(state, draft, editing, today, { f -> onUpdate(f).also { s -> first[0] = !editing && s != null && Sync.realCount(state) == 0 && Sync.realCount(s) == 1 } }, onSaved = {
             note(if (editing) R.string.item_saved else R.string.item_added)
-            // `primeOpen`, o singură dată: semnul se pune acum, nu după cele 500 ms, ca o rotire între ele să nu piardă întrebarea
-            if (notifier != null && first[0] && !reached && !truthy(latest.nt["ask"])) { notifier.chosen = true; primeJoined = false; prime = onUpdate { cur -> cur.with("nt", cur.nt.with("ask", JsonPrimitive(today.toString()))) } != null }
+            if (first[0]) askAfterFirst()
         }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             reminder = { d -> if (notifier != null) ReminderLine(state, d, phone) },
             onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
+    }
+    if (canWrite && !locked) {
+        Tutorial(state, firstText, guard, today, Instant.ofEpochMilli(clock()), ::saveFirst)
+        ProfileSheet(firstText, ::saveProfile)
+        LifeSheet(state, firstText, today, ::addLife)
+        if (proposals) ProfileList(state, profile) { proposals = false }
     }
     // `inboxEdit`: formularul nou al grupului, cu ce s-a citit peste el
     if (inbox.isOpen && !locked) InboxSheet(inbox, today, onSave = ::saveInbox, onEdit = { o -> inbox.close(); sheet = JsonObject(ItemRules.draftNew(o.str("g").orEmpty(), null, today) + o) to false })

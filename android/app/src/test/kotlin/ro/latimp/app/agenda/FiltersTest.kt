@@ -299,13 +299,11 @@ class FiltersTest {
         rule.onNodeWithTag("card_x2").assert(SemanticsMatcher.expectValue(CardFlash, false))
     }
 
-    @Test fun examplesAreGoneWhenTheAgendaLoads() { // 1.42; cardul „Exemplele sunt marcate.” nu mai are când să apară
+    @Test fun examplesAreGoneWhenTheAgendaLoads() { // 1.42
         stripOf(sub("a1", "Netflix", "2026-12-20") + "," + sub("e0", "Exemplu", "2027-01-20", ",\"ex\":1"))
         assertEquals(listOf("a1"), ids(app.state.value))
-        rule.onAllNodesWithTag("ex_card").assertCountEquals(0); rule.onAllNodesWithTag("card_e0").assertCountEquals(0)
+        rule.onAllNodesWithTag("card_e0").assertCountEquals(0)
     }
-
-    @Test fun noExamplesNoCard() { start(); rule.onAllNodesWithTag("ex_card").assertCountEquals(0) }
 
     @Test fun carSavedMessageNotShownWhenWriteRefused() {
         rule.setContent { LtTheme { Shell(LtState.parse(SEED), TODAY, true, 0, onUpdate = { null }) } }

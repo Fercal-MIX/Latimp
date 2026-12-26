@@ -1,6 +1,5 @@
 package ro.latimp.core
 
-import java.time.LocalDate
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -15,6 +14,12 @@ object Profile {
     private fun list(e: JsonElement?) = (e as? JsonArray).orEmpty()
     private val NONE = JsonArray(emptyList())
     private fun saved(state: JsonObject, vararg kv: Pair<String, JsonElement>, base: Map<String, JsonElement>) = JsonObject(state + ("prof" to JsonObject(base + prof(state) + kv)))
+
+    /** Ce a ales omul (`prof.sel`). */
+    fun selected(state: JsonObject): List<String> = list(prof(state)["sel"]).mapNotNull(ItemRules::text)
+
+    /** `prof.hide`: „Ascunde” de pe card. */
+    fun hidden(state: JsonObject): Boolean = Agenda.truthy(prof(state)["hide"])
 
     /** `profSugs`: (grup, tip) fără cele refuzate („Nu”) și fără cele care au deja un termen. shortcut: grupurile Control sunt deschise; etapa 6. */
     fun suggestions(state: JsonObject): List<Pair<String, String>> {
@@ -35,9 +40,8 @@ object Profile {
     /** `profHide`. */
     fun hide(state: JsonObject): JsonObject = saved(state, "hide" to JsonPrimitive(true), base = mapOf("sel" to NONE, "skip" to NONE))
 
-    /** `profAdd`: ciorna cu care se deschide formularul; data o alege omul, iar mașina o alege formularul, deci [state] și [today] nu schimbă nimic azi. */
-    @Suppress("UNUSED_PARAMETER")
-    fun draft(state: JsonObject, g: String, t: String, today: LocalDate): JsonObject {
+    /** `profAdd`: ciorna cu care se deschide formularul; data o alege omul, iar mașina o alege formularul. */
+    fun draft(g: String, t: String): JsonObject {
         val rep = (ItemRules.XT[g] ?: if (g == "auto") ItemRules.AT else ItemRules.PT).firstOrNull { it.first == t }?.second ?: 0
         return JsonObject(mapOf("g" to JsonPrimitive(g), "t" to JsonPrimitive(t), "n" to JsonPrimitive(""), "d" to JsonPrimitive(""), "rep" to JsonPrimitive(rep),
             "note" to JsonPrimitive(""), "p" to JsonPrimitive(""), "auto" to JsonPrimitive(g == "per" && rep > 0)))

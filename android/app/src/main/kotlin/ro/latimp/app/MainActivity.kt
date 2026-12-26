@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
                     Shell(state, today, canWrite, failed, onUpdate = { vm.app.update(it) }, rules = rules, fx = fx, syncEvents = vm.sync.events, account = vm.account, unsaved = vm.app.unsaved,
                         clock = { AppCore.clock().toEpochMilli() }, notifier = core.notifier, push = core.push, onPlan = core.scheduler::refresh, mailRem = vm.config.mailRem.collectAsState().value,
                         openItem = vm.openItem.collectAsState().value, onItemOpened = { vm.openItem.value = null }, inbox = vm.inbox, lock = core.lock, reset = core.reset,
-                        family = core.family.takeIf { vm.config.fam.collectAsState().value }, familyText = vm.familyText)
+                        family = core.family.takeIf { vm.config.fam.collectAsState().value }, familyText = vm.familyText, firstText = vm.firstText)
                 }
             }
         }
