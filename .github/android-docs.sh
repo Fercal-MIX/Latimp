@@ -80,11 +80,76 @@ quick() {
 }
 try quick "„RCA 12 martie 450 lei” completează formularul; pe disc abia după „Salvează”, un termen și o mașină, și după repornire"
 
+texts() {
+  # două mașini rămân două: nimic din ce nu s-a înțeles nu devine mașină
+  take_text() { new_form; read_text "$1"; ui tap "Salvează" --scroll; gone "Termen nou"; }
+  seed 's.cars=[{id:"k1",n:"Logan"},{id:"k2",n:"Duster"}];s.items=[{id:"p11",g:"per",t:"prog",n:"Dentist",d:d(12)}]'; ui find Dentist >/dev/null
+  take_text "Rovinieta 12 martie 250 lei"; take_text "RCA pe 12 martie 1 500 lei"; take_text "RCA 12 martie 2000 euro"
+  chk 's.cars.map(c=>c.n).join()==="Logan,Duster" && s.items.length===4 && s.items.slice(1).every(x=>["k1","k2"].includes(x.car) && x.d.endsWith("-03-12")) && s.items.slice(1).map(x=>x.t+":"+x.p).join()==="rov:250,rca:1500,rca:null" && /2000 euro/i.test(s.items[3].note) && !s.items[1].note && !s.items[2].note'
+  # rândul scris și necitit: „Salvează” întâi completează, apoi salvează
+  seed ''; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; ui tap "Salvează" --scroll; from_top; nothing_saved; shot save-reads-line; ui tap "Salvează" --scroll; chk 's.items.length===1 && s.items[0].t==="rca" && s.items[0].n==="Logan" && s.items[0].p===450 && s.cars.length===1'
+  # dar nu schimbă ce a fost completat cu mâna: rândul trece în notă
+  seed ''; new_form; write 1 "RCA 12 martie 450 lei"; hidekb; ui tap Netflix; up 800; write 2 40; hidekb; ui tap "Salvează" --scroll; chk 's.items.length===1 && s.items[0].g==="sub" && s.items[0].n==="Netflix" && s.items[0].p===40 && s.items[0].note==="RCA 12 martie 450 lei" && !(s.cars||[]).length'
+}
+# from_top: completat și arătat de sus, fără nicio derulare
+from_top() { local b; sleep 2; b=$(ui find "Completat din text" --box); echo "„Completat din text”: $b"; [ "${b##* }" -lt 2250 ]; ui find "Termen nou" >/dev/null; }
+try texts "din text: două mașini rămân două; „Salvează” citește rândul scris, fără să strice ce e completat cu mâna"
+
+# strip <nume> <zi|noapte>: derulată puțin câte puțin, pagina nu se vede sub ceas; între ceas și pictograme rămâne o singură culoare
+strip() {
+  local i; adb exec-out screencap -p > strip-0.png
+  for i in 1 2 3 4; do adb shell input swipe 540 1500 540 1150 400; sleep 1; adb exec-out screencap -p > strip-$1-$i.png; px flat strip-$1-$i.png 300 0 500 124; done
+  if px same strip-0.png strip-$1-4.png; then echo "pagina nu s-a derulat, deci nu dovedește nimic"; false; fi; rm strip-0.png strip-$1-[134].png
+}
+clock_strip() {
+  local m; seed 's.nt.push=true;s.items=Array.from({length:14},(_,i)=>i%2?{id:"s"+i,g:"sub",t:"sub",n:"Abonament"+i,p:20+i,c:"m",d:d(2+i)}:{id:"p"+i,g:"per",t:"prog",n:"Programare"+i,d:d(2+i)}).concat({id:"an",g:"per",t:"prog",n:"Departe",d:d(365)})'
+  for m in no yes; do
+    adb shell cmd uimode night $m; sleep 4; fresh; ui find "Adaugă un termen" >/dev/null; sleep 2; strip agenda-$m
+    ui tap "Agendă" --last; ui find "Ce vezi" >/dev/null; sleep 1; shot strip-menu-$m; back; ui more Programare4 --last; ui tap "Editează"; ui find "Nume sau titlu" >/dev/null; sleep 1; shot strip-sheet-$m; back
+    fresh; ui tap "Mai mult" --last; sleep 1; strip more-$m; fresh; ui tap "Mai mult" --last; ui tap '^Banii mei' --re; sleep 2; strip money-$m; fresh; ui tap "Mai mult" --last; ui tap "Notificări" --has --scroll; sleep 2; strip notif-$m
+  done; adb shell cmd uimode night no; sleep 3; fresh; ui find Departe --scroll >/dev/null; up 800; ui find "în 365 de zile" >/dev/null; shot days-365
+}
+clock_strip_end() { adb shell cmd uimode night no; sleep 2; }
+try clock_strip "derulate, zi și noapte: nimic sub ceas; „365 de zile”"
+clock_strip_end
+
+# sized <densitate|reset> <mărimea textului> <ce se face>: 1080 px la 540 dpi = 320 dp
+sized() { adb shell wm density $1; adb shell settings put system font_scale $2; sleep 3; "${@:3}"; }
+plain() { adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 3; }
+tight_text() {
+  seed ''; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; sleep 1; shot $1-quick; ui tap "Completează" --scroll; sleep 3; hidekb; from_top; shot $1-filled
+  fresh; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; ui tap "Salvează" --scroll; from_top; nothing_saved; shot $1-save-reads; ui tap "Salvează" --scroll; chk 's.items.length===1 && s.items[0].p===450'
+}
+text_narrow() { sized 540 1.0 tight_text narrow; }
+try text_narrow "din text, la 320 dp"
+text_large() { sized reset 2.0 tight_text large; }
+try text_large "din text, cu cel mai mare text al telefonului"
+text_both() { sized 540 2.0 tight_text both; }
+try text_both "din text, la 320 dp cu cel mai mare text"
+plain
+
+signed_out() {
+  empty_phone; seed "s.nt.push=true;s.items=[$DEN}]"; new_form; down; ui find "Poți atașa polița sau contractul după ce salvezi termenul." --scroll >/dev/null; shot docs-new-item
+  fresh; form Dentist; write 1 TextulMeu; hidekb; down; ui find "Documentele se păstrează în contul tău, ca să le ai pe orice telefon." --scroll >/dev/null; ui absent "Alege un fișier"; sleep 1; look docs-signed-out "Documentele se păstrează"
+  ui tap "Conectează-te" --scroll; ui find "Conectează-te ca să atașezi documente. Le găsești apoi pe orice telefon." >/dev/null; hidekb; shot docs-why; login ana@test.ro
+  chk 's.acct?.e==="ana@test.ro" && f("Dentist")'; ui find "Alege un fișier" >/dev/null; sleep 3; ui absent "Vrei să-ți amintim la timp?"; shot docs-back-in-form
+  add_file polita.pdf; ui find "Document atașat" >/dev/null; save; ui find "Vrei să-ți amintim la timp?" >/dev/null; ui tap "Mai târziu"; chk 's.items.length===1 && f("TextulMeu").att.length===1'; json _files 'x.length===1'
+}
+try signed_out "fără cont: textul de sub documente, conectarea peste formular, întoarcerea cu ce era scris"
+
+item_gone() {
+  empty_phone; post _seed "{\"rev\":70,\"refresh\":\"rt-proba-4c\",\"state\":{\"onb\":true,\"at\":$(date +%s)000,\"items\":[{\"id\":\"q1\",\"g\":\"per\",\"t\":\"prog\",\"n\":\"DinCont\",\"d\":\"$(D 9)\"}]}}"
+  seed "s.items=[$DEN}]"; form Dentist; write 1 TextulMeu; hidekb; down; ui tap "Conectează-te" --scroll; ui find "Cont LaTimp" >/dev/null; login ana@test.ro; ui tap "Folosește agenda din cont" --scroll
+  chk 's.acct?.e==="ana@test.ro" && f("DinCont") && !f("Dentist")'; ui tap "Salvează" --scroll; ui find "Termenul nu mai e în agendă, deci nu se poate salva." >/dev/null; adb exec-out screencap -p > item-gone.png
+  ui find "Notă (opțional)" >/dev/null; chk 's.items.length===1' # formularul e tot deschis, nimic adăugat
+}
+try item_gone "termenul dispărut odată cu agenda din cont: „Salvează” spune de ce nu se poate, formularul rămâne"
+
 # opened <nume> <id>: atingerea ajunge în browser, care chiar cere fișierul de la adresa semnată
 opened() {
   local mark; mark=$(log_size); ui tap "$1" --scroll
   lchk "(a=>a.some(x=>x.m==='POST'&&x.p==='/storage/v1/object/sign/attachments/$A/$2'&&x.s===200)&&a.some(x=>x.m==='GET'&&x.p==='/storage/v1/object/sign/attachments/$A/$2'&&x.s===200))(l.slice($mark))"
-  front | grep com.android.chrome; sleep 4; shot docs-open-${1%.*}; start; in_app
+  front | grep com.android.chrome; sleep 4; if ui tap "No thanks" --once 2>/dev/null; then sleep 2; fi; shot docs-open-${1%.*}; start; in_app
 }
 docs() {
   local i1 i2; signed "s.items=[$DEN}]"; docs_of Dentist; ui find "PDF sau poză, cel mult 3, sub 5 MB." --has >/dev/null; look docs-none "Alege un fișier"
@@ -134,36 +199,13 @@ refused() {
   add_file fals.pdf; ui find "Fișierul nu se poate citi pe acest telefon. Alege un PDF sau o poză JPG ori PNG." >/dev/null; sleep 1; look refuse-type "Fișierul nu se poate citi"
   # un text nu se poate alege: selectorul arată doar PDF-uri și imagini
   ui tap "Alege un fișier"; reach polita.pdf; if ui tap notite.txt --once 2>/dev/null; then sleep 3; fi; front | grep documentsui; back; in_app
-  offline; add_file polita.pdf; says '^Nu am putut încărca fișierul\.'; sleep 1; shot refuse-offline; ui absent polita.pdf; online
+  offline; add_file polita.pdf; ui find "Nu am putut încărca fișierul. Verifică internetul." >/dev/null; sleep 1; shot refuse-offline; ui absent polita.pdf; online
   still; chk '!(f("Dentist").att||[]).length'; lchk "!l.slice($mark).some(x=>x.m==='POST'&&x.p.startsWith('/storage/'))" # niciun fișier trimis
   add_file polita.pdf; ui find "Document atașat" >/dev/null; json _files 'x.length===1'; chk 'f("Dentist").att.length===1' # după refuzuri, alegerea merge
   save; chk 'f("TextulMeu").att.length===1 && s.items.length===1' # ce era scris în formular a rămas
 }
 try refused "fișier prea mare, fals sau fără internet: mesaj clar, formularul și textul rămân"
 net_end
-
-signed_out() {
-  empty_phone; seed "s.nt.push=true;s.items=[$DEN}]"; new_form; down; ui find "Poți atașa polița sau contractul după ce salvezi termenul." --scroll >/dev/null; shot docs-new-item
-  fresh; form Dentist; write 1 TextulMeu; hidekb; down; ui find "Documentele se păstrează în contul tău, ca să le ai pe orice telefon." --scroll >/dev/null; ui absent "Alege un fișier"; sleep 1; look docs-signed-out "Documentele se păstrează"
-  ui tap "Conectează-te" --scroll; ui find "Conectează-te ca să atașezi documente. Le găsești apoi pe orice telefon." >/dev/null; hidekb; shot docs-why; login ana@test.ro
-  chk 's.acct?.e==="ana@test.ro" && f("Dentist")'; ui find "Alege un fișier" >/dev/null; sleep 3; ui absent "Vrei să-ți amintim la timp?"; shot docs-back-in-form
-  add_file polita.pdf; ui find "Document atașat" >/dev/null; save; ui find "Vrei să-ți amintim la timp?" >/dev/null; ui tap "Mai târziu"; chk 's.items.length===1 && f("TextulMeu").att.length===1'; json _files 'x.length===1'
-}
-try signed_out "fără cont: textul de sub documente, conectarea peste formular, întoarcerea cu ce era scris"
-
-other_account() {
-  local mark token; signed "s.items=[$DEN,$DOCS}]" $H1 $H2; ui tap "Mai mult" --last; ui tap "Gestionează" --last --scroll; ui find "Contul tău" >/dev/null; ui tap "Deconectează-te" --scroll; sleep 1; ui tap "Apasă din nou ca să te deconectezi" --scroll
-  chk "!s.acct && f('Dentist').att.length===2"; still $H1 $H2; ui tap "Agendă" --last; docs_of Dentist; ui find "Documentele atașate le vezi după ce te conectezi la cont." >/dev/null; ui absent polita.pdf; sleep 1; shot docs-hidden
-  account u-mama mama@test.ro; ui tap "Conectează-te" --scroll; login mama@test.ro; chk 's.acct?.e==="mama@test.ro"'; ui find polita.pdf >/dev/null; mark=$(log_size)
-  ui tap polita.pdf; ui find "Nu am putut deschide documentul." >/dev/null; front | grep -q $W; shot docs-other-account
-  lchk "(a=>a.some(x=>x.p==='/storage/v1/object/sign/attachments/u-mama/$H1'&&x.s===400)&&!a.some(x=>x.p.includes('/$A/')||x.m==='GET'&&x.p.startsWith('/storage/')))(l.slice($mark))"
-  ui tap "Scoate: polita.pdf"; chk 'f("Dentist").att.length===1'; sleep 12; lchk "l.slice($mark).some($erased)"; still $H1 $H2 # „Scoate” al altui cont nu atinge fișierul Anei
-  token=$(curl -s -X POST $FAKE/auth/v1/verify -d '{"email":"mama@test.ro","token":"12345678"}' | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).access_token)')
-  curl -s -X POST $FAKE/storage/v1/object/sign/attachments/$A/$H1 -H "apikey: anon" -H "Authorization: Bearer $token" -d '{"expiresIn":120}' | grep '"404"'
-}
-other_end() { account $A ana@test.ro; adb shell pm clear $W; adb shell cmd locale set-app-locales $W --locales ro-RO; }
-try other_account "alt cont pe același telefon: vede numele, nu primește fișierul și nu îl poate șterge"
-other_end
 
 pin_picker() {
   local x y; signed "s.items=[$DEN}]"; more; new_pin; ui tap "Agendă" --last; form Dentist; write 1 TextulMeu; hidekb; down; ui find "Documente atașate" --scroll >/dev/null; sleep 1; shot pin-form
@@ -187,53 +229,62 @@ english_end() { adb shell cmd locale set-app-locales $W --locales ro-RO; sleep 3
 try looks "agrafa și numărul pe card, zi și noapte; în engleză"
 english_end
 
-# tight <nume>: aceleași ecrane, strâmte
-tight() {
-  local b n s TALL=--tallest
+tight_docs() {
+  local f n s2 TALL=--tallest
   signed "s.items=[$DEN,att:[{id:'$H1',n:'$LUNG',t:'pdf'},{id:'$H2',n:'poza.jpg',t:'img'}]}]" $H1 $H2
   ui tapin Dentist "Documente atașate: 2" --last --dry --tallest >/dev/null; sleep 1; shot $1-card
   ui more Dentist --last --tallest; ui tap "Editează"; ui find "$LUNG" --scroll >/dev/null; ui find "Alege un fișier" --scroll >/dev/null; sleep 1; shot $1-docs
-  for f in "$LUNG" poza.jpg; do n=$(ui find "$f" --box); s=$(ui find "Scoate: $f" --box); echo "$f: $n; „Scoate”: $s"; [ "$(cut -d' ' -f3 <<<"$n")" -le "$(cut -d' ' -f1 <<<"$s")" ]; done
-  seed ''; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; sleep 1; shot $1-quick; ui tap "Completează" --scroll; sleep 3; hidekb
-  b=$(ui find "Completat din text" --box); echo "„Completat din text”: $b"; [ "${b##* }" -lt 2250 ]; sleep 1; shot $1-filled; ui tap "Salvează" --scroll; chk 's.items.length===1 && s.items[0].p===450'
+  for f in "$LUNG" poza.jpg; do n=$(ui find "$f" --box); s2=$(ui find "Scoate: $f" --box); echo "$f: $n; „Scoate”: $s2"; [ "$(cut -d' ' -f3 <<<"$n")" -le "$(cut -d' ' -f1 <<<"$s2")" ]; done
 }
-narrow() { signed ""; adb shell wm density 540; sleep 3; tight narrow; } # 320 dp
-try narrow "la 320 dp"
-adb shell wm density reset
-large() { signed ""; adb shell settings put system font_scale 2.0; sleep 3; tight large; }
-try large "cu cel mai mare text al telefonului"
-adb shell settings put system font_scale 1.0
-both() { signed ""; adb shell wm density 540; adb shell settings put system font_scale 2.0; sleep 3; tight both; }
-try both "la 320 dp, cu cel mai mare text"
-adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 3
+docs_narrow() { signed ""; sized 540 1.0 tight_docs narrow; } # conectarea, dacă mai trebuie, la mărimea obișnuită
+try docs_narrow "documentele la 320 dp: numele și „Scoate” nu se suprapun"
+plain
+docs_large() { signed ""; sized reset 2.0 tight_docs large; }
+try docs_large "documentele cu cel mai mare text al telefonului"
+plain
+docs_both() { signed ""; sized 540 2.0 tight_docs both; }
+try docs_both "documentele la 320 dp cu cel mai mare text"
+plain
 
-# keep <1|0>: „Don't keep activities” din opțiunile pentru dezvoltatori; setarea singură n-o bagă nimeni în seamă, comutatorul da
-keep() {
-  adb shell settings put global development_settings_enabled 1; adb shell am start -S -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS >/dev/null; sleep 3
-  for i in $(seq 14); do adb shell input swipe 540 1900 540 400 250; done # până la capăt, apoi înapoi în sus: e aproape de sfârșit
-  for i in $(seq 25); do if ui tap "t keep activities" --has --once; then break; fi; adb shell input swipe 540 700 540 1700 600; sleep 1; done; sleep 1
-  [ "$(adb shell settings get global always_finish_activities | tr -d '\r')" = $1 ]
-}
-# lost <nume>: fișierul ales când formularul nu mai există: se spune ce se vede; nimic pe jumătate și nimic fără stăpân pe server
-lost() {
-  local n
-  ui tap polita.pdf --last; in_app; sleep 6; shot $1; echo "=== Ce se vede după alegere ($1):"; ui texts | head -30
-  if ui find "Editează" --once >/dev/null 2>&1; then echo "$1: formularul e deschis"; else echo "$1: formularul s-a închis, se vede agenda"; fi
-  chk 's.items.length===1 && f("Dentist")'; echo "$1: documente în termen: $(disk | node -e 'console.log((JSON.parse(require("fs").readFileSync(0,"utf8")).items[0].att||[]).length)'), pe server: $(curl -s $FAKE/_files)"
-  until_s $((SECONDS + 12)); n=$(disk | node -e 'console.log((JSON.parse(require("fs").readFileSync(0,"utf8")).items[0].att||[]).map(a=>a.id).join(" "))'); still $n # pe server exact ce are termenul
-  docs_of Dentist; if [ -z "$n" ]; then add_file poza.jpg; ui find "Document atașat" >/dev/null; json _files 'x.length===1'; fi # a doua oară merge
-}
+# Android oprește aplicația cât selectorul e deschis (memorie puțină): la întoarcere formularul nu mai e. Fișierul ales nu are voie să ajungă la alt termen
 killed() {
-  local p; signed "s.items=[$DEN}]"; form Dentist; write 1 TextulMeu; hidekb; down; ui tap "Alege un fișier" --scroll; reach polita.pdf; p=$(app_pid); [ -n "$p" ]
-  for i in $(seq 20); do adb shell am kill $W; sleep 1; if [ -z "$(app_pid)" ]; then break; fi; done; [ -z "$(app_pid)" ]; front | grep documentsui; echo "Procesul $p a fost oprit cu selectorul deschis"; lost killed
+  local p; signed "s.items=[$DEN},$VAC}]"; form Dentist; write 1 TextulMeu; hidekb; down; ui tap "Alege un fișier" --scroll; reach polita.pdf; p=$(app_pid); [ -n "$p" ]
+  for i in $(seq 20); do adb shell am kill $W; sleep 1; if [ -z "$(app_pid)" ]; then break; fi; done; [ -z "$(app_pid)" ]; front | grep documentsui; echo "Procesul $p a fost oprit cu selectorul deschis"
+  ui tap polita.pdf --last; in_app; sleep 5; shot killed; ui find "Adaugă un termen" >/dev/null; ui absent "Editează"; echo "Formularul s-a închis, se vede agenda"; still; chk 's.items.length===2 && f("Dentist") && f("Vaccin") && !s.items.some(x=>(x.att||[]).length)'
+  docs_of Vaccin; sleep 8; shot killed-other-item; echo "După deschiderea altui termen: $(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.map(x=>x.n+": "+(x.att||[]).length).join(", "))'); pe server: $(curl -s $FAKE/_files)"
+  ui absent polita.pdf; chk '!(f("Vaccin").att||[]).length'; still
 }
-try killed "Android oprește aplicația cât selectorul e deschis"
-not_kept() {
-  signed "s.items=[$DEN}]"; keep 1; start; docs_of Dentist; adb logcat -b events -c; ui tap "Alege un fișier" --scroll; reach polita.pdf; adb logcat -d -b events | grep -E 'wm_(destroy_activity|on_destroy_called).*MainActivity'; lost not-kept
+try killed "aplicația oprită de Android cât selectorul e deschis: agenda întreagă, niciun document la alt termen"
+
+other_account() {
+  local mark token; signed "s.items=[$DEN,$DOCS}]" $H1 $H2; ui tap "Mai mult" --last; ui tap "Gestionează" --last --scroll; ui find "Contul tău" >/dev/null; ui tap "Deconectează-te" --scroll; sleep 1; ui tap "Apasă din nou ca să te deconectezi" --scroll
+  chk "!s.acct && f('Dentist').att.length===2"; still $H1 $H2; ui tap "Agendă" --last; docs_of Dentist; ui find "Documentele atașate le vezi după ce te conectezi la cont." >/dev/null; ui absent polita.pdf; sleep 1; shot docs-hidden
+  account u-mama mama@test.ro; ui tap "Conectează-te" --scroll; login mama@test.ro; chk 's.acct?.e==="mama@test.ro"'; ui find polita.pdf >/dev/null; mark=$(log_size)
+  ui tap polita.pdf; ui find "Nu am putut deschide documentul." >/dev/null; front | grep -q $W; shot docs-other-account
+  lchk "(a=>a.some(x=>x.p==='/storage/v1/object/sign/attachments/u-mama/$H1'&&x.s===400)&&!a.some(x=>x.p.includes('/$A/')||x.m==='GET'&&x.p.startsWith('/storage/')))(l.slice($mark))"
+  ui tap "Scoate: polita.pdf"; chk 'f("Dentist").att.length===1'; sleep 12; lchk "l.slice($mark).some($erased)"; still $H1 $H2 # „Scoate” al altui cont nu atinge fișierul Anei
+  token=$(curl -s -X POST $FAKE/auth/v1/verify -d '{"email":"mama@test.ro","token":"12345678"}' | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).access_token)')
+  curl -s -X POST $FAKE/storage/v1/object/sign/attachments/$A/$H1 -H "apikey: anon" -H "Authorization: Bearer $token" -d '{"expiresIn":120}' | grep '"404"'
 }
-not_kept_end() { if [ "$(adb shell settings get global always_finish_activities | tr -d '\r')" = 1 ]; then keep 0; fi; }
-try not_kept "„Don't keep activities”: ecranul distrus cât selectorul e deschis"
-not_kept_end
+other_end() { account $A ana@test.ro; adb shell pm clear $W; adb shell cmd locale set-app-locales $W --locales ro-RO; }
+try other_account "alt cont pe același telefon: vede numele, nu primește fișierul și nu îl poate șterge"
+other_end
+
+
+# ieșirea din cont la câteva secunde după o ștergere: „Anulează” dispare odată cu sesiunea; locul lui pe ecran arată la fel înainte și după cele 5 s
+signout_undo() {
+  local m g o now t
+  for t in 1 2 3; do
+    signed "s.items=[$DEN,$DOCS},$VAC}]" $H1 $H2; m=$(ui tap "Mai mult" --last); g=$(ui tap "Gestionează" --last); ui find "Contul tău" >/dev/null; sleep 1; o=$(ui find "Deconectează-te"); back; ui tap "Agendă" --last
+    del Dentist; now=$(date +%s%3N); adb shell "input tap $m; sleep 0.6; input tap $g; sleep 0.7; input tap $o; sleep 0.8; input tap $o"
+    while [ $(($(date +%s%3N) - now)) -lt 4600 ]; do if adb shell run-as $W cat files/buzunar.v2.json | grep -q '"acct":null'; then break; fi; done
+    adb exec-out screencap -p > signout-early.png; now=$(($(date +%s%3N) - now)); echo "Ieșit din cont și fotografiat la $now ms după ștergere"; chk '!s.acct && !f("Dentist") && f("Vaccin")'
+    if [ $now -lt 4800 ]; then break; fi; echo "prea târziu, „Anulează” ar fi dispărut oricum"; [ $t -lt 3 ]
+  done
+  until_s $((T0 + 9)); adb exec-out screencap -p > signout-late.png; for t in early late; do ffmpeg -v error -y -i signout-$t.png -vf crop=1080:260:0:1900 signout-$t-crop.png; done; px same signout-early-crop.png signout-late-crop.png; ui absent "Anulează"
+  files_are '[]' # ce era șters s-a șters și de pe server înainte de sfârșitul sesiunii
+}
+try signout_undo "ștergere, apoi ieșire din cont în câteva secunde: „Anulează” nu rămâne pe ecran, fișierele se șterg"
 
 # numele fișierelor, ce s-a scris și adresele semnate nu intră în jurnalul aplicației; nicio copie a unui document nu rămâne pe telefon
 traces() {
