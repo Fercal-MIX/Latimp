@@ -58,6 +58,12 @@ internal class QuickAddTest : FirstHarness() {
         val x = items().last(); assertEquals(listOf("fac", "gaz", "Casă", "45.5", "2099-02-05"), listOf("g", "t", "n", "p", "d").map { x.s(it) })
     }
 
+    // Cardul are doar luna și anul: cele citite iau locul celor scrise înainte, iar data salvată e sfârșitul lunii.
+    @Test fun cardTakesTheMonth() {
+        start(ONE); newItem(); press("Documente"); press("Card bancar"); type("f_m", "01/2098"); fill("card BT 05.06.2099"); assertEquals("06/2099", typed("f_m")); assertEquals("BT", typed("f_n"))
+        press("Salvează"); assertEquals("2099-06-30", items().last().s("d"))
+    }
+
     @Test fun missingDateSaysSo() {
         start(ONE); newItem(); fill("netflix 55,99 lei"); assertTrue(shown("N-am găsit data. Alege-o în formular.")); assertTrue(shown("Completat din text"))
         assertEquals("Netflix", typed("f_n")); assertEquals("55.99", typed("f_p")); rule.onNodeWithTag("f_d").assertTextContains("AAAA-LL-ZZ"); rule.onNodeWithText("Abonamente").assertIsSelected()
