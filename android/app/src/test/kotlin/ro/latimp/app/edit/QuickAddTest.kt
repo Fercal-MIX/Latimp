@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -33,6 +35,8 @@ private const val CAR = ""","cars":[{"id":"k1","n":"Logan"}]"""
 @Config(sdk = [35], qualifiers = "ro-w360dp-h3000dp")
 internal class QuickAddTest : FirstHarness() {
     private fun press(t: String) { rule.onNodeWithText(t).performScrollTo().performClick(); settle() }
+    /** Pastila din formular; și cardurile de dedesubt scriu „Auto”. */
+    private fun pill(t: String) { rule.onNode(hasText(t) and isSelectable()).performScrollTo().performClick(); settle() }
     private fun newItem(add: String = "Adaugă un termen") { rule.onNodeWithContentDescription(add).performClick(); settle(); rule.onNodeWithTag("add_zi").performClick(); settle(); assertTrue(has("f_d")) }
     private fun fill(t: String) { type("qa_t", t); click("qa_go") }
     private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top
@@ -70,11 +74,11 @@ internal class QuickAddTest : FirstHarness() {
 
     // Diferență voită față de `qaGo`, care ia prima mașină: textul fără mașină o lasă pe cea aleasă. Nota scrisă rămâne și ea.
     @Test fun fillKeepsTheChosenCarAndTheNote() {
-        start(ONE, TWO_CARS); fun forDuster() { newItem(); press("Auto"); press("Duster") }
+        start(ONE, TWO_CARS); fun forDuster() { newItem(); pill("Auto"); pill("Duster") }
         forDuster(); type("f_note", "Asigurătorul"); fill("RCA 12 martie 2099 450 lei"); assertEquals("Asigurătorul", typed("f_note")); press("Salvează")
         assertEquals(listOf("rca", "k2", "Duster", "Asigurătorul"), listOf("t", "car", "n", "note").map { items().last().s(it) })
         forDuster(); fill("ITP Logan 12 martie 2099"); press("Salvează"); assertEquals("mașina din text", listOf("itp", "k1"), listOf("t", "car").map { items().last().s(it) })
-        newItem(); press("Auto"); press("+ Mașină nouă"); type("f_n", "Astra"); fill("RCA 12 martie 2099"); assertEquals("Astra", typed("f_n")); press("Salvează"); assertEquals(listOf("Logan", "Duster", "Astra"), cars().map { it.s("n") })
+        newItem(); pill("Auto"); press("+ Mașină nouă"); type("f_n", "Astra"); fill("RCA 12 martie 2099"); assertEquals("Astra", typed("f_n")); press("Salvează"); assertEquals(listOf("Logan", "Duster", "Astra"), cars().map { it.s("n") })
     }
     @Test fun amountsNeverMakeACar() {
         start(ONE, CAR)
