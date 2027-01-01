@@ -141,6 +141,11 @@ internal abstract class FirstHarness {
     protected fun JsonObject.s(k: String) = (get(k) as? JsonPrimitive)?.content
     protected fun clear() { rule.runOnUiThread { core.app.update { JsonObject(it + ("items" to JsonArray(emptyList())) + ("cars" to JsonArray(emptyList()))) } }; settle() }
     protected fun saved(): String { val b = Bundle(); scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, b) }; assertTrue("starea salvată trebuia să se poată citi: $b", "AGENDA" in b.toString()); return b.toString() }
+    /** Niciun cuvânt rupt între rânduri; după o cratimă se poate. */
+    protected fun whole(t: String, node: SemanticsNodeInteraction) {
+        val l = mutableListOf<TextLayoutResult>(); node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(l)
+        for (i in 0 until l.single().lineCount - 1) l.single().getLineEnd(i).let { assertTrue("$t, rândul $i: rupt la $it", t[it - 1].isWhitespace() || t[it - 1] == '-' || t.getOrNull(it)?.isWhitespace() != false) }
+    }
     protected fun filesWith(t: String) = ctx.dataDir.walkTopDown().filter { it.isFile && t in it.readBytes().decodeToString() }.toList()
 }
 
@@ -423,10 +428,6 @@ internal class FirstItemTest : FirstHarness() {
     /** Cuvintele butoanelor nu se rup în două: o coloană când două nu încap. */
     private fun wholeWords(vararg words: Pair<String, String>) {
         for ((k, t) in words) whole(t, rule.onNode(hasText(t) and hasAnyAncestor(hasTestTag("start_$k")), useUnmergedTree = true))
-    }
-    private fun whole(t: String, node: SemanticsNodeInteraction) {
-        val l = mutableListOf<TextLayoutResult>(); node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(l)
-        for (i in 0 until l.single().lineCount - 1) l.single().getLineEnd(i).let { assertTrue("$t, rândul $i: rupt la $it", t[it - 1].isWhitespace() || t.getOrNull(it)?.isWhitespace() != false) }
     }
     private val labels = arrayOf("sub" to "Abonament", "bill" to "Factură", "id" to "Buletin", "birthday" to "Zi de naștere")
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun startsFitOnACommonPhone() { start(); wholeWords(*labels) }

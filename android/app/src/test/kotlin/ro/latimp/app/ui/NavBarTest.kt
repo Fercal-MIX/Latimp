@@ -84,8 +84,8 @@ class NavBarTest {
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } // înapoi (Escape) îl închide
         rule.waitForIdle(); rule.onNodeWithTag("nav_menu").assertDoesNotExist()
         rule.onNodeWithTag("tab_agenda").assertIsSelected()
-        // Timp liber și Mai mult: meniurile vin la etapele 5 și 7, deci atingerea filei active nu face nimic
-        rule.onNodeWithTag("tab_free").performClick(); rule.onNodeWithTag("tab_free").performClick()
+        // Mai mult: meniul vine la etapa 7, deci atingerea filei active nu face nimic
+        rule.onNodeWithTag("tab_more").performClick(); rule.onNodeWithTag("tab_more").performClick()
         rule.waitForIdle(); rule.onNodeWithTag("nav_menu").assertDoesNotExist()
     }
 
