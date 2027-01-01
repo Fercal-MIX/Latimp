@@ -138,6 +138,8 @@ class QuickAddTest {
         fun check(text: String, d: String?, p: Double?) = assertEquals(text, found("auto", "rca", "", d, p), QuickAdd.parse(text, LocalDate.of(2027, 1, 1)))
         for (a in listOf("1 500 lei", "1 500 de lei", "1\u00a0500 lei", "1 500,00 lei", "1 500 ron")) { check("RCA $a 12 martie", "2027-03-12", 1500.0); check("RCA 12 martie $a", "2027-03-12", 1500.0) }
         check("RCA 1 234 567,89 lei", null, 1234567.89); check("RCA 12 martie 2027 1 500 lei", "2027-03-12", 1500.0)
+        // trei cifre înainte sunt mai des modelul mașinii decât sute de mii
+        assertEquals(found("auto", "rca", "Peugeot 208", "2027-03-12", 450.0), QuickAdd.parse("RCA Peugeot 208 450 lei 12 martie", LocalDate.of(2027, 1, 1))); check("RCA 27 450 lei", null, 27450.0)
         // lipită de o dată sau de un an, cifra de dinainte e a datei
         for (s in listOf("12.03", "12/3", "12-3", "12.03.27", "12/03/27", "12.03.2027", "12 martie 2027")) check("RCA $s 450 lei", "2027-03-12", 450.0)
         for (s in listOf("12.11", "12/11", "12-11")) check("RCA $s 450 lei", "2027-11-12", 450.0)

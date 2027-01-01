@@ -107,6 +107,15 @@ internal class QuickAddTest : FirstHarness() {
         click("f_note"); press("Salvează"); assertEquals(listOf("rca", "k1", "2099-03-12", "450"), listOf("t", "car", "d", "p").map { items().last().s(it) }); assertEquals(2, items().size)
         newItem(); type("qa_t", "   "); type("f_n", "Ana"); rule.onNodeWithText("Salvează").performScrollTo().performClick(); settle(); assertFalse("un rând gol nu e text", shown("Scrie ce vrei să adaugi"))
     }
+    // Ce a completat omul cu mâna nu se înlocuiește la „Salvează”; rândul necitit trece în notă, dacă e goală. Doar „Completează” are voie să înlocuiască.
+    @Test fun saveNeverReplacesWhatWasTyped() {
+        start(ONE, CAR)
+        fun byHand(note: String) { newItem(); type("qa_t", "RCA 12 martie 2099 450 lei"); press("Documente"); press("Card bancar"); type("f_m", "01/2098"); type("f_n", "BT"); if (note.isNotEmpty()) type("f_note", note); press("Salvează") }
+        byHand(""); assertEquals(listOf("cb", "BT", "2098-01-31", "RCA 12 martie 2099 450 lei"), listOf("t", "n", "d", "note").map { items().last().s(it) }); assertEquals(2, items().size)
+        byHand("a mea"); assertEquals(listOf("cb", "BT", "2098-01-31", "a mea"), listOf("t", "n", "d", "note").map { items().last().s(it) }); assertEquals(3, items().size)
+        newItem(); type("qa_t", "RCA 12 martie 2099 450 lei"); type("f_n", "Ana"); press("Salvează"); assertTrue(shown("Alege o dată validă")); assertEquals("Ana", typed("f_n")); assertEquals("", typed("f_note")); assertEquals("RCA 12 martie 2099 450 lei", typed("qa_t"))
+        click("qa_go"); assertEquals("450", typed("f_cost")); assertEquals(3, items().size)
+    }
     @Test fun largeAmountIsReadable() { start(ONE); newItem(); fill("Enel 12345678,5 lei 5 mai 2099"); assertEquals("12345678.5", typed("f_p")) }
 
     // Ce era în formular se înlocuiește cu ce s-a citit, ca pe site; avertizarea rămâne și după ce se alege alt tip.
