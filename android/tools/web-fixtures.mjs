@@ -150,7 +150,7 @@ const agOut = agStates.map((st) => {
 writeFileSync(join(out, "agenda-cases.json"), JSON.stringify({ today: TODAY, tyn: ag.TYN, gn: ag.GN, states: agOut }));
 
 // Salvarea: lanțul final saveItem/editItem/grab/delItem, în ordinea de build (q3b, q3c, q8a, q8b, q8h, q8j, q8i). DOM-ul e fals:
-// Utilizator GRATUIT (can()=false, fără chei Control), cu limitele FREE_ITEMS/FREE_CARS ocolite (le decide serverul, etapa 6) și gate() deschis.
+// Utilizator GRATUIT (can()=false, fără chei Control), în afară de istoric și cost (`item_history`), deschise în aplicație tuturor; cu limitele FREE_ITEMS/FREE_CARS ocolite (le decide serverul, etapa 6) și gate() deschis.
 // `$` știe doar „ov” (foaie închisă), comutatorul Special (f_sp) și categoria (f_cat); restul dă undefined, deci grab() nu schimbă nimic.
 // Învelitoarele care schimbă obiectul salvat și rulează aici: q3c (regula de bază), q8a (cu/pa/tr/fr/dur/old/mu, cr, car.fr),
 // q8j (cat), q8i (sp). Doar interfață (stubate): q8b (primeOpen/WEB), q8h (animația cardului, undoToast), q8i siF (zbor de card), q8l (praf).
@@ -170,7 +170,7 @@ const w8h = slice(q8h, 'if(typeof saveItem=="function"){const si0=saveItem;', "\
 const w8j = slice(q8j, "{const grC=grab;", "</script>", "q8j grab+saveItem");
 const w8i = grab(q8i, /^const SPT=.*;$/m, "SPT") + "\n" + grab(q8i, /^const spOn=.*;$/m, "spOn") + "\n" + slice(q8i, "{const siS=saveItem;", "\n\n/* ---------- notificările din aplicație", "q8i saveItem");
 const sv = new Function(`let S,cur={},FIL="all",UC=0,TOAST=null,UT=[],SVCALL=false;const WEB=false,chOn=()=>false,moOK=()=>false,mOK=()=>false,SPR={},anim=()=>null,setTimeout=()=>0;
-const uid=()=>"u"+(++UC),save=()=>{},closeSheet=()=>{},render=()=>{},drawItem=()=>{},openPlan=()=>{},haptic=()=>{},swap=()=>{},toast=m=>{TOAST=m},gate=()=>false,can=()=>false,fxCard=()=>{},undoToast=(m,f)=>{UT.push(f)};
+const uid=()=>"u"+(++UC),save=()=>{},closeSheet=()=>{},render=()=>{},drawItem=()=>{},openPlan=()=>{},haptic=()=>{},swap=()=>{},toast=m=>{TOAST=m},gate=()=>false,can=k=>k=="item_history",fxCard=()=>{},undoToast=(m,f)=>{UT.push(f)};
 const FREE_ITEMS=Infinity,FREE_CARS=Infinity,${dayMs};${grab(src, /^const plus=.*;$/m, "plus")}
 const td=()=>new Date(2026,11,16);
 const $=i=>i=="ov"?{classList:{contains:()=>false}}:i=="f_sp"&&cur&&cur.g!="sub"&&!cur.ex?{classList:{contains:()=>spOn(cur)}}:i=="f_cat"&&cur&&cur.g=="sub"?{value:cur.cat||""}:undefined;

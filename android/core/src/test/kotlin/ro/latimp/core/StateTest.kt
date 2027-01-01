@@ -29,6 +29,10 @@ class StateTest {
         assertEquals(0, LtState.migrate(state(examples))["items"]!!.jsonArray.size)
     }
 
+    @Test fun numbersAreWrittenAsInJavaScript() {
+        for ((d, want) in listOf(12345678.5 to "12345678.5", 1e15 to "1000000000000000", 450.0 to "450", 45.5 to "45.5", 0.0005 to "0.0005", -3.25 to "-3.25")) assertEquals(want, LtState.num(d).toString())
+    }
+
     @Test fun roundTripKeepsUnknownFields() {
         val s = """{"xyz":{"k":[1,2]},"items":[{"id":"a","zz":true}]}"""
         assertEquals(Json.parseToJsonElement(s), Json.parseToJsonElement(LtState.encode(LtState.parse(s))))
