@@ -79,8 +79,10 @@ internal class QuickAddTest : FirstHarness() {
         RuntimeEnvironment.setQualifiers("+port"); settle() // culcat, tastele PIN-ului n-ar încăpea pe ecranul de test
         press("Facturi"); assertEquals("Textneterminat", typed("qa_t"))
         leaveAndReturn(); assertTrue(has("lock")); assertFalse(has("qa_t")); unlock(); assertEquals("Textneterminat", typed("qa_t"))
-        assertFalse("Textneterminat" in saved()); assertEquals(emptyList<Any>(), filesWith("Textneterminat"))
-        press("Renunță"); newItem(); assertEquals("", typed("qa_t"))
+        assertEquals(emptyList<Any>(), filesWith("Textneterminat")); assertFalse("Textneterminat" in saved())
+    }
+    @Test fun cancelForgetsTheText() {
+        start(ONE); newItem(); type("qa_t", "Textneterminat"); press("Renunță"); newItem(); assertEquals("", typed("qa_t"))
     }
 
     @Test fun keyboardDoneFills() {
