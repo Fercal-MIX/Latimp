@@ -41,6 +41,13 @@ class ConfigCacheTest {
         for (x in listOf(c, cache())) { assertEquals(obj("""{"EUR":5.1,"at":"2026-12-22"}"""), x.fx.value); assertEquals(obj("""{"near":2}"""), x.rules.value) }
     }
 
+    @Test fun contentExposedFromCache() {
+        assertNull(cache().content.value); legacy(); assertEquals(obj("""{"rules":{"near":1}}"""), cache().content.value)
+        server.reply = { 200 to """[{"key":"content","value":{"fallback_ideas":["Acasă | Puzzle"],"challenge":{"month":"2027-01"}}}]""" }
+        val c = cache(); runBlocking { c.refresh() }
+        for (x in listOf(c, cache())) assertEquals(obj("""{"fallback_ideas":["Acasă | Puzzle"],"challenge":{"month":"2027-01"}}"""), x.content.value)
+    }
+
     // `mailAv` (q7y): doar `true` adevărat pornește memento-urile pe e-mail.
     @Test fun mailRemindersFollowTheSwitch() {
         assertFalse(cache().mailRem.value)

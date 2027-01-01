@@ -29,6 +29,7 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
     private var readAt: Long? = null
 
     private val _fx = MutableStateFlow(rows["fx"])
+    private val _content = MutableStateFlow(rows["content"])
     private val _rules = MutableStateFlow(rules())
     private val _mailRem = MutableStateFlow(mail())
     private val _fcm = MutableStateFlow(fcm())
@@ -36,6 +37,8 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
     private val _attachMax = MutableStateFlow(attachMax())
     /** Cursul valutar; `null` fără copie. */
     val fx: StateFlow<JsonObject?> get() = _fx
+    /** Conținutul din panou (ideile, provocarea, propunerile pentru liste), text nesigur; `null` fără copie. */
+    val content: StateFlow<JsonObject?> get() = _content
     /** `content.rules`; `null` fără copie (atunci implicitele). */
     val rules: StateFlow<JsonObject?> get() = _rules
     /** `app.mail_rem.on`: serverul trimite memento-uri și pe e-mail. */
@@ -61,7 +64,7 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
             readAt = now()
             rows = rows + new
             withContext(Dispatchers.IO) { write() }
-            _fx.value = rows["fx"]; _rules.value = rules(); _mailRem.value = mail(); _fcm.value = fcm(); _fam.value = fam(); _attachMax.value = attachMax()
+            _fx.value = rows["fx"]; _content.value = rows["content"]; _rules.value = rules(); _mailRem.value = mail(); _fcm.value = fcm(); _fam.value = fam(); _attachMax.value = attachMax()
         }
     }
 
