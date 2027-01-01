@@ -44,7 +44,7 @@ object Breaks {
     fun weekend(today: LocalDate): Pair<LocalDate, LocalDate> = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)).let { it.minusDays(1) to it }
 
     /** `wkndBusy`: termenele din weekend, cu ziua lor, în ordinea agendei. */
-    fun weekendBusy(s: JsonObject, today: LocalDate): List<Pair<LocalDate, JsonObject>> = weekend(today).let { (sat, sun) -> items(s).filter { it.first == sat || it.first == sun } }
+    fun weekendBusy(s: JsonObject, today: LocalDate): List<Pair<LocalDate, JsonObject>> = weekend(today).let { (sat, sun) -> items(s).filter { it.first in listOf(sat, sun) } }
 
     /** `budWk`: bugetul de ieșiri pe un weekend; 0 dacă nu e pus. */
     fun budget(s: JsonObject): Double = ItemRules.plus((s["bud"] as? JsonObject)?.get("fun")).let { if (it > 0) it / 4 else 0.0 }

@@ -1,5 +1,6 @@
 package ro.latimp.core
 
+import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlinx.serialization.json.*
 import org.junit.Assert.assertEquals
@@ -28,7 +29,7 @@ class BreaksTest {
         for (c in fx["weeks"]!!.jsonArray.map { it.jsonObject }) {
             val day = LocalDate.parse(str(c["today"])); val (sat, sun) = Breaks.weekend(day)
             assertEquals("$day", strs(c["days"]), listOf("$sat", "$sun"))
-            assertEquals("$day", strs(c["busy"]), Breaks.weekendBusy(agenda, day).map { (d, x) -> (if (d == sat) "sâmbătă" else "duminică") + ": " + title(x) })
+            assertEquals("$day", strs(c["busy"]), Breaks.weekendBusy(agenda, day).map { (d, x) -> (if (d.dayOfWeek == DayOfWeek.SATURDAY) "sâmbătă" else "duminică") + ": " + title(x) })
             val line = Breaks.soon(day)?.let { b -> "${b.from} – ${b.to}: ${b.days} ${if (b.days == 1) "zi liberă" else "zile libere"}" + (b.leave?.let { ", sau ${b.withLeave} cu o zi de concediu ($it)" } ?: "") }
             assertEquals("$day", (c["soon"] as JsonPrimitive).contentOrNull, line); if (line != null) soon++
             val warn = Breaks.warn(agenda, day)?.let { (b, l) -> listOf("${b.from} – ${b.to}", l.joinToString(", ") { "${title(it)} (${str(it["d"])})" }) }

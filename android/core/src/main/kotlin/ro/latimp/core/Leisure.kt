@@ -22,7 +22,7 @@ data class Ask(val cat: String = "home", val sit: String = "h1", val who: String
  * „Timp liber”: ideile (q4a1, q4a2, q7c, q8d), salvatele, listele „de încercat” și provocarea lunii (q4c, q5e, q7c). Verificat cu `leisure-cases.json`, generat din codul site-ului.
  * Textele vin din `leisure.json`, tot din site, în română; [en] le traduce la afișare. [content] e `content` din panou: text nesigur, tăiat la lungimile site-ului.
  * O funcție care nu are ce schimba întoarce chiar starea primită. Ce e stricat în stare se sare la citire și rămâne la scriere.
- * Diferențe voite: ideile arătate se ocolesc la o nouă întrebare (pe site lista se golește înainte), un titlu nu apare de două ori într-un set, iar o idee salvată nu ia etichete din alegerile de acum.
+ * Diferențe voite: ideile arătate se ocolesc la o nouă întrebare (pe site lista se golește înainte), iar de atunci bugetul, durata și vremea se aplică pe toată lista, nu pe cele șase trase, un titlu nu apare de două ori într-un set, iar o idee salvată nu ia etichete din alegerile de acum.
  */
 object Leisure {
     const val ANY_BUDGET = "Orice buget"
@@ -143,13 +143,17 @@ object Leisure {
         val own = categories.first { it.k == a.cat }.ideas
         if (a.cat == "say") return own
         fun <T> List<T>.only(min: Int, f: (T) -> Boolean) = filter(f).takeIf { it.size >= min } ?: this
-        var l = panel(content).filter { it.first.isEmpty() || it.first == a.cat }.map { it.second }.distinctBy { it.t }
+        fun fit(l0: List<Idea>): List<Idea> {
+            var l = l0
+            mapOf("Gratis" to 0, "Sub 50 lei" to 50, "Sub 150 lei" to 150)[a.bud]?.let { max -> l = l.only(2) { i -> price(i.c)?.let { it <= max } == true } }
+            if (a.time == "1 oră" || a.time == "O seară") l = l.only(2) { duration(it) != "o zi" && duration(it) != "weekend" }
+            if (a.wx == "Ploaie" || a.wx == "Frig") l = l.only(2) { where(it, a.cat) != "out" }
+            return l
+        }
+        var l = panel(content).filter { it.first.isEmpty() || it.first == a.cat }.map { it.second }.distinctBy { it.t }.ifEmpty { return fit(own) }
         if (a.bud == "Gratis") l = l.only(3) { "gratis" in it.c.lowercase() }
-        l = l.only(3) { it.t !in shown }.shuffled(r).sortedBy { shown.lastIndexOf(it.t) }.take(6).ifEmpty { own }
-        mapOf("Gratis" to 0, "Sub 50 lei" to 50, "Sub 150 lei" to 150)[a.bud]?.let { max -> l = l.only(2) { i -> price(i.c)?.let { it <= max } == true } }
-        if (a.time == "1 oră" || a.time == "O seară") l = l.only(2) { duration(it) != "o zi" && duration(it) != "weekend" }
-        if (a.wx == "Ploaie" || a.wx == "Frig") l = l.only(2) { where(it, a.cat) != "out" }
-        return l
+        // prima întrebare alege ca site-ul: întâi trage șase, apoi filtrează
+        return if (shown.isEmpty()) fit(l.shuffled(r).take(6)) else fit(l).only(3) { it.t !in shown }.shuffled(r).sortedBy { shown.lastIndexOf(it.t) }.take(6)
     }
 
     private val LINK = Regex("https://[^\"'<>${ItemRules.WS}]+")
@@ -159,8 +163,8 @@ object Leisure {
         .mapNotNull { e -> val n = ItemRules.text(arr(e).getOrNull(0)); val u = ItemRules.text(arr(e).getOrNull(1)); if (n.isNullOrEmpty() || u == null || !LINK.matches(u)) null else n to u }.take(5)
 
     // ---- salvate ----
-    /** O listă din stare; dacă a ajuns obiect, valorile lui, ca să nu se piardă la următoarea salvare. */
-    private fun raw(e: JsonElement?): List<JsonElement> = e as? JsonArray ?: (e as? JsonObject)?.values?.toList() ?: emptyList()
+    /** O listă din stare; dacă a ajuns obiect, obiectele din el, ca să nu se piardă la următoarea salvare. */
+    private fun raw(e: JsonElement?): List<JsonElement> = e as? JsonArray ?: (e as? JsonObject)?.values?.filterIsInstance<JsonObject>() ?: emptyList()
     private fun idea(e: JsonElement): Idea? {
         val (t, d, c, m) = listOf("t", "d", "c", "m").map { ItemRules.text((e as? JsonObject)?.get(it)) ?: "" }
         return if (t.isEmpty()) null else Idea(t, d, c, m)
@@ -169,7 +173,8 @@ object Leisure {
 
     fun saved(s: JsonObject): List<Idea> = raw(s["saved"]).mapNotNull(::idea)
 
-    /** `saveIdea`: o pune prima sau, dacă titlul e deja salvat, o scoate. Aceeași stare = sunt deja [SAVED_MAX]. */
+    /** `saveIdea`: o pune prima sau, dacă titlul e deja salvat, o scoate. Aceeași stare = sunt deja [SAVED_MAX].
+     * E comutator, ca pe site: două apăsări repezi salvează și scot, deci ecranul trebuie să o oprească pe a doua. */
     fun save(s: JsonObject, i: Idea, now: Long): JsonObject {
         val l = raw(s["saved"]); val at = l.indexOfFirst { idea(it)?.t == i.t }
         if (at >= 0) return s.with("saved", l.filterIndexed { k, _ -> k != at })
@@ -233,7 +238,7 @@ object Leisure {
     /** Ce s-a făcut în luna [month]; `null` dacă nu e bifată. */
     fun doneIn(s: JsonObject, month: YearMonth): String? = months(s)["$month"]?.takeIf(Agenda::truthy)?.let { ItemRules.text((it as? JsonObject)?.get("t")) ?: "" }
 
-    fun challengeSet(s: JsonObject, on: Boolean): JsonObject = JsonObject(s + ("ch" to JsonObject(mapOf("m" to none) + ch(s) + ("on" to JsonPrimitive(on)))))
+    fun challengeSet(s: JsonObject, on: Boolean): JsonObject = if (challengeOn(s) == on) s else JsonObject(s + ("ch" to JsonObject(mapOf("m" to none) + ch(s) + ("on" to JsonPrimitive(on)))))
 
     private fun setMonths(s: JsonObject, m: Map<String, JsonElement>) = JsonObject(s + ("ch" to JsonObject(mapOf("on" to JsonPrimitive(true)) + ch(s) + ("m" to JsonObject(m)))))
     private fun tick(s: JsonObject, t: String, today: LocalDate): JsonObject {
@@ -243,7 +248,7 @@ object Leisure {
 
     /** `chSave`: bifează luna de azi cu [text] sau, cu `null`, scoate bifa. Un text gol nu schimbă nimic. */
     fun challengeDone(s: JsonObject, text: String?, today: LocalDate): JsonObject =
-        if (text == null) setMonths(s, months(s) - "${YearMonth.from(today)}") else ItemRules.jsTrim(text).take(80).ifEmpty { null }?.let { tick(s, it, today) } ?: s
+        if (text == null) "${YearMonth.from(today)}".let { if (it in months(s)) setMonths(s, months(s) - it) else s } else ItemRules.jsTrim(text).take(80).ifEmpty { null }?.let { tick(s, it, today) } ?: s
 
     /** `chStreak`: luni la rând până la [month]; dacă ea nu e încă bifată, până la cea dinainte. */
     fun streak(s: JsonObject, month: YearMonth): Int =

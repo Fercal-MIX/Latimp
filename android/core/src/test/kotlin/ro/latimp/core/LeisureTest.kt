@@ -61,11 +61,14 @@ class LeisureTest {
         for (c in cases("ideas")) {
             val p = str(c["p"]); val a = ask(c["a"]); val shown = strs(c["shown"]); val content = panels[p] as? JsonObject
             val got = Leisure.ideas(a, content, shown, draws(c["r"])); val name = "$p $a $shown"
+            val whole = fx["whole"]!!.jsonObject[p]!!.jsonObject; if (shown.isEmpty()) assertEquals(name, strs(c["out"]).map { idea(whole[it]) }, got)
+            // Diferență voită: la a doua întrebare bugetul și durata se aplică întâi pe toată lista; o verifică `askAgainGivesOtherIdeas`.
+            if (shown.isNotEmpty() && a.cat != "say" && p in listOf("big", "small", "outOnly") && (a.bud != Leisure.ANY_BUDGET || a.time == "1 oră")) continue
             // Când nu mai rămân trei nearătate, site-ul amestecă tot; aici cele văzute de mult vin primele. Aceleași idei, altă ordine.
             if (strs(c["out"]).any { it in shown }) assertEquals(name, strs(c["out"]).sorted(), got.map { it.t }.sorted())
             else { assertEquals(name, strs(c["out"]), got.map { it.t }); if (shown.isNotEmpty() && p == "big" && a.cat != "say") again++ }
         }
-        assertTrue("întrebarea repetată e încercată", again >= 48)
+        assertEquals("întrebarea repetată e încercată", 8, again)
         val cort = Leisure.ideas(Ask(), null, emptyList(), Random(1))[0]
         assertEquals(Idea("Cort din pături în sufragerie", "Cearșafuri, scaune și lanterne. Apoi cineva doarme în cort.", "gratis"), cort)
         assertEquals("parc", Leisure.ideas(Ask("out", "o1"), null, emptyList(), Random(1))[0].m)
@@ -102,6 +105,15 @@ class LeisureTest {
             val last = shown.takeLast(6) // după ce s-au văzut aproape toate, întâi cele de mult, nu cele de adineauri
             repeat(5) { val l = Leisure.ideas(Ask(cat), panel, shown, r).map { it.t }; assertTrue(l.size >= 3); assertTrue("$cat", l.none { it in shown.takeLast(6) }); shown += l }
             assertNotEquals(last, shown.takeLast(6))
+        }
+        // Cu buget, durată sau vreme alese, de la a doua întrebare toate ideile se potrivesc, cât există măcar două care se potrivesc.
+        val fits = listOf<Pair<Ask, (Idea, Ask) -> Boolean>>(Ask(bud = "Sub 50 lei") to { i, _ -> i.c.lowercase() in setOf("gratis", "~30 lei") }, Ask(time = "O seară") to { i, a -> Leisure.tags(i, a).none { it == "o zi" || it == "weekend" } }, Ask(wx = "Ploaie") to { i, a -> "afară" !in Leisure.tags(i, a) })
+        for ((ask, ok) in fits) for (cat in listOf("home", "out", "soc", "me")) {
+            val a = ask.copy(cat = cat); val fitting = Leisure.panel(panel).filter { it.first == cat && ok(it.second, a) }.map { it.second.t }
+            if (fitting.size < 2) continue
+            for (seed in 1..20) { val r = Random(seed); val shown = Leisure.ideas(a, panel, emptyList(), r).map { it.t }.toMutableList()
+                repeat(12) { n -> val l = Leisure.ideas(a, panel, shown, r); val new = fitting.filter { it !in shown }; assertTrue("$a ${n + 2}: $l", l.all { ok(it, a) })
+                    if (new.size >= 3) assertTrue("$a ${n + 2}", l.none { it.t in shown }); shown += l.map { it.t } } }
         }
     }
 
@@ -166,10 +178,10 @@ class LeisureTest {
     @Test fun challengeMatchesWeb() = cases("ch").forEach { c ->
         val s = state(c["state"]); val day = LocalDate.parse(str(c["today"])); val name = "$day ${s["ch"]?.toString()?.take(80)}"
         assertEquals(name, c["streak"]!!.jsonPrimitive.int, Leisure.streak(s, YearMonth.from(day)))
-        assertEquals(name, c["on"], Leisure.challengeSet(s, true)["ch"]); assertEquals(name, c["off"], Leisure.challengeSet(s, false)["ch"])
+        for ((k, on) in listOf("on" to true, "off" to false)) Leisure.challengeSet(s, on).let { if (Leisure.challengeOn(s) == on) assertSame(name, s, it) else assertEquals(name, c[k], it["ch"]) }
         for (d in c["done"]!!.jsonArray.map { it.jsonArray }) {
             val t = (d[0] as? JsonPrimitive)?.contentOrNull; val got = Leisure.challengeDone(s, t, day)
-            if (t != null && t.isBlank()) assertSame(name, s, got) else assertEquals("$name ${t?.take(20)}", d[1], got["ch"])
+            if (t?.isBlank() ?: (Leisure.doneIn(s, YearMonth.from(day)) == null)) assertSame(name, s, got) else assertEquals("$name ${t?.take(20)}", d[1], got["ch"])
         }
     }
 
@@ -191,6 +203,7 @@ class LeisureTest {
         // un obiect în locul listei: ce e bun în el se vede și rămâne după salvare
         val asMap = obj("""{"saved":{"0":$good,"1":null},"tl":{"7":$film}}""")
         assertEquals(listOf("Nouă", "Bună"), Leisure.saved(Leisure.save(asMap, Idea("Nouă", "D"), 9)).map { it.t }); assertEquals(listOf("Nou", "Dune"), Leisure.listed(Leisure.listAdd(asMap, "film", "Nou") { "n" }).map { it.n })
+        assertEquals("fără ce nu e obiect, la care site-ul s-ar opri", 2, Leisure.save(asMap, Idea("Nouă", "D"), 9)["saved"]!!.jsonArray.size)
         // stricatele nu ocupă locul celor 60, iar lunile cu chei ciudate nu împing afară lunile bune
         val junk = obj("""{"saved":[${List(80) { "null" }.joinToString(",")}],"ch":{"on":true,"m":{${(1..40).joinToString(",") { "\"z$it\":1" }},"2026-11":{"t":"bun"}}}}""")
         assertEquals(1, Leisure.saved(Leisure.save(junk, Idea("Nouă", "D"), 9)).size); assertEquals("bun", Leisure.doneIn(Leisure.challengeDone(junk, "x", today), YearMonth.of(2026, 11)))
