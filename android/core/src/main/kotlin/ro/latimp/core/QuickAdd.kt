@@ -27,8 +27,8 @@ object QuickAdd {
         k("""dentist|stomatolog""", "san", "den"), k("""\banalize""", "san", "anl"), k("""oftalmolog""", "san", "ofl"), k("""\bvaccin""", "san", "vac"), k("""deparazit""", "san", "dep"), k("""veterinar""", "san", "vet"),
         k("""onomastic""", "per", "onom"), k("""ziua (lui|ei)\b|\bziua\b|zi de nastere|\bla multi ani\b""", "per", "zi"), k("""aniversar""", "per", "anv"), k("""concert|spectacol|\bmeci\b|festival""", "per", "ev"), k("""programare|\bdoctor""", "per", "prog"),
     )
-    /** Miile în grupe de trei, dar nu lipite de o dată: „12.03.450 lei” și „12.03 450 lei” sunt 450. */
-    private const val NUM = """((?<![0-9.,:/-])(?<! ora )[1-9]\d{0,2}(?: \d{3})+(?:[.,]\d{1,2})?|(?<![0-9.,])[1-9]\d{0,2}(?:(?:\.\d{3})+(?:,\d{1,2})?|(?:,\d{3})+(?:\.\d{1,2})?)|\d+(?:[.,]\d{1,2})?)"""
+    /** Miile în grupe de trei, dar nu lipite de o dată: „12.03.450 lei” și „12.03 450 lei” sunt 450. Cu spațiu, prima grupă are cel mult două cifre: „Peugeot 208 450 lei” e 450. */
+    private const val NUM = """((?<![0-9.,:/-])(?<! ora )[1-9]\d?(?: \d{3})+(?:[.,]\d{1,2})?|(?<![0-9.,])[1-9]\d{0,2}(?:(?:\.\d{3})+(?:,\d{1,2})?|(?:,\d{3})+(?:\.\d{1,2})?)|\d+(?:[.,]\d{1,2})?)"""
     private val PRICE = Inbox.rx("""$NUM ?(?:de )?(?:lei|ron)\b""")
     private val AMOUNT = Inbox.rx("""$NUM ?(?:de )?(?:(?:lei|ron|euro|eur|dolari|dolar|usd|lire|gbp|franci|chf)\b|[€$£](?!\d))|[€$£] ?$NUM""") // „2028 $50”: semnul e al lui 50
     private val THOUSANDS = Inbox.rx("""[.,]\d{3}""")
