@@ -2,6 +2,7 @@ package ro.latimp.app.free
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -19,8 +20,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import kotlin.math.abs
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -28,6 +32,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ActivityScenario
+import org.junit.Rule
+import ro.latimp.app.MainActivity
+import ro.latimp.app.remind.FcmHarness
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -78,7 +88,7 @@ internal class IdeasTest : FirstHarness() {
     @Test fun chipsFillTheRequest() {
         start(); free(); assertFalse(has("flt_wx_1"))
         rule.onNodeWithText("Plouă, 2 copii de 4 și 7 ani").performScrollTo().performClick(); settle()
-        on("cat_home"); on("sit_h2"); assertEquals("2 copii de 4 și 7 ani", typed("free_det")); rule.onNodeWithTag("adjust").assertTextEquals("Ajustează · 1")
+        on("cat_home"); on("sit_h2"); assertEquals("2 copii de 4 și 7 ani", typed("free_det")); assertTrue(shown("Idei și planuri")); rule.onNodeWithTag("adjust").assertTextEquals("Ajustează · 1")
         on("flt_wx_1"); click("flt_wx_1"); off("flt_wx_1"); rule.onNodeWithTag("adjust").assertTextEquals("Ajustează")
         click("flt_who_2"); click("flt_who_1"); off("flt_who_2"); on("flt_who_1"); click("flt_en_0"); rule.onNodeWithTag("adjust").assertTextEquals("Ajustează · 2")
         budget("Sub 50 lei"); rule.onNodeWithTag("free_bud").assertTextContains("Sub 50 lei"); rule.onNodeWithTag("adjust").assertTextEquals("Ajustează · 2") // bugetul nu se numără, ca pe site
@@ -95,6 +105,13 @@ internal class IdeasTest : FirstHarness() {
         ask(); val second = ideas(); assertEquals(6, second.size); assertEquals("a doua oară, alte idei", 12, (first + second).toSet().size)
         click("sit_h3"); assertTrue("titlul e al întrebării la care s-a răspuns", shown("Idei · Seară în doi")); ask(); assertTrue(shown("Idei · Seară de jocuri"))
     }
+
+    @Test fun whatWasShownDoesNotComeBack() {
+        panel(many(n = 24)); start(); free(); ask(); val seen = ideas().toMutableList()
+        type("free_det", "altceva"); ask(); seen += ideas(); click("refine_short"); seen += ideas(); click("cat_out"); click("cat_home"); ask(); seen += ideas()
+        assertEquals("nicio idee refuzată nu revine", 24, seen.toSet().size)
+    }
+    @Test fun doubleTapAsksOnce() { panel(many()); start(); free(); twice("ideas_go"); val first = ideas(); ask(); assertEquals("nimic arătat pe nevăzute", 12, (first + ideas()).toSet().size) }
 
     @Test fun wordingsHaveOnlySave() {
         start(); free(); click("cat_say"); ask()
@@ -130,6 +147,13 @@ internal class IdeasTest : FirstHarness() {
         click("free_seg_ideas"); assertEquals("rezultatele au rămas", 3, ideas().size); rule.onNodeWithTag("idea_save_0").assertTextEquals("Salvează")
     }
 
+    // Cardul de dedesubt urcă sub deget: a doua atingere repede nu îl scoate și pe el.
+    @Test fun doubleTapRemovesOneSaved() {
+        start(more = ""","saved":[{"t":"Unu","d":""},{"t":"Doi","d":""}]"""); free(); click("free_seg_saved"); pass(1)
+        repeat(2) { rule.onNodeWithTag("idea_save_0").performScrollTo().performClick(); settle() }
+        assertEquals(listOf("Doi"), ideas()); click("idea_save_0"); assertEquals(0, keptIdeas().size)
+    }
+
     @Test fun fullListSaysSo() {
         start(more = ""","saved":[${(1..60).joinToString { """{"t":"Veche $it","d":"","ts":1}""" }}]"""); free(); ask()
         click("idea_save_0"); island("Ai 60 de idei salvate. Șterge câteva."); assertEquals(60, keptIdeas().size); rule.onNodeWithTag("idea_save_0").assertTextEquals("Salvează")
@@ -162,7 +186,15 @@ internal class IdeasTest : FirstHarness() {
         rotate(); same("rotire"); tab("agenda"); free(); same("altă filă"); leaveAndReturn(); unlock(); same("blocare")
         click("free_seg_saved"); rotate(); on("free_seg_saved"); tab("more"); free(); on("free_seg_saved"); click("free_seg_ideas"); same("segmente")
         ask(); assertTrue("ce s-a arătat se ține minte", ideas().none { it in was })
-        val b = Bundle(); scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, b) }; b.size(); assertFalse("nu ajunge în starea salvată", SECRET in b.toString()); assertTrue(filesWith(SECRET).isEmpty())
+        val b = Bundle(); scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, b) }; assertTrue("starea salvată trebuia să se poată citi: $b", "FREE" in b.toString()); assertFalse("nu ajunge în starea salvată", SECRET in b.toString()); assertTrue(filesWith(SECRET).isEmpty())
+    }
+
+    // Android oprește aplicația: revine din starea salvată, pe aceeași filă, dar cu ecranul curat; ce s-a scris nu a ajuns nicăieri.
+    @Test fun restartedAppOpensCleanIdeas() {
+        panel(many()); start(); free(); click("cat_out"); click("adjust"); click("flt_who_2"); type("free_det", SECRET); ask(); assertTrue(has("idea_0"))
+        scenario.onActivity { it.viewModelStore.clear() }; scenario.recreate(); until("ecranul") { has("free_det") }
+        assertFalse(has("idea_0")); assertEquals("", typed("free_det")); on("cat_home"); rule.onNodeWithTag("adjust").assertTextEquals("Ajustează"); assertFalse(has("flt_who_2")); assertTrue(filesWith(SECRET).isEmpty())
+        ask(); assertEquals(6, ideas().size)
     }
 
     @Test fun worksWithoutPanelCopy() {
@@ -198,6 +230,16 @@ internal class IdeasTest : FirstHarness() {
         // butoanele spun despre ce idee e vorba
         assertEquals(listOf("Salvează: ${ideas()[1]}"), node("idea_save_1").config[SemanticsProperties.ContentDescription])
     }
+    /** Cartonașul cel mai aproape de mijlocul ecranului și cât îi lipsește până acolo. */
+    private fun front(): Pair<Int, Float> = ideas().indices.map { i -> i to node("poster_$i").let { it.positionInRoot.x + it.size.width / 2f - node("page").size.width / 2f } }.minBy { abs(it.second) }
+    private fun centred(i: Int, after: String) { val (k, off) = front(); assertEquals(after, i, k); assertTrue("$after: $off", abs(off) <= 2f) }
+    @Test fun carouselKeepsItsCard() {
+        panel(many()); start(); free(); ask(); assertEquals(0, front().first)
+        rule.onNodeWithTag("idea_save_4").performScrollTo(); settle(); assertEquals(4, front().first)
+        rotate(); centred(4, "rotire"); tab("agenda"); free(); centred(4, "altă filă"); RuntimeEnvironment.setQualifiers("ro-w700dp-h2400dp"); rotate(); centred(4, "alt ecran")
+        ask(); assertEquals("alte idei, de la început", 0, front().first)
+        rule.onNodeWithTag("poster_0").performTouchInput { swipeLeft() }; settle(); front().first.let { assertTrue("$it", it > 0); centred(it, "glisare") }
+    }
     @Test fun oneIdeaIsAPlainCard() { panel(many(n = 1)); start(); free(); ask(); assertEquals(listOf("Ideea 1"), ideas()); assertFalse(has("poster_0")); assertFalse(SemanticsProperties.StateDescription in idea(0)!!.config) }
 
     @Test fun tabMenuRows() {
@@ -218,8 +260,9 @@ internal class IdeasTest : FirstHarness() {
 
     @Test @Config(qualifiers = "en-w360dp-h2400dp") fun englishTexts() {
         start(); free()
-        for (t in listOf("Free time", "Ideas, gifts and plans", "Ideas for this ", "Pick the situation and get concrete ideas.", "Suggestions for you", "Category", "Situation", "At home", "Evening for two", "Details (optional)", "For example: 2 kids aged 4 and 7, it's raining", "Give me ideas", "Surprise me", "Unlimited ideas during the launch period.")) assertTrue(t, shown(t))
-        click("adjust"); for (t in listOf("Adjust", "Who with", "How long", "Weather", "Energy", "Budget", "Any budget", "An evening")) assertTrue(t, shown(t))
+        for (t in listOf("Free time", "Ideas and plans", "Ideas for this ", "Pick the situation and get concrete ideas.", "Suggestions for you", "Category", "Situation", "At home", "Evening for two", "Details (optional)", "For example: 2 kids aged 4 and 7, it's raining", "Give me ideas", "Surprise me", "Unlimited ideas during the launch period.")) assertTrue(t, shown(t))
+        rule.onNodeWithText("Raining, 2 kids aged 4 and 7").performScrollTo().performClick(); settle(); assertEquals("2 kids aged 4 and 7", typed("free_det"))
+        for (t in listOf("Adjust", "Who with", "How long", "Weather", "Energy", "Budget", "Any budget", "An evening")) assertTrue(t, shown(t))
         click("cat_out"); ask(); for (t in listOf("Ideas · A walk", "Day hike", "Add to agenda", "On the map", "Not quite it?", "Cheaper", "Shorter", "Indoors", "Bad weather", "Costs are estimates.", "Real events", "outdoors")) assertTrue(t, shown(t))
         assertEquals("1 of 3", idea(0)!!.config[SemanticsProperties.StateDescription])
         click("idea_save_0"); island("Saved"); assertTrue("în stare rămâne româna", keptIdeas().single().s("t") in listOf("Misiunea „frunze de 5 culori”", "Drumeție de o zi", "Tren spre un oraș apropiat"))
@@ -250,4 +293,24 @@ internal class IdeasTest : FirstHarness() {
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun fitsOnACommonPhone() { start(); free(); click("adjust"); everythingFits() }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h2400dp") fun fitsOnASmallPhone() { start(); free(); click("adjust"); everythingFits() }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h4800dp") fun fitsWithHugeText() { RuntimeEnvironment.setFontScale(2f); start(); free(); click("adjust"); everythingFits() }
+}
+
+/** Cu cont: starea se trimite, dar nimic din ce s-a cerut. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "ro-w360dp-h2400dp")
+internal class IdeasAccountTest : FcmHarness() {
+    @get:Rule val rule = createEmptyComposeRule()
+
+    @Test fun detailsStayOnThePhoneWithAnAccount() {
+        fcm = "false"; imported(state(nt = """"push":false""", more = ""","cars":[],"fs":{"at":"2026-01-01"}"""))
+        fun settle() { shadowOf(Looper.getMainLooper()).idle(); rule.waitForIdle() }
+        fun tap(tag: String) { rule.onNodeWithTag(tag).performScrollTo().performClick(); settle() }
+        ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java)).use {
+            until("ecranul") { rule.onAllNodesWithTag("tab_free").fetchSemanticsNodes(false).isNotEmpty() }
+            rule.onNodeWithTag("tab_free").performClick(); settle(); rule.onNodeWithTag("free_det").performScrollTo().performTextReplacement(SECRET); settle(); tap("adjust"); tap("flt_who_2")
+            tap("ideas_go"); tap("idea_save_0"); until("ideea salvată ajunge în cont") { (cloud["saved"] as? JsonArray).orEmpty().size == 1 }
+            assertTrue("bifa din „Primii pași”", "\"idea\":1" in "${cloud["fs"]}")
+            assertEquals(emptyList<String>(), server.requests.filter { SECRET in it.body || SECRET in it.path || "Cu copiii" in it.body }.map { it.path })
+        }
+    }
 }
