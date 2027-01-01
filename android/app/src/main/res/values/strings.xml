@@ -853,6 +853,7 @@
     <string name="life_date_wed">Data nunții</string>
     <string name="life_date_trip">Data plecării</string>
     <string name="life_dup">există deja în agendă</string>
+    <string name="life_late">%1$s · data a trecut</string>
     <string name="life_repeats">%1$s · se repetă</string>
     <string name="life_note">Datele pornesc de la ziua aleasă și le poți schimba oricând din agendă. Ce ai deja în agendă nu se dublează.</string>
     <plurals name="life_add">
@@ -898,7 +899,7 @@
     <string name="hist_km">%1$s km</string>
     <string name="wk_title">Săptămâna ta</string>
     <string name="wk_hide">Ascunde rezumatul săptămânii</string>
-    <string name="wk_none">Nimic de rezolvat în următoarele 7 zile.</string>
+    <string name="wk_none">Niciun termen în următoarele 7 zile.</string> <!-- diferență voită față de site: un termen deja expirat e și el de rezolvat -->
     <string name="wk_more">și încă %1$d</string>
     <string name="wk_bars">Termene pe zile: %1$s</string>
     <string name="wk_pay">lei de plătit</string>
@@ -942,10 +943,11 @@
         <item quantity="few">zile de naștere</item>
         <item quantity="other">de zile de naștere</item>
     </plurals>
+    <!-- diferență voită: site-ul spune „la timp”, dar se numără și ce a fost bifat după termen -->
     <plurals name="yr_done">
-        <item quantity="one">termen rezolvat la timp</item>
-        <item quantity="few">termene rezolvate la timp</item>
-        <item quantity="other">de termene rezolvate la timp</item>
+        <item quantity="one">termen rezolvat</item>
+        <item quantity="few">termene rezolvate</item>
+        <item quantity="other">de termene rezolvate</item>
     </plurals>
     <plurals name="yr_new">
         <item quantity="one">lucru nou încercat</item>

@@ -100,7 +100,7 @@ class RecapScreenTest {
 
     @Test fun quietWeek() {
         // săptămâna e azi și încă șase zile, la fel în propoziție, în listă, în bare și în cifre
-        start("""{"id":"d1","g":"sub","t":"sub","n":"Sala","p":50,"c":"m","d":"2026-12-23"}"""); assertTrue(shown("Nimic de rezolvat în următoarele 7 zile.")); for (t in listOf("wk_row_0", "wk_bars", "wk_n")) assertFalse(t, has(t))
+        start("""{"id":"d1","g":"sub","t":"sub","n":"Sala","p":50,"c":"m","d":"2026-12-23"}"""); assertTrue(shown("Niciun termen în următoarele 7 zile.")); for (t in listOf("wk_row_0", "wk_bars", "wk_n")) assertFalse(t, has(t))
         rule.runOnIdle { today = TODAY.plusDays(1) }; rule.waitForIdle(); assertTrue(shown("Un termen în următoarele 7 zile, 50 lei de plătit pe abonamente.")); rule.onNodeWithTag("wk_n").assertTextEquals("1", "termen"); rule.onNodeWithTag("wk_pay").assertTextEquals("50", "lei de plătit")
         rule.runOnIdle { today = LocalDate.of(2026, 12, 23) }; rule.waitForIdle(); rule.onNodeWithTag("wk_row_0").assertTextContains("azi"); assertFalse("o singură zi plină nu se laudă", shown("Cea mai plină zi"))
         assertFalse(has("wk_go_d1"))
@@ -185,16 +185,16 @@ internal class YearSheetTest : FirstHarness() {
     @Test fun yearCountsAndCopies() {
         start(done, site); rule.onNodeWithTag("tab_more").performClick(); settle(); rule.onNodeWithTag("year_open").assertTextContains("Anul tău în LaTimp").assertHeightIsAtLeast(48.dp); click("year_open")
         assertTrue(shown("Anul tău în LaTimp, $y"))
-        figure("yr_done", "2", "termene rezolvate la timp"); figure("yr_save", "600 lei", "economie pe an, din abonamentele de anulat"); figure("yr_new", "2", "lucruri noi încercate")
+        figure("yr_done", "2", "termene rezolvate"); figure("yr_save", "600 lei", "economie pe an, din abonamentele de anulat"); figure("yr_new", "2", "lucruri noi încercate")
         figure("yr_lists", "1", "bifat din listele de încercat"); figure("yr_ideas", "1", "idee salvată"); figure("yr_gifts", "2", "cadouri notate"); assertTrue(shown("Lucruri noi: Olărit, Drumeție."))
-        click("yr_copy"); assertEquals("Anul meu în LaTimp, $y: 2 termene rezolvate la timp, 2 lucruri noi încercate, 1 bifat din listele de încercat, 600 lei economisiți pe an.", copied()); assertTrue(shown("Rezumat copiat"))
+        click("yr_copy"); assertEquals("Anul meu în LaTimp, $y: 2 termene rezolvate, 2 lucruri noi încercate, 1 bifat din listele de încercat, 600 lei economisiți pe an.", copied()); assertTrue(shown("Rezumat copiat"))
         assertTrue(shown("Se numără din ce ai bifat în aplicație anul acesta.")); click("yr_close"); assertFalse(has("yr_copy"))
     }
 
     // Ce ține de Timp liber se arată doar când agenda, adusă de pe site, are deja așa ceva.
     @Test fun yearHidesWhatHasNoSourceHere() {
-        start(ONE); openYear(); figure("yr_done", "0", "termene rezolvate la timp"); figure("yr_save", "0 lei", "de economisit: marchează abonamentele pe care nu le folosești")
-        for (t in listOf("yr_new", "yr_lists", "yr_ideas", "yr_gifts")) assertFalse(t, has(t)); assertFalse(shown("Lucruri noi")); click("yr_copy"); assertEquals("Anul meu în LaTimp, $y: 0 termene rezolvate la timp.", copied())
+        start(ONE); openYear(); figure("yr_done", "0", "termene rezolvate"); figure("yr_save", "0 lei", "de economisit: marchează abonamentele pe care nu le folosești")
+        for (t in listOf("yr_new", "yr_lists", "yr_ideas", "yr_gifts")) assertFalse(t, has(t)); assertFalse(shown("Lucruri noi")); click("yr_copy"); assertEquals("Anul meu în LaTimp, $y: 0 termene rezolvate.", copied())
     }
 
     private fun weekOn() { rule.runOnUiThread { core.app.update { JsonObject(it + ("nt" to JsonObject((it["nt"] as JsonObject) + ("wk" to JsonPrimitive(true))))) } }; settle() }
@@ -209,8 +209,8 @@ internal class YearSheetTest : FirstHarness() {
 
     @Test @Config(qualifiers = "en-w360dp-h2400dp") fun englishTexts() {
         start(done, ""","ch":{"m":{"$y-02":{"t":"Pottery"}}}"""); openYear(); assertTrue(shown("Your year in LaTimp, $y"))
-        figure("yr_done", "2", "dates handled on time"); figure("yr_save", "600 lei", "saved per year, from subscriptions to cancel"); figure("yr_new", "1", "new thing tried"); assertTrue(shown("New things: Pottery.")); assertTrue(shown("Counted from what you ticked in the app this year."))
-        click("yr_copy"); assertEquals("My year in LaTimp, $y: 2 dates handled on time, 1 new thing tried, 600 lei saved per year.", copied()); assertTrue(shown("Summary copied"))
+        figure("yr_done", "2", "dates handled"); figure("yr_save", "600 lei", "saved per year, from subscriptions to cancel"); figure("yr_new", "1", "new thing tried"); assertTrue(shown("New things: Pottery.")); assertTrue(shown("Counted from what you ticked in the app this year."))
+        click("yr_copy"); assertEquals("My year in LaTimp, $y: 2 dates handled, 1 new thing tried, 600 lei saved per year.", copied()); assertTrue(shown("Summary copied"))
         for (c in "ăâîșț") assertFalse("$c", shown("$c"))
     }
 }

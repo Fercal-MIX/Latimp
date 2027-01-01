@@ -129,7 +129,7 @@ class FirstText {
     var profile by mutableStateOf<List<String>?>(null)
     /** „Eveniment de viață”; `null` = foaia e închisă. */
     var life by mutableStateOf<Life?>(null)
-    data class Life(val kind: LifeEvents.Kind, val date: LocalDate, /** Rândurile debifate. */ val off: Set<Int> = emptySet())
+    data class Life(val kind: LifeEvents.Kind, val date: LocalDate, /** Rândurile bifate sau debifate de om; celelalte urmează data: cele trecute stau nebifate. */ val picked: Map<Int, Boolean> = emptyMap())
 
     val isOpen get() = start != null || profile != null || life != null
 

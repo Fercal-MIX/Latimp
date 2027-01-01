@@ -331,6 +331,26 @@ class SyncStartTest {
         }
     }
 
+    /** `onb` din contul cu agenda [s], după pornire și trei reveniri, și câte trimiteri s-au făcut. */
+    private fun startQuestions(s: JsonObject): Pair<String, Int> {
+        cloud = s
+        LegacyImport(dir, StateStore(dir)).apply(mapOf(legacyAuth(), legacyBase(s), "buzunar.v2" to s.toString()))
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            val core = (ctx as LatimpApp).core
+            until("pornit") { core.sync?.info?.value?.status == SyncStatus.Saved }
+            repeat(3) {
+                AppCore.clock = { noon.plusSeconds(it + 1L) }
+                screen.moveToState(Lifecycle.State.STARTED); screen.moveToState(Lifecycle.State.RESUMED)
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(10)); pump(300)
+            }
+            assertEquals(cloud["onb"], core.app.state.value["onb"])
+        }
+        return cloud["onb"]!!.jsonPrimitive.content to stateCalls().count { it == "PATCH" }
+    }
+    // Cine are termene nu mai primește întrebările de pornire ale site-ului; contul află o singură dată, iar agenda goală nu trimite nimic.
+    @Test fun itemsAnswerTheStartQuestionsOnce() = assertEquals("true" to 1, startQuestions(agenda(item("x"))))
+    @Test fun emptyAgendaKeepsTheStartQuestions() = assertEquals("false" to 0, startQuestions(agenda()))
+
     @Test fun syncFinishesAfterScreenCloses() {
         serverMovedOn(); hold = true
         LegacyImport(dir, StateStore(dir)).apply(mapOf(legacyAuth(), legacyBase(before), "buzunar.v2" to local.toString()))
