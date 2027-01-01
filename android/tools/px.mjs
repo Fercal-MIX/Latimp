@@ -4,6 +4,7 @@
 //                                                   cu [pad.png], ultimul cadru trebuie să fie ecranul acela: un film care nu a prins deschiderea aplicației nu dovedește nimic
 //   node px.mjs seen <agenda.png> <film|png>          invers: iese 0 dacă măcar un cadru o arată aproape toată (dovada că `hidden` are ce prinde)
 //   node px.mjs blank <png> [%]                       iese 0 dacă cel mult [%] din pixeli (implicit 2) ies din culoarea dominantă
+//   node px.mjs contrast <png> <x> <y> <x2> <y2> <min>  iese 0 dacă pixelii (x, y) și (x2, y2) au între ei contrastul WCAG cel puțin <min> (un buton față de fundalul lui)
 import { execFileSync } from "node:child_process";
 const W = 270, H = 600, TOP = 36, BOTTOM = 36; // un sfert din pixel_6; jos sunt butoanele sistemului
 const frames = (f) => {
@@ -38,6 +39,12 @@ if (cmd === "blank") {
   const x = film.map((f) => ink(f).length < area.length / 200 ? 0 : marks.filter((i) => far(f, i, ref, i) <= 40).length / marks.length), max = Math.max(...x);
   ok = cmd === "hidden" ? max <= Number(lim ?? 4) / 100 : max > 0.9; said = `${b}: ${film.length} cadre, cel mult ${pct(max)} din ${a} la vedere (cadrul ${x.indexOf(max) + 1}); toate: ${x.map((v) => Math.round(100 * v)).join(" ")}`;
   if (end) { const x = other(film.at(-1), frames(end)[0]); ok &&= x <= SAME / 100; said += `; ultimul cadru față de ${end}: ${pct(x)}`; }
-} else { console.error("usage: px.mjs same|hidden|seen|blank …"); process.exit(2); }
+} else if (cmd === "contrast") {
+  const [x, y, x2, y2, min] = process.argv.slice(4).map(Number);
+  const at = (px, py) => [...execFileSync("ffmpeg", ["-v", "error", "-i", a, "-vf", `format=rgb24,crop=1:1:${px}:${py}`, "-frames:v", "1", "-f", "rawvideo", "-"])];
+  const light = (c) => c.map((v) => v / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const c1 = at(x, y), c2 = at(x2, y2), [hi, lo] = [light(c1), light(c2)].sort((p, q) => q - p), r = (hi + 0.05) / (lo + 0.05);
+  ok = r >= min; said = `${a}: rgb(${c1}) pe rgb(${c2}), contrast ${r.toFixed(2)} (cel puțin ${min})`;
+} else { console.error("usage: px.mjs same|hidden|seen|blank|contrast …"); process.exit(2); }
 console.log(`${ok ? "bun" : "PICAT"}: ${said}`);
 process.exit(ok ? 0 : 1);

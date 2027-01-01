@@ -19,7 +19,7 @@ old2=$(node -e 'const l=[...require("fs").readFileSync("store.tmp","utf8").match
 echo "Programate de aplicația veche: $(grep -c '<string' store.tmp)"
 adb forward --remove tcp:9222
 old_firebase
-is_offline || { echo "rețeaua a revenit cât rula aplicația veche"; exit 1; }
+is_offline || { echo "rețeaua a revenit cât rula aplicația veche: $(adb shell dumpsys connectivity | grep 'Active default')"; exit 1; }
 
 # 2. Aplicația Kotlin peste ea (actualizare), preia datele la prima pornire
 adb install -r "$kotlin_apk"
@@ -346,7 +346,8 @@ adb shell input keyevent 4
 
 # 10. 3a: contul și sincronizarea cu serverul fals
 add() { # add <nume>: abonament de 3 lei din „+”
-  ui tap "Adaugă un termen"; ui tap "Abonament"; ui find "Nume" >/dev/null; sleep 1
+  # întâi meniul deschis: pe agenda goală „Abonament” e și un început din ecranul de sub el
+  ui tap "Adaugă un termen"; ui find "Eveniment de viață" >/dev/null; ui tap "Abonament" --last; ui find "Nume" >/dev/null; sleep 1
   ui edit 1; adb shell input text $1; hidekb
   ui edit 2 --scroll; adb shell input text 3; hidekb
   ui tap "Salvează" --scroll
@@ -419,7 +420,7 @@ ui find "Gestionează" --scroll >/dev/null
 ui find "Copie salvată în cont" --has --scroll >/dev/null
 adb shell input swipe 540 1700 540 1100 300; sleep 1
 shot account-block
-ui tap "Gestionează" --scroll
+ui tap "Gestionează" --last --scroll # al contului; cel de mai sus e al Familiei
 ui find "Contul tău" >/dev/null
 shot account-me
 ui tap "Deconectează-te" --scroll; sleep 1
@@ -477,7 +478,7 @@ missing DoarAici
 adb shell cmd uimode night yes
 fresh
 ui tap "Mai mult" --last
-ui tap "Gestionează" --scroll
+ui tap "Gestionează" --last --scroll
 ui find "Contul tău" >/dev/null
 shot account-dark
 adb shell cmd uimode night no
@@ -564,7 +565,6 @@ adb shell settings put global auto_time 0; adb shell settings put global auto_ti
 tz=$(adb shell getprop persist.sys.timezone | tr -d '\r'); day0=$(adb shell date +%F | tr -d '\r')
 day() { date -ud "$day0 +$1 days" +%F; }
 at9() { TZ=$tz date -d "$(day $1) 09:00" +%s; } # memento-ul zilei 0+n
-months=(ian feb mar apr mai iun iul aug sept oct nov dec)
 in7() { local d; d=$(day $1); echo "Termenul e în 7 zile, pe $((10#${d:8:2})) ${months[10#${d:5:2} - 1]}."; }
 due() { echo "{id:'$1',g:'per',t:'prog',n:'$2',d:'$(day $3)'}"; } # cu 7 zile înainte sună în ziua n-7
 awake
@@ -650,7 +650,7 @@ step "12f. Deconectat: tokenul pleacă de pe server, memento-urile sună din nou
 mark=$(curl -s $FAKE/_log | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).length)')
 fresh
 ui tap "Mai mult" --last
-ui tap "Gestionează" --scroll
+ui tap "Gestionează" --last --scroll
 ui find "Contul tău" >/dev/null
 ui tap "Deconectează-te" --scroll; sleep 1
 ui tap "Apasă din nou ca să te deconectezi" --scroll
