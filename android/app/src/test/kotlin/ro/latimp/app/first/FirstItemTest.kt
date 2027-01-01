@@ -110,6 +110,8 @@ internal abstract class FirstHarness {
     protected fun menu(item: String) { rule.onNodeWithTag("tab_agenda").performClick(); settle(); rule.onNodeWithTag(item).performClick(); settle() }
     /** Întrebarea de după primul termen, cu jumătatea ei de secundă. */
     protected fun asked(): Boolean { rule.mainClock.advanceTimeBy(1000); settle(); return has("prm_later") }
+    /** Trec [days] zile pe ceasul aplicației. */
+    protected fun pass(days: Long) { ticks += days * 86_400 }
     protected fun rotate() { scenario.recreate(); settle() }
     /** Înapoi, în fereastra foii deschise (calendarul închis e și el în listă). */
     protected fun back() { (ShadowDialog.getShownDialogs().last { it.isShowing } as ComponentDialog).onBackPressedDispatcher.onBackPressed(); settle() }
@@ -308,6 +310,29 @@ internal class FirstItemTest : FirstHarness() {
         start(asked = false); menu("nav_f_fis"); click("fis_pack"); assertEquals(3, items().size); assertTrue(asked())
         val first = items().minBy { it.s("d")!! }.s("t"); assertTrue(first, shown(mapOf("imp" to "„Impozit local”", "imp2" to "„Impozit local, rata a doua”", "du" to "„Declarația unică”").getValue(first!!)))
         click("prm_later"); clear(); click("fis_pack"); assertFalse("o singură dată", asked())
+    }
+
+    // ---- cine începe aici, fără întrebările de pornire ale site-ului (`onb`) ----
+
+    private fun checked(): String? { rule.mainClock.advanceTimeBy(1000); settle(); return state().s("onb") }
+    private fun history() = state()["nh"]!!.jsonArray.map { it.jsonObject.s("t") }
+
+    // Instalare nouă, fără nicio stare pregătită: ce a sunat cât aplicația era închisă se vede la revenire și rămâne în „Ultimele notificări”.
+    @Test fun newInstallGetsMissedReminders() {
+        open(); leaveAndReturn(); assertEquals("false", checked()); assertEquals("agenda goală nu scrie nimic", listOf("0", "0"), listOf("nl", "at").map { state().s(it) })
+        click("start_rca"); type("f_n", "Logan"); next(); pick("f_d", today.plusDays(9)); next(); next(); assertTrue(asked()); click("prm_later")
+        assertEquals("true", checked()); val s = state(); rule.mainClock.advanceTimeBy(5000); settle(); assertTrue("se scrie o singură dată", s === state())
+        leaveAndReturn(); checked(); assertFalse(has("banner"))
+        pass(3); leaveAndReturn(); checked(); rule.onNodeWithTag("banner").assertTextContains("RCA · Logan"); assertEquals(listOf("RCA · Logan"), history())
+        rule.onNodeWithTag("tab_more").performClick(); settle(); click("ntf_open"); assertTrue(shown("RCA · Logan")); assertFalse(shown("Nicio notificare încă."))
+    }
+
+    // Termenele puse cu o versiune care nu scria `onb`: ce a fost până acum nu mai sună, ce urmează da.
+    @Test fun itemsWithoutTheStartQuestionsGetMissedReminders() {
+        fun x(id: String, n: String, d: Long) = """{"id":"$id","g":"per","t":"prog","n":"$n","d":"${today.plusDays(d)}"}"""
+        LegacyImport(ctx.filesDir, StateStore(ctx.filesDir)).apply(mapOf("buzunar.v2" to """{"at":1,"onb":false,"nt":{"d":7,"h":"09:00","ask":"x"},"cars":[],"items":[${x("a1", "Dentist", 5)},${x("b1", "Vaccin", 9)}]}"""))
+        open(); assertEquals("true", checked()); assertFalse(has("banner")); assertEquals(0, history().size)
+        pass(3); leaveAndReturn(); checked(); rule.onNodeWithTag("banner").assertTextContains("Vaccin"); assertEquals(listOf("Vaccin"), history())
     }
 
     // Mașina rămasă după ce termenele ei au fost șterse e propusă; alt nume face altă mașină, nu se pierde.

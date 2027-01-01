@@ -331,11 +331,18 @@ fun Shell(
     LaunchedEffect(account) { account?.messages?.collect {
         note(it)
         // telefon nou, cont care vrea memento-uri: altfel ar tăcea fără să știe nimeni
-        if (it in SIGNED_IN && notifier?.unasked == true) { notifier.chosen = true; primeJoined = true; prime = true }
+        if (it in SIGNED_IN && notifier?.unasked == true) {
+            notifier.chosen = true; primeJoined = true; prime = true
+            if (writes.value) onUpdate { cur -> cur.takeIf { !truthy(it.nt["ask"]) }?.with("nt", cur.nt.with("ask", JsonPrimitive(today.toString()))) } // nu vine din nou după primul termen
+        }
         if (it in SIGNED_IN && account.why == R.string.fam_why) familyText.isOpen = true
     } }
     LaunchedEffect(attach) { attach?.messages?.collect { (id, m) -> if (sheet?.first?.str("id") != id) note(m.id, m.n) } } // în formularul lui, mesajul e lângă documente
     LaunchedEffect(reset) { reset?.messages?.collect { note(it) } }
+    // Pe site `onb` îl scriu întrebările de pornire, care aici lipsesc; fără el nu există nici banner, nici istoric. Se scrie la primul termen, nu la revenire, altfel memento-ul de până atunci s-ar pierde; `nl` = acum, ca să nu sune ce a fost înainte.
+    fun unstarted(s: JsonObject) = !truthy(s["onb"]) && Sync.realCount(s) > 0
+    val starts = notifier != null && canWrite && unstarted(state)
+    LaunchedEffect(starts) { if (starts) onUpdate { cur -> cur.takeIf(::unstarted)?.with("onb", JsonPrimitive(true))?.with("nl", JsonPrimitive(clock())) } }
     if (notifier != null) LifecycleResumeEffect(canWrite, rl, locked) { // `remCheck` (q5b, q5c): la pornire, la fiecare revenire și după deblocare; mută `nl`, deci nu sub ecranul blocat
         val job = if (locked) null else scope.launch {
             delay(700)

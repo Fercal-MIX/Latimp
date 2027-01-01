@@ -61,7 +61,7 @@ internal fun LifeSheet(state: JsonObject, text: FirstText, today: LocalDate, onA
     val e = text.life ?: return
     val cs = MaterialTheme.colorScheme; val ctx = LocalContext.current; val types = typeNames(); val loc = appLocale()
     val rows = LifeEvents.rows(state, e.kind, e.date, today) { t, n -> STEPS[n]?.let { ctx.getString(it) } ?: n.ifEmpty { types[t] ?: t } }
-    val on = rows.filter { !it.dup && it.i !in e.off }
+    val on = rows.filter { !it.dup && (e.picked[it.i] ?: (it.date >= today)) } // diferență voită: pe site și pașii trecuți pornesc bifați
     SheetScaffold({ text.life = null }) {
         Head(R.string.life_title, R.string.life_body)
         Box(Modifier.padding(top = 8.dp).selectableGroup()) {
@@ -77,7 +77,7 @@ internal fun LifeSheet(state: JsonObject, text: FirstText, today: LocalDate, onA
         DateBox("life_date", "${e.date}", label) { d -> text.life = text.life?.copy(date = LocalDate.parse(d)) }
         Column(Modifier.padding(top = 10.dp)) {
             for (r in rows) Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(r in on, enabled = !r.dup, role = Role.Checkbox) { yes -> text.life = text.life?.let { it.copy(off = if (yes) it.off - r.i else it.off + r.i) } }
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(r in on, enabled = !r.dup, role = Role.Checkbox) { yes -> text.life = text.life?.let { it.copy(picked = it.picked + (r.i to yes)) } }
                     .testTag("life_row_${r.i}").padding(vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -85,7 +85,7 @@ internal fun LifeSheet(state: JsonObject, text: FirstText, today: LocalDate, onA
                 Column(Modifier.padding(start = 10.dp)) {
                     val day = shortDate(r.date, loc) + if (r.date.year != today.year) " ${r.date.year}" else ""
                     Text(r.name, Modifier.alpha(if (r.dup) .6f else 1f)) // motivul de dedesubt rămâne citeț
-                    Text(if (r.dup) stringResource(R.string.life_dup) else if (r.rep > 0) stringResource(R.string.life_repeats, day) else day, color = cs.onSurfaceVariant, fontSize = 13.sp)
+                    Text(if (r.dup) stringResource(R.string.life_dup) else if (r.date < today) stringResource(R.string.life_late, day) else if (r.rep > 0) stringResource(R.string.life_repeats, day) else day, color = cs.onSurfaceVariant, fontSize = 13.sp)
                 }
             }
         }

@@ -842,6 +842,7 @@
     <string name="life_date_wed">Wedding date</string>
     <string name="life_date_trip">Departure date</string>
     <string name="life_dup">already in your agenda</string>
+    <string name="life_late">%1$s · date has passed</string>
     <string name="life_repeats">%1$s · repeats</string>
     <string name="life_note">The dates are counted from the day you picked, and you can change them anytime in the agenda. What you already have isn\'t added twice.</string>
     <plurals name="life_add">
@@ -924,8 +925,8 @@
         <item quantity="other">birthdays</item>
     </plurals>
     <plurals name="yr_done">
-        <item quantity="one">date handled on time</item>
-        <item quantity="other">dates handled on time</item>
+        <item quantity="one">date handled</item>
+        <item quantity="other">dates handled</item>
     </plurals>
     <plurals name="yr_new">
         <item quantity="one">new thing tried</item>
