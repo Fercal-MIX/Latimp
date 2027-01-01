@@ -27,6 +27,7 @@ import kotlinx.serialization.json.put
 import ro.latimp.app.R
 import ro.latimp.app.agenda.TapGuard
 import ro.latimp.app.agenda.truthy
+import ro.latimp.app.attach.Attachments
 import ro.latimp.app.cloud.CloudSync
 import ro.latimp.app.cloud.Supa
 import ro.latimp.app.cloud.SupaError
@@ -58,6 +59,7 @@ data class Msg(@StringRes val id: Int, val n: Int = 0, val bad: Boolean = true)
  */
 class AccountFlow(private val app: AppState, private val supa: Supa, private val sync: CloudSync, private val scope: CoroutineScope, private val prefs: SharedPreferences,
     private val ending: suspend (suspend () -> Unit) -> Unit = { it() }, // în jurul sfârșitului sesiunii: `AppCore.ending`, ca memento-urile contului să nu mai vină pe acest telefon și familia să nu mai vadă ce distribuia
+    private val files: Attachments? = null,
     private val now: () -> Long,
 ) {
     enum class Confirm { Out, Delete }
@@ -223,7 +225,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     fun pick(fromCloud: Boolean) {
         val row = choice ?: return
         if (supa.session.value == null) return refused() // închisă cât alegerea era deschisă: nu s-ar mai salva nimic
-        if (fromCloud) takeCloud(row) else finish(R.string.acc_in_phone, Sync.Base(row.first, row.second))
+        if (fromCloud) takeCloud(row) else { files?.replaced(row.second); finish(R.string.acc_in_phone, Sync.Base(row.first, row.second)) }
     }
 
     /** Serverul a închis sesiunea înainte de sfârșitul conectării: se ia de la capăt, cu adresa. */
@@ -269,6 +271,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
         if (expired) return open() // expirată cât foaia era deschisă
         val asked = deleting() // o încercare de dinainte a rămas fără răspuns
         run(R.string.sync_checking) {
+            if (files?.stop() == false) return@run fail(R.string.acc_del_failed)
             prefs.edit(commit = true) { putLong(DELETING, now()) } // pe disc înaintea cererii: aplicația poate fi oprită până vine răspunsul
             try {
                 supa.function("delete-account", JsonObject(emptyMap()))

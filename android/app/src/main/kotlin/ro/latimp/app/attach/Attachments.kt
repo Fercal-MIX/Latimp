@@ -10,6 +10,7 @@ import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -35,6 +37,7 @@ import ro.latimp.app.cloud.SyncInfo
 import ro.latimp.app.cloud.SyncStatus
 import ro.latimp.app.cloud.retryPause
 import ro.latimp.app.data.AppState
+import ro.latimp.app.ui.UNDO_MS
 
 internal class Doc(val id: String, val name: String)
 
@@ -66,7 +69,7 @@ class Attachments(
     val info: StateFlow<SyncInfo> get() = sync.info
 
     private var current: String? = null // fișierul care se încarcă: notat, dar încă nu se șterge
-    private val kept = HashSet<String>() // scoase de curând din agendă: „Anulează” le poate aduce înapoi
+    private val kept = HashMap<String, Any>() // scoase de curând din agendă, „Anulează” le poate aduce înapoi; cu semnul ultimei scoateri
     private var upload: Job? = null
     private var job: Job? = null
     private var again = false
@@ -85,7 +88,7 @@ class Attachments(
 
     private fun owed(uid: String) = prefs.getStringSet(OWED + uid, null).orEmpty()
     private fun owed(uid: String, ids: Set<String>) { if (ids != owed(uid)) prefs.edit(commit = true) { if (ids.isEmpty()) remove(OWED + uid) else putStringSet(OWED + uid, ids) } }
-    private fun due(uid: String) = owed(uid) - kept - setOfNotNull(current)
+    private fun due(uid: String) = owed(uid) - kept.keys - setOfNotNull(current)
 
     private fun observe() {
         val uid = account
@@ -101,9 +104,19 @@ class Attachments(
         val uid = account ?: prefs.getString(OWNER, null)
         if (gone.isEmpty() || uid == null) return
         owed(uid, owed(uid) + gone)
-        kept += gone
-        scope.launch { delay(KEEP_MS); kept -= gone; kick() }
+        val last = Any()
+        gone.forEach { kept[it] = last }
+        scope.launch { delay(KEEP_MS); kept.values.removeAll { it === last }; kick() } // scoase din nou între timp, așteaptă cât cere ultima scoatere
     }
+
+    /** „Păstrează agenda de pe telefon”: ce era doar în [cloud] dispare din cont la prima trimitere, fără să fi fost vreodată în agenda de aici. */
+    fun replaced(cloud: JsonObject) {
+        val uid = supa.session.value?.userId ?: return
+        owed(uid, owed(uid) + (cloud.files() - app.state.value.files()))
+    }
+
+    /** Înainte de ștergerea contului: o încărcare terminată după golirea dosarului ar lăsa un fișier fără stăpân. O cerere plecată nu se poate opri, deci se așteaptă; `false` = durează prea mult. */
+    suspend fun stop(): Boolean = withTimeoutOrNull(STOP_MS) { upload?.cancelAndJoin(); true } ?: false
 
     // ---- din formular ----
 
@@ -186,6 +199,7 @@ class Attachments(
     suspend fun close(block: suspend (Job?) -> Unit) {
         closing = true
         retry?.cancel()
+        kept.clear() // după ieșire, „Anulează” nu mai are ce aduce înapoi, iar după golire notița s-ar pierde
         val uid = account
         val gone = if (uid == null || sending == null && due(uid).isEmpty()) null else { val before = job; scope.launch { upload?.join(); before?.join(); work() } }
         try { block(gone) } finally { gone?.cancel(); closing = false; kick() }
@@ -194,7 +208,7 @@ class Attachments(
     private companion object {
         const val OWED = "owed."
         const val OWNER = "owner"
-        /** Mai mult decât ține „Anulează” (`UNDO_MS` din `Shell`). */
-        const val KEEP_MS = 10_000L
+        const val KEEP_MS = 2 * UNDO_MS // mai mult decât ține „Anulează”
+        const val STOP_MS = 60_000L
     }
 }

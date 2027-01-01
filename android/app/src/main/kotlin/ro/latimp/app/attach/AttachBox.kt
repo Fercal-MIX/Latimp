@@ -68,7 +68,7 @@ internal fun AttachBox(x: JsonObject?, files: Attachments, guard: TapGuard, onSi
         if (!guard.allow("att_open")) return
         files.hush()
         scope.launch {
-            try { files.address(doc.id).let { if (!cover()) openLink(browser, it) } } // blocată între timp: nu se deschide nimic peste ecranul PIN-ului
+            try { files.address(doc.id).let { if (!cover() && !openLink(browser, it)) files.say(id, Msg(R.string.att_no_app)) } } // blocată între timp: nu se deschide nimic peste ecranul PIN-ului
             catch (e: SupaError) { files.say(id, Msg(if (e.status == 0) R.string.att_open_offline else R.string.att_open_failed)) }
         }
     }

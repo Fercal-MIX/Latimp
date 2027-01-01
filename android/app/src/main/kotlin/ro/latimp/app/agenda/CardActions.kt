@@ -83,8 +83,8 @@ internal val LocalRl = androidx.compose.runtime.staticCompositionLocalOf { ro.la
 /** Zilele generale ale primului memento (`maxT`), cât timp memento-urile rămân doar în aplicație; -1 = ajung pe telefon sau pe e-mail. După ele un card poartă „memento doar în aplicație” (q8b). */
 internal val LocalInAppDays = androidx.compose.runtime.staticCompositionLocalOf { -1 }
 
-/** Deschide un link; fără aplicație care să-l poată deschide (profil de serviciu, fără browser) nu face nimic, ca un link mort pe site. */
-internal fun openLink(uri: androidx.compose.ui.platform.UriHandler, url: String) { runCatching { uri.openUri(url) } }
+/** Deschide un link; fără aplicație care să-l poată deschide (profil de serviciu, fără browser) nu face nimic, ca un link mort pe site, și întoarce `false`. */
+internal fun openLink(uri: androidx.compose.ui.platform.UriHandler, url: String): Boolean = runCatching { uri.openUri(url) }.isSuccess
 
 /** `RL().links[t]` filtrate ca `offLinks` (q8a): cel mult 3, doar https. */
 internal fun officialLinks(x: JsonObject, rl: JsonObject = ro.latimp.core.Config.rl(null)): List<Pair<String, String>> {

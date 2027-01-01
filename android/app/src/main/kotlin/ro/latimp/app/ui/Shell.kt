@@ -168,7 +168,7 @@ import ro.latimp.app.attach.AttachBox
 import ro.latimp.app.attach.Attachments
 
 private const val FADE_MS = 240
-private const val UNDO_MS = 5000L // `Attachments.KEEP_MS` rămâne mai mare
+internal const val UNDO_MS = 5000L
 private val SIGNED_IN = setOf(R.string.acc_in_saved, R.string.acc_in_phone, R.string.acc_in_cloud)
 private val OPENERS = setOf(Btn.EDIT, Btn.DETAILS, Btn.SNOOZE, Btn.SOLVE, Btn.CANCEL_HOW) // deschid o foaie, nu scriu: fără gardă de atingere dublă
 
