@@ -21,7 +21,7 @@ empty_phone() { stop_app; adb shell pm clear $W; adb shell cmd locale set-app-lo
 signed() {
   local want f; stop_app; adb shell run-as $W rm -f files/lock.json files/lock-tries.json
   if ! disk 2>/dev/null | node -e "$js" 's.acct&&s.acct.e==="ana@test.ro"' 2>/dev/null; then
-    empty_phone; start; ui find "Adaugă un termen" >/dev/null; more; ui tap "Creează un cont sau conectează-te" --has --scroll; login ana@test.ro
+    empty_phone; start; ui find "Adaugă un termen" >/dev/null; ui tap "Mai mult" --last; ui tap "Creează un cont sau conectează-te" --has --scroll; login ana@test.ro
     chk 's.acct.e==="ana@test.ro"'; ui tap "Mai târziu" # întrebarea despre notificări
   fi
   post _files '{"clear":true}'; for f in "${@:2}"; do put_file $A/$f; done
@@ -31,6 +31,9 @@ signed() {
 # form <titlu>: foaia „Editează”; docs_of: derulată la documente, aproape de capătul ei
 form() { ui more "$1" --last; ui tap "Editează"; ui find "Nume sau titlu" >/dev/null; }
 down() { for i in 1 2 3 4; do adb shell input swipe 540 1700 540 500 200; done; sleep 1; }
+new_form() { ui tap "Adaugă un termen"; ui tap Altceva --last; ui find "Termen nou" >/dev/null; sleep 2; }
+# read_text <text>: scris și „Completează”; câmpul dispare și își închide singur tastatura: un Înapoi trimis prea devreme ar închide foaia
+read_text() { write 1 "$1"; if [ -n "${2:-}" ]; then over_kb "$1" "Completează"; shot $2; fi; ui tap "Completează"; sleep 3; hidekb; ui find "Completat din text" --has >/dev/null; }
 docs_of() { form "$1"; down; ui find "Documente atașate" --scroll >/dev/null; }
 save() { ui tap "Salvează" --scroll; gone "Editează"; }
 in_picker() { for i in $(seq 15); do if front | grep -q documentsui; then sleep 2; return 0; fi; sleep 1; done; echo "selectorul sistemului nu e în față: $(front)"; return 1; }
@@ -62,17 +65,16 @@ for f in polita.pdf poza.jpg mare.pdf fals.pdf notite.txt "$LUNG"; do adb push "
 adb shell content call --uri content://media --method scan_volume --arg external_primary; adb shell content query --uri content://media/external/downloads --projection _display_name:mime_type
 # browserul telefonului, fără ecranele lui de bun venit
 browser=$(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d http://example.com | tail -1 | tr -d '\r'); echo "Android $(adb shell getprop ro.build.version.sdk), browser: $browser"; [[ $browser == com.android.chrome/* ]]
-adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'; adb shell am set-debug-app --persistent com.android.chrome
+adb shell log -t LaTimpProba documente-start; adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'; adb shell am set-debug-app --persistent com.android.chrome
 
 quick() {
   local due y; y=$(date +%Y); if [ "$(date +%m%d)" -gt 0312 ]; then y=$((y + 1)); fi; due=$y-03-12
-  seed ''; ui find "Adaugă primul tău termen" >/dev/null; ui tap "Adaugă un termen"; ui tap Altceva --last; ui find "Termen nou" >/dev/null; sleep 1; look quick-empty "Termen nou"
+  seed ''; ui find "Adaugă primul tău termen" >/dev/null; new_form; look quick-empty "Termen nou"
   ui tap "Completează"; ui find "Scrie ce vrei să adaugi" >/dev/null
-  write 1 "RCA 12 martie 450 lei"; over_kb "RCA 12 martie 450 lei" "Completează"; shot quick-typed; ui tap "Completează"; hidekb
-  ui find "Completat din text" --has >/dev/null; ui absent "Completează"; ui find "$due" --scroll >/dev/null; nothing_saved; sleep 1; look quick-filled "Completat din text"
+  read_text "RCA 12 martie 450 lei" quick-typed; ui absent "Completează"; ui find "$due" --scroll >/dev/null; nothing_saved; sleep 1; look quick-filled "Completat din text"
   ui find 450 --scroll >/dev/null; nothing_saved; shot quick-filled-2
   fresh; ui find "Adaugă primul tău termen" >/dev/null; nothing_saved # ieșirea fără „Salvează” nu lasă nimic
-  ui tap "Adaugă un termen"; ui tap Altceva --last; write 1 "RCA Logan 12 martie 450 lei"; hidekb; ui tap "Completează"; ui find Logan >/dev/null; nothing_saved; ui tap "Salvează" --scroll
+  new_form; read_text "RCA Logan 12 martie 450 lei"; ui find Logan >/dev/null; nothing_saved; ui tap "Salvează" --scroll
   one="s.items.length===1 && s.items[0].g==='auto' && s.items[0].t==='rca' && s.items[0].n==='Logan' && s.items[0].d==='$due' && s.items[0].p===450 && s.items[0].rep===12 && !('fromText' in s.items[0]) && s.cars.length===1 && s.cars[0].n==='Logan' && s.items[0].car===s.cars[0].id"
   chk "$one"; ui card "RCA · Logan" Auto --scroll >/dev/null; fresh; ui card "RCA · Logan" Auto --scroll >/dev/null; chk "$one"; sleep 1; shot quick-saved
 }
@@ -141,7 +143,7 @@ try refused "fișier prea mare, fals sau fără internet: mesaj clar, formularul
 net_end
 
 signed_out() {
-  empty_phone; seed "s.items=[$DEN}]"; ui tap "Adaugă un termen"; ui tap Altceva --last; down; ui find "Poți atașa polița sau contractul după ce salvezi termenul." --scroll >/dev/null; shot docs-new-item
+  empty_phone; seed "s.items=[$DEN}]"; new_form; down; ui find "Poți atașa polița sau contractul după ce salvezi termenul." --scroll >/dev/null; shot docs-new-item
   fresh; form Dentist; write 1 TextulMeu; hidekb; down; ui find "Documentele se păstrează în contul tău, ca să le ai pe orice telefon." --scroll >/dev/null; ui absent "Alege un fișier"; sleep 1; look docs-signed-out "Documentele se păstrează"
   ui tap "Conectează-te" --scroll; ui find "Conectează-te ca să atașezi documente. Le găsești apoi pe orice telefon." >/dev/null; hidekb; shot docs-why; login ana@test.ro
   chk 's.acct.e==="ana@test.ro" && f("Dentist")'; ui find "Alege un fișier" >/dev/null; sleep 3; ui absent "Vrei să-ți amintim la timp?"; shot docs-back-in-form
@@ -150,7 +152,7 @@ signed_out() {
 try signed_out "fără cont: textul de sub documente, conectarea peste formular, întoarcerea cu ce era scris"
 
 other_account() {
-  local mark token; signed "s.items=[$DEN,$DOCS}]" $H1 $H2; more; ui tap "Gestionează" --last --scroll; ui find "Contul tău" >/dev/null; ui tap "Deconectează-te" --scroll; sleep 1; ui tap "Apasă din nou ca să te deconectezi" --scroll
+  local mark token; signed "s.items=[$DEN,$DOCS}]" $H1 $H2; ui tap "Mai mult" --last; ui tap "Gestionează" --last --scroll; ui find "Contul tău" >/dev/null; ui tap "Deconectează-te" --scroll; sleep 1; ui tap "Apasă din nou ca să te deconectezi" --scroll
   chk "!s.acct && f('Dentist').att.length===2"; still $H1 $H2; ui tap "Agendă" --last; docs_of Dentist; ui find "Documentele atașate le vezi după ce te conectezi la cont." >/dev/null; ui absent polita.pdf; sleep 1; shot docs-hidden
   account u-mama mama@test.ro; ui tap "Conectează-te" --scroll; login mama@test.ro; chk 's.acct.e==="mama@test.ro"'; ui find polita.pdf >/dev/null; mark=$(log_size)
   ui tap polita.pdf; ui find "Nu am putut deschide documentul." >/dev/null; front | grep -q $W; shot docs-other-account
@@ -188,19 +190,20 @@ english_end
 # tight <nume>: aceleași ecrane, strâmte
 tight() {
   local b n s TALL=--tallest
-  seed ''; ui tap "Adaugă un termen"; ui tap Altceva --last; write 1 "RCA Logan 12 martie 450 lei"; hidekb; sleep 1; shot $1-quick; ui tap "Completează" --scroll; hidekb
-  b=$(ui find "Completat din text" --box); echo "„Completat din text”: $b"; [ "${b##* }" -lt 2250 ]; sleep 1; shot $1-filled; ui tap "Salvează" --scroll; chk 's.items.length===1 && s.items[0].p===450'
   signed "s.items=[$DEN,att:[{id:'$H1',n:'$LUNG',t:'pdf'},{id:'$H2',n:'poza.jpg',t:'img'}]}]" $H1 $H2
   ui tapin Dentist "Documente atașate: 2" --last --dry --tallest >/dev/null; sleep 1; shot $1-card
   ui more Dentist --last --tallest; ui tap "Editează"; ui find "$LUNG" --scroll >/dev/null; ui find "Alege un fișier" --scroll >/dev/null; sleep 1; shot $1-docs
   for f in "$LUNG" poza.jpg; do n=$(ui find "$f" --box); s=$(ui find "Scoate: $f" --box); echo "$f: $n; „Scoate”: $s"; [ "$(cut -d' ' -f3 <<<"$n")" -le "$(cut -d' ' -f1 <<<"$s")" ]; done
+  seed ''; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; sleep 1; shot $1-quick; ui tap "Completează" --scroll; sleep 3; hidekb
+  b=$(ui find "Completat din text" --box); echo "„Completat din text”: $b"; [ "${b##* }" -lt 2250 ]; sleep 1; shot $1-filled; ui tap "Salvează" --scroll; chk 's.items.length===1 && s.items[0].p===450'
 }
-narrow() { adb shell wm density 540; sleep 3; tight narrow; } # 320 dp
+narrow() { signed ""; adb shell wm density 540; sleep 3; tight narrow; } # 320 dp
 try narrow "la 320 dp"
 adb shell wm density reset
-large() { adb shell settings put system font_scale 2.0; sleep 3; tight large; }
+large() { signed ""; adb shell settings put system font_scale 2.0; sleep 3; tight large; }
 try large "cu cel mai mare text al telefonului"
-both() { adb shell wm density 540; sleep 3; tight both; }
+adb shell settings put system font_scale 1.0
+both() { signed ""; adb shell wm density 540; adb shell settings put system font_scale 2.0; sleep 3; tight both; }
 try both "la 320 dp, cu cel mai mare text"
 adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 3
 
@@ -233,9 +236,10 @@ not_kept_end
 
 # numele fișierelor, ce s-a scris și adresele semnate nu intră în jurnalul aplicației; nicio copie a unui document nu rămâne pe telefon
 traces() {
-  local uid left; stop_app; uid=$(adb shell pm list packages -U $W | tr -d '\r' | sed 's/.*uid://'); adb logcat -d -b main,system,crash --uid $uid > log.tmp; echo "Rânduri ale aplicației (uid $uid) în jurnal: $(wc -l < log.tmp)"; [ "$(wc -l < log.tmp)" -gt 20 ]
+  local uid left; stop_app; adb logcat -d > log.tmp; grep -q documente-start log.tmp; lchk 'l.some(x=>x.m==="POST"&&x.p.startsWith("/storage/v1/object/attachments/")&&x.s===200)' # jurnalul ajunge până la început, iar pe drum s-au trimis documente
+  uid=$(adb shell pm list packages -U $W | tr -d '\r' | sed 's/.*uid://'); adb logcat -d -b main,system,crash --uid $uid > log.tmp; echo "Rânduri ale aplicației (uid $uid) în jurnal: $(wc -l < log.tmp)"; [ "$(wc -l < log.tmp)" -gt 20 ]
   if grep -E 'polita|poza|TextulMeu|ft-proba|at-proba|rt-proba' log.tmp; then echo "în jurnal a ajuns ceva al omului"; rm log.tmp; false; fi; rm log.tmp
-  adb shell "run-as $W find . -type f" | tr -d '\r' > files.tmp; grep -q buzunar files.tmp
+  adb shell "run-as $W find . -type f" | tr -d '\r' > files.tmp; grep -q shared_prefs files.tmp
   left=$(adb shell "run-as $W grep -rlaE '%PDF-|JFIF' . || true"); echo "Copii de documente pe telefon: [$left]"; [ -z "$left" ]
 }
 try traces "nimic despre documente în jurnal; nicio copie pe telefon"
