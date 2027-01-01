@@ -59,6 +59,9 @@ internal fun shortDate(d: LocalDate, l: Locale): String = pattern(l, "dMMM").for
 /** `dt` (q5c): ziua săptămânii și data, ca „sâm., 2 ian.”. */
 internal fun weekDate(d: LocalDate, l: Locale): String = pattern(l, "EEEdMMM").format(d)
 
+/** Ziua din titlul „Timp liber”: „Sâmbătă, 2 ianuarie”. */
+internal fun fullDate(d: LocalDate, l: Locale): String = pattern(l, "EEEEdMMMM").format(d).replaceFirstChar { it.titlecase(l) }
+
 /** `mlab`: luna cu majusculă, plus anul dacă diferă de cel curent. */
 internal fun monthLabel(d: LocalDate, today: LocalDate, l: Locale): String {
     val m = pattern(l, "MMMM").format(d).replaceFirstChar { it.titlecase(l) }

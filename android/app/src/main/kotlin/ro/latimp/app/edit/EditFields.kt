@@ -240,15 +240,15 @@ internal fun FieldLabel(text: String) =
 internal fun NoteText(text: String) =
     Text(text, Modifier.padding(start = 2.dp, top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
 
-/** Pastila `.chips button` din q1.html: neselectată pe fundalul foii, selectată plină cu accentul. */
+/** Pastila `.chips button` din q1.html: neselectată pe fundalul foii ([card]: pe pagină, ca un card), selectată plină cu accentul. [on] `null` = un buton, nu o alegere. */
 @Composable
-internal fun Pill(label: String, on: Boolean, tag: String? = null, minHeight: Dp = 44.dp, onClick: () -> Unit) {
+internal fun Pill(label: String, on: Boolean?, tag: String? = null, minHeight: Dp = 44.dp, card: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
-        Modifier.heightIn(min = minHeight).clip(RoundedCornerShape(50)).background(if (on) c.primary else c.surface).then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .semantics { selected = on }.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp),
+        Modifier.heightIn(min = minHeight).clip(RoundedCornerShape(50)).background(if (on == true) c.primary else if (card) c.surfaceVariant else c.surface).then(if (card && on != true) Modifier.border(1.dp, c.outline, RoundedCornerShape(50)) else Modifier).then(if (tag != null) Modifier.testTag(tag) else Modifier)
+            .semantics { if (on != null) selected = on }.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (on) c.onPrimary else c.onSurface, fontSize = 15.sp, fontWeight = if (on) FontWeight.W700 else FontWeight.W400) }
+    ) { Text(label, color = if (on == true) c.onPrimary else c.onSurface, fontSize = 15.sp, fontWeight = if (on == true) FontWeight.W700 else FontWeight.W400) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

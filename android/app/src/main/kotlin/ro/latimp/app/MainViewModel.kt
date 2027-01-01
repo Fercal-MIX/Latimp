@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import ro.latimp.app.account.AccountFlow
 import ro.latimp.app.family.FamilyText
 import ro.latimp.app.first.FirstText
+import ro.latimp.app.free.FreeText
 import ro.latimp.app.inbox.InboxText
 
 /** Starea ecranului, peste recrearea activității (limbă, mărimea textului): ziua de azi, foaia contului și urmărirea rețelei. Datele stau în [AppCore]. */
@@ -32,6 +33,7 @@ class MainViewModel(ctx: Application, private val core: AppCore) : ViewModel() {
     val inbox = InboxText()
     val familyText = FamilyText()
     val firstText = FirstText()
+    val freeText = FreeText()
 
     private val network = ctx.getSystemService(ConnectivityManager::class.java)
     private val online = object : ConnectivityManager.NetworkCallback() {

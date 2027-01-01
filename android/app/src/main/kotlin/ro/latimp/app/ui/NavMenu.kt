@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +83,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import ro.latimp.app.R
 import ro.latimp.app.edit.siteIcon
+import ro.latimp.app.free.FreeSeg
+import ro.latimp.app.free.segName
 
 /** Înălțimea pastilei: 4 dp umplutură + 48 dp filă + 4 dp (`.pn`, q1). */
 internal val BAR_HEIGHT = 56.dp
@@ -175,14 +178,14 @@ internal fun groupLabel(g: String): String = stringResource(when (g) {
 
 /**
  * Meniul filei active, care crește din bară (`.nmenu`, q8l). Pentru Agendă: titlul cu filtrul activ, „Ce vezi” (filtrele cu numărătoarea lor)
- * și „Cum arată” (Listă / Calendar). [open] = filă cu meniu deschis, sau null; cât se strânge, rămâne conținutul ultimei file.
- * shortcut: „Statistici pe categorii” și instrumentele (`A.t`) vin cu 2d și etapele următoare; meniurile Timp liber și Mai mult, cu 5 și 7 (Shell nu le deschide).
+ * și „Cum arată” (Listă / Calendar). Pentru Timp liber: segmentele, în ordinea lor ([seg], cu [saved] idei salvate). [open] = filă cu meniu deschis, sau null; cât se strânge, rămâne conținutul ultimei file.
+ * shortcut: „Statistici pe categorii” și instrumentele (`A.t`) vin cu 2d și etapele următoare; meniul Mai mult, cu etapa 7 (Shell nu îl deschide).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NavMenu(
-    open: Tab?, instant: Boolean, fil: String, calv: String, chips: List<Pair<String, Int>>,
-    onFil: (String) -> Unit, onCalv: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
+    open: Tab?, instant: Boolean, fil: String, calv: String, chips: List<Pair<String, Int>>, seg: FreeSeg, saved: Int,
+    onFil: (String) -> Unit, onCalv: (String) -> Unit, onSeg: (FreeSeg) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
 ) {
     var shown by remember { mutableStateOf(open) }
     if (open != null) shown = open
@@ -210,10 +213,14 @@ fun NavMenu(
                 .graphicsLayer { alpha = p; translationY = (1 - p) * 22.dp.toPx() },
         ) {
             Column(Modifier.heightIn(max = maxH.coerceAtMost(500.dp)).verticalScroll(rememberScrollState())) {
-                val name = groupLabel(fil)
+                val name = if (tab == Tab.FREE) segName(seg, saved) else groupLabel(fil)
                 Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 6.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
                     Text(stringResource(tab.label), fontSize = 17.sp, fontWeight = FontWeight.W800)
                     Text(name, Modifier.testTag("nav_menu_filter"), fontSize = 13.sp, fontWeight = FontWeight.W600, color = cs.onSurfaceVariant)
+                }
+                if (tab == Tab.FREE) {
+                    Column(Modifier.selectableGroup()) { FreeSeg.entries.forEach { s -> SegRow(s, segName(s, saved), s == seg) { onSeg(s) } } }
+                    return@Column
                 }
                 SectionLabel(R.string.nav_show)
                 // „Ce vezi”: un chip pentru „Toate” și pentru fiecare grup; numărătoarea apare doar când nu e 0
@@ -234,6 +241,21 @@ fun NavMenu(
 @Composable
 private fun SectionLabel(label: Int) =
     Text(stringResource(label), Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.W700, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** `.nr`: rândul unui segment, cu „✓” la cel de acum. */
+@Composable
+private fun SegRow(s: FreeSeg, name: String, on: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(if (on) cs.secondaryContainer else Color.Transparent).testTag("nav_s_" + s.name.lowercase())
+            .selectable(on, role = Role.RadioButton, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        Icon(s.icon, null, Modifier.size(20.dp), tint = cs.secondary)
+        Text(name, Modifier.weight(1f), fontWeight = FontWeight.W600)
+        if (on) Text("✓", Modifier.clearAndSetSemantics { }, color = cs.secondary, fontWeight = FontWeight.W800)
+    }
+}
 
 /** `.nc`: pastila de 36 dp vizibilă într-o țintă de atingere de 48 dp. */
 @Composable

@@ -104,6 +104,9 @@ import ro.latimp.app.first.ProfileCard
 import ro.latimp.app.first.ProfileList
 import ro.latimp.app.first.ProfileSheet
 import ro.latimp.app.first.Tutorial
+import ro.latimp.app.free.FreeActs
+import ro.latimp.app.free.FreeScreen
+import ro.latimp.app.free.FreeText
 import ro.latimp.app.inbox.InboxSheet
 import ro.latimp.app.inbox.InboxText
 import ro.latimp.app.lock.LocalCover
@@ -129,6 +132,8 @@ import ro.latimp.app.agenda.LEDGER_PAGE
 import ro.latimp.app.agenda.LocalNowMs
 import ro.latimp.app.agenda.LocalRl
 import ro.latimp.core.Config
+import ro.latimp.core.Idea
+import ro.latimp.core.Leisure
 import ro.latimp.core.LifeEvents
 import ro.latimp.core.Money
 import ro.latimp.core.Profile
@@ -198,6 +203,7 @@ fun Shell(
     lock: Lock? = null, reset: Reset? = null, // blocarea cu PIN și „Am uitat PIN-ul”; lipsesc doar în testele care nu le privesc
     family: FamilySync? = null, familyText: FamilyText = remember { FamilyText() }, // Familia și ce e scris în foaia ei; `null` = oprită din panou sau nu se poate scrie
     firstText: FirstText = remember { FirstText() }, // tutorialul primului termen, profilul și „Eveniment de viață”: ce e scris și ales în foile lor
+    freeText: FreeText = remember { FreeText() }, content: JsonObject? = null, // „Timp liber”: ce e ales, scris și primit; `content` din panou, cu ideile lui
     attach: Attachments? = null, // documentele atașate; `null` = nu se poate scrie
     unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
@@ -444,6 +450,18 @@ fun Shell(
         firstText.life = null
         if (n > 0) { fil = "all"; tab = Tab.AGENDA; noteCount(R.plurals.life_added, n, ctx.getString(lifeLabel(kind))); if (none) askAfterFirst() }
     }
+    fun askIdeas() {
+        freeText.request(content)
+        // `fsMark("idea")` (q7z): pasul din „Primii pași”, în starea comună cu site-ul
+        if (canWrite) onUpdate { cur -> (cur["fs"] as? JsonObject)?.takeIf { !truthy(it["idea"]) }?.let { cur.with("fs", it.with("idea", JsonPrimitive(1))) } }
+    }
+    // `saveIdea`: comutator după titlu
+    fun saveIdea(i: Idea) {
+        if (!canWrite || !guard.allow("idea_" + i.t)) return
+        val had = Leisure.saved(latest).any { it.t == i.t }
+        val s = onUpdate { cur -> Leisure.save(cur, i, clock()).takeIf { it !== cur } }
+        note(if (s == null) R.string.idea_full else if (had) R.string.idea_removed else R.string.idea_saved)
+    }
     fun weekGo(x: JsonObject) { weekOpen = false; if (solves(x)) act(Btn.SOLVE, x) else x.str("id")?.let(::jumpTo) }
     val nav = AgendaNav(
         fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true }, onJumpDone = { jumpId = null },
@@ -473,7 +491,7 @@ fun Shell(
         if (navOpen) { navOpen = false; if (t != tab) tab = t }
         else if (t != tab) tab = t
         else if (t == Tab.MORE) { moneyOpen = false; moneyCat = ""; notifOpen = false } // `tab()` (q2): atingerea filei Mai mult te întoarce la vederea principală
-        else if (t == Tab.AGENDA) navOpen = true // shortcut: meniurile Timp liber și Mai mult vin la etapele 5 și 7; până atunci atingerea filei active nu face nimic
+        else navOpen = true // shortcut: meniul Mai mult vine la etapa 7
     }
     CompositionLocalProvider(LocalInFamily provides (family != null && state.familyCode() != null), LocalRl provides rl, LocalLocked provides locked, LocalCover provides cover, LocalBackdrop provides backdrop, LocalInAppDays provides if (reached) -1 else maxT, LocalSheetNote provides if (inbox.shared != null && busy) stringResource(R.string.inb_wait) else null) {
     // Doar în afara Agendei; la rădăcină înapoi rămâne al sistemului (închidere, predictive back).
@@ -489,7 +507,7 @@ fun Shell(
         awaitPointerEventScope { while (true) { pointer = awaitPointerEvent(PointerEventPass.Initial).changes.lastOrNull()?.position } }
     }) {
         // Pagina se estompează sub foi și meniuri; „+”, bara cu meniul deschis și mesajele rămân limpezi, deasupra voalului.
-        Box(Modifier.fillMaxSize().testTag("page").backdropBlur(backdrop, still).nestedScroll(scroll), if (tab == Tab.FREE) Alignment.Center else Alignment.TopStart) {
+        Box(Modifier.fillMaxSize().testTag("page").backdropBlur(backdrop, still).nestedScroll(scroll)) {
             if (tab == Tab.AGENDA) CompositionLocalProvider(LocalNowMs provides clock) { AgendaScreen(state, today, canWrite, fadingId, fadeMs, flashId, navInset + BAR_RESERVE, statusTop + ISLAND_RESERVE, nav, ::act) }
             else if (tab == Tab.MORE && moneyOpen) MoneyScreen(
                 state, moneyCat.ifEmpty { null }, { moneyCat = it.orEmpty() }, onEdit = { id -> if (canWrite) state.item(id)?.let { sheet = it to true } },
@@ -509,7 +527,7 @@ fun Shell(
                 if (lock != null && canWrite) SecurityBlock(lock, { pinMode = it }) { note(it) }
                 Text(stringResource(tab.label), Modifier.fillMaxWidth().padding(top = 48.dp).testTag("tab_title"), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
             }
-            else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
+            else FreeScreen(state, content, freeText, clock, FreeActs(::askIdeas, ::saveIdea) { if (canWrite) sheet = Leisure.toDraft(it, today) to false }, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(statusTop).background(MaterialTheme.colorScheme.background)) // `body::before` (q1): pagina derulată nu trece pe sub ceas
         }
         val veil by animateFloatAsState(if (backdrop.menuOpen) 1f else 0f, if (still) snap() else tween(250), label = "veil")
@@ -529,7 +547,8 @@ fun Shell(
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().backdropBlur(backdrop, still, exempt = navOpen), Alignment.BottomCenter) {
             if (!navOpen) Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.65f to MaterialTheme.colorScheme.background))) // `.nav:before`
             Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = navInset + BAR_GAP), Alignment.BottomCenter) {
-                NavMenu(if (navOpen) Tab.AGENDA else null, still, fil, calv, chipsData, onFil = { fil = it; navOpen = false }, onCalv = { setCalv(it); navOpen = false }, onClose = { navOpen = false })
+                NavMenu(if (navOpen) tab else null, still, fil, calv, chipsData, freeText.seg, Leisure.saved(state).size, onFil = { fil = it; navOpen = false }, onCalv = { setCalv(it); navOpen = false },
+                    onSeg = { freeText.seg = it; navOpen = false }, onClose = { navOpen = false })
                 NavBar(tab, navOpen, still, ::tapTab, badge = badge)
             }
         }

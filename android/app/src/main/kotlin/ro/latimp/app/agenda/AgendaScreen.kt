@@ -367,7 +367,7 @@ private fun Banner(label: Int, headline: String, sub: String) = Column {
 }
 
 @Composable
-private fun HeroText(t: String, size: Int, w: FontWeight, alpha: Float) =
+internal fun HeroText(t: String, size: Int, w: FontWeight, alpha: Float) =
     Text(t, color = Color.White.copy(alpha = alpha), fontSize = size.sp, fontWeight = w, lineHeight = (size * 1.25f).sp, modifier = Modifier.padding(top = if (size == 14) 2.dp else 0.dp))
 
 @Composable
@@ -516,10 +516,10 @@ private fun CardTags(x: JsonObject, d: LocalDate, today: LocalDate, g: String?) 
 }
 
 @Composable
-private fun Tag(t: String, accent: Boolean, tint: Color? = null) {
+internal fun Tag(t: String, accent: Boolean, tint: Color? = null) {
     val cs = MaterialTheme.colorScheme
     Text(
-        t, fontSize = 12.sp, fontWeight = FontWeight.W700, lineHeight = 18.sp, color = tint ?: if (accent) cs.primary else cs.onSurfaceVariant, maxLines = 1,
+        t, fontSize = 12.sp, fontWeight = FontWeight.W700, lineHeight = 18.sp, color = tint ?: if (accent) cs.primary else cs.onSurfaceVariant,
         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(cs.background).padding(horizontal = 7.dp, vertical = 1.dp),
     )
 }

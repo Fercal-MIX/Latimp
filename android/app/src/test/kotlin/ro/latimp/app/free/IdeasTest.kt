@@ -197,8 +197,8 @@ internal class IdeasTest : FirstHarness() {
         assertEquals("toate cartonașele au aceeași înălțime", 1, (0..5).map { node("poster_$it").size.height }.toSet().size)
         // butoanele spun despre ce idee e vorba
         assertEquals(listOf("Salvează: ${ideas()[1]}"), node("idea_save_1").config[SemanticsProperties.ContentDescription])
-        panel(many(n = 1)); scenario.close(); open(); free(); ask(); assertEquals(1, ideas().size); assertFalse(SemanticsProperties.StateDescription in idea(0)!!.config)
     }
+    @Test fun oneIdeaIsAPlainCard() { panel(many(n = 1)); start(); free(); ask(); assertEquals(listOf("Ideea 1"), ideas()); assertFalse(has("poster_0")); assertFalse(SemanticsProperties.StateDescription in idea(0)!!.config) }
 
     @Test fun tabMenuRows() {
         start(more = ""","saved":[{"t":"Ceva","d":""}]"""); free(); free(); assertTrue(has("nav_menu"))

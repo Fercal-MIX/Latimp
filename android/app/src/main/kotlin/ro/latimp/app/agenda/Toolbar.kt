@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,10 +75,13 @@ internal fun AgendaToolbar(fil: String, calv: String, onSearch: () -> Unit, onCa
 
 /** Un buton al comutatorului: ținta de 48 dp, pastila vizibilă cu 3 dp mai mică (`.seg button`). */
 @Composable
-internal fun Seg(tag: String, label: Int, on: Boolean, onClick: () -> Unit) {
+internal fun Seg(tag: String, label: Int, on: Boolean, onClick: () -> Unit) = Seg(tag, stringResource(label), on, onClick = onClick)
+
+@Composable
+internal fun Seg(tag: String, label: String, on: Boolean, modifier: Modifier = Modifier, lines: Int = 1, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Box(Modifier.widthIn(min = 64.dp).fillMaxHeight().testTag(tag).selectable(on, role = Role.RadioButton, onClick = onClick).padding(3.dp), Alignment.Center) {
+    Box(modifier.widthIn(min = 64.dp).fillMaxHeight().testTag(tag).selectable(on, role = Role.RadioButton, onClick = onClick).padding(3.dp), Alignment.Center) {
         Box(Modifier.matchParentSize().clip(CircleShape).background(if (on) cs.primary else Color.Transparent)) // matchParentSize: fillMaxSize ar lua tot locul rândului
-        Text(stringResource(label), Modifier.padding(horizontal = 12.dp), fontSize = 13.sp, fontWeight = if (on) FontWeight.W700 else FontWeight.W600, color = if (on) cs.onPrimary else cs.onSurfaceVariant, maxLines = 1)
+        Text(label, Modifier.padding(horizontal = 12.dp), fontSize = 13.sp, fontWeight = if (on) FontWeight.W700 else FontWeight.W600, color = if (on) cs.onPrimary else cs.onSurfaceVariant, maxLines = lines, textAlign = TextAlign.Center)
     }
 }
