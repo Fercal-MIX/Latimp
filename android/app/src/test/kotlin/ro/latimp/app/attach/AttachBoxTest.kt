@@ -155,11 +155,11 @@ internal class AttachBoxTest : AttachHarness() {
         soon("șters") { bucket.keys == setOf("u1/$A1") && owed().isEmpty() }; assertEquals("""{"prefixes":["u1/$A2"]}""", erased().single().body); assertFalse(A2 in cloud.toString()); assertTrue(A1 in cloud.toString())
         val order = server.requests.map { it.method }; assertTrue("întâi agenda", order.indexOf("PATCH") in 0 until order.indexOf("DELETE"))
     }
-    // Un fișier ajuns pe server după golirea dosarului ar rămâne acolo fără stăpân.
+    // Un fișier ajuns pe server după golirea dosarului ar rămâne acolo fără stăpân. Confirmarea cere 600 ms adevărate între atingeri.
     @Test fun accountDeletionWaitsForTheUpload() {
         account(); open(); edit(); val gate = CountDownLatch(1); storage = { r -> if (isUpload(r)) { gate.await(20, TimeUnit.SECONDS); keep(r) } else null }
         pick(file(SECRET, PDF, pdf())); soon("pe drum") { server.requests.any(::isUpload) }; press("Renunță"); rule.onNodeWithTag("tab_more").performClick(); settle()
-        click("acc_open"); click("acc_del"); click("acc_del"); pump(300); settle(); assertEquals(0, calls("delete-account").size)
+        click("acc_open"); click("acc_del"); pump(700); click("acc_del"); pump(300); settle(); assertEquals(0, calls("delete-account").size)
         gate.countDown(); soon("șters") { calls("delete-account").size == 1 && core.app.state.value["acct"] == JsonNull }; assertTrue(bucket.isEmpty()); assertEquals(0, saved()!!.docs().size)
     }
 
