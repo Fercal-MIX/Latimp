@@ -322,12 +322,23 @@ class AccountTest {
         start(); assertFalse(question())
     }
 
-    // Cont cu memento-uri, dar fără termene și fără întrebarea pusă vreodată: primul termen de după conectare nu o aduce din nou.
+    /** Memento-uri pornite din Notificări: întrebarea n-a fost pusă niciodată în acest cont. */
+    private val neverAsked = "nt" to Json.parseToJsonElement("""{"d":7,"h":"09:00","push":true}""")
+    private fun Phone.clear() { app.update { JsonObject(it + ("items" to JsonArray(emptyList()))) }; idle() }
+    private fun taxPack(p: Phone) { tap("fis_pack"); assertTrue(ids(p.state).isNotEmpty()) }
+
     @Test fun questionAfterSignInIsNotRepeatedByTheFirstItem() {
-        bell = true; rev = 5; cloud = agenda(more = mapOf("nt" to Json.parseToJsonElement("""{"d":7,"h":"09:00","push":true}""")))
+        bell = true; rev = 5; cloud = agenda("srv", more = mapOf(neverAsked))
         start(agenda()); val p = signIn(); assertTrue(question()); tap("prm_later"); assertFalse(question())
-        tap("tab_agenda"); tap("tab_agenda"); tap("nav_f_fis"); tap("fis_pack"); assertTrue(ids(p.state).isNotEmpty()); assertFalse(question())
+        p.clear(); tap("tab_agenda"); tap("tab_agenda"); tap("nav_f_fis"); taxPack(p); assertFalse("a doua oară", question())
         until("și contul știe") { !(cloud["nt"] as JsonObject).text("ask").isNullOrEmpty() }
+    }
+    // Contul fără termene se unește cu telefonul abia după mesaj: la conectare nu se întreabă nimic, iar primul termen întreabă o singură dată.
+    @Test fun emptyAccountIsAskedOnceByTheFirstItem() {
+        bell = true; rev = 5; cloud = agenda(more = mapOf(neverAsked))
+        start(agenda()); val p = signIn(); assertFalse(question())
+        tap("tab_agenda"); tap("tab_agenda"); tap("nav_f_fis"); taxPack(p); assertTrue(question()); tap("prm_later")
+        p.clear(); taxPack(p); assertFalse(question())
     }
 
     @Test fun phoneWithRemindersOnIsNotAsked() {

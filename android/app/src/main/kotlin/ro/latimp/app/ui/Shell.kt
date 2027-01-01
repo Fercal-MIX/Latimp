@@ -330,7 +330,6 @@ fun Shell(
         // telefon nou, cont care vrea memento-uri: altfel ar tăcea fără să știe nimeni
         if (it in SIGNED_IN && notifier?.unasked == true) {
             notifier.chosen = true; primeJoined = true; prime = true
-            if (writes.value) onUpdate { cur -> cur.takeIf { !truthy(it.nt["ask"]) }?.with("nt", cur.nt.with("ask", JsonPrimitive(today.toString()))) } // nu vine din nou după primul termen
         }
         if (it in SIGNED_IN && account.why == R.string.fam_why) familyText.isOpen = true
     } }
