@@ -47,7 +47,7 @@ still() { local got; got=$(curl -sf $FAKE/_files | node -e 'console.log(JSON.par
 until_s() { while [ $SECONDS -lt $1 ]; do sleep 1; done; }
 # del <titlu>: „Șterge”, de două ori; T0 = secunda ultimei apăsări
 del() { form "$1"; down; ui tap "Șterge" --scroll; sleep 1; ui tap "Apasă din nou ca să ștergi" --scroll; T0=$SECONDS; }
-undo() { ui tap "Anulează"; echo "„Anulează” după $((SECONDS - T0)) s"; }
+undo() { local x y; read -r x y < <(ui find "Anulează"); if [ -n "${1:-}" ]; then adb exec-out screencap -p > $1.png; fi; adb shell input tap $x $y; echo "„Anulează” după $((SECONDS - T0)) s"; }
 erased="x=>x.m==='DELETE'&&x.p==='/storage/v1/object/attachments'&&x.s===200"
 at_id() { disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n===process.argv[1]).att[process.argv[2]].id)' "$1" $2; }
 
@@ -108,7 +108,7 @@ net_end
 
 undo_keeps() {
   local mark; signed "s.items=[$DEN,$DOCS}]" $H1 $H2; mark=$(log_size)
-  del Dentist; adb exec-out screencap -p > undo.png; undo; two="s.items.length===1 && f('Dentist').att.map(a=>a.id).join()==='$H1,$H2'"; chk "$two"
+  del Dentist; undo undo; two="s.items.length===1 && f('Dentist').att.map(a=>a.id).join()==='$H1,$H2'"; chk "$two"
   until_s $((T0 + 25)); still $H1 $H2; chk "$two"; echo "Ștergere, „Anulează”: la 25 s fișierele sunt pe server"
   for i in 1 2; do del Dentist; undo; chk "$two"; done; until_s $((T0 + 25)); still $H1 $H2; chk "$two"; rchk "$two"
   lchk "!l.slice($mark).some($erased)"
