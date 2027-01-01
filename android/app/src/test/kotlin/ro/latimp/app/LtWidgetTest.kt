@@ -146,7 +146,7 @@ class LtWidgetTest {
     @Test fun nextFourFutureItems() {
         oldData(Triple("trecut", "2027-03-09", "9 mar."), Triple("azi", "2027-03-10", "10 mar."), Triple("maine", "2027-03-11", "11 mar."), Triple("trei", "2027-03-12", "12 mar."), Triple("patru", "2027-04-10", "10 apr."), Triple("cinci", "2027-05-10", "10 mai"))
         val w = place()
-        assertEquals(listOf("0", "zile", "azi", "10 mar."), first(w)); assertEquals(listOf("maine" to "mâine", "trei" to "în 2 zile", "patru" to "în 31 zile"), rows(w))
+        assertEquals(listOf("0", "zile", "azi", "10 mar."), first(w)); assertEquals(listOf("maine" to "mâine", "trei" to "în 2 zile", "patru" to "în 31 de zile"), rows(w))
 
         val many = (1..9).map { item("t$it", "2027-04-0$it") }.reversed().toTypedArray()
         val s = state(*many, item("lung", "2027-03-20", "x".repeat(80)), item("exemplu", "2027-03-11", more = ""","ex":1"""), item("gresit", "2027-02-30"), item("trecut", "2027-03-09"),

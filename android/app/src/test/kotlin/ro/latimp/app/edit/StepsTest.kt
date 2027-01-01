@@ -95,7 +95,7 @@ internal class StepsTest : FirstHarness() {
         val add = rule.onNodeWithTag("step_add").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
         rule.runOnUiThread { fromCloud(""); add() }; settle()
         assertEquals(0, items().size); assertFalse(has("step_new")); assertFalse(shown("Istoric"))
-        press("Salvează"); assertEquals("termenul șters nu revine", 0, items().size); assertFalse(has("f_note"))
+        press("Salvează"); assertEquals("termenul șters nu revine", 0, items().size); assertTrue(shown("Termenul nu mai e în agendă, deci nu se poate salva.")); assertEquals("notat", typed("f_note"))
     }
 
     @Test fun suggestedStepsByType() {

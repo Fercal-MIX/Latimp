@@ -441,9 +441,9 @@ class NotifTest {
     @Test fun formLineTellsTheRoute() {
         start(on = false)
         rule.onNodeWithTag("more_rca1111").performScrollTo().performClick(); rule.onNodeWithTag("more_edit").performClick(); settle(300)
-        tag("rem_line").performScrollTo(); text("Memento: doar când deschizi aplicația, 30 zile înainte, 7 zile înainte, la 09:00.").assertExists()
+        tag("rem_line").performScrollTo(); text("Memento: doar când deschizi aplicația, 30 de zile înainte, 7 zile înainte, la 09:00.").assertExists()
         tap("rem_line_on"); answer(true) // foaia rămâne deschisă, cu ce ai scris în ea
-        text("Memento: notificare pe telefon, 30 zile înainte, 7 zile înainte, la 09:00.").assertExists(); tag("rem_line_on").assertDoesNotExist()
+        text("Memento: notificare pe telefon, 30 de zile înainte, 7 zile înainte, la 09:00.").assertExists(); tag("rem_line_on").assertDoesNotExist()
         tap("f_mu"); tag("rem_line").assertDoesNotExist()
     }
 

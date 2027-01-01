@@ -65,6 +65,7 @@ internal fun saveDraft(state: JsonObject, draft: JsonObject, today: LocalDate, n
 internal val SAVE_ERRORS = mapOf(
     "Alege o dată validă" to R.string.err_date, "Alege luna și anul" to R.string.err_month, "Completează numele și prețul" to R.string.err_name_price,
     "Completează un nume" to R.string.err_name, "Completează numărul sau numele mașinii" to R.string.err_car, "Alege data la care se termină proba" to R.string.err_trial,
+    "" to R.string.err_gone, // elementul editat nu mai există
 )
 
 /**
@@ -90,9 +91,10 @@ private fun EditSheetBody(
     onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onSaved: () -> Unit, reminder: @Composable (JsonObject) -> Unit, guard: TapGuard, onCarField: (JsonElement?, String, String) -> Unit, documents: @Composable (JsonObject?) -> Unit,
 ) {
     val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
-    var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
+    val opened = remember { Draft.carInit(draft, cars) }
+    var d by remember { mutableStateOf(opened) }
     var confirmDelete by remember { mutableStateOf(false) } // `cur.del` din delItem: primul tap cere confirmarea, al doilea șterge
-    val snack = remember { SnackbarHostState() }
+    val snack = remember { SnackbarHostState() }; val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val msgs = SAVE_ERRORS.mapValues { stringResource(it.value) }
@@ -109,31 +111,36 @@ private fun EditSheetBody(
     fun fill() { // `qaGo`: ce s-a citit înlocuiește ciorna
         if (truthy(d["fromText"])) return // a doua atingere, prelucrată înainte să dispară rândul
         if (quick.isBlank()) return toast(ctx.getString(R.string.qa_empty))
-        val f = QuickAdd.parse(quick, today)
+        val f = QuickAdd.parse(quick, today, cars)
         // deviere: site-ul pierde nota scrisă și, când textul nu spune nicio mașină, o pune pe prima în locul celei alese
-        val keep = if (f.g == "auto" && Draft.text(d, "g") == "auto" && f.n.isEmpty()) listOf("note", "car", "n") else listOf("note")
-        set(JsonObject(QuickAdd.draft(f, today) + d.filterKeys { it in keep })); quick = ""
+        val keep = if (f.g == "auto" && Draft.text(d, "g") == "auto" && f.n.isEmpty()) setOf("car", "n") else emptySet()
+        set(JsonObject(QuickAdd.draft(f, today) + d.filter { (k, _) -> k in keep || k == "note" && Draft.text(d, k).isNotBlank() })); quick = ""
+        scope.launch { scroll.scrollTo(0) } // „Salvează” e jos, iar ce s-a completat începe sus
         if (f.d == null) toast(ctx.getString(R.string.qa_no_date))
     }
     var saved by remember { mutableStateOf(false) } // o a doua atingere, prelucrată înainte să dispară foaia, ar adăuga termenul nou încă o dată
     fun save() {
         if (saved) return
+        // deviere: pe site rândul scris și necitit se pierde. Aici completează formularul neatins; în cel completat cu mâna trece doar în nota goală. O atingere dublă nu are voie să și salveze ce nu a văzut nimeni
+        if (d == opened && quick.isNotBlank()) { guard.allow("qa_save"); return fill() }
+        if (truthy(d["fromText"]) && !guard.allow("qa_save")) return
+        val ready = if (quick.isNotBlank() && Draft.text(d, "note").isBlank()) Draft.with(d, "note" to JsonPrimitive(quick)) else d
         var res: Saved? = null; var noRoom = false
         onUpdate { cur ->
-            val ok = saveDraft(cur, Draft.grab(d, rate, draft), today, newId).also { res = it } as? Saved.Ok
+            val ok = saveDraft(cur, Draft.grab(ready, rate, draft), today, newId).also { res = it } as? Saved.Ok
             // deviere: pe site pasul scris și neadăugat se pierde. Lista plină oprește salvarea, ca un câmp greșit
             if (ok == null || step.isBlank()) ok?.state else Steps.add(ok.state, ok.id, step).takeIf { it !== ok.state }.also { noRoom = it == null }
         }
         when (val r = res) {
             null -> {}
             is Saved.Ok -> if (noRoom) toast(ctx.getString(R.string.step_no_room)) else { saved = true; onSaved(); onDismiss() }
-            is Saved.Err -> if (r.message.isEmpty()) onDismiss() /* elementul editat nu mai există */ else scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msgs[r.message] ?: r.message) }
+            is Saved.Err -> toast(msgs[r.message] ?: r.message)
         }
     }
 
     LtSheet(onDismiss) {
         Box {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(scroll).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                 Text(stringResource(if (editing) R.string.edit_title_edit else R.string.edit_title_new), style = MaterialTheme.typography.headlineSmall)
                 // shortcut: `can("quick_add")` vine la etapa 6; până atunci rândul e deschis tuturor, ca pe site în modul gratuit
                 if (!editing && !fromText) QuickAddBox(quick, { quick = it }, ::fill)

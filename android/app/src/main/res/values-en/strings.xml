@@ -31,7 +31,10 @@
     <string name="verb_other">happens</string>
     <string name="when_today">today</string>
     <string name="when_tomorrow">tomorrow</string>
-    <string name="when_days">in %1$d days</string>
+    <plurals name="when_days">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
     <string name="status_soon">%1$s %2$s</string>
     <string name="tag_example">example</string>
     <string name="tag_auto">Auto</string>
@@ -39,7 +42,10 @@
     <string name="tag_to_cancel">to cancel</string>
     <string name="trial_today">trial: today</string>
     <string name="trial_tomorrow">trial: tomorrow</string>
-    <string name="trial_days">trial: %1$d days left</string>
+    <plurals name="trial_days">
+        <item quantity="one">trial: %1$d day left</item>
+        <item quantity="other">trial: %1$d days left</item>
+    </plurals>
     <string name="trial_ended">trial ended</string>
     <string name="tag_old_id">old ID card</string>
     <string name="tag_no_reminder">no reminder</string>
@@ -179,6 +185,7 @@
     <string name="err_trial">Pick the date the trial ends</string>
     <string name="err_name">Fill in a name</string>
     <string name="err_car">Fill in the car\'s plate or name</string>
+    <string name="err_gone">This item is no longer in your agenda, so it can\'t be saved.</string>
     <string name="date_placeholder">YYYY-MM-DD</string>
     <string name="month_placeholder">MM/YYYY</string>
     <string name="ok">OK</string>
@@ -235,7 +242,10 @@
     <string name="rz_sev_low">Low</string>
     <string name="rz_expired_on">expired on %1$s</string>
     <string name="rz_expires_on">expires on %1$s</string>
-    <string name="rz_in_days">in %1$d days</string>
+    <plurals name="rz_in_days">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
     <string name="rz_progress_desc">Preparation</string>
     <string name="rz_progress">Renewal preparation: %1$d%%</string>
     <string name="rz_nothing">You have nothing to prepare.</string>
@@ -500,15 +510,24 @@
     <string name="rem_on_day">on the day</string>
     <string name="rem_day_before">1 day before</string>
     <string name="rem_week_before">1 week before</string>
-    <string name="rem_days_before">%1$d days before</string>
-    <string name="rem_n_before">%1$d days before</string>
+    <plurals name="rem_days_before">
+        <item quantity="one">%1$d day before</item>
+        <item quantity="other">%1$d days before</item>
+    </plurals>
+    <plurals name="rem_n_before">
+        <item quantity="one">%1$d day before</item>
+        <item quantity="other">%1$d days before</item>
+    </plurals>
     <string name="rem_sum_one">%1$s, at %2$s</string>
     <string name="rem_sum_many">%1$d reminders, the first %2$s, at %3$s</string>
     <string name="rem_sum_pause">Paused until %1$s</string>
     <string name="ntf_first">First reminder</string>
     <string name="ntf_days_label">How many days before the due date</string>
     <string name="ntf_day_one">1 day</string>
-    <string name="ntf_days">%1$d days</string>
+    <plurals name="ntf_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="ntf_time">At what time</string>
     <string name="ntf_hour">Hour</string>
     <string name="ntf_minute">Minute</string>
@@ -997,6 +1016,7 @@
     <string name="att_sending">Uploading…</string>
     <string name="att_done">Document attached</string>
     <string name="att_failed">Couldn\'t upload the file.</string>
+    <string name="att_failed_offline">Couldn\'t upload the file. Check your internet connection.</string>
     <string name="att_type">Choose a PDF or an image.</string>
     <string name="att_big">The file is over 5 MB.</string>
     <string name="att_unreadable">This phone can\'t read the file. Choose a PDF or a JPG or PNG photo.</string>

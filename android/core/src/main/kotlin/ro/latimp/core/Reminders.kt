@@ -94,11 +94,11 @@ object Reminders {
         return ahead.firstOrNull { firstRem(state, it, now, zone, rl) != null } ?: ahead.firstOrNull()
     }
 
-    /** „Termenul e…”: [n] zile rămase, [more] = câte alte termene. Și pentru un memento ratat, arătat în altă zi. */
+    /** „Termenul e…” (diferență voită: „20 de zile”, pe site „20 zile”): [n] zile rămase, [more] = câte alte termene. Și pentru un memento ratat, arătat în altă zi. */
     fun dueText(n: Int, due: LocalDate, more: Int, en: Boolean, enDate: Boolean = en): String {
         val nd = short(due, enDate).removeSuffix(".")
         if (en) return (if (n < 0) "Expired on $nd." else if (n == 0) "Due today." else "Due ${if (n == 1) "tomorrow" else "in $n days"}, on $nd.") + if (more > 0) " And $more more." else ""
-        return (if (n < 0) "A expirat pe $nd." else if (n == 0) "Termenul e azi." else "Termenul e ${if (n == 1) "mâine" else "în $n zile"}, pe $nd.") +
+        return (if (n < 0) "A expirat pe $nd." else if (n == 0) "Termenul e azi." else "Termenul e ${if (n == 1) "mâine" else "în $n ${if (n % 100 in 1..19) "" else "de "}zile"}, pe $nd.") +
             if (more > 0) " Și încă $more ${if (more == 1) "termen" else "termene"}." else ""
     }
 
@@ -249,7 +249,7 @@ object Reminders {
         }.sortedBy { it.second }
         val (x, d) = due.firstOrNull() ?: return checked to null
         val more = due.distinctBy { id(it.first) }.size - 1
-        val b = Banner(Agenda.title(x, names), dueText(ChronoUnit.DAYS.between(today, d).toInt(), d, more, en = false, enDate = english(state)))
+        val b = Banner(Agenda.title(x, names), dueText(ChronoUnit.DAYS.between(today, d).toInt(), d, more, en = false, enDate = english(state)).replace(" de zile", " zile")) // istoricul ajunge și pe site, în forma lui; ecranul îl rescrie (`historyBody`)
         val entry = JsonObject(mapOf("t" to JsonPrimitive(b.title.take(80)), "b" to JsonPrimitive(b.body.take(200)), "ts" to JsonPrimitive(ms)))
         return JsonObject(checked + ("nh" to JsonArray((listOf(entry) + (state["nh"] as? JsonArray).orEmpty()).take(50)))) to b
     }

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -98,7 +99,7 @@ private fun JsonObject.notOff(k: String) = this[k] != JsonPrimitive(false)
 /** `dayW`. */
 @Composable
 internal fun dayWords(k: Int): String = when (k) {
-    0 -> stringResource(R.string.rem_on_day); 1 -> stringResource(R.string.rem_day_before); 7 -> stringResource(R.string.rem_week_before); else -> stringResource(R.string.rem_days_before, k)
+    0 -> stringResource(R.string.rem_on_day); 1 -> stringResource(R.string.rem_day_before); 7 -> stringResource(R.string.rem_week_before); else -> pluralStringResource(R.plurals.rem_days_before, k, k)
 }
 
 /** `remSum`: rândul din Mai mult și din insulă. */
@@ -168,7 +169,7 @@ internal fun NotifScreen(
                 val first = num("d")
                 Text(stringResource(R.string.ntf_days_label), Modifier.padding(bottom = 6.dp), color = cs.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.W700)
                 DaysField("d", typed.getValue("d"), first, stringResource(R.string.ntf_days_label), enabled) { put("d", it) }
-                Pills { for (v in listOf(1, 3, 7, 14, 30)) Pill(if (v == 1) stringResource(R.string.ntf_day_one) else stringResource(R.string.ntf_days, v), first == v, "nt_d_$v", 48.dp) { pick("d", "$v") } }
+                Pills { for (v in listOf(1, 3, 7, 14, 30)) Pill(if (v == 1) stringResource(R.string.ntf_day_one) else pluralStringResource(R.plurals.ntf_days, v, v), first == v, "nt_d_$v", 48.dp) { pick("d", "$v") } }
                 FieldLabel(stringResource(R.string.ntf_time))
                 TimePick(Reminders.hour(state).toString()) { pick("h", it) }
                 NoteText(stringResource(R.string.ntf_first_note))
@@ -272,7 +273,7 @@ internal fun NotifScreen(
                     SheetButton(stringResource(R.string.ntf_resume), card = true, enabled = enabled, modifier = Modifier.padding(top = 8.dp).testTag("ntf_resume")) { pause(null) }
                 } else {
                     Text(stringResource(R.string.ntf_pause_ask), color = cs.onSurfaceVariant)
-                    Pills { for ((n, l) in listOf(3 to stringResource(R.string.ntf_days, 3), 7 to stringResource(R.string.ntf_pause_week), 14 to stringResource(R.string.ntf_pause_2weeks))) Pill(l, false, "ntf_pause_$n", 48.dp) { pause(today.plusDays(n.toLong())) } }
+                    Pills { for ((n, l) in listOf(3 to pluralStringResource(R.plurals.ntf_days, 3, 3), 7 to stringResource(R.string.ntf_pause_week), 14 to stringResource(R.string.ntf_pause_2weeks))) Pill(l, false, "ntf_pause_$n", 48.dp) { pause(today.plusDays(n.toLong())) } }
                     FieldLabel(stringResource(R.string.ntf_until))
                     DateBox("ntf_until", "", stringResource(R.string.ntf_until), from = today.plusDays(1)) { d -> pause(LocalDate.parse(d)) }
                 }

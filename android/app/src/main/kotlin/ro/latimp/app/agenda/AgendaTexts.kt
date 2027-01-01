@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import java.time.LocalDate
 import java.math.RoundingMode
@@ -92,14 +93,14 @@ internal fun statusText(s: Agenda.Status): String = when (s.kind) {
         })
         stringResource(R.string.status_soon, v, whenText(s.n))
     }
-    Agenda.Kind.LATER -> stringResource(R.string.when_days, s.n)
+    Agenda.Kind.LATER -> pluralStringResource(R.plurals.when_days, s.n, s.n)
 }
 
 @Composable
 internal fun whenText(n: Int): String = when (n) {
     0 -> stringResource(R.string.when_today)
     1 -> stringResource(R.string.when_tomorrow)
-    else -> stringResource(R.string.when_days, n)
+    else -> pluralStringResource(R.plurals.when_days, n, n)
 }
 
 /** `MON[..].slice(0,3)` din `fcOpen` (q8a): `MON` propriu al site-ului în română („nov”, nu „noi”), formatul limbii altfel. */

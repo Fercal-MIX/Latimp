@@ -163,10 +163,11 @@ class EditSheetTest {
         rule.onNodeWithText("Pick the date the trial ends").assertExists()
     }
 
-    @Test fun editedItemGoneClosesSheet() {
+    // Deviere: site-ul aruncă o excepție; foaia rămâne, cu ce s-a scris, și spune de ce nu se salvează.
+    @Test fun editedItemGoneKeepsSheetAndSaysSo() {
         val o = show(JsonObject(withD(ItemRules.draftNew("sub", null, TODAY), "2027-01-05") + mapOf("id" to JsonPrimitive("ghost"), "n" to JsonPrimitive("X"), "p" to JsonPrimitive("5"))), editing = true)
         tap("Salvează")
-        assertTrue(o.dismissed); assertNull(o.saved)
+        rule.onNodeWithText("Termenul nu mai e în agendă, deci nu se poate salva.").assertExists(); assertFalse(o.dismissed); assertNull(o.saved)
     }
 
     @Test fun sheetFollowsNewDraft() {

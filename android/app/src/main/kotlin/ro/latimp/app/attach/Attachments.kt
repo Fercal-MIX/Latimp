@@ -131,7 +131,7 @@ class Attachments(
         sending = item; line = null
         upload = scope.launch {
             try {
-                val m = try { send(uid, item, uri) } catch (e: Refused) { Msg(e.why) } catch (_: SupaError) { Msg(R.string.att_failed) }
+                val m = try { send(uid, item, uri) } catch (e: Refused) { Msg(e.why) } catch (e: SupaError) { Msg(if (e.status == 0) R.string.att_failed_offline else R.string.att_failed) }
                 say(item, m); said.trySend(item to m)
             } finally { current = null; sending = null; kick() }
         }

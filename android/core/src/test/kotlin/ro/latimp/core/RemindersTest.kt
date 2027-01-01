@@ -48,7 +48,7 @@ class RemindersTest {
         cases("plan").forEach { c ->
             val name = str(c["name"])
             val web = c["plan"]!!.jsonArray.map { r -> r.jsonArray.let { line(str(it[0]), str(it[1]), str(it[2]), str(it[3])) } }
-            val got = lines(Reminders.plan(state(c), now(c), zone(c), rl(c), names))
+            val got = lines(Reminders.plan(state(c), now(c), zone(c), rl(c), names)).map { it.replace(" de zile", " zile") } // `dueText` scrie „20 de zile”
             val d = differs[name]
             if (d == null) assertEquals(name, web, got) else {
                 used += name
@@ -145,6 +145,13 @@ class RemindersTest {
     }
 
     // Un memento ratat se arată cu zilele rămase în ziua aceea; „Expired on” e traducerea din i18n-en.js.
+    @Test fun dueTextSaysDeFromTwenty() {
+        for ((n, s) in mapOf(2 to "2 zile", 19 to "19 zile", 20 to "20 de zile", 100 to "100 de zile", 101 to "101 zile", 119 to "119 zile", 365 to "365 de zile"))
+            assertEquals("Termenul e în $s, pe 20 mar.", Reminders.dueText(n, LocalDate.of(2027, 3, 20), 0, en = false))
+        // istoricul, citit și de site, rămâne în forma site-ului
+        val st = LtState.migrate(Json.parseToJsonElement("""{"onb":true,"nl":1,"nt":{"d":30,"h":"09:00"},"items":[{"id":"a","g":"fac","t":"cur","n":"Enel","d":"2027-02-20"}]}""").jsonObject)
+        assertEquals("Termenul e în 30 zile, pe 20 feb.", Reminders.banner(st, Instant.parse("2027-01-21T10:00:00Z"), bucharest, Config.rl(null), names).second!!.body)
+    }
     @Test fun dueTextAfterTheDueDate() {
         val d = LocalDate.of(2027, 3, 20)
         assertEquals("A expirat pe 20 mar.", Reminders.dueText(-1, d, 0, en = false))
