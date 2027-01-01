@@ -208,7 +208,7 @@ internal class AttachBoxTest : AttachHarness() {
     @Test @Config(qualifiers = "en-w360dp-h3000dp") @GraphicsMode(GraphicsMode.Mode.NATIVE) fun englishTexts() {
         account(A1); open(); rule.onNode(hasContentDescription("Attached documents: 1") and hasAnyAncestor(hasTestTag("card_aaa1111")), useUnmergedTree = true).assertExists(); edit()
         for (t in listOf("Attached documents", "Remove", "Choose a file", "PDF or photo, at most 3, under 5 MB. Cover ID numbers and other data you don't want to keep.")) assertTrue(t, shown(t))
-        storage = { 0 to "" }; click("att_0"); soon("mesajul") { shown("The document opens only with the internet.") }; storage = { null }; shadowOf(ctx).checkActivities(true); click("att_0"); soon("fără aplicație") { shown("You have no app that can open the document.") }; storage = { 0 to "" }
+        storage = { 0 to "" }; click("att_0"); soon("mesajul") { shown("The document opens only with the internet.") }; storage = { null }; shadowOf(ctx).checkActivities(true); click("att_0"); soon("fără aplicație") { shown("You have no app that can open the document.") }; shadowOf(ctx).checkActivities(false)
         pick(file("a.txt", "text/plain", "ceva".toByteArray())); soon("refuzul") { shown("Choose a PDF or an image.") }; pick(file("a.pdf", PDF, pdf(5_000_001))); soon("mărimea") { shown("The file is over 5 MB.") }
     }
 }

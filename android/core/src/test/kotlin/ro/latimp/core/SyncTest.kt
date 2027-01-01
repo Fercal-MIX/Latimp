@@ -57,7 +57,9 @@ class SyncTest {
 
     // Termenul schimbat în ambele părți: câștigă cel de aici, ca pe site, dar documentele se unesc după id, față de bază.
     @Test fun documentsAreMergedById() {
-        fun side(n: String, att: String?) = Json.parseToJsonElement("""{"items":[{"id":"a","n":"$n"${att?.let { ids -> ids.map { """{"id":"$it","n":"$it.pdf"}""" }.joinToString(",", ","att":[", "]") }.orEmpty()}}]}""").jsonObject
+        fun side(n: String, att: String?) = buildJsonObject {
+            putJsonArray("items") { addJsonObject { put("id", "a"); put("n", n); if (att != null) putJsonArray("att") { att.forEach { d -> addJsonObject { put("id", "$d"); put("n", "$d.pdf") } } } } }
+        }
         fun got(base: JsonObject?, l: JsonObject, r: JsonObject) = Sync.merge(base, l, r)["items"]!!.jsonArray.single().jsonObject
         fun JsonObject.ids() = (this["att"] as? JsonArray)?.joinToString("") { it.jsonObject["id"]!!.jsonPrimitive.content }
         for ((what, l, r, want) in listOf(
