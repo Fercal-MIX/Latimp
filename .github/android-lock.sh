@@ -5,47 +5,8 @@
 set -eE
 . .github/android-common.sh
 stop_app() { closed; } # aici nimic nu oprește aplicația cu forța: ar opri și alarmele, și widgetul
-failed=() ran=0
-# try <funcție> <ce dovedește>: `set -e` rămâne pornit înăuntru, deci nu merge în `if` sau `||`
-try() {
-  if [[ ! $1 =~ ${PASI:-.} ]]; then return 0; fi # rulare parțială, cerută din „pasi”
-  ran=$((ran + 1)); FAIL=fail-$1; step "$1: $2"; set +e; trap - ERR
-  (set -eE; trap 'diag >&2' ERR; "$1"); local rc=$?
-  set -e; trap 'diag >&2' ERR; FAIL=fail
-  if [ $rc = 0 ]; then echo "=== BUN: $1"; else failed+=("$1"); echo "=== PICAT: $1"; fi
-}
-
 SECRET='Dentist|Netflix|Spotify|Dacia|Enel|TextulMeu|Trimite către LaTimp|^Agend'
-W=ro.latimp.app
-home() { adb shell input keyevent 3; sleep 1; }
-back() { adb shell input keyevent 4; sleep 1; }
-start() { adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $W/.MainActivity >/dev/null; } # ca din lansator
 share() { adb shell "am start -a android.intent.action.SEND -t text/plain -p $W --es android.intent.extra.TEXT '$1'" | tee >(cat >&2) | grep -q "Starting: Intent"; } # după filtrul din manifest, nu după numele ecranului
-front() { adb shell dumpsys activity activities | grep -m1 -oE '(top)?ResumedActivity.*' ; }
-background() { for i in 1 2 3 4 5; do if ! front | grep -q $W; then return 0; fi; sleep 1; done; echo "aplicația e tot în față: $(front)"; return 1; }
-gone() { for i in $(seq 10); do if ui absent "$@" 2>/dev/null; then return 0; fi; sleep 1; done; ui absent "$@"; }
-pin() { ui taps ${1:0:1} ${1:1:1} ${1:2:1} ${1:3:1}; } # pe tastele de pe ecran
-pad() { ui find "Introdu PIN-ul" >/dev/null; }
-covered() { ui absent "$SECRET" --re --all; } # nimic din agendă, în nicio fereastră
-unlock() { pad; covered; pin 1234; gone "Introdu PIN-ul"; }
-says() { ui find "$1" --re >/dev/null; }
-px() { node android/tools/px.mjs "$@"; }
-# film <nume> <comandă…>: tot ce apare pe ecran în 10 s în jurul comenzii, cadru cu cadru. Comanda e scurtă (fără `ui`, care caută secunde întregi), ca filmul să prindă deschiderea
-film() {
-  local n=$1 p; shift; adb shell rm -f /data/local/tmp/film.mp4
-  adb shell screenrecord --time-limit 10 /data/local/tmp/film.mp4 & p=$!
-  sleep 2; "$@"; wait $p; adb pull /data/local/tmp/film.mp4 $n.mp4 >/dev/null
-  ffmpeg -v error -y -i $n.mp4 -vf "mpdecimate,scale=216:-1,tile=8x2" -frames:v 1 film-$n.png
-}
-kb_shown() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
-kb() { for i in $(seq 10); do if kb_shown; then return 0; fi; sleep 1; done; echo "tastatura nu a apărut"; return 1; }
-# write <n> <text>: în al n-lea câmp; tastatura emulatorului mai pierde câte o literă
-write() {
-  local i got; for i in 1 2 3; do
-    ui edit $1 >/dev/null; adb shell input keyevent 123 $(printf '67 %.0s' {1..20}); adb shell input text "$2"; sleep 1
-    got=$(ui edit $1 --text); if [ "$got" = "$2" ]; then return 0; fi; echo "scris „$2”, citit „$got”"
-  done; return 1
-}
 # widget: „id componentă gazdă” pentru fiecare widget LaTimp de pe ecranul principal, după sistem
 widget() { adb shell dumpsys appwidget | tr -d '\r' | node -e '
 const x=require("fs").readFileSync(0,"utf8").split(/^Widgets:.*$/m)[1]?.split(/^\S/m)[0]??"";
@@ -57,28 +18,9 @@ not_home() { home; gone "$1" --re; }
 # files: fișierele aplicației; pică dacă nu are cum să le vadă, ca o listă goală să însemne într-adevăr „nimic” (se cere cu left=$(files), nu cu `if files | …`)
 files() { adb shell run-as $W pwd | grep -q $W || return 1; adb shell "run-as $W find . -type f" | tr -d '\r'; }
 pkg_alarms() { adb shell dumpsys alarm | tr -d '\r' | grep -E 'Alarm\{[0-9a-f]+ type [0-9]+ .*ro\.latimp\.app' | sed 's/^ *//' | sort -u || true; }
-log_size() { curl -s $FAKE/_log | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).length)'; }
-more() { ui tap "Mai mult" --last >/dev/null; sleep 1; for i in 1 2 3; do adb shell input swipe 540 1700 540 600 300; done; sleep 1; }
-new_pin() { ui tap "Blocare cu PIN"; ui find "Alege un PIN de 4 cifre" >/dev/null; pin 1234; ui find "Scrie din nou PIN-ul" >/dev/null; pin 1234; gone "Scrie din nou PIN-ul"; }
-# kb_top: unde începe tastatura
-kb_top() {
-  local top; adb shell dumpsys window | tr -d '\r' > window.tmp
-  top=$(grep -E 'ime' window.tmp | grep -oE 'rame=\[0,[0-9]+\]\[1080,[0-9]+\],? m?[vV]isible=true' | grep -oE '^rame=\[0,[0-9]+' | grep -oE '[0-9]+$' | sort -rn | head -1); [ -n "$top" ] || { grep -iE 'ime|InputMethod' window.tmp | head -40 >&2; return 1; }
-  echo "$top"
-}
-snap() { # ultima imagine a ecranului păstrată de sistem pentru Recente
-  local id; sleep 3; id=$(adb shell dumpsys activity recents | grep -oE 'Task\{[^}]*#[0-9]+[^}]*ro\.latimp\.app' | head -1 | grep -oE '#[0-9]+' | tr -d '#')
-  adb exec-out su 0 cat /data/system_ce/0/snapshots/$id.jpg > snap.jpg; ffmpeg -v error -y -i snap.jpg $1.png; rm snap.jpg
-}
-months=(ian feb mar apr mai iun iul aug sept oct nov dec)
-short() { echo "$((10#${1:8:2})) ${months[10#${1:5:2} - 1]}"; }
 
 FAIL=fail-pregatire; step "Aplicația veche, cu date, cont, PIN și o încercare greșită"
-adb logcat -G 16M
-for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
-adb shell settings put global hide_error_dialogs 1
-awake
-old_app
+calm; old_app
 for t in 1 2 3; do node android/tools/seed-webview.mjs 9222 $FAKE $(($(phone_now) + 259200)) 09:00 1234 >/dev/null && break; [ $t = 3 ] && exit 1; sleep 5; done
 sleep 3
 widget_data | grep -q Dentist # scris de aplicația veche, prin pluginul ei
@@ -330,8 +272,4 @@ try finger "amprenta adevărată a emulatorului"
 
 firebase_end() { left=$(files); if grep PersistedInstallation <<<"$left"; then echo "aplicația a pornit biblioteca Firebase după ștergere"; false; fi; gate; }
 try firebase_end "sfârșitul: Firebase neatins, fără ANR sau crash"
-if [ -n "$PASI" ]; then echo "PROBĂ PARȚIALĂ: doar pașii /$PASI/, $ran la număr"; fi
-if [ $ran = 0 ]; then echo "niciun pas nu se potrivește cu /$PASI/"; false; fi
-echo "Pași picați: ${failed[*]:-niciunul}"
-trap - ERR
-[ ${#failed[@]} = 0 ]
+verdict

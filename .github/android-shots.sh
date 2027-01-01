@@ -564,7 +564,6 @@ adb shell settings put global auto_time 0; adb shell settings put global auto_ti
 tz=$(adb shell getprop persist.sys.timezone | tr -d '\r'); day0=$(adb shell date +%F | tr -d '\r')
 day() { date -ud "$day0 +$1 days" +%F; }
 at9() { TZ=$tz date -d "$(day $1) 09:00" +%s; } # memento-ul zilei 0+n
-months=(ian feb mar apr mai iun iul aug sept oct nov dec)
 in7() { local d; d=$(day $1); echo "Termenul e în 7 zile, pe $((10#${d:8:2})) ${months[10#${d:5:2} - 1]}."; }
 due() { echo "{id:'$1',g:'per',t:'prog',n:'$2',d:'$(day $3)'}"; } # cu 7 zile înainte sună în ziua n-7
 awake

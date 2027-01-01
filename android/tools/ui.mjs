@@ -13,6 +13,7 @@
 //   --once: o singură încercare
 //   --box: la find scrie marginile, „stânga sus dreapta jos”
 //   --text: la tap/find scrie textul nodului găsit (sau descrierea, dacă n-are text), nu coordonatele
+//   --checked: doar nodurile bifate (căsuțe, comutatoare)
 //   --re: textul e o expresie regulată, ancorată de tine (^…$), peste text sau descriere
 import { execFileSync } from "node:child_process";
 const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 24 });
@@ -23,7 +24,7 @@ const dump = () => {
     return [...x.matchAll(/<node ([^>]*?)\/?>/g)].map((m) => {
       const a = Object.fromEntries([...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map((k) => [k[1], dec(k[2])]));
       const b = (a.bounds || "").match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/);
-      return { text: a.text || "", desc: a["content-desc"] || "", cls: a.class || "", box: b ? b.slice(1).map(Number) : [0, 0, 0, 0] };
+      return { text: a.text || "", desc: a["content-desc"] || "", cls: a.class || "", checked: a.checked === "true", box: b ? b.slice(1).map(Number) : [0, 0, 0, 0] };
     });
   } catch { return []; }
 };
@@ -34,7 +35,8 @@ const scroll = flags.includes("--scroll");
 const tap = ([x, y]) => adb("shell", "input", "tap", String(x), String(y));
 const has = flags.includes("--has"); // --has: textul conține (cardul unit are titlul, data și prețul într-un singur nod)
 const re = flags.includes("--re") ? new RegExp(arg) : null;
-const exact = (n) => re ? re.test(n.text) || re.test(n.desc) : has ? (n.text + "\n" + n.desc).includes(arg) : n.text === arg || n.desc === arg;
+const checked = flags.includes("--checked");
+const exact = (n) => checked && !n.checked ? false : re ? re.test(n.text) || re.test(n.desc) : has ? (n.text + "\n" + n.desc).includes(arg) : n.text === arg || n.desc === arg;
 const BAR = 2040; // de aici în jos stă bara plutitoare de jos (pixel_6, 2400 px): un buton de card de sub ea nu se atinge, se derulează întâi
 const NEAR = 450; // butonul e al cardului doar dacă e aproape de titlu (titlul apare și în cardul „Următorul”, mult deasupra primului card)
 const cards = (nodes) => { const c = nodes.filter((n) => (n.text + n.desc).includes(arg) && !n.cls.includes("EditText")); return flags.includes("--last") ? c.reverse() : c; };

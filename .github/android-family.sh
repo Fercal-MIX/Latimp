@@ -3,7 +3,6 @@
 # Codurile sunt ale probei. Fiecare pas pornește de la ecranul Mai mult, cu PIN-ul 1234.
 CODE=ABCDE23456 CODE2=FGHJK65432 # al doilea: cel pus de celălalt telefon
 AFTER=$SECRET # ce nu are voie să se vadă blocat, în pașii de aici
-D() { date -d "+$1 days" +%F; }
 family() { node android/tools/family.mjs "$1" $FAKE "${@:2}"; }
 # packet <cod> <expresie JS cu `p`>: pachetul trimis de aplicație, decriptat cu codul site-ului; așteaptă și reluarea de după un eșec
 packet() { local i; for i in $(seq 40); do if family read u-ana "$1" "$2"; then return 0; fi; sleep 2; done; echo "PACHETUL aplicației nu e cel așteptat: $2"; curl -s $FAKE/_family | cut -c1-600; return 1; }
@@ -15,7 +14,6 @@ at_more() { fam_look; hidekb; closed; start; unlock; if ! ui find "Agendă" --on
 open_family() { ui tap "Gestionează" --scroll >/dev/null; ui find "Cum te numesc ceilalți?" >/dev/null; sleep 1; } # al Familiei: cardul ei e deasupra contului
 close_family() { hidekb; sleep 1; back; gone "Cum te numesc ceilalți?"; }
 later() { sleep 2; if ui tap "Mai târziu" --once 2>/dev/null; then sleep 1; fi; } # întrebarea despre notificări, după conectare
-sees() { ui find "$1" --has "${@:2}" >/dev/null; }
 
 fam_account() {
   adb shell log -t LaTimpProba familia-start # semnul de la care fam_secret citește jurnalul
