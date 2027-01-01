@@ -17,7 +17,7 @@ object Inbox {
     private const val W = "[A-Za-z0-9_]"
     private const val WS = ItemRules.WS
 
-    private fun rx(js: String) = Regex(js.replace("\\b", "(?:(?<=$W)(?!$W)|(?<!$W)(?=$W))").replace("\\d", "[0-9]").replace("\\s", "[$WS]"))
+    internal fun rx(js: String) = Regex(js.replace("\\b", "(?:(?<=$W)(?!$W)|(?<!$W)(?=$W))").replace("\\d", "[0-9]").replace("\\s", "[$WS]"))
 
     private val LKW = listOf(
         Triple("""\b(enel|e-?on|electrica|ppc|hidroelectrica|energie electric|curent electric|cez)\b""", "fac", "cur"), Triple("""\b(engie|gaz natural|distrigaz|gaz)\b""", "fac", "gaz"),
@@ -42,7 +42,7 @@ object Inbox {
     private val NEAR_DATE = rx("""scaden|p[aâ]n[aă] (la|pe|în)|expir|valabil|termen|data limit|due""")
     private val DMY = rx("""\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b""")
     private val YMD = rx("""\b(\d{4})-(\d{2})-(\d{2})\b""")
-    private val MONTHS = listOf("ian", "feb", "mar", "apr", "mai", "iun", "iul", "aug", "sep", "oct", "noi", "dec")
+    internal val MONTHS = listOf("ian", "feb", "mar", "apr", "mai", "iun", "iul", "aug", "sep", "oct", "noi", "dec")
     private val WRITTEN = rx("""\b(\d{1,2})\s+(${MONTHS.joinToString("|")})[a-zăâîșț]*\.?(\s+(\d{4}))?""")
 
     private val NEAR_AMOUNT = rx("""total|de plat|sum[aă]|valoare|pre[tț]|cost""")

@@ -213,6 +213,7 @@ internal object Draft {
             } else converted(cu, vis, rate)?.let { (pa, p) -> m["pa"] = pa; m["p"] = p }
             if (text(d, "cat") in Config.subCategories) m["cat"] = d["cat"]!! else m.remove("cat")  // q8j: `f_cat` gol = automat
         }
+        if (text(d, "t") == "cb") m["d"] = s(monthToDate(monthText(text(d, "d")))) // `f_m`: cardul expiră în ultima zi a lunii și când ziua vine din text
         if (repOptions(d) != null) m["rep"] = JsonPrimitive(repValue(d))
         if (showsSpecial(d)) m["sp"] = JsonPrimitive(specialOn(d))
         if (showsMute(d)) m["mu"] = JsonPrimitive(flag(d, "mu"))

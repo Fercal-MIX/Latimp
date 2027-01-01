@@ -53,6 +53,7 @@ import ro.latimp.app.ui.LtSheet
 import ro.latimp.core.Agenda
 import ro.latimp.core.Config
 import ro.latimp.core.ItemRules
+import ro.latimp.core.QuickAdd
 import ro.latimp.core.Saved
 import ro.latimp.core.Steps
 
@@ -102,6 +103,15 @@ private fun EditSheetBody(
     val c = MaterialTheme.colorScheme
 
     var step by remember { mutableStateOf("") } // „Pas nou”: scris, dar neadăugat
+    var quick by remember { mutableStateOf("") } // „Adaugă din text”: scris, dar necitit
+    val fromText = truthy(d["fromText"])
+    fun fill() { // `qaGo`: ce s-a citit înlocuiește ciorna
+        if (truthy(d["fromText"])) return // a doua atingere, prelucrată înainte să dispară rândul
+        if (quick.isBlank()) return toast(ctx.getString(R.string.qa_empty))
+        val f = QuickAdd.parse(quick, today)
+        set(QuickAdd.draft(f, today)); quick = ""
+        if (f.d == null) toast(ctx.getString(R.string.qa_no_date))
+    }
     var saved by remember { mutableStateOf(false) } // o a doua atingere, prelucrată înainte să dispară foaia, ar adăuga termenul nou încă o dată
     fun save() {
         if (saved) return
@@ -122,11 +132,14 @@ private fun EditSheetBody(
         Box {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                 Text(stringResource(if (editing) R.string.edit_title_edit else R.string.edit_title_new), style = MaterialTheme.typography.headlineSmall)
+                // shortcut: `can("quick_add")` vine la etapa 6; până atunci rândul e deschis tuturor, ca pe site în modul gratuit
+                if (!editing && !fromText) QuickAddBox(quick, { quick = it }, ::fill)
                 // shortcut: toate cele 8 grupuri sunt deschise; etapa 6 pune gate("cat_extra") pe cele care nu sunt gratuite
                 if (!editing) Pills {
                     ItemRules.GORD.forEach { k -> Pill(stringResource(groupLabel(k)), g == k) { set(Draft.setG(d, k, cars)) } }
                 }
-                GroupFields(d, cars, set, editing, fx, today, rl, onCar = { k, v -> onCarField(d["car"], k, v) }, notify = ::toast)
+                if (fromText) FromTextNote()
+                key(fromText) { GroupFields(d, cars, set, editing, fx, today, rl, onCar = { k, v -> onCarField(d["car"], k, v) }, notify = ::toast) } // luna cardului scrisă înainte nu rămâne peste cea citită din text
                 if (Draft.showsSpecial(d)) SpecialRow(Draft.specialOn(d)) { set(Draft.with(d, "sp" to JsonPrimitive(it))) }
                 FieldLabel(stringResource(R.string.f_note))
                 TextBox("f_note", Draft.text(d, "note"), { set(Draft.with(d, "note" to JsonPrimitive(it))) },

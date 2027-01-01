@@ -999,4 +999,12 @@
     <string name="st_overhaul">Programează revizia</string>
     <string name="st_meter">Citește indexul</string>
     <string name="st_send_meter">Trimite-l în aplicația furnizorului</string>
+    <!-- 4c: termenul completat dintr-un rând de text -->
+    <string name="qa_label">Adaugă rapid din text</string>
+    <string name="qa_example">Ex.: RCA 12 martie 450 lei</string>
+    <string name="qa_fill">Completează</string>
+    <string name="qa_empty">Scrie ce vrei să adaugi</string>
+    <string name="qa_no_date">N-am găsit data. Alege-o în formular.</string>
+    <string name="qa_done">Completat din text</string>
+    <string name="qa_check">Verifică fiecare câmp înainte să salvezi.</string>
 </resources>
