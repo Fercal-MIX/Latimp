@@ -91,7 +91,7 @@ for (let i = 0; i < (flags.includes("--once") ? 1 : 25); i++) {
   if (w && anr++ < 10) { tap(mid(w)); await sleep(1000); i--; continue; } // ANR-ul nu consumă încercările (cel mult 10 ori)
   const n = pick(all);
   if (n) { const c = mid(n); if (cmd !== "find" && cmd !== "card" && !flags.includes("--dry")) tap(c); console.log(flags.includes("--box") ? n.box.join(" ") : flags.includes("--text") ? n.text || n.desc : c.join(" ")); process.exit(0); }
-  if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300");
+  if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "600"); // încet: cu avânt ar sări peste un card întreg
   await sleep(800);
 }
 console.error(`nu am găsit: ${cmd} ${arg}`);

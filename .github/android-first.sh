@@ -70,6 +70,23 @@ tut_rca() {
 }
 try tut_rca "tutorialul RCA, cu data aleasă cu degetul: un singur termen pe disc, fără „ex”, și după repornire"
 
+back_diag() { # de scos după ce se află de ce se închide
+  local m how i; adb shell su 0 ls -la /data/system_ce/0/snapshots /data/system_ce/0/ || true
+  for how in key button slow gesture anim; do
+    if [ $how = gesture ]; then nav gestural 2; else nav threebutton 0; fi
+    adb shell settings put global animator_duration_scale $([ $how = anim ] && echo 1 || echo 0)
+    seed ''; ui tap RCA; write 1 Logan; hidekb; next; pick "$(D 24)"; next; ui find "Pasul 3 din 3" >/dev/null; adb logcat -c
+    for i in 1 2 3; do
+      case $how in key) adb shell input keyevent 4;; gesture) adb shell input swipe 2 1200 600 1200 250;; *) adb shell input tap 259 2337;; esac
+      if [ $how = slow ]; then sleep 8; else sleep 2; fi
+      echo "DIAG $how $i: $(ui texts | grep -oE 'Pasul [0-9]|Adaugă primul' | paste -sd' ')"
+    done
+    adb logcat -d -v time | grep -iE 'BackPreview|BackAnim|OnBack|CoreBack|KEYCODE_BACK|ackNav' | tail -40
+  done
+}
+try back_diag "ce face Înapoi"
+adb shell settings put global animator_duration_scale 0
+
 # Înapoi din telefon, pe Android 13+: cu butonul și cu gestul, câte un singur pas
 tut_back() {
   local due m; due=$(D 24)
@@ -142,7 +159,8 @@ life() {
   fresh; open_life; ui tap "Bebeluș"; read -r x y < <(ui find "Adaugă 4 termene" --scroll); adb shell "input tap $x $y & input tap $x $y; wait"; sleep 3
   baby='["Certificat de naștere","Cerere alocație","Control pediatru","Cerere concediu creștere copil"].every(n=>s.items.filter(x=>x.n===n).length===1)'
   chk "s.items.length===9 && $car && $baby"; fresh; ui find "Adaugă un termen" >/dev/null; sleep 2; chk "s.items.length===9 && $car && $baby"
-  open_life; ui tap "Nuntă"; ui find "Data nunții $(D 60)" >/dev/null; shot life-wedding
+  open_life; ui tap "Nuntă"; ui find "Data nunții $(D 60)" >/dev/null; ui find 'data a trecut$' --re >/dev/null; ui find "Adaugă 2 termene" --scroll >/dev/null; shot life-wedding # pașii trecuți ai nunții nu vin bifați
+  ui tap "Adaugă 2 termene"; chk 's.items.length===11'
 }
 try life "„Mașină nouă” pe agenda goală: termenele o singură dată, și la a doua încercare, și după repornire"
 
@@ -182,7 +200,7 @@ week() {
   local monday; monday=$(date -d "-$(($(date +%u) - 1)) days" +%F)
   seed "$WEEK"; ui find "Săptămâna ta" --scroll >/dev/null; sleep 5; look week-top "Săptămâna ta"; ui find "6 termene în următoarele 7 zile, 50 lei de plătit pe abonamente." --scroll >/dev/null
   ui find "$(days_said)" --scroll >/dev/null; ui find "Cea mai plină zi" --has --scroll >/dev/null; sleep 1; look week-bars "$(days_said)"
-  ui card 6 '^termene' >/dev/null; ui card 170 '^lei de plătit' >/dev/null; ui card 1 '^zi de naștere' >/dev/null
+  for c in "6 ^termene" "170 ^lei de plătit" "1 ^zi de naștere"; do ui card "${c%% *}" "${c#* }" --scroll >/dev/null; done
   # butoanele: unul duce la card, celălalt deschide „Rezolvă”
   if ui card "Curent · Enel" '120 lei' --once 2>/dev/null; then echo "cardul era deja la vedere, saltul nu s-ar vedea"; false; fi
   ui tapin "Cea mai plină zi" "Curent · Enel"; sleep 1; centred "Curent · Enel" '120 lei'; shot week-jump
@@ -197,9 +215,10 @@ week_end
 
 week_sheet() {
   seed "$WEEK;s.nt.wk=false"; ui find "Adaugă un termen" >/dev/null; sleep 2; ui absent "Săptămâna ta"; ui tap "Mai mult" --last; ui tap "Notificări" --has --scroll
-  ui tap "Rezumat săptămânal" --has --scroll; chk 's.nt.wk===true'; ui find "Vezi cum arată" --scroll >/dev/null; sleep 1; shot week-row; ui tap "Vezi cum arată"; ui find "$(days_said)" >/dev/null; sleep 1; look week-sheet "$(days_said)"
+  ui tap "Rezumat săptămânal" --has --scroll; chk 's.nt.wk===true'; ui find "Vezi cum arată" --scroll >/dev/null; sleep 1; shot week-row; ui tap "Vezi cum arată" --scroll; ui find "$(days_said)" >/dev/null; sleep 1; look week-sheet "$(days_said)"
   ui tapin "Cea mai plină zi" "Curent · Enel"; sleep 1; centred "Curent · Enel" '120 lei' # a ieșit din Mai mult
   ui tap "Mai mult" --last; ui tap "Notificări" --has --scroll; ui tap "Vezi cum arată" --scroll; ui tapin "Cea mai plină zi" "Rezolvă: ITP · Logan"; ui find "Ce riști" >/dev/null
+  seed 's.nt.wk=true'; ui tap "Mai mult" --last; ui tap "Notificări" --has --scroll; ui tap "Vezi cum arată" --scroll; ui find "Niciun termen în următoarele 7 zile." >/dev/null; sleep 1; shot week-none
 }
 try week_sheet "rezumatul din Notificări: comutatorul, foaia, butoanele ei"
 
@@ -208,8 +227,8 @@ year() {
   seed "$WEEK;s.nt.wk=false;const Y=String(new Date().getUTCFullYear());s.items[1].hist=[{d:d(-900),p:150},{d:Y+'-01-01',p:180},{d:d(0)}];s.ch={m:{[Y+'-02']:{t:'Olărit'},[Y+'-05']:{t:'Drumeție'}}};s.tl=[{id:'t1',k:'loc',n:'Bran',dn:true}]"
   ui tap "Mai mult" --last; ui find "Anul tău în LaTimp" --scroll >/dev/null; sleep 1; shot year-row; ui tap "Anul tău în LaTimp"; ui find "Anul tău în LaTimp, $y" >/dev/null; sleep 1; look year "Copiază rezumatul"
   read -r x1 y1 x2 y2 < <(ui find "Copiază rezumatul" --box); px contrast year-night.png $((x1 - 60)) $(((y1 + y2) / 2)) 20 $(((y1 + y2) / 2)) 2; px contrast year.png $((x1 - 60)) $(((y1 + y2) / 2)) 20 $(((y1 + y2) / 2)) 3 # butonul se deosebește de foaie
-  ui tap "Copiază rezumatul"; ui find "Rezumat copiat" >/dev/null; sees "Anul meu în LaTimp, $y: 2 termene rezolvate la timp, 2 lucruri noi încercate, 1 bifat din listele de încercat, 600 lei economisiți pe an." --all; shot year-copied # previzualizarea lui Android arată ce e în clipboard
-  seed 's.items=[{id:"p11",g:"per",t:"prog",n:"Dentist",d:d(12)}]'; ui tap "Mai mult" --last; ui tap "Anul tău în LaTimp" --scroll; ui card 0 'termene rezolvate la timp' >/dev/null; sleep 1; shot year-empty; back
+  ui tap "Copiază rezumatul"; ui find "Rezumat copiat" >/dev/null; sees "Anul meu în LaTimp, $y: 2 termene rezolvate, 2 lucruri noi încercate, 1 bifat din listele de încercat, 600 lei economisiți pe an." --all; shot year-copied # previzualizarea lui Android arată ce e în clipboard
+  seed 's.items=[{id:"p11",g:"per",t:"prog",n:"Dentist",d:d(12)}]'; ui tap "Mai mult" --last; ui tap "Anul tău în LaTimp" --scroll; ui card 0 'termene rezolvate' >/dev/null; sleep 1; shot year-empty; back
   ui tap "Agendă" --last; ui find Dentist >/dev/null; ui tap "Mai mult" --last; ui tap '^Banii mei' --re; sleep 2; look money-empty "Banii mei" # aceeași culoare de buton, pe ecranul gol al banilor
 }
 try year "„Anul tău”: cifrele, copierea, butonul principal noaptea"
@@ -244,6 +263,19 @@ english() {
 }
 try english "în engleză"
 adb shell cmd locale set-app-locales $W --locales ro-RO
+
+# instalare nouă, fără nimic semănat: un termen din tutorial, ora memento-ului trece, omul se întoarce în aplicație
+missed() {
+  local due t; adb uninstall $W >/dev/null; adb install "$kotlin_apk"; adb shell cmd locale set-app-locales $W --locales ro-RO
+  adb shell settings put global auto_time 0; due=$(D 9); start; ui tap "Zi de naștere"; write 1 Ana; hidekb; next; pick $due; next; ui tap "Salvează în agendă"; later
+  chk "s.onb===true && s.nl>Date.now()-300000 && s.items.length===1 && s.items[0].d==='$due' && !(s.nh||[]).length"
+  t=$(TZ=$(adb shell getprop persist.sys.timezone | tr -d '\r') date -d "$(D 2) 09:00" +%s); closed; clock $((t + 1800)); closed; start
+  ui find "LaTimp · acum" --has >/dev/null; adb exec-out screencap -p > missed-banner.png; sees "Termenul e în 7 zile"; chk 's.nh.length===1 && s.nh[0].t==="Ana" && s.onb===true'
+  sleep 7; ui tap "Mai mult" --last; ui tap "Notificări" --has --scroll; ui find "Ultimele notificări" --scroll >/dev/null; ui find Ana --scroll >/dev/null; sleep 1; shot missed-list
+}
+missed_end() { stop_app; adb shell su 0 date -u "@$(date +%s)" >/dev/null; curl -sf -X POST $FAKE/_clock -d "{\"now\":$(date +%s)}" >/dev/null; adb shell settings put global auto_time 1; }
+try missed "instalare nouă: memento-ul trecut vine ca banner și rămâne în „Ultimele notificări”"
+missed_end
 
 no_crash() { gate; }
 try no_crash "fără ANR sau crash până aici"
