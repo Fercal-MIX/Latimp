@@ -43,6 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import ro.latimp.app.LatimpApp
 import ro.latimp.app.MainActivity
 import ro.latimp.app.agenda.item
@@ -106,7 +107,7 @@ internal class AttachBoxTest : AttachHarness() {
         gate.countDown(); soon("atașat") { saved()!!.docs().size == 1 }; island("Document atașat")
     }
 
-    @Test fun refusalIsSaidInTheForm() {
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun refusalIsSaidInTheForm() {
         account(); open(); edit(); pick(file(SECRET, "text/plain", "ceva".toByteArray())); soon("mesajul") { shown("Alege un PDF sau o imagine.") }; assertTrue(has("att_add")); press("Renunță"); pump(100); assertFalse(shown("Alege un PDF sau o imagine."))
     }
 
@@ -170,13 +171,13 @@ internal class AttachBoxTest : AttachHarness() {
     private fun leaveAndReturn() { scenario!!.moveToState(Lifecycle.State.CREATED); settle(); scenario!!.moveToState(Lifecycle.State.RESUMED); settle(); soon("blocat") { has("lock") } }
     @Test fun hiddenWhileLocked() {
         account(A1); open(); var done = false; core.scope.launch { core.lock.set("7391"); done = true }; soon("PIN") { done }; edit(); assertTrue(visible(SECRET))
-        val out = Bundle(); scenario!!.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, out) }; assertFalse(SECRET in out.toString() || A1 in out.toString())
         val gate = CountDownLatch(1); storage = { r -> keep(r).also { gate.await(20, TimeUnit.SECONDS) } }; browser(); click("att_0"); soon("cerut") { calls("/sign/").isNotEmpty() }
         leaveAndReturn(); assertFalse(visible(SECRET) || visible("Documente atașate")); gate.countDown(); pump(300); settle(); assertEquals("nu se deschide peste ecranul blocat", emptyList<String>(), browser())
         core.lock.unlock(); soon("deblocat") { visible(SECRET) }
+        val out = Bundle(); scenario!!.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, out) }; assertFalse(SECRET in out.toString() || A1 in out.toString())
     }
 
-    @Test @Config(qualifiers = "en-w360dp-h3000dp") fun englishTexts() {
+    @Test @Config(qualifiers = "en-w360dp-h3000dp") @GraphicsMode(GraphicsMode.Mode.NATIVE) fun englishTexts() {
         account(A1); open(); rule.onNode(hasContentDescription("Attached documents: 1") and hasAnyAncestor(hasTestTag("card_aaa1111")), useUnmergedTree = true).assertExists(); edit()
         for (t in listOf("Attached documents", "Remove", "Choose a file", "PDF or photo, at most 3, under 5 MB. Cover ID numbers and other data you don't want to keep.")) assertTrue(t, shown(t))
         storage = { 0 to "" }; click("att_0"); soon("mesajul") { shown("The document opens only with the internet.") }
