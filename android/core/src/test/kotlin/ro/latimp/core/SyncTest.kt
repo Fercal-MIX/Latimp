@@ -55,6 +55,21 @@ class SyncTest {
         }
     }
 
+    // Termenul schimbat în ambele părți: câștigă cel de aici, ca pe site, dar documentele se unesc după id, față de bază.
+    @Test fun documentsAreMergedById() {
+        fun side(n: String, att: String?) = Json.parseToJsonElement("""{"items":[{"id":"a","n":"$n"${att?.let { ids -> ids.map { """{"id":"$it","n":"$it.pdf"}""" }.joinToString(",", ","att":[", "]") }.orEmpty()}}]}""").jsonObject
+        fun got(base: JsonObject?, l: JsonObject, r: JsonObject) = Sync.merge(base, l, r)["items"]!!.jsonArray.single().jsonObject
+        fun JsonObject.ids() = (this["att"] as? JsonArray)?.joinToString("") { it.jsonObject["id"]!!.jsonPrimitive.content }
+        for ((what, l, r, want) in listOf(
+            listOf("adăugat dincolo", "1", "12", "12"), listOf("adăugat în ambele", "13", "12", "132"), listOf("scos dincolo", "1", "", ""),
+            listOf("scos aici", "", "1", ""), listOf("scos aici, adăugat dincolo", "", "12", "2"), listOf("peste limită", "1345", "1267", "1345267"),
+        )) got(side("vechi", "1"), side("aici", l), side("dincolo", r)).let { assertEquals(what, want, it.ids()); assertEquals(what, "aici", it["n"]!!.jsonPrimitive.content) }
+        assertEquals("primul, adăugat dincolo", "1", got(side("vechi", null), side("aici", null), side("dincolo", "1")).ids())
+        assertEquals("fără bază", "12", got(null, side("aici", "1"), side("dincolo", "12")).ids())
+        side("aici", null).let { l -> assertEquals("fără documente, exact ca înainte", "${l["items"]!!.jsonArray[0]}", "${got(side("vechi", null), l, side("dincolo", null))}") }
+        assertEquals("schimbat doar aici", "", got(side("vechi", "1"), side("aici", ""), side("vechi", "1")).ids()); assertEquals("schimbat doar dincolo", "2", got(side("vechi", "1"), side("vechi", "1"), side("dincolo", "2")).ids())
+    }
+
     // Exemplele ies la încărcare, dar baza și contul le mai pot avea (site-ul publicat, copia de pe disc a unei versiuni vechi).
     @Test fun examplesRemovedDoNotDeleteInCloud() {
         fun item(id: String, more: String = "") = """{"id":"$id","g":"sub","t":"sub","n":"$id","p":10,"c":"m","d":"2026-12-20"$more}"""

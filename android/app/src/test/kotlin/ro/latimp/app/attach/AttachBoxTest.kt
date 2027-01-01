@@ -132,13 +132,41 @@ internal class AttachBoxTest : AttachHarness() {
         assertEquals(listOf("/storage/v1/object/sign/attachments/u2/$A1"), calls("/sign/").map { it.path })
     }
 
+    // Telefonul fără browser.
+    @Test fun saysWhenNothingCanOpenIt() {
+        account(A1); open(); edit(); shadowOf(ctx).checkActivities(true); click("att_0"); soon("mesajul") { shown("Nu ai nicio aplicație care să deschidă documentul.") }
+    }
+    // Un termen readus de o schimbare mai veche de pe alt telefon, după ce fișierul lui s-a șters: se spune și se poate scoate.
+    @Test fun missingFileSaysSoAndCanBeRemoved() {
+        account(A1); bucket.clear(); open(); edit(); browser(); click("att_0"); soon("mesajul") { shown("Nu am putut deschide documentul.") }; assertEquals(emptyList<String>(), browser())
+        click("att_del_0"); assertEquals(0, saved()!!.docs().size); later(10_100); soon("fără notiță") { owed().isEmpty() }
+    }
+
     // ---- contul ----
+
+    private fun signIn() {
+        type("acc_email", "a@b.ro"); rule.onNodeWithTag("acc_age").performScrollTo().performClick(); click("acc_send"); soon("foaia codului") { has("acc_code") }
+        type("acc_code", "12345678"); click("acc_verify")
+    }
+    // Ce era doar în agenda din cont dispare odată cu ea; ce e și pe telefon rămâne.
+    @Test fun keepingThePhoneAgendaDropsCloudFiles() {
+        bucket["u1/$A1"] = pdf(); bucket["u1/$A2"] = pdf(); cloud = state(item("aaa1111", "2099-03-20", att(A1)), item("ccc3333", "2099-03-22", att(A2)))
+        noAccount(A1); open(); edit(); click("att_sign_in"); signIn(); soon("alegerea") { has("acc_use_phone") }; assertEquals(0, erased().size); click("acc_use_phone")
+        soon("șters") { bucket.keys == setOf("u1/$A1") && owed().isEmpty() }; assertEquals("""{"prefixes":["u1/$A2"]}""", erased().single().body); assertFalse(A2 in cloud.toString()); assertTrue(A1 in cloud.toString())
+        val order = server.requests.map { it.method }; assertTrue("întâi agenda", order.indexOf("PATCH") in 0 until order.indexOf("DELETE"))
+    }
+    // Un fișier ajuns pe server după golirea dosarului ar rămâne acolo fără stăpân.
+    @Test fun accountDeletionWaitsForTheUpload() {
+        account(); open(); edit(); val gate = CountDownLatch(1); storage = { r -> if (isUpload(r)) { gate.await(20, TimeUnit.SECONDS); keep(r) } else null }
+        pick(file(SECRET, PDF, pdf())); soon("pe drum") { server.requests.any(::isUpload) }; press("Renunță"); rule.onNodeWithTag("tab_more").performClick(); settle()
+        click("acc_open"); click("acc_del"); click("acc_del"); pump(300); settle(); assertEquals(0, calls("delete-account").size)
+        gate.countDown(); soon("șters") { calls("delete-account").size == 1 && core.app.state.value["acct"] == JsonNull }; assertTrue(bucket.isEmpty()); assertEquals(0, saved()!!.docs().size)
+    }
 
     @Test fun signedOutOffersSignIn() {
         noAccount(); open(); edit(); assertTrue(shown("Documentele se păstrează în contul tău, ca să le ai pe orice telefon.")); assertFalse(has("att_add")); type("f_note", "notat")
         click("att_sign_in"); assertTrue(shown("Conectează-te ca să atașezi documente. Le găsești apoi pe orice telefon."))
-        type("acc_email", "a@b.ro"); rule.onNodeWithTag("acc_age").performScrollTo().performClick(); click("acc_send"); soon("foaia codului") { has("acc_code") }
-        type("acc_code", "12345678"); click("acc_verify"); soon("conectat") { core.sync!!.signedIn && !has("acc_code") }
+        signIn(); soon("conectat") { core.sync!!.signedIn && !has("acc_code") }
         soon("înapoi în formular") { has("att_add") }; assertEquals("notat", typed("f_note")); rule.mainClock.advanceTimeBy(1000); settle(); assertFalse("întrebarea despre notificări așteaptă formularul", has("prm_later"))
     }
     @Test fun signedOutWithDocumentsSaysWhere() {
@@ -180,7 +208,7 @@ internal class AttachBoxTest : AttachHarness() {
     @Test @Config(qualifiers = "en-w360dp-h3000dp") @GraphicsMode(GraphicsMode.Mode.NATIVE) fun englishTexts() {
         account(A1); open(); rule.onNode(hasContentDescription("Attached documents: 1") and hasAnyAncestor(hasTestTag("card_aaa1111")), useUnmergedTree = true).assertExists(); edit()
         for (t in listOf("Attached documents", "Remove", "Choose a file", "PDF or photo, at most 3, under 5 MB. Cover ID numbers and other data you don't want to keep.")) assertTrue(t, shown(t))
-        storage = { 0 to "" }; click("att_0"); soon("mesajul") { shown("The document opens only with the internet.") }
+        storage = { 0 to "" }; click("att_0"); soon("mesajul") { shown("The document opens only with the internet.") }; storage = { null }; shadowOf(ctx).checkActivities(true); click("att_0"); soon("fără aplicație") { shown("You have no app that can open the document.") }; storage = { 0 to "" }
         pick(file("a.txt", "text/plain", "ceva".toByteArray())); soon("refuzul") { shown("Choose a PDF or an image.") }; pick(file("a.pdf", PDF, pdf(5_000_001))); soon("mărimea") { shown("The file is over 5 MB.") }
     }
 }

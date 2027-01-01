@@ -80,6 +80,7 @@ internal abstract class AttachHarness : FcmHarness() {
                 "app_config" in r.path -> 200 to """[{"key":"app","value":{"flags":{"fcm":false}$config}}]"""
                 r.path.startsWith("/auth/v1/otp") -> 200 to "{}"
                 r.path.startsWith("/auth/v1/verify") -> 200 to """{"access_token":"acc","refresh_token":"r2","expires_in":36000,"user":{"id":"u1","email":"a@b.ro"}}"""
+                r.path.startsWith("/functions/v1/delete-account") -> { bucket.keys.removeIf { it.startsWith("$who/") }; 200 to "{}" }
                 else -> null
             }
         }
@@ -262,6 +263,13 @@ internal class AttachmentsTest : AttachHarness() {
         bucket["u1/$A1"] = pdf(); core = start(rca(A1)); val before = core.app.state.value["items"]!!
         clearAgenda(); later(4_000); core.edit { JsonObject(it + ("items" to before)) }; later(10_100); until("fără notiță") { owed().isEmpty() }; assertEquals(1, bucket.size); assertEquals(0, erased().size)
     }
+    // Șters, „Anulează” la 2 s, șters iar la 7,5 s, „Anulează” la 12 s: cele 10 s se numără de la ultima ștergere.
+    @Test fun secondUndoKeepsFilesToo() {
+        bucket["u1/$A1"] = pdf(); core = start(rca(A1)); val before = core.app.state.value["items"]!!
+        fun undo() = core.edit { JsonObject(it + ("items" to before)) }
+        clearAgenda(); later(2_000); undo(); later(5_500); clearAgenda(); later(4_500); pump(300); assertEquals(0, erased().size); assertEquals(1, bucket.size)
+        undo(); later(10_100); until("fără notiță") { owed().isEmpty() }; assertEquals(1, bucket.size); assertEquals(0, erased().size)
+    }
     // O agendă care nu e la zi cu contul nu hotărăște ce se șterge.
     @Test fun nothingIsDeletedBeforeSync() {
         bucket["u1/$A1"] = pdf(); core = start(rca(A1)); cloudDown = true
@@ -271,6 +279,11 @@ internal class AttachmentsTest : AttachHarness() {
     @Test fun signOutDeletesWhatIsLeft() {
         bucket["u1/$A1"] = pdf(); core = start(rca(A1)); storage = { r -> if (r.method == "DELETE") 503 to "" else null }
         clearAgenda(); later(10_100); until("încercat") { erased().size == 1 }; storage = { null }; var out = false
+        core.scope.launch { core.ending { core.supa.signOut(localOnly = true) }; out = true }; until("deconectat") { out }; assertTrue(bucket.isEmpty()); assertTrue(owed().isEmpty())
+    }
+    // La ieșirea din cont „Anulează” nu mai are ce aduce înapoi, iar după golirea telefonului notița s-ar pierde.
+    @Test fun signOutDoesNotWaitForUndo() {
+        bucket["u1/$A1"] = pdf(); core = start(rca(A1)); clearAgenda(); var out = false
         core.scope.launch { core.ending { core.supa.signOut(localOnly = true) }; out = true }; until("deconectat") { out }; assertTrue(bucket.isEmpty()); assertTrue(owed().isEmpty())
     }
     // Fără rețea la deconectare, sau scos după ea: fișierul se șterge când contul lui se conectează din nou, nu sub alt cont.
