@@ -70,17 +70,6 @@ tut_rca() {
 }
 try tut_rca "tutorialul RCA, cu data aleasă cu degetul: un singur termen pe disc, fără „ex”, și după repornire"
 
-back_diag() { # de scos după ce se află de ce se închide
-  local i k; adb shell input keyevent 3; sleep 4; adb shell su 0 find /data/system_ce /data/system /data/misc_ce -iname "'*snapshot*'" -o -iname "'*.jpg'" 2>/dev/null | head -20 || true; adb shell dumpsys activity recents | grep -E 'Task\{.*latimp' | head -3 || true
-  for i in $(seq 8); do
-    seed 's.nt.ask=""'; ui tap RCA; write 1 Logan; hidekb; next; pick "$(D 24)"; next; ui find "Pasul 3 din 3" >/dev/null; adb logcat -c
-    for k in 2 1; do sys_back "threebutton 0"; echo "DIAG $i $k: $(ui texts | grep -oE 'Pasul [0-9]|Adaugă primul' | paste -sd' ')"; value; done
-    adb logcat -d -v time | grep -E 'BackPreview.*(startBack|onBackNavigationDone|Setting)|onBackKeyPressed|sendCancel' | cut -c1-180 | tail -12
-  done
-}
-sys_back() { if [ "$1" = "gestural 2" ]; then adb shell input swipe 2 1200 600 1200 250; else ui tap Back --all; fi; sleep 2; }
-try back_diag "ce face Înapoi"
-
 # Înapoi din telefon, pe Android 13+: cu butonul și cu gestul, câte un singur pas
 tut_back() {
   local due m; due=$(D 24)
@@ -92,7 +81,7 @@ tut_back() {
     sys_back "$m"; gone "Pasul 1 din 3"; ui find "Adaugă primul tău termen" >/dev/null; front | grep $W; nothing_saved; shot tut-back-${m% *}
   done
 }
-sys_back() { if [ "$1" = "gestural 2" ]; then adb shell input swipe 2 1200 600 1200 250; else ui tap Back --all; fi; sleep 2; }
+sys_back() { if [ "$1" = "gestural 2" ]; then adb shell input swipe 2 1200 600 1200 250; else ui tap Back --all; fi; sleep 2; adb logcat -d -v time | grep -E "CoreBackPreview.*(startBack|onBackNavigationDone)|onBackKeyPressed" | cut -c1-120 | tail -3 || true; } # câte apăsări a văzut Android
 try tut_back "Înapoi din telefon în tutorial: 3, 2, 1, închis, cu butonul și cu gestul"
 nav threebutton 0
 
@@ -159,7 +148,7 @@ life() {
 try life "„Mașină nouă” pe agenda goală: termenele o singură dată, și la a doua încercare, și după repornire"
 
 fill() { # fill <numele câmpului> <text>: ca `write`, dar câmpul se caută după nume
-  local i got; for i in 1 2 3; do ui tap "$1" --scroll; adb shell input keyevent 123 $(printf '67 %.0s' {1..25}); adb shell input text "${2// /%s}"; sleep 1; got=$(ui find "$1" --text); if [ "$got" = "$2" ]; then return 0; fi; echo "scris „$2”, citit „$got”"; done; return 1
+  local i got; for i in 1 2 3; do ui tap "$1" --scroll; adb shell input keyevent 123 $(printf '67 %.0s' {1..25}); adb shell input text "${2// /%s}"; sleep 1; got=$(ui edit last --text); if [ "$got" = "$2" ]; then return 0; fi; echo "scris „$2”, citit „$got”"; done; return 1
 }
 open_form() { ui more "$1" --last --tall; ui tap "Editează"; ui find "Pas nou" --scroll >/dev/null; }
 steps() {
@@ -171,7 +160,7 @@ steps() {
   ui tap "Salvează" --scroll; fresh; tagged "ITP · Logan" "3/4 pași"; open_form "ITP · Logan"; ui find Plata --checked >/dev/null; if ui find "Sun la service" --checked --once 2>/dev/null; then echo "pasul nou e bifat singur"; false; fi
   chk 'f("Logan").ss.map(x=>!!x.dn).join()==="true,true,true,false"'
   # un pas scris, dar neadăugat: trece peste rotire, iar „Salvează” îl adaugă odată cu restul formularului
-  fill "Pas nou" "Iau actele"; hidekb; adb shell wm user-rotation lock 1; sleep 4; adb shell wm user-rotation lock 0; sleep 4; [ "$(ui find "Pas nou" --text --scroll)" = "Iau actele" ]
+  fill "Pas nou" "Iau actele"; hidekb; adb shell wm user-rotation lock 1; sleep 4; adb shell wm user-rotation lock 0; sleep 4; ui find "Pas nou" --scroll >/dev/null; [ "$(ui edit last --text)" = "Iau actele" ]; hidekb
   ui tap "Salvează" --scroll; chk 'f("Logan").ss.length===5 && f("Logan").ss[4].t==="Iau actele" && f("Logan").hist.length===3'
   # propunerile tipului, pe un termen fără pași
   open_form "Card bancar · Card BT"; ui tap "+ Activează cardul" --scroll; chk 's.items.find(x=>x.id==="b1").ss[0].t==="Activează cardul"'; gone "+ Activează cardul"; sleep 1; shot steps-suggested
@@ -181,7 +170,7 @@ messages() { # mesajele formularului, cu tastatura deschisă
   kb; sleep 1; top=$(kb_top); ui tap "+ Plata"; chk 'f("Logan").ss.length===12'; ui find "Un termen poate avea cel mult 12 pași." >/dev/null
   ui tap "Adaugă"; above $top "Pasul scris nu mai are loc. Scoate un pas sau șterge ce ai scris."; adb exec-out screencap -p > steps-no-room.png
   sleep 5; save_kb $top; above $top "Pasul scris nu mai are loc. Scoate un pas sau șterge ce ai scris."; chk 'f("Logan").ss.length===12 && !f("Logan").ss.some(x=>x.t==="Fara loc")'
-  hidekb; [ "$(ui find "Pas nou" --text --scroll)" = "Fara loc" ] # ce e scris rămâne, foaia la fel
+  hidekb; ui find "Pas nou" --scroll >/dev/null; [ "$(ui edit last --text)" = "Fara loc" ] # ce e scris rămâne, foaia la fel
   seed "$WEEK"; ui find "Adaugă un termen" >/dev/null; ui tapin Netflix Detalii --last; ui find Nume >/dev/null; ui edit 1; adb shell input keyevent 123 $(printf '67 %.0s' {1..12}); kb; sleep 1; top=$(kb_top)
   save_kb $top; above $top "Completează numele și prețul"; adb exec-out screencap -p > form-bad-name.png; chk 'f("Netflix").p===50'
 }

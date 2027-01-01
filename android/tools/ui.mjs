@@ -2,7 +2,7 @@
 //   node ui.mjs find <text|desc>     scrie "x y" (centrul) când apare; iese 1 după ~25 s
 //   node ui.mjs tap <text|desc>      la fel, apoi atinge; --scroll derulează foaia cât timp nu apare
 //                                    (ce stă sub bara plutitoare a paginii se derulează întâi)
-//   node ui.mjs edit <n>             atinge al n-lea câmp de text (1 = nume, 2 = preț la abonament)
+//   node ui.mjs edit <n|last>        atinge al n-lea câmp de text (1 = nume, 2 = preț la abonament)
 //   node ui.mjs more <text>          atinge „⋯” de pe cardul care conține textul
 //   node ui.mjs tapin <text> <buton> atinge butonul (text exact) de sub titlul cardului care conține textul
 //   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus); la find/tap, nodul de jos (eticheta filei Agendă are textul titlului ecranului)
@@ -38,13 +38,16 @@ const scroll = flags.includes("--scroll");
 const tap = ([x, y]) => adb("shell", "input", "tap", String(x), String(y));
 const has = flags.includes("--has"); // --has: textul conține (cardul unit are titlul, data și prețul într-un singur nod)
 const re = flags.includes("--re") ? new RegExp(arg) : null;
-const checked = flags.includes("--checked");
-const exact = (n) => checked && !n.checked ? false : re ? re.test(n.text) || re.test(n.desc) : has ? (n.text + "\n" + n.desc).includes(arg) : n.text === arg || n.desc === arg;
+const exact = (n) => re ? re.test(n.text) || re.test(n.desc) : has ? (n.text + "\n" + n.desc).includes(arg) : n.text === arg || n.desc === arg;
 const BAR = 2040; // de aici în jos stă bara plutitoare de jos (pixel_6, 2400 px): un buton de card de sub ea nu se atinge, se derulează întâi
 const NEAR = flags.includes("--tall") ? 560 : 450; // butonul e al cardului doar dacă e aproape de titlu (titlul apare și în cardul „Următorul”, mult deasupra primului card)
 const cards = (nodes) => { const c = nodes.filter((n) => (n.text + n.desc).includes(arg) && !n.cls.includes("EditText")); return flags.includes("--last") ? c.reverse() : c; };
 const pick = (nodes) => {
-  if (cmd === "edit") return nodes.filter((n) => n.cls === "android.widget.EditText")[Number(arg) - 1];
+  if (flags.includes("--checked")) { // bifa stă pe rândul întreg, textul e un nod din el
+    const on = nodes.filter((n) => n.checked);
+    return nodes.find((n) => exact(n) && on.some((o) => o.box[1] <= mid(n)[1] && mid(n)[1] <= o.box[3] && o.box[0] <= n.box[2]));
+  }
+  if (cmd === "edit") return nodes.filter((n) => n.cls === "android.widget.EditText").at(arg === "last" ? -1 : Number(arg) - 1);
   if (cmd === "card") {
     const rx = new RegExp(flags.find((f) => !f.startsWith("--")));
     return nodes.filter((t) => t.text === arg).find((t) => nodes.some((o) => o !== t && rx.test(o.text + "\n" + o.desc) && o.box[1] >= t.box[1] - 20 && o.box[1] - t.box[1] < 150));
