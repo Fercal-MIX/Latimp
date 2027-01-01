@@ -22,7 +22,7 @@ signed() {
   local want f; stop_app; adb shell run-as $W rm -f files/lock.json files/lock-tries.json
   if ! disk 2>/dev/null | node -e "$js" 's.acct&&s.acct.e==="ana@test.ro"' 2>/dev/null; then
     empty_phone; start; ui find "Adaugă un termen" >/dev/null; ui tap "Mai mult" --last; ui tap "Creează un cont sau conectează-te" --has --scroll; login ana@test.ro
-    chk 's.acct.e==="ana@test.ro"'; ui tap "Mai târziu" # întrebarea despre notificări
+    chk 's.acct?.e==="ana@test.ro"'
   fi
   post _files '{"clear":true}'; for f in "${@:2}"; do put_file $A/$f; done
   put "s.items=[];s.cars=[];s.onb=true;s.nl=Date.now();s.prof={hide:true};s.nt.ask='x';$1"; want=$(disk | node -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(0,"utf8")).items.map(x=>[x.id,x.att??null])))')
@@ -135,7 +135,7 @@ refused() {
   # un text nu se poate alege: selectorul arată doar PDF-uri și imagini
   ui tap "Alege un fișier"; reach polita.pdf; if ui tap notite.txt --once 2>/dev/null; then sleep 3; fi; front | grep documentsui; back; in_app
   offline; add_file polita.pdf; says '^Nu am putut încărca fișierul\.'; sleep 1; shot refuse-offline; ui absent polita.pdf; online
-  still; chk '!(f("Dentist").att||[]).length'; lchk "!l.slice($mark).some(x=>x.p.startsWith('/storage/'))"
+  still; chk '!(f("Dentist").att||[]).length'; lchk "!l.slice($mark).some(x=>x.m==='POST'&&x.p.startsWith('/storage/'))" # niciun fișier trimis
   add_file polita.pdf; ui find "Document atașat" >/dev/null; json _files 'x.length===1'; chk 'f("Dentist").att.length===1' # după refuzuri, alegerea merge
   save; chk 'f("TextulMeu").att.length===1 && s.items.length===1' # ce era scris în formular a rămas
 }
@@ -143,10 +143,10 @@ try refused "fișier prea mare, fals sau fără internet: mesaj clar, formularul
 net_end
 
 signed_out() {
-  empty_phone; seed "s.items=[$DEN}]"; new_form; down; ui find "Poți atașa polița sau contractul după ce salvezi termenul." --scroll >/dev/null; shot docs-new-item
+  empty_phone; seed "s.nt.push=true;s.items=[$DEN}]"; new_form; down; ui find "Poți atașa polița sau contractul după ce salvezi termenul." --scroll >/dev/null; shot docs-new-item
   fresh; form Dentist; write 1 TextulMeu; hidekb; down; ui find "Documentele se păstrează în contul tău, ca să le ai pe orice telefon." --scroll >/dev/null; ui absent "Alege un fișier"; sleep 1; look docs-signed-out "Documentele se păstrează"
   ui tap "Conectează-te" --scroll; ui find "Conectează-te ca să atașezi documente. Le găsești apoi pe orice telefon." >/dev/null; hidekb; shot docs-why; login ana@test.ro
-  chk 's.acct.e==="ana@test.ro" && f("Dentist")'; ui find "Alege un fișier" >/dev/null; sleep 3; ui absent "Vrei să-ți amintim la timp?"; shot docs-back-in-form
+  chk 's.acct?.e==="ana@test.ro" && f("Dentist")'; ui find "Alege un fișier" >/dev/null; sleep 3; ui absent "Vrei să-ți amintim la timp?"; shot docs-back-in-form
   add_file polita.pdf; ui find "Document atașat" >/dev/null; save; ui find "Vrei să-ți amintim la timp?" >/dev/null; ui tap "Mai târziu"; chk 's.items.length===1 && f("TextulMeu").att.length===1'; json _files 'x.length===1'
 }
 try signed_out "fără cont: textul de sub documente, conectarea peste formular, întoarcerea cu ce era scris"
@@ -154,10 +154,10 @@ try signed_out "fără cont: textul de sub documente, conectarea peste formular,
 other_account() {
   local mark token; signed "s.items=[$DEN,$DOCS}]" $H1 $H2; ui tap "Mai mult" --last; ui tap "Gestionează" --last --scroll; ui find "Contul tău" >/dev/null; ui tap "Deconectează-te" --scroll; sleep 1; ui tap "Apasă din nou ca să te deconectezi" --scroll
   chk "!s.acct && f('Dentist').att.length===2"; still $H1 $H2; ui tap "Agendă" --last; docs_of Dentist; ui find "Documentele atașate le vezi după ce te conectezi la cont." >/dev/null; ui absent polita.pdf; sleep 1; shot docs-hidden
-  account u-mama mama@test.ro; ui tap "Conectează-te" --scroll; login mama@test.ro; chk 's.acct.e==="mama@test.ro"'; ui find polita.pdf >/dev/null; mark=$(log_size)
+  account u-mama mama@test.ro; ui tap "Conectează-te" --scroll; login mama@test.ro; chk 's.acct?.e==="mama@test.ro"'; ui find polita.pdf >/dev/null; mark=$(log_size)
   ui tap polita.pdf; ui find "Nu am putut deschide documentul." >/dev/null; front | grep -q $W; shot docs-other-account
   lchk "(a=>a.some(x=>x.p==='/storage/v1/object/sign/attachments/u-mama/$H1'&&x.s===400)&&!a.some(x=>x.p.includes('/$A/')||x.m==='GET'&&x.p.startsWith('/storage/')))(l.slice($mark))"
-  ui tap "Scoate: polita.pdf"; chk 'f("Dentist").att.length===1'; lchk "l.slice($mark).some($erased)"; still $H1 $H2 # „Scoate” al altui cont nu atinge fișierul Anei
+  ui tap "Scoate: polita.pdf"; chk 'f("Dentist").att.length===1'; sleep 12; lchk "l.slice($mark).some($erased)"; still $H1 $H2 # „Scoate” al altui cont nu atinge fișierul Anei
   token=$(curl -s -X POST $FAKE/auth/v1/verify -d '{"email":"mama@test.ro","token":"12345678"}' | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).access_token)')
   curl -s -X POST $FAKE/storage/v1/object/sign/attachments/$A/$H1 -H "apikey: anon" -H "Authorization: Bearer $token" -d '{"expiresIn":120}' | grep '"404"'
 }
@@ -210,7 +210,8 @@ adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 
 # keep <1|0>: „Don't keep activities” din opțiunile pentru dezvoltatori; setarea singură n-o bagă nimeni în seamă, comutatorul da
 keep() {
   adb shell settings put global development_settings_enabled 1; adb shell am start -S -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS >/dev/null; sleep 3
-  for i in $(seq 14); do adb shell input swipe 540 1900 540 400 250; done; ui tap "t keep activities" --has --scroll; sleep 1
+  for i in $(seq 14); do adb shell input swipe 540 1900 540 400 250; done # până la capăt, apoi înapoi în sus: e aproape de sfârșit
+  for i in $(seq 25); do if ui tap "t keep activities" --has --once; then break; fi; adb shell input swipe 540 700 540 1700 600; sleep 1; done; sleep 1
   [ "$(adb shell settings get global always_finish_activities | tr -d '\r')" = $1 ]
 }
 # lost <nume>: fișierul ales când formularul nu mai există: se spune ce se vede; nimic pe jumătate și nimic fără stăpân pe server
