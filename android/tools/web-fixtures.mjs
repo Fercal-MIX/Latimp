@@ -957,6 +957,9 @@ const leisure = { cats: ls.CATS.map((c) => ({ k: c.k, n: c.n, s: c.s.map((s) => 
 for (const s of [...leisure.cats.flatMap((c) => [c.n, ...c.s.map((x) => x[1]), ...c.f.flatMap((x) => x.slice(0, 3))]), ...leisure.fw.flatMap((f) => [f[1], ...f[2]]), ...leisure.buds, ...[...leisure.now, ...leisure.exs].map((x) => x[0]), ...leisure.tlk.map((x) => x[1]), ...lsDay, ...lsTags, ...ls.holYear(2027).map((x) => x[1])]) {
   if (!s || /^~\d+ lei$/.test(s)) continue;
   const en = lsTr(s); if (en === null) throw new Error(`„${s}” nu are traducere pe site`); leisure.en[s] = en; }
+// Detaliile scrise de sugestii: site-ul le lasă în română și în engleză, deci traducerea lor e a aplicației.
+const lsDet = { "2 copii de 4 și 7 ani": "2 kids aged 4 and 7", "iarnă, luminițe și târguri de sărbători": "winter, lights and holiday fairs" };
+for (const s of [...leisure.now, ...leisure.exs].map((x) => x[1].det).filter(Boolean)) { if (!lsDet[s]) throw new Error(`„${s}” nu are traducere în lsDet`); leisure.en[s] = lsDet[s]; }
 writeFileSync(join(mainRes, "leisure.json"), JSON.stringify(leisure));
 
 let lsSeed = 20270101; const lsRnd = () => (lsSeed = (lsSeed * 1103515245 + 12345) % 2147483648) / 2147483648, lsDraws = (n) => Array.from({ length: n }, () => Math.floor(lsRnd() * 1e6) / 1e6);

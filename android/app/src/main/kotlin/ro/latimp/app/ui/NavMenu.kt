@@ -109,7 +109,7 @@ private val CARET: ImageVector = ImageVector.Builder("caret", 14.dp, 6.dp, 14f, 
 ).build()
 
 /** `--h1` pe filă (q1, rândurile 6, 8, 12, 13): culoarea pastilei alese. */
-private fun tabAccent(t: Tab, dark: Boolean): Color = when (t) {
+internal fun tabAccent(t: Tab, dark: Boolean): Color = when (t) {
     Tab.AGENDA -> if (dark) Color(0xFF0D4A33) else Color(0xFF11523A)
     Tab.FREE -> if (dark) Color(0xFF8F3108) else Color(0xFFA13808)
     Tab.MORE -> if (dark) Color(0xFF1E1D12) else Color(0xFF29281C)

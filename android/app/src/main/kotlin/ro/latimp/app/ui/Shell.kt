@@ -13,6 +13,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalView
 import java.time.Instant
 import ro.latimp.core.Agenda
+import ro.latimp.core.Ask
 import ro.latimp.app.agenda.doneButton
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.asPaddingValues
@@ -450,14 +451,15 @@ fun Shell(
         firstText.life = null
         if (n > 0) { fil = "all"; tab = Tab.AGENDA; noteCount(R.plurals.life_added, n, ctx.getString(lifeLabel(kind))); if (none) askAfterFirst() }
     }
-    fun askIdeas() {
-        freeText.request(content)
+    fun askIdeas(a: Ask) {
+        if (!guard.allow("ideas")) return // primul set ar trece nevăzut
+        freeText.request(a, content)
         // `fsMark("idea")` (q7z): pasul din „Primii pași”, în starea comună cu site-ul
         if (canWrite) onUpdate { cur -> (cur["fs"] as? JsonObject)?.takeIf { !truthy(it["idea"]) }?.let { cur.with("fs", it.with("idea", JsonPrimitive(1))) } }
     }
     // `saveIdea`: comutator după titlu
     fun saveIdea(i: Idea) {
-        if (!canWrite || !guard.allow("idea_" + i.t)) return
+        if (!canWrite || !guard.allow("idea_save")) return // în „Salvate” cardurile urcă: a doua atingere ar cădea pe următorul
         val had = Leisure.saved(latest).any { it.t == i.t }
         val s = onUpdate { cur -> Leisure.save(cur, i, clock()).takeIf { it !== cur } }
         note(if (s == null) R.string.idea_full else if (had) R.string.idea_removed else R.string.idea_saved)

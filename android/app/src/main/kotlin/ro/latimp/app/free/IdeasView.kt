@@ -38,7 +38,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -82,15 +81,14 @@ import ro.latimp.app.first.TextLink
 import ro.latimp.app.first.Tiles
 import ro.latimp.app.first.columns
 import ro.latimp.app.remind.Rows
+import ro.latimp.app.ui.Tab
+import ro.latimp.app.ui.tabAccent
 import ro.latimp.core.Ask
 import ro.latimp.core.Idea
 import ro.latimp.core.Leisure
 
 private const val MAPS = "https://www.google.com/maps/search/?api=1&query="
 private val REFINE = listOf("cheap" to R.string.refine_cheap, "short" to R.string.refine_short, "in" to R.string.refine_in, "rain" to R.string.refine_rain)
-// `--hb1`, `--hb2` (q1)
-private val HERO_LIGHT = listOf(Color(0xFFA13808), Color(0xFFBF4A13))
-private val HERO_DARK = listOf(Color(0xFF8F3108), Color(0xFFB0430F))
 // `PCOL` (q8k), fundal și text; al patrulea e #c96f4a pe site, unde textul are doar 3,2:1
 private val LIGHT = Color(0xFFF4F2EA)
 private val POSTERS = listOf(Color(0xFF11523A) to LIGHT, Color(0xFFB03D0B) to LIGHT, Color(0xFF1C7752) to LIGHT, Color(0xFFA95433) to LIGHT, Color(0xFF4F6B5C) to LIGHT, Color(0xFFF29A6E) to Color(0xFF1B1F16))
@@ -100,26 +98,26 @@ private val POSTERS = listOf(Color(0xFF11523A) to LIGHT, Color(0xFFB03D0B) to LI
 internal fun IdeasView(content: JsonObject?, text: FreeText, saved: List<Idea>, now: LocalDateTime, act: FreeActs) {
     val ask = text.ask; val cat = Leisure.categories.first { it.k == ask.cat }; val say = ask.cat == "say"
     Inset {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(if (isSystemInDarkTheme()) HERO_DARK else HERO_LIGHT)).padding(22.dp).testTag("free_hero").semantics(mergeDescendants = true) { }) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(tabAccent(Tab.FREE, isSystemInDarkTheme())).padding(22.dp).testTag("free_hero").semantics(mergeDescendants = true) { }) {
             HeroText(fullDate(now.toLocalDate(), appLocale()), 14, FontWeight.W700, 0.86f)
             HeroText(tr(Leisure.dayTitle(now)), 26, FontWeight.W800, 1f)
             HeroText(stringResource(R.string.free_hero), 14, FontWeight.W400, 0.94f)
         }
         FieldLabel(stringResource(R.string.free_suggest))
     }
-    Chips { Leisure.suggestions(now).forEachIndexed { n, (t, a) -> Pill(tr(t), null, "sug_$n", 48.dp, card = true) { text.set(a); text.adjusting = a.filtered > 0 } } }
+    Chips { Leisure.suggestions(now).forEachIndexed { n, (t, a) -> val det = tr(a.det); Pill(tr(t), null, "sug_$n", 48.dp, card = true) { text.ask = a.copy(det = det); text.adjusting = a.filtered > 0 } } }
     Inset { FieldLabel(stringResource(R.string.free_cat)) }
-    Chips { Leisure.categories.forEach { c -> Pill(tr(c.n), c == cat, "cat_${c.k}", 48.dp, card = true) { text.set(Leisure.inCategory(text.ask, c.k)) } } }
+    Chips { Leisure.categories.forEach { c -> Pill(tr(c.n), c == cat, "cat_${c.k}", 48.dp, card = true) { text.ask = Leisure.inCategory(text.ask, c.k) } } }
     Inset { FieldLabel(stringResource(R.string.free_sit)) }
-    Chips { cat.situations.forEach { (k, n) -> Pill(tr(n), k == ask.sit, "sit_$k", 48.dp, card = true) { text.set(text.ask.copy(sit = k)) } } }
+    Chips { cat.situations.forEach { (k, n) -> Pill(tr(n), k == ask.sit, "sit_$k", 48.dp, card = true) { text.ask = text.ask.copy(sit = k) } } }
     Inset {
         if (!say) Adjust(text)
         val det = stringResource(R.string.free_det)
         FieldLabel(det)
-        TextBox("free_det", ask.det, { text.set(text.ask.copy(det = it)) }, stringResource(if (say) R.string.free_det_say else R.string.free_det_ph), max = 200, modifier = Modifier.semantics { contentDescription = det }, onDone = { })
+        TextBox("free_det", ask.det, { text.ask = text.ask.copy(det = it) }, stringResource(if (say) R.string.free_det_say else R.string.free_det_ph), max = 200, modifier = Modifier.semantics { contentDescription = det }, onDone = { })
         Box(Modifier.padding(top = 16.dp)) {
             Tiles(listOf(true, false), columns(2, 1, 114, 222)) { go, m ->
-                SheetButton(stringResource(if (go) R.string.free_go else R.string.free_any), primary = go, card = !go, modifier = m.testTag(if (go) "ideas_go" else "ideas_any")) { if (!go) text.set(Leisure.surprise(text.ask, Random)); act.ask() }
+                SheetButton(stringResource(if (go) R.string.free_go else R.string.free_any), primary = go, card = !go, modifier = m.testTag(if (go) "ideas_go" else "ideas_any")) { act.ask(if (go) text.ask else Leisure.surprise(text.ask, Random)) }
             }
         }
         // shortcut: fără numărătoare cât aplicația e gratuită (`qline`, `ideasFree`); etapa 6
@@ -149,10 +147,10 @@ private fun Adjust(text: FreeText) = Box(Modifier.padding(top = 16.dp)) {
         if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             for (f in Leisure.filters) {
                 FieldLabel(tr(f.n))
-                Pills { f.values.forEachIndexed { n, v -> val on = ask.filter(f.k) == v; Pill(tr(v), on, "flt_${f.k}_$n", 48.dp) { text.set(text.ask.filter(f.k, if (on) null else v)) } } }
+                Pills { f.values.forEachIndexed { n, v -> val on = ask.filter(f.k) == v; Pill(tr(v), on, "flt_${f.k}_$n", 48.dp) { text.ask = text.ask.filter(f.k, if (on) null else v) } } }
             }
             val bud = stringResource(R.string.free_budget)
-            FieldLabel(bud); Select("free_bud", Leisure.budgets.map { it to tr(it) }, ask.bud, bud) { text.set(text.ask.copy(bud = it)) }
+            FieldLabel(bud); Select("free_bud", Leisure.budgets.map { it to tr(it) }, ask.bud, bud) { text.ask = text.ask.copy(bud = it) }
         }
     }
 }
@@ -168,7 +166,7 @@ private fun Results(text: FreeText, saved: List<Idea>, say: Boolean, act: FreeAc
     Inset {
         if (!words && !say) {
             Text(stringResource(R.string.refine), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            Pills { for ((how, label) in REFINE) Pill(stringResource(label), null, "refine_$how", 48.dp, card = true) { text.set(Leisure.refine(text.ask, how)); text.adjusting = true; act.ask() } }
+            Pills { for ((how, label) in REFINE) Pill(stringResource(label), null, "refine_$how", 48.dp, card = true) { text.adjusting = true; act.ask(Leisure.refine(text.ask, how)) } }
         }
         Box(Modifier.testTag("ideas_note")) { NoteText(stringResource(if (words) R.string.wordings_note else R.string.ideas_note)) }
     }

@@ -1026,7 +1026,7 @@
     <string name="att_open_failed">Couldn\'t open the document.</string>
     <string name="att_no_app">You have no app that can open the document.</string>
     <string name="att_count">Attached documents: %1$d</string>
-    <string name="free_sub">Ideas, gifts and plans</string>
+    <string name="free_sub">Ideas and plans</string>
     <string name="free_ideas">Ideas</string>
     <string name="free_saved">Saved</string>
     <string name="free_hero">Pick the situation and get concrete ideas.</string>

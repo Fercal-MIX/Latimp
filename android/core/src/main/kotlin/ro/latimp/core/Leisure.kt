@@ -153,7 +153,9 @@ object Leisure {
         var l = panel(content).filter { it.first.isEmpty() || it.first == a.cat }.map { it.second }.distinctBy { it.t }.ifEmpty { return fit(own) }
         if (a.bud == "Gratis") l = l.only(3) { "gratis" in it.c.lowercase() }
         // prima întrebare alege ca site-ul: întâi trage șase, apoi filtrează
-        return if (shown.isEmpty()) fit(l.shuffled(r).take(6)) else fit(l).only(3) { it.t !in shown }.shuffled(r).sortedBy { shown.lastIndexOf(it.t) }.take(6)
+        if (shown.isEmpty()) return fit(l.shuffled(r).take(6))
+        val f = fit(l); val next = f.only(3) { it.t !in shown }.shuffled(r)
+        return if (f.size <= 6) next else next.sortedBy { shown.lastIndexOf(it.t) }.take(6) // puține: încap toate, iar sortarea le-ar da mereu în aceeași ordine
     }
 
     private val LINK = Regex("https://[^\"'<>${ItemRules.WS}]+")

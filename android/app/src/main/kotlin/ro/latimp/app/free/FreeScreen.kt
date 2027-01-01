@@ -42,11 +42,12 @@ import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.R
 import ro.latimp.app.agenda.Seg
 import ro.latimp.app.remind.Rows
+import ro.latimp.core.Ask
 import ro.latimp.core.Idea
 import ro.latimp.core.Leisure
 
-/** Ce face o idee în afara ecranului ei: cere altele, o salvează sau o scoate, deschide formularul completat. */
-internal class FreeActs(val ask: () -> Unit, val save: (Idea) -> Unit, val toAgenda: (Idea) -> Unit)
+/** Ce face o idee în afara ecranului ei: cere altele, după o întrebare nouă, o salvează sau o scoate, deschide formularul completat. */
+internal class FreeActs(val ask: (Ask) -> Unit, val save: (Idea) -> Unit, val toAgenda: (Idea) -> Unit)
 
 /** Marginea paginii; rândurile de pastile și caruselul merg până la marginea ecranului, deci nu stau în ea. */
 @Composable

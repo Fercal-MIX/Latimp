@@ -1058,7 +1058,7 @@
     <string name="att_no_app">Nu ai nicio aplicație care să deschidă documentul.</string>
     <string name="att_count">Documente atașate: %1$d</string>
     <!-- Timp liber: „Idei” (q4a1, q8d, q8k, q9v) -->
-    <string name="free_sub">Idei, cadouri și planuri</string>
+    <string name="free_sub">Idei și planuri</string>
     <string name="free_ideas">Idei</string>
     <string name="free_saved">Salvate</string>
     <string name="free_hero">Alege situația și primești idei concrete.</string>

@@ -117,6 +117,13 @@ class LeisureTest {
         }
     }
 
+    // Doar trei idei se potrivesc: aceleași, dar nu mereu în aceeași ordine.
+    @Test fun fewIdeasDoNotFreeze() {
+        val three = obj("""{"fallback_ideas":["Acasă | A | 1","Acasă | B | 2","Acasă | C | 3"]}"""); val r = Random(1); val shown = mutableListOf("A", "B", "C")
+        val orders = (1..30).map { Leisure.ideas(Ask(), three, shown, r).map { it.t }.also { l -> assertEquals(setOf("A", "B", "C"), l.toSet()); shown += l } }.toSet()
+        assertTrue("$orders", orders.size > 1)
+    }
+
     @Test fun noRepeatsInOneSet() {
         val twice = JsonObject(mapOf("fallback_ideas" to JsonArray(panel["fallback_ideas"]!!.jsonArray.flatMap { listOf(it, it) })))
         for (seed in 1..50) for (c in listOf("home", "out", "soc", "me")) Leisure.ideas(Ask(c), twice, emptyList(), Random(seed)).map { it.t }.let { assertEquals(6, it.size); assertEquals(it.distinct(), it) }
@@ -222,7 +229,7 @@ class LeisureTest {
             fx["now"]!!.jsonArray.flatMap { c -> Leisure.suggestions(LocalDateTime.parse(str(c.jsonArray[0]))).map { it.first } + str(c.jsonArray[1]) } + cases("tags").flatMap { strs(it["out"]) } + (2025..2030).flatMap { y -> Breaks.next(LocalDate.of(y, 1, 1)).flatMap { it.names } }
         val missing = visible.toSet().filter { it.isNotEmpty() && !Regex("~[0-9]+ lei").matches(it) && it !in en }
         assertEquals(emptyList<String>(), missing)
-        assertEquals("Ten minutes for me", Leisure.en("Zece minute pentru mine")); assertEquals("Epiphany", Leisure.en("Boboteaza")); assertEquals("scris de om", Leisure.en("scris de om"))
+        assertEquals("Ten minutes for me", Leisure.en("Zece minute pentru mine")); assertEquals("Epiphany", Leisure.en("Boboteaza")); assertEquals("scris de om", Leisure.en("scris de om")); assertEquals("2 kids aged 4 and 7", Leisure.en("2 copii de 4 și 7 ani"))
     }
 
     private fun ask(e: JsonElement?) = askOf(e)

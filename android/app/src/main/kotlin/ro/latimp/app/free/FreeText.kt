@@ -36,7 +36,7 @@ internal fun tr(ro: String): String = if (appLocale().language == "en") Leisure.
 /** „Timp liber”: ce e ales, scris și primit, în `ViewModel`: trece peste rotire, peste blocarea cu PIN și peste schimbarea filei, dar nu ajunge în starea salvată la sistem și nici pe disc. */
 class FreeText {
     var seg by mutableStateOf(FreeSeg.IDEAS)
-    var ask by mutableStateOf(Ask()); private set
+    var ask by mutableStateOf(Ask())
     /** „Ajustează” e deschis (`ADJ`). */
     var adjusting by mutableStateOf(false)
     var ideas by mutableStateOf<List<Idea>>(emptyList()); private set
@@ -46,14 +46,12 @@ class FreeText {
     var asked by mutableIntStateOf(0); private set
     /** Cartonașul din față. */
     var page by mutableIntStateOf(0)
+    /** Titlurile arătate, oricare ar fi fost întrebarea: ce tocmai s-a refuzat nu revine cât mai sunt altele. */
     private var shown = emptyList<String>()
 
-    /** Ideile arătate se uită când se schimbă altceva decât situația, de care ideile nu depind: prima întrebare de după e cea a site-ului. */
-    fun set(a: Ask) { if (a.copy(sit = ask.sit) != ask) shown = emptyList(); ask = a }
-
     /** `askIdeas`, fără inteligența artificială: nu pleacă nimic de pe telefon. */
-    fun request(content: JsonObject?) {
-        ideas = Leisure.ideas(ask, content, shown, Random); answered = ask; page = 0; asked++
+    fun request(a: Ask, content: JsonObject?) {
+        ask = a; ideas = Leisure.ideas(ask, content, shown, Random); answered = ask; page = 0; asked++
         shown = (shown + ideas.map { it.t }).takeLast(SHOWN_MAX)
     }
 }

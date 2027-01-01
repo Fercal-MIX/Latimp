@@ -111,7 +111,10 @@ internal class IdeasTest : FirstHarness() {
         type("free_det", "altceva"); ask(); seen += ideas(); click("refine_short"); seen += ideas(); click("cat_out"); click("cat_home"); ask(); seen += ideas()
         assertEquals("nicio idee refuzată nu revine", 24, seen.toSet().size)
     }
-    @Test fun doubleTapAsksOnce() { panel(many()); start(); free(); twice("ideas_go"); val first = ideas(); ask(); assertEquals("nimic arătat pe nevăzute", 12, (first + ideas()).toSet().size) }
+    @Test fun doubleTapAsksOnce() {
+        panel(many()); start(); free(); ask(); val first = ideas()
+        rule.onNodeWithTag("ideas_go").performScrollTo().performClick(); settle(); assertEquals("primul set nu trece nevăzut", first, ideas()); ask(); assertTrue(ideas().none { it in first })
+    }
 
     @Test fun wordingsHaveOnlySave() {
         start(); free(); click("cat_say"); ask()
@@ -235,7 +238,7 @@ internal class IdeasTest : FirstHarness() {
     private fun centred(i: Int, after: String) { val (k, off) = front(); assertEquals(after, i, k); assertTrue("$after: $off", abs(off) <= 2f) }
     @Test fun carouselKeepsItsCard() {
         panel(many()); start(); free(); ask(); assertEquals(0, front().first)
-        rule.onNodeWithTag("idea_save_4").performScrollTo(); settle(); assertEquals(4, front().first)
+        rule.onNodeWithTag("poster_4").performScrollTo(); settle(); assertEquals(4, front().first)
         rotate(); centred(4, "rotire"); tab("agenda"); free(); centred(4, "altă filă"); RuntimeEnvironment.setQualifiers("ro-w700dp-h2400dp"); rotate(); centred(4, "alt ecran")
         ask(); assertEquals("alte idei, de la început", 0, front().first)
         rule.onNodeWithTag("poster_0").performTouchInput { swipeLeft() }; settle(); front().first.let { assertTrue("$it", it > 0); centred(it, "glisare") }
@@ -308,7 +311,7 @@ internal class IdeasAccountTest : FcmHarness() {
         ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java)).use {
             until("ecranul") { rule.onAllNodesWithTag("tab_free").fetchSemanticsNodes(false).isNotEmpty() }
             rule.onNodeWithTag("tab_free").performClick(); settle(); rule.onNodeWithTag("free_det").performScrollTo().performTextReplacement(SECRET); settle(); tap("adjust"); tap("flt_who_2")
-            tap("ideas_go"); tap("idea_save_0"); until("ideea salvată ajunge în cont") { (cloud["saved"] as? JsonArray).orEmpty().size == 1 }
+            tap("ideas_go"); tap("idea_save_0"); until("ideea salvată ajunge în cont") { later(300); (cloud["saved"] as? JsonArray).orEmpty().size == 1 }
             assertTrue("bifa din „Primii pași”", "\"idea\":1" in "${cloud["fs"]}")
             assertEquals(emptyList<String>(), server.requests.filter { SECRET in it.body || SECRET in it.path || "Cu copiii" in it.body }.map { it.path })
         }
