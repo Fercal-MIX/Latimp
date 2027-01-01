@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -290,7 +291,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
                     else -> R.string.acc_del_failed
                 })
             }
-            withContext(NonCancellable) { ending { supa.forget() }; leave(R.string.acc_deleted, deleted = true) }
+            withContext(NonCancellable) { ending { supa.forget() }; app.adopt(withoutDocs(app.state.value)); leave(R.string.acc_deleted, deleted = true) }
         }
     }
 
@@ -317,6 +318,9 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
         step = null
         said.trySend(msg)
     }
+
+    /** Contul șters sigur: fișierele nu mai există. Prin `adopt`, ca să nu rămână notate pentru ștergere la un cont care nu mai e. */
+    private fun withoutDocs(s: JsonObject) = (s["items"] as? JsonArray)?.let { a -> JsonObject(s + ("items" to JsonArray(a.map { if (it is JsonObject) JsonObject(it - "att") else it }))) } ?: s
 
     /** Fără cont în agendă. Codul familiei rămâne, dar ține minte al cui e (`e`, adresa): alt cont nu îl moștenește. */
     private fun without(s: JsonObject): JsonObject {

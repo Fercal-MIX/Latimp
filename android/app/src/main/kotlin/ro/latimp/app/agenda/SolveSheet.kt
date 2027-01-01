@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -76,7 +77,7 @@ internal fun SolveSheet(state: JsonObject, id: String, today: LocalDate, onToggl
         if (d != null && n != null) {
             val on = shortDate(LocalDate.parse(d), loc)
             Text(
-                stringResource(if (n < 0) R.string.rz_expired_on else R.string.rz_expires_on, on) + if (n >= 0) " · " + (if (n <= 1) whenText(n) else stringResource(R.string.rz_in_days, n)) else "",
+                stringResource(if (n < 0) R.string.rz_expired_on else R.string.rz_expires_on, on) + if (n >= 0) " · " + (if (n <= 1) whenText(n) else pluralStringResource(R.plurals.rz_in_days, n, n)) else "",
                 color = col.onSurfaceVariant,
             )
         }

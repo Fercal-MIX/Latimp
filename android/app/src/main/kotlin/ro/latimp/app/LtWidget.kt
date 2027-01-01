@@ -98,7 +98,7 @@ class LtWidget : AppWidgetProvider() {
             ROWS.forEachIndexed { i, (t, w) ->
                 val x = items.getOrNull(i + 1)
                 v.setTextViewText(t, x?.second.orEmpty())
-                v.setTextViewText(w, when (val left = x?.first) { null -> ""; 0L -> c.getString(R.string.when_today); 1L -> c.getString(R.string.when_tomorrow); else -> c.getString(R.string.when_days, left) })
+                v.setTextViewText(w, when (val left = x?.first) { null -> ""; 0L -> c.getString(R.string.when_today); 1L -> c.getString(R.string.when_tomorrow); else -> c.resources.getQuantityString(R.plurals.when_days, left.toInt(), left.toInt()) })
             }
             ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
                 v.setOnClickPendingIntent(R.id.lt_root, PendingIntent.getActivity(ctx, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))

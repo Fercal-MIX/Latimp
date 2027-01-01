@@ -31,7 +31,11 @@
     <string name="verb_other">are loc</string>
     <string name="when_today">azi</string>
     <string name="when_tomorrow">mâine</string>
-    <string name="when_days">în %1$d zile</string>
+    <plurals name="when_days">
+        <item quantity="one">în %1$d zi</item>
+        <item quantity="few">în %1$d zile</item>
+        <item quantity="other">în %1$d de zile</item>
+    </plurals>
     <string name="status_soon">%1$s %2$s</string>
     <string name="tag_example">exemplu</string>
     <string name="tag_auto">Auto</string>
@@ -39,7 +43,11 @@
     <string name="tag_to_cancel">de anulat</string>
     <string name="trial_today">probă: azi</string>
     <string name="trial_tomorrow">probă: mâine</string>
-    <string name="trial_days">probă: încă %1$d zile</string>
+    <plurals name="trial_days">
+        <item quantity="one">probă: încă %1$d zi</item>
+        <item quantity="few">probă: încă %1$d zile</item>
+        <item quantity="other">probă: încă %1$d de zile</item>
+    </plurals>
     <string name="trial_ended">proba s-a terminat</string>
     <string name="tag_old_id">buletin vechi</string>
     <string name="tag_no_reminder">fără memento</string>
@@ -179,6 +187,7 @@
     <string name="err_trial">Alege data la care se termină proba</string>
     <string name="err_name">Completează un nume</string>
     <string name="err_car">Completează numărul sau numele mașinii</string>
+    <string name="err_gone">Termenul nu mai e în agendă, deci nu se poate salva.</string>
     <string name="date_placeholder">AAAA-LL-ZZ</string>
     <string name="month_placeholder">LL/AAAA</string>
     <string name="ok">OK</string>
@@ -235,7 +244,11 @@
     <string name="rz_sev_low">Mic</string>
     <string name="rz_expired_on">a expirat pe %1$s</string>
     <string name="rz_expires_on">expiră pe %1$s</string>
-    <string name="rz_in_days">peste %1$d zile</string>
+    <plurals name="rz_in_days">
+        <item quantity="one">peste %1$d zi</item>
+        <item quantity="few">peste %1$d zile</item>
+        <item quantity="other">peste %1$d de zile</item>
+    </plurals>
     <string name="rz_progress_desc">Pregătire</string>
     <string name="rz_progress">Pregătire pentru reînnoire: %1$d%%</string>
     <string name="rz_nothing">Nu ai nimic de pregătit.</string>
@@ -500,15 +513,27 @@
     <string name="rem_on_day">în ziua termenului</string>
     <string name="rem_day_before">cu o zi înainte</string>
     <string name="rem_week_before">cu o săptămână înainte</string>
-    <string name="rem_days_before">cu %1$d zile înainte</string>
-    <string name="rem_n_before">%1$d zile înainte</string>
+    <plurals name="rem_days_before">
+        <item quantity="one">cu %1$d zi înainte</item>
+        <item quantity="few">cu %1$d zile înainte</item>
+        <item quantity="other">cu %1$d de zile înainte</item>
+    </plurals>
+    <plurals name="rem_n_before">
+        <item quantity="one">%1$d zi înainte</item>
+        <item quantity="few">%1$d zile înainte</item>
+        <item quantity="other">%1$d de zile înainte</item>
+    </plurals>
     <string name="rem_sum_one">%1$s, la %2$s</string>
     <string name="rem_sum_many">%1$d memento-uri, primul %2$s, la %3$s</string>
     <string name="rem_sum_pause">În pauză până la %1$s</string>
     <string name="ntf_first">Primul memento</string>
     <string name="ntf_days_label">Cu câte zile înainte de termen</string>
     <string name="ntf_day_one">1 zi</string>
-    <string name="ntf_days">%1$d zile</string>
+    <plurals name="ntf_days">
+        <item quantity="one">%1$d zi</item>
+        <item quantity="few">%1$d zile</item>
+        <item quantity="other">%1$d de zile</item>
+    </plurals>
     <string name="ntf_time">La ce oră</string>
     <string name="ntf_hour">Ora</string>
     <string name="ntf_minute">Minutul</string>
@@ -1022,6 +1047,7 @@
     <string name="att_sending">Se încarcă…</string>
     <string name="att_done">Document atașat</string>
     <string name="att_failed">Nu am putut încărca fișierul.</string>
+    <string name="att_failed_offline">Nu am putut încărca fișierul. Verifică internetul.</string>
     <string name="att_type">Alege un PDF sau o imagine.</string>
     <string name="att_big">Fișierul are peste 5 MB.</string>
     <string name="att_unreadable">Fișierul nu se poate citi pe acest telefon. Alege un PDF sau o poză JPG ori PNG.</string>

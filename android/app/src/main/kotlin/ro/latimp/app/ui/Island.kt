@@ -88,6 +88,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -533,7 +534,7 @@ private fun alertStatus(n: Int): String = when {
     n < 0 -> stringResource(R.string.status_expired, -n, units(-n))
     n == 0 -> stringResource(R.string.when_today)
     n == 1 -> stringResource(R.string.when_tomorrow)
-    else -> stringResource(R.string.when_days, n)
+    else -> pluralStringResource(R.plurals.when_days, n, n)
 }
 
 /** Semnalul „o foaie e deschisă sau o tastatură e sus” (`compact()`, q9i): foile se anunță la [Backdrop], tastatura se vede din inserții. */

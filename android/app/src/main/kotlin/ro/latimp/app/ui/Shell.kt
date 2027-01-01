@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
@@ -330,6 +331,7 @@ fun Shell(
     LaunchedEffect(prime) { if (prime) delay(500); primeShown = prime }
     LaunchedEffect(account) { account?.messages?.collect {
         note(it)
+        if (it == R.string.acc_signed_out || it == R.string.acc_deleted) snack.currentSnackbarData?.dismiss() // „Anulează” ar aduce înapoi un termen cu documentele șterse
         // telefon nou, cont care vrea memento-uri: altfel ar tăcea fără să știe nimeni
         if (it in SIGNED_IN && notifier?.unasked == true) {
             notifier.chosen = true; primeJoined = true; prime = true
@@ -508,6 +510,7 @@ fun Shell(
                 Text(stringResource(tab.label), Modifier.fillMaxWidth().padding(top = 48.dp).testTag("tab_title"), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
             }
             else Text(stringResource(tab.label), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.testTag("tab_title"))
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(statusTop).background(MaterialTheme.colorScheme.background)) // `body::before` (q1): pagina derulată nu trece pe sub ceas
         }
         val veil by animateFloatAsState(if (backdrop.menuOpen) 1f else 0f, if (still) snap() else tween(250), label = "veil")
         if (veil > 0f) Box(Modifier.fillMaxSize().background(menuVeil().let { it.copy(alpha = it.alpha * veil) }).then(if (navOpen) Modifier.pointerInput(Unit) { detectTapGestures { navOpen = false } } else Modifier))

@@ -169,7 +169,7 @@ internal fun ReminderLine(state: JsonObject, x: JsonObject, phone: PhoneSwitch) 
     var tapped by remember { mutableStateOf(false) } // un refuz mai vechi, din altă parte, nu se arată aici
     val on = phone.push == PushState.On; val mail = truthy(state.nt["mail"])
     val how = stringResource(if (on && mail) R.string.rem_by_both else if (on) R.string.rem_by_phone else if (mail) R.string.rem_by_mail else R.string.rem_by_app)
-    val days = Reminders.days(state, x, LocalRl.current).first.sortedDescending().map { if (it < 2) dayWords(it) else stringResource(R.string.rem_n_before, it) }
+    val days = Reminders.days(state, x, LocalRl.current).first.sortedDescending().map { if (it < 2) dayWords(it) else pluralStringResource(R.plurals.rem_n_before, it, it) }
     val whole = stringResource(R.string.rem_sum_one, (listOf(how) + days).joinToString(", "), Reminders.hour(state).toString()) + "."
     Column(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(if (on || mail) cs.primaryContainer else cs.tertiaryContainer).padding(horizontal = 12.dp, vertical = 10.dp).testTag("rem_line")) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

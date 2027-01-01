@@ -505,7 +505,7 @@ private fun CardTags(x: JsonObject, d: LocalDate, today: LocalDate, g: String?) 
     if (g == "sub") {
         x.s("tr")?.takeIf { Agenda.okDate(it) }?.let { tr ->
             val n = Agenda.left(tr, today)
-            if (n >= 0) Tag(when (n) { 0 -> stringResource(R.string.trial_today); 1 -> stringResource(R.string.trial_tomorrow); else -> stringResource(R.string.trial_days, n) }, false, cs.tertiary)
+            if (n >= 0) Tag(when (n) { 0 -> stringResource(R.string.trial_today); 1 -> stringResource(R.string.trial_tomorrow); else -> pluralStringResource(R.plurals.trial_days, n, n) }, false, cs.tertiary)
             else Tag(stringResource(R.string.trial_ended), false)
         }
         val cu = x.s("cu"); val pa = (x["pa"] as? JsonPrimitive)
