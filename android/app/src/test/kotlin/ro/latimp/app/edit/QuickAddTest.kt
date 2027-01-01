@@ -57,7 +57,7 @@ internal class QuickAddTest : FirstHarness() {
     // Costul scris intră în istoric și în costul mașinii abia la „Am reînnoit”, ca pe site.
     @Test fun costReachesHistoryAndCarYear() {
         start(ONE, CAR); newItem(); fill("RCA 12 martie 2099 1.500,50 lei"); press("Salvează"); val id = items().last().s("id"); filter("auto"); assertFalse(has("car_cost_k1"))
-        click("act_$id"); rule.onNodeWithTag("car_cost_k1").assertTextContains("dintr-o plată notată", substring = true); assertEquals("2100-03-12", items().last().s("d"))
+        click("more_$id"); rule.onNodeWithTag("more_renewed").performClick(); settle(); rule.onNodeWithTag("car_cost_k1").assertTextContains("dintr-o plată notată", substring = true); assertEquals("2100-03-12", items().last().s("d"))
         val paid = items().last()["hist"]!!.jsonArray.single().jsonObject; assertEquals(listOf("2099-03-12", "1500.5"), listOf(paid.s("d"), paid.s("p")))
     }
     @Test fun costIsOnEveryCarItemAndCanBeCleared() {
@@ -70,11 +70,11 @@ internal class QuickAddTest : FirstHarness() {
 
     // Diferență voită față de `qaGo`, care ia prima mașină: textul fără mașină o lasă pe cea aleasă. Nota scrisă rămâne și ea.
     @Test fun fillKeepsTheChosenCarAndTheNote() {
-        start(ONE, TWO_CARS); filter("auto")
-        click("car_add_term_k2"); type("f_note", "Asigurătorul"); fill("RCA 12 martie 2099 450 lei"); assertEquals("Asigurătorul", typed("f_note")); press("Salvează")
+        start(ONE, TWO_CARS); fun forDuster() { newItem(); press("Auto"); press("Duster") }
+        forDuster(); type("f_note", "Asigurătorul"); fill("RCA 12 martie 2099 450 lei"); assertEquals("Asigurătorul", typed("f_note")); press("Salvează")
         assertEquals(listOf("rca", "k2", "Duster", "Asigurătorul"), listOf("t", "car", "n", "note").map { items().last().s(it) })
-        click("car_add_term_k2"); fill("ITP Logan 12 martie 2099"); press("Salvează"); assertEquals("mașina din text", listOf("itp", "k1"), listOf("t", "car").map { items().last().s(it) })
-        click("car_add_term_k2"); press("+ Mașină nouă"); type("f_n", "Astra"); fill("RCA 12 martie 2099"); assertEquals("Astra", typed("f_n")); press("Salvează"); assertEquals(listOf("Logan", "Duster", "Astra"), cars().map { it.s("n") })
+        forDuster(); fill("ITP Logan 12 martie 2099"); press("Salvează"); assertEquals("mașina din text", listOf("itp", "k1"), listOf("t", "car").map { items().last().s(it) })
+        newItem(); press("Auto"); press("+ Mașină nouă"); type("f_n", "Astra"); fill("RCA 12 martie 2099"); assertEquals("Astra", typed("f_n")); press("Salvează"); assertEquals(listOf("Logan", "Duster", "Astra"), cars().map { it.s("n") })
     }
     @Test fun amountsNeverMakeACar() {
         start(ONE, CAR)
