@@ -346,7 +346,8 @@ adb shell input keyevent 4
 
 # 10. 3a: contul și sincronizarea cu serverul fals
 add() { # add <nume>: abonament de 3 lei din „+”
-  ui tap "Adaugă un termen"; ui tap "Abonament"; ui find "Nume" >/dev/null; sleep 1
+  # întâi meniul deschis: pe agenda goală „Abonament” e și un început din ecranul de sub el
+  ui tap "Adaugă un termen"; ui find "Eveniment de viață" >/dev/null; ui tap "Abonament" --last; ui find "Nume" >/dev/null; sleep 1
   ui edit 1; adb shell input text $1; hidekb
   ui edit 2 --scroll; adb shell input text 3; hidekb
   ui tap "Salvează" --scroll

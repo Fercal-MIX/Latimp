@@ -10,6 +10,7 @@
 //   node ui.mjs taps <a> <b> …     atinge pe rând nodurile cu textele exacte, găsite într-o singură privire (tastele PIN-ului)
 //   node ui.mjs texts                scrie tot ce are text, cu marginile
 //   --all: caută în toate ferestrele, nu doar în cea activă
+//   --dry: la tapin și more scrie doar coordonatele, fără să atingă
 //   --once: o singură încercare
 //   --box: la find scrie marginile, „stânga sus dreapta jos”
 //   --text: la tap/find scrie textul nodului găsit (sau descrierea, dacă n-are text), nu coordonatele
@@ -86,7 +87,7 @@ for (let i = 0; i < (flags.includes("--once") ? 1 : 25); i++) {
   const w = all.some((x) => /isn't responding/.test(x.text) && !/latimp/i.test(x.text)) && all.find((x) => x.text === "Wait");
   if (w && anr++ < 10) { tap(mid(w)); await sleep(1000); i--; continue; } // ANR-ul nu consumă încercările (cel mult 10 ori)
   const n = pick(all);
-  if (n) { const c = mid(n); if (cmd !== "find" && cmd !== "card") tap(c); console.log(flags.includes("--box") ? n.box.join(" ") : flags.includes("--text") ? n.text || n.desc : c.join(" ")); process.exit(0); }
+  if (n) { const c = mid(n); if (cmd !== "find" && cmd !== "card" && !flags.includes("--dry")) tap(c); console.log(flags.includes("--box") ? n.box.join(" ") : flags.includes("--text") ? n.text || n.desc : c.join(" ")); process.exit(0); }
   if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300");
   await sleep(800);
 }
