@@ -109,7 +109,9 @@ private fun EditSheetBody(
         if (truthy(d["fromText"])) return // a doua atingere, prelucrată înainte să dispară rândul
         if (quick.isBlank()) return toast(ctx.getString(R.string.qa_empty))
         val f = QuickAdd.parse(quick, today)
-        set(QuickAdd.draft(f, today)); quick = ""
+        // deviere: site-ul pierde nota scrisă și, când textul nu spune nicio mașină, o pune pe prima în locul celei alese
+        val keep = if (f.g == "auto" && Draft.text(d, "g") == "auto" && f.n.isEmpty()) listOf("note", "car", "n") else listOf("note")
+        set(JsonObject(QuickAdd.draft(f, today) + d.filterKeys { it in keep })); quick = ""
         if (f.d == null) toast(ctx.getString(R.string.qa_no_date))
     }
     var saved by remember { mutableStateOf(false) } // o a doua atingere, prelucrată înainte să dispară foaia, ar adăuga termenul nou încă o dată
@@ -144,10 +146,14 @@ private fun EditSheetBody(
                 FieldLabel(stringResource(R.string.f_note))
                 TextBox("f_note", Draft.text(d, "note"), { set(Draft.with(d, "note" to JsonPrimitive(it))) },
                     stringResource(if (g == "auto") R.string.ph_note_auto else R.string.ph_note), max = 80)
-                // shortcut: memento propriu (f_rd), km și cost sunt în spatele can()/fHid() (q3c:75-77); etapa 6. Atașamentele (q3c:230) vin la etapa 4c
+                // shortcut: memento propriu (f_rd) și km sunt în spatele can()/fHid() (q3c:75-76); etapa 6. Atașamentele (q3c:230) vin la etapa 4c
                 OfficialLinks(d, endPad = 0.dp, minHeight = 48.dp)  // `offLinks(cur)` după nota: linkurile oficiale ale tipului, în browser
                 if (Draft.showsMute(d)) CheckRow("f_mu", stringResource(R.string.f_mute), Draft.flag(d, "mu")) { set(Draft.with(d, "mu" to JsonPrimitive(it))) }
                 if (!Draft.flag(d, "ex") && !Draft.flag(d, "mu")) reminder(d)
+                if (g == "auto") { // shortcut: `can("item_history")` vine la etapa 6, ca la istoric
+                    FieldLabel(stringResource(R.string.f_cost))
+                    TextBox("f_cost", Draft.text(d, "p"), { set(Draft.with(d, "p" to JsonPrimitive(it))) }, decimal = true)
+                }
                 if (LocalInFamily.current && g != "sub") CheckRow("f_sh", stringResource(R.string.fam_share), truthy(d["sh"])) { set(Draft.with(d, "sh" to JsonPrimitive(it))) }
                 // shortcut: `can("steps")` și `can("item_history")` vin la etapa 6; până atunci pașii și istoricul sunt deschise tuturor
                 if (editing) state.item(Draft.text(draft, "id"))?.let { x -> // termenul șters între timp nu mai are nici pași

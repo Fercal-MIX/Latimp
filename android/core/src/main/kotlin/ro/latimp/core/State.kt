@@ -1,5 +1,6 @@
 package ro.latimp.core
 
+import java.math.BigDecimal
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -63,5 +64,5 @@ object LtState {
     }
 
     // JSON.stringify de JS scrie null pentru Infinity/NaN
-    internal fun num(d: Double): JsonElement = if (!d.isFinite()) JsonNull else if (d == Math.rint(d) && Math.abs(d) < 1e15) JsonPrimitive(d.toLong()) else JsonPrimitive(d)
+    internal fun num(d: Double): JsonElement = if (!d.isFinite()) JsonNull else if (d == Math.rint(d) && Math.abs(d) < 1e15) JsonPrimitive(d.toLong()) else JsonPrimitive(BigDecimal(BigDecimal.valueOf(d).toPlainString())) // 12345678.5, nu 1.23456785E7
 }

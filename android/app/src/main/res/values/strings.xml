@@ -1005,6 +1005,7 @@
     <string name="qa_fill">Completează</string>
     <string name="qa_empty">Scrie ce vrei să adaugi</string>
     <string name="qa_no_date">N-am găsit data. Alege-o în formular.</string>
+    <string name="f_cost">Cost (lei, opțional)</string>
     <string name="qa_done">Completat din text</string>
     <string name="qa_check">Verifică fiecare câmp înainte să salvezi.</string>
 </resources>

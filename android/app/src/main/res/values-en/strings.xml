@@ -977,10 +977,11 @@
     <string name="st_send_meter">Send it in the supplier\'s app</string>
     <!-- 4c: quick add from text -->
     <string name="qa_label">Quick add from text</string>
-    <string name="qa_example">E.g.: insurance 12 March 450 lei</string>
+    <string name="qa_example">E.g.: Netflix 45 lei 25.03</string>
     <string name="qa_fill">Fill in</string>
     <string name="qa_empty">Write what you want to add</string>
     <string name="qa_no_date">Couldn\'t find the date. Pick it in the form.</string>
+    <string name="f_cost">Cost (lei, optional)</string>
     <string name="qa_done">Filled in from text</string>
     <string name="qa_check">Check each field before saving.</string>
 </resources>
