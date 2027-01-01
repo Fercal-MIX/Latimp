@@ -110,7 +110,7 @@ internal class QuickAddTest : FirstHarness() {
     // Ce a completat omul cu mâna nu se înlocuiește la „Salvează”; rândul necitit trece în notă, dacă e goală. Doar „Completează” are voie să înlocuiască.
     @Test fun saveNeverReplacesWhatWasTyped() {
         start(ONE, CAR)
-        fun byHand(note: String) { newItem(); type("qa_t", "RCA 12 martie 2099 450 lei"); press("Documente"); press("Card bancar"); type("f_m", "01/2098"); type("f_n", "BT"); if (note.isNotEmpty()) type("f_note", note); press("Salvează") }
+        fun byHand(note: String) { newItem(); type("qa_t", "RCA 12 martie 2099 450 lei"); pill("Documente"); pill("Card bancar"); type("f_m", "01/2098"); type("f_n", "BT"); if (note.isNotEmpty()) type("f_note", note); press("Salvează") }
         byHand(""); assertEquals(listOf("cb", "BT", "2098-01-31", "RCA 12 martie 2099 450 lei"), listOf("t", "n", "d", "note").map { items().last().s(it) }); assertEquals(2, items().size)
         byHand("a mea"); assertEquals(listOf("cb", "BT", "2098-01-31", "a mea"), listOf("t", "n", "d", "note").map { items().last().s(it) }); assertEquals(3, items().size)
         newItem(); type("qa_t", "RCA 12 martie 2099 450 lei"); type("f_n", "Ana"); press("Salvează"); assertTrue(shown("Alege o dată validă")); assertEquals("Ana", typed("f_n")); assertEquals("", typed("f_note")); assertEquals("RCA 12 martie 2099 450 lei", typed("qa_t"))
