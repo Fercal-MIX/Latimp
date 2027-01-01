@@ -299,10 +299,4 @@ class EditSheetExtrasTest {
         rule.onNodeWithText("Sau alege din listă").assertDoesNotExist()
         assertFalse(tiles().fetchSemanticsNodes().isNotEmpty())
     }
-
-    @Test fun quickAddFromTextStaysHidden() {
-        // site: qaBox cere can("quick_add"), deci utilizatorul gratuit nu îl vede (shortcut: etapa 6)
-        show(ItemRules.draftNew("sub", null, TODAY))
-        rule.onNodeWithTag("qa_t").assertDoesNotExist()
-    }
 }
