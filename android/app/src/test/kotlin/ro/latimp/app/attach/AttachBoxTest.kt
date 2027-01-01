@@ -117,10 +117,10 @@ internal class AttachBoxTest : AttachHarness() {
         scenario!!.recreate(); settle(); assertFalse(has("f_note"))
         scenario!!.onActivity { assertTrue(it.activityResultRegistry.dispatchResult(code, Activity.RESULT_OK, Intent().setData(file(SECRET, PDF, pdf())))) }; settle()
     }
+    // Alegerea așteaptă formularul termenului ei, fiindcă `EditSheet` stă sub `key(draft)`: fără el, documentul ar ajunge la primul formular deschis.
     @Test fun latePickNeverLandsOnAnotherItem() {
         pickWhileRecreated(); edit("bbb2222"); pump(300); settle(); assertEquals(0, core.app.state.value.item("bbb2222")!!.docs().size); assertEquals(0, saved()!!.docs().size); assertTrue(bucket.isEmpty())
-        line().assertTextEquals("Alege din nou documentul."); press("Renunță")
-        edit(); pump(300); settle(); assertEquals("folosit o dată", 0, saved()!!.docs().size); assertTrue(bucket.isEmpty())
+        press("Renunță"); edit(); soon("atașat la al lui") { saved()!!.docs().size == 1 }; assertEquals(0, core.app.state.value.item("bbb2222")!!.docs().size); assertEquals(1, bucket.size)
     }
     @Test fun latePickForTheSameItemAttachesOnce() {
         pickWhileRecreated(); edit(); soon("atașat") { saved()!!.docs().size == 1 }; press("Renunță"); scenario!!.recreate(); settle(); edit(); pump(300); settle(); assertEquals(1, saved()!!.docs().size); assertEquals(1, bucket.size)
