@@ -36,13 +36,23 @@ object Sync {
                     val bm = if (ided(b)) byId(b) else emptyMap()
                     val lm = byId(l)
                     val rm = byId(r)
-                    JsonArray((rm.keys + lm.keys).mapNotNull { if (!eq(lm[it], bm[it])) lm[it] else rm[it] })
+                    JsonArray((rm.keys + lm.keys).mapNotNull { if (eq(lm[it], bm[it])) rm[it] else if (eq(rm[it], bm[it])) lm[it] else withDocs(bm[it], lm[it], rm[it]) })
                 }
                 else -> if (!eq(l, b)) l else r
             }
             if (v != null) put(k, v)
         }
     })
+
+    /** Abatere de la site, unde versiunea care câștigă îl ia pe `att` cu ea: un document atașat pe celălalt telefon ar dispărea din termen, iar fișierul ar rămâne pe server. */
+    private fun withDocs(b: JsonElement?, l: JsonElement?, r: JsonElement?): JsonElement? {
+        fun docs(x: JsonElement?) = ((x as? JsonObject)?.get("att") as? JsonArray).orEmpty()
+        fun id(d: JsonElement) = (d as? JsonObject)?.get("id")
+        if (l !is JsonObject || r !is JsonObject) return l
+        val here = docs(l).map(::id); val there = docs(r).map(::id); val before = docs(b).map(::id)
+        val att = docs(l).filter { id(it) == null || id(it) in there || id(it) !in before } + docs(r).filter { id(it) != null && id(it) !in here && id(it) !in before }
+        return if (att == docs(l)) l else JsonObject(l + ("att" to JsonArray(att)))
+    }
 
     /** Termenele reale, fără cele de exemplu (`ex`). */
     fun realCount(state: JsonObject?): Int =
