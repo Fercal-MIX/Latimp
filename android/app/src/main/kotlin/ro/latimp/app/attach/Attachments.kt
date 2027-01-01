@@ -76,6 +76,8 @@ class Attachments(
     private var mine: String? = null
 
     init {
+        app.onChange = ::dropped
+        scope.launch { combine(app.state, supa.session) { _, _ -> }.collect { observe() } }
     }
 
     /** Contul conectat, același cu al agendei. */
@@ -110,7 +112,17 @@ class Attachments(
     fun say(item: String, m: Msg) { line = item to m }
 
     /** Merge până la capăt și dacă formularul sau ecranul dispare. */
-    fun add(item: String, uri: Uri) { }
+    fun add(item: String, uri: Uri) {
+        val uid = account
+        if (uid == null || sending != null) return
+        sending = item; line = null
+        upload = scope.launch {
+            try {
+                val m = try { send(uid, item, uri) } catch (e: Refused) { Msg(e.why) } catch (_: SupaError) { Msg(R.string.att_failed) }
+                say(item, m); said.trySend(item to m)
+            } finally { current = null; sending = null; kick() }
+        }
+    }
 
     // shortcut: `can("attachments")` vine la etapa 6, cu abonamentele; până atunci documentele sunt deschise tuturor
     private suspend fun send(uid: String, item: String, uri: Uri): Msg {
@@ -131,15 +143,25 @@ class Attachments(
     }
 
     /** „Scoate”. */
-    fun remove(item: String, id: String) { }
+    fun remove(item: String, id: String) {
+        line = null
+        app.update { cur ->
+            if (cur.item(item)?.docs().orEmpty().none { it.id == id }) null
+            else cur.mapItem(item) { x -> x.with("att", JsonArray((x["att"] as JsonArray).filterNot { (it as? JsonObject)?.str("id") == id })) }
+        }
+    }
 
     /** Adresa de deschis în browser, bună 120 de secunde. Dosarul e al contului conectat: documentul altui cont nu se găsește. */
-    suspend fun address(id: String): String = throw SupaError(401, null)
+    suspend fun address(id: String): String = supa.signed("${account ?: throw SupaError(401, null)}/$id", 120)
 
     // ---- ștergerea de pe server ----
 
     /** La deschidere, la revenire și la revenirea rețelei. */
-    fun kick() { }
+    fun kick() {
+        if (closing) return
+        if (job?.isActive == true) { again = true; return }
+        job = scope.launch(Dispatchers.Main) { do { again = false; work() } while (again) } // nu `immediate`: [job] trebuie să existe înainte să înceapă
+    }
 
     /** Hotărăște agenda la zi cu contul: una veche sau încă neunită ar șterge documentul unui termen care există. */
     private suspend fun work() {
@@ -161,7 +183,13 @@ class Attachments(
     }
 
     /** În jurul sfârșitului sesiunii sau al golirii telefonului: se șterge ce a rămas, cât mai avem voie; [block] hotărăște cât așteaptă. O încărcare neterminată nu mai intră în agendă. */
-    suspend fun close(block: suspend (Job?) -> Unit) { block(null) }
+    suspend fun close(block: suspend (Job?) -> Unit) {
+        closing = true
+        retry?.cancel()
+        val uid = account
+        val gone = if (uid == null || sending == null && due(uid).isEmpty()) null else { val before = job; scope.launch { upload?.join(); before?.join(); work() } }
+        try { block(gone) } finally { gone?.cancel(); closing = false; kick() }
+    }
 
     private companion object {
         const val OWED = "owed."

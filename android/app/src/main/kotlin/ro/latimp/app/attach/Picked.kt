@@ -31,7 +31,6 @@ internal class Refused(@StringRes val why: Int) : Exception()
 
 /** Conținutul hotărăște ce e fișierul, nu tipul declarat de aplicația din care vine. */
 internal fun readPicked(files: ContentResolver, uri: Uri): Picked {
-    if (files != null) throw Refused(R.string.att_unreadable)
     fun open(): InputStream = files.openInputStream(uri) ?: throw IOException()
     try {
         val name = files.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }

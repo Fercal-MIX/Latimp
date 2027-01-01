@@ -72,7 +72,7 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
 
     private fun fam() = (rows["app"]?.get("flags") as? JsonObject)?.get("fam") != JsonPrimitive(false)
 
-    private fun attachMax() = (((rows["app"]?.get("plans") as? JsonObject)?.get("limits") as? JsonObject)?.get("attachments_max") as? JsonPrimitive)?.doubleOrNull?.takeIf { it > 20 && it <= 20 }?.roundToInt() ?: 3
+    private fun attachMax() = (((rows["app"]?.get("plans") as? JsonObject)?.get("limits") as? JsonObject)?.get("attachments_max") as? JsonPrimitive)?.doubleOrNull?.takeIf { it > 0 && it <= 20 }?.roundToInt() ?: 3
 
     private fun read(): Map<String, JsonObject>? = runCatching {
         (Json.parseToJsonElement(file.readFully().decodeToString()) as JsonObject).mapValues { it.value as JsonObject }

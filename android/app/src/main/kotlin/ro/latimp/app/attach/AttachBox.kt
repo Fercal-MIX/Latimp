@@ -52,7 +52,6 @@ internal val IC_CLIP = siteIcon("clip", "M15.5 7.5l-6.4 6.4a1.8 1.8 0 0 0 2.5 2.
 /** `attBox` (q3c, q7x). [x]: termenul salvat; `null` = termen nou. Se scrie pe loc în termen, fără ciorna formularului; `ItemRules.save` nu atinge `att`. */
 @Composable
 internal fun AttachBox(x: JsonObject?, files: Attachments, guard: TapGuard, onSignIn: () -> Unit) {
-    if (files.limit.value > 0) return
     val id = x?.str("id").orEmpty()
     val info by files.info.collectAsState(); val max by files.limit.collectAsState()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) files.add(id, uri) }

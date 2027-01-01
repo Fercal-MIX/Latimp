@@ -86,7 +86,7 @@ class Supa(private val url: String, private val key: String, private val store: 
 
     /** Doar cu sesiune: fără ea, serverul ar răspunde la ștergere că a mers, fără să șteargă nimic. */
     private suspend fun storage(method: String, path: String, body: ByteArray, headers: Map<String, String> = emptyMap()): JsonElement =
-        io { if (path != "") throw SupaError(0, null); if (state.value == null) throw SupaError(401, null); authorized(method, "/storage/v1/object/$path", body, headers) }
+        io { if (state.value == null) throw SupaError(401, null); authorized(method, "/storage/v1/object/$path", body, headers) }
 
     private fun JsonElement.bytes() = toString().encodeToByteArray()
 

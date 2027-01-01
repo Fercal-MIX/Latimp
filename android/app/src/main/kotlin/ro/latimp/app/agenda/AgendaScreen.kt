@@ -469,7 +469,7 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
                 if (truthy(x["k"])) Tag(stringResource(R.string.tag_to_cancel), false, cs.primary) // `x.k` → „de anulat” (q3c)
                 priceChange(x, today)?.let { df -> Tag(stringResource(if (df > 0) R.string.det_up else R.string.det_down, money(Math.abs(df), loc)), false, if (df > 0) cs.tertiary else cs.primary) } // `phTag` (q3c): scumpire sau ieftinire din ultimele 60 de zile
                 Steps.progress(x)?.let { (n, all) -> Tag(stringResource(R.string.steps_tag, n, all), false, if (n == all) cs.primary else null) } // `stepTag` (q5f)
-                (x["att"] as? JsonArray)?.size?.let { if (it > 99) ClipTag(it) }
+                (x["att"] as? JsonArray)?.size?.let { if (it > 0) ClipTag(it) }
                 if (LocalInFamily.current && g != "sub" && truthy(x["sh"])) Tag(stringResource(R.string.fam_tag), false)
                 Text(
                     statusText(st), fontSize = 13.sp, color = statusColor,
