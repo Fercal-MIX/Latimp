@@ -14,7 +14,7 @@ nothing_saved() {
 }
 look() { shot $1; night $1-night "$2"; } # zi și noapte
 up() { adb shell input swipe 540 1700 540 ${1:-900} 600; sleep 1; }
-value() { ui find '^Data( nunții| plecării)? [0-9-]*$' --re --text; } # ce scrie în câmpul datei
+value() { ui find '^Data( nunții| plecării)? [0-9-]*$' --re --text | grep -oE '[0-9-]+$' || true; } # ce scrie în câmpul datei
 # pick <aaaa-ll-zz>: data aleasă cu degetul, din calendarul deschis de câmpul „Data”
 long=(ianuarie februarie martie aprilie mai iunie iulie august septembrie octombrie noiembrie decembrie)
 pick() {
@@ -25,9 +25,13 @@ pick() {
   ui tap "(^|[^0-9])$((10#${1:8:2})) ${long[10#${1:5:2} - 1]} ${1:0:4}" --re; ui tap OK
   sleep 1; if [ "$(value)" != "$1" ]; then echo "data aleasă e $(value), nu $1"; return 1; fi
 }
-over_kb() { # over_kb <text>…: fiecare stă întreg deasupra tastaturii
-  local top t b; kb; sleep 1; top=$(kb_top); for t in "$@"; do b=$(ui find "$t" --box); echo "tastatura începe la $top; „$t”: $b"; [ "${b##* }" -le "$top" ]; done
-}
+# above <y> <text>…: fiecare stă întreg deasupra lui <y>; over_kb: deasupra tastaturii deschise. Mesajele scurte cer marginea tastaturii dinainte
+above() { local t b; for t in "${@:2}"; do b=$(ui find "$t" --box); echo "tastatura începe la $1; „$t”: $b"; [ "${b##* }" -le "$1" ]; done; }
+over_kb() { kb; sleep 1; above "$(kb_top)" "$@"; }
+# save_kb <y>: „Salvează” cu tastatura deschisă: foaia se derulează deasupra ei
+save_kb() { local i b; for i in $(seq 12); do b=$(ui find "Salvează" --box --once 2>/dev/null || true); if [ -n "$b" ] && [ "${b##* }" -lt "$1" ]; then ui tap "Salvează"; return 0; fi; adb shell input swipe 540 $(($1 - 150)) 540 $(($1 - 850)) 400; sleep 1; done; echo "„Salvează” nu ajunge deasupra tastaturii"; return 1; }
+# tagged <titlu> <etichetă>: pe card, oricât de jos ar cădea rândul etichetei
+tagged() { ui tapin "$1" "$2" --last --dry >/dev/null; }
 centred() { local b y; b=$(ui card "$1" "$2" --box); read -r _ y _ _ <<<"$b"; echo "cardul „$1”: $b"; [ $y -gt 600 ] && [ $y -lt 1700 ]; } # fără derulare: l-a adus aplicația
 next() { ui tap "Continuă" --scroll; }
 later() { ui find "Vrei să-ți amintim la timp?" >/dev/null; chk 's.nt.ask!==""'; if [ -n "${1:-}" ]; then shot $1; fi; ui tap "Mai târziu"; gone "Vrei să-ți amintim la timp?"; }
@@ -147,20 +151,29 @@ fill() { # fill <numele câmpului> <text>: ca `write`, dar câmpul se caută dup
 }
 open_form() { ui more "$1" --last; ui tap "Editează"; ui find "Pas nou" --scroll >/dev/null; }
 steps() {
-  seed "$WEEK"; ui card "ITP · Logan" '2/3 pași' --scroll >/dev/null; sleep 5; shot steps-tag
+  seed "$WEEK"; tagged "ITP · Logan" "2/3 pași"; sleep 5; shot steps-tag
   open_form "ITP · Logan"; ui find "Programare la stație" --checked >/dev/null; if ui find Plata --checked --once 2>/dev/null; then echo "„Plata” e bifat din pornire"; false; fi; sleep 1; look steps-form "Programare la stație"
   ui tap Plata; ui find Plata --checked >/dev/null; chk 's.items.find(x=>x.id==="i1").ss[2].dn===true' # pe loc, fără „Salvează”
-  ui tap "Pas nou" --scroll; kb; ui tap "Adaugă"; (sleep 0.7; adb exec-out screencap -p > steps-missing.png) & p=$!
-  over_kb "Scrie pasul" "Pas nou"; wait $p
+  ui tap "Pas nou" --scroll; over_kb "Pas nou"; top=$(kb_top); ui tap "Adaugă"; above $top "Scrie pasul"; adb exec-out screencap -p > steps-missing.png
   fill "Pas nou" "Sun la service"; ui tap "Adaugă"; chk 'f("Logan").ss.length===4 && f("Logan").ss[3].t==="Sun la service" && !f("Logan").ss[3].dn'; hidekb; sleep 1; shot steps-added
-  ui tap "Salvează" --scroll; fresh; ui card "ITP · Logan" '3/4 pași' --scroll >/dev/null; open_form "ITP · Logan"; ui find Plata --checked >/dev/null; if ui find "Sun la service" --checked --once 2>/dev/null; then echo "pasul nou e bifat singur"; false; fi
+  ui tap "Salvează" --scroll; fresh; tagged "ITP · Logan" "3/4 pași"; open_form "ITP · Logan"; ui find Plata --checked >/dev/null; if ui find "Sun la service" --checked --once 2>/dev/null; then echo "pasul nou e bifat singur"; false; fi
   chk 'f("Logan").ss.map(x=>!!x.dn).join()==="true,true,true,false"'
   # un pas scris, dar neadăugat: trece peste rotire, iar „Salvează” îl adaugă odată cu restul formularului
   fill "Pas nou" "Iau actele"; hidekb; adb shell wm user-rotation lock 1; sleep 4; adb shell wm user-rotation lock 0; sleep 4; [ "$(ui find "Pas nou" --text --scroll)" = "Iau actele" ]
   ui tap "Salvează" --scroll; chk 'f("Logan").ss.length===5 && f("Logan").ss[4].t==="Iau actele" && f("Logan").hist.length===3'
   # propunerile tipului, pe un termen fără pași
-  ui card "Card bancar · Card BT" Documente --scroll >/dev/null; open_form "Card bancar · Card BT"; ui tap "+ Activează cardul" --scroll; chk 's.items.find(x=>x.id==="b1").ss[0].t==="Activează cardul"'; gone "+ Activează cardul"; sleep 1; shot steps-suggested
+  open_form "Card bancar · Card BT"; ui tap "+ Activează cardul" --scroll; chk 's.items.find(x=>x.id==="b1").ss[0].t==="Activează cardul"'; gone "+ Activează cardul"; sleep 1; shot steps-suggested
 }
+messages() { # mesajele formularului, cu tastatura deschisă
+  local top; seed "$WEEK;s.items[1].ss=Array.from({length:11},(_,i)=>({t:'Pasul '+(i+1),dn:false}))"; ui find "Adaugă un termen" >/dev/null; open_form "ITP · Logan"; fill "Pas nou" "Fara loc"
+  kb; sleep 1; top=$(kb_top); ui tap "+ Plata"; chk 'f("Logan").ss.length===12'; ui find "Un termen poate avea cel mult 12 pași." >/dev/null
+  ui tap "Adaugă"; above $top "Pasul scris nu mai are loc. Scoate un pas sau șterge ce ai scris."; adb exec-out screencap -p > steps-no-room.png
+  sleep 5; save_kb $top; above $top "Pasul scris nu mai are loc. Scoate un pas sau șterge ce ai scris."; chk 'f("Logan").ss.length===12 && !f("Logan").ss.some(x=>x.t==="Fara loc")'
+  hidekb; [ "$(ui find "Pas nou" --text --scroll)" = "Fara loc" ] # ce e scris rămâne, foaia la fel
+  seed "$WEEK"; ui find "Adaugă un termen" >/dev/null; ui tapin Netflix Detalii --last; ui find Nume >/dev/null; ui edit 1; adb shell input keyevent 123 $(printf '67 %.0s' {1..12}); kb; sleep 1; top=$(kb_top)
+  save_kb $top; above $top "Completează numele și prețul"; adb exec-out screencap -p > form-bad-name.png; chk 'f("Netflix").p===50'
+}
+try messages "„Pasul scris nu mai are loc” și un câmp greșit: mesajul stă deasupra tastaturii, foaia rămâne"
 try steps "pașii: bifa rămâne după repornire, pasul nou, mesajul deasupra tastaturii, propunerile"
 tut_lock_end
 
@@ -185,7 +198,7 @@ week_end
 week_sheet() {
   seed "$WEEK;s.nt.wk=false"; ui find "Adaugă un termen" >/dev/null; sleep 2; ui absent "Săptămâna ta"; ui tap "Mai mult" --last; ui tap "Notificări" --has --scroll
   ui tap "Rezumat săptămânal" --has --scroll; chk 's.nt.wk===true'; ui find "Vezi cum arată" --scroll >/dev/null; sleep 1; shot week-row; ui tap "Vezi cum arată"; ui find "$(days_said)" >/dev/null; sleep 1; look week-sheet "$(days_said)"
-  ui tapin "Cea mai plină zi" "Curent · Enel"; ui find "Filtre" >/dev/null; sleep 1; centred "Curent · Enel" '120 lei' # a ieșit din Mai mult
+  ui tapin "Cea mai plină zi" "Curent · Enel"; sleep 1; centred "Curent · Enel" '120 lei' # a ieșit din Mai mult
   ui tap "Mai mult" --last; ui tap "Notificări" --has --scroll; ui tap "Vezi cum arată" --scroll; ui tapin "Cea mai plină zi" "Rezolvă: ITP · Logan"; ui find "Ce riști" >/dev/null
 }
 try week_sheet "rezumatul din Notificări: comutatorul, foaia, butoanele ei"
@@ -211,7 +224,7 @@ tight() {
   fresh; ui tap Abonament --scroll; ui find "Ce abonament ai?" >/dev/null; write 1 Netflix; write 2 40; hidekb; sleep 1; shot $1-tut-1; next; ui find "Când e următoarea plată?" --scroll >/dev/null; pick "$(D 3)"; shot $1-tut-2; next
   ui find "Așa arată în agendă" >/dev/null; sleep 1; shot $1-tut-3; ui tap "Salvează în agendă" --scroll; chk 's.items.length===1 && f("Netflix").p===40'
   seed "$WEEK"; ui find "Săptămâna ta" --scroll >/dev/null; sleep 5; shot $1-week-1; up; shot $1-week-2; up; shot $1-week-3; ui tapin "Cea mai plină zi" "Curent · Enel"; ui card "Curent · Enel" '120 lei' >/dev/null
-  fresh; ui card "ITP · Logan" '2/3 pași' --scroll >/dev/null; open_form "ITP · Logan"; ui find "Pas nou" --scroll >/dev/null; sleep 1; shot $1-steps; ui tap "+ " --has --once 2>/dev/null || true; fill "Pas nou" "Sun la service"; ui tap "Adaugă"; chk 'f("Logan").ss.length===4'
+  fresh; tagged "ITP · Logan" "2/3 pași"; open_form "ITP · Logan"; ui find "Pas nou" --scroll >/dev/null; sleep 1; shot $1-steps; ui tap "+ " --has --once 2>/dev/null || true; fill "Pas nou" "Sun la service"; ui tap "Adaugă"; chk 'f("Logan").ss.length===4'
   seed "$WEEK;s.nt.wk=false"; ui tap "Mai mult" --last; ui tap "Anul tău în LaTimp" --scroll; ui find "Copiază rezumatul" --scroll >/dev/null; sleep 1; shot $1-year
 }
 narrow() { adb shell wm density 540; sleep 3; tight narrow; } # 1080 px la 540 dpi = 320 dp
@@ -243,6 +256,7 @@ upgrade() {
   sleep 3; adb exec-out screencap -p > upgrade-old.png; closed; adb forward --remove tcp:9222; is_offline
   adb install -r "$kotlin_apk"; online; adb logcat -c; adb shell cmd locale set-app-locales $W --locales ro-RO; start
   ui card Dentist Programare --scroll >/dev/null; sleep 5; shot upgrade; ui absent 'Netflix|Spotify|Sală|exemplu' --re
+  open_form Dentist; ui tap "Salvează" --scroll # exemplele se scot la fiecare încărcare; de pe disc pleacă odată cu prima schimbare
   only="s.items.length===1 && s.items[0].id==='real1111' && s.items[0].d==='$(D 12)' && s.items[0].note==='etaj 2' && !('ex' in s.items[0])"
   chk "$only"; fresh; ui card Dentist Programare --scroll >/dev/null; chk "$only"; gate
 }

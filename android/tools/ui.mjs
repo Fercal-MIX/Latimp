@@ -1,6 +1,7 @@
 // Ajutor pentru proba pe emulator: găsește elemente în `uiautomator dump` și le atinge.
 //   node ui.mjs find <text|desc>     scrie "x y" (centrul) când apare; iese 1 după ~25 s
 //   node ui.mjs tap <text|desc>      la fel, apoi atinge; --scroll derulează foaia cât timp nu apare
+//                                    (ce stă sub bara plutitoare a paginii se derulează întâi)
 //   node ui.mjs edit <n>             atinge al n-lea câmp de text (1 = nume, 2 = preț la abonament)
 //   node ui.mjs more <text>          atinge „⋯” de pe cardul care conține textul
 //   node ui.mjs tapin <text> <buton> atinge butonul (text exact) de sub titlul cardului care conține textul
@@ -63,7 +64,9 @@ const pick = (nodes) => {
     }
     return undefined;
   }
-  return flags.includes("--last") ? [...nodes].reverse().find(exact) : nodes.find(exact);
+  const n = flags.includes("--last") ? [...nodes].reverse().find(exact) : nodes.find(exact);
+  const bar = scroll && cmd === "tap" && n && nodes.find((o) => o.text === "Timp liber" || o.text === "Free time"); // pagina, nu o foaie: sub bara plutitoare atingerea ar cădea pe ea sau pe butoanele telefonului
+  return bar && n !== bar && mid(n)[1] > bar.box[1] - 40 ? undefined : n;
 };
 if (cmd === "absent") {
   let nodes = dump(); // un dump eșuat nu dovedește nimic
