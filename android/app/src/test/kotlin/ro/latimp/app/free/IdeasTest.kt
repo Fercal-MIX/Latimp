@@ -179,7 +179,7 @@ internal class IdeasTest : FirstHarness() {
         try {
             AppCore.supaUrl = server.url; panel(many()); start(); until("setările citite") { server.requests.isNotEmpty() }; Thread.sleep(300); settle(); val n = server.requests.size
             free(); click("adjust"); click("flt_who_2"); type("free_det", SECRET); ask(); click("refine_rain"); click("idea_save_0"); click("ideas_any"); Thread.sleep(300); settle()
-            assertEquals(server.requests.drop(n).map { it.path }, n, server.requests.size); assertNull(web().firstOrNull())
+            assertEquals("${server.requests.drop(n).map { it.path }}", n, server.requests.size); assertNull(web().firstOrNull())
             assertEquals(emptyList<String>(), ShadowLog.getLogs().filter { SECRET in "${it.msg} ${it.throwable}" || "Ideea " in "${it.msg}" }.map { it.tag })
         } finally { server.close() }
     }
