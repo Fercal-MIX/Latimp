@@ -117,7 +117,7 @@ undo_keeps() {
 try undo_keeps "ștergere și „Anulează”, o dată și de două ori: fișierele rămân; fără „Anulează” dispar după câteva secunde"
 
 removal() {
-  signed "s.items=[$DEN,$DOCS}]" $H1 $H2; docs_of Dentist; ui tap "Scoate" --last; gone poza.jpg; T0=$SECONDS; chk "f('Dentist').att.map(a=>a.id).join()==='$H1'"; sleep 1; still $H1 $H2; files_are "['$A/$H1']"; echo "„Scoate”: șters după $((SECONDS - T0)) s"
+  signed "s.items=[$DEN,$DOCS}]" $H1 $H2; docs_of Dentist; ui tap "Scoate: poza.jpg"; gone poza.jpg; T0=$SECONDS; chk "f('Dentist').att.map(a=>a.id).join()==='$H1'"; sleep 1; still $H1 $H2; files_are "['$A/$H1']"; echo "„Scoate”: șters după $((SECONDS - T0)) s"
   # fără rețea: cu aplicația deschisă, apoi cu aplicația oprită înainte să revină rețeaua
   signed "s.items=[$DEN,att:[{id:'$H1',n:'polita.pdf',t:'pdf'}]},$VAC,att:[{id:'$H2',n:'poza.jpg',t:'img'}]},{id:'p13',g:'per',t:'prog',n:'Analize',d:d(30),rep:0,note:'',att:[{id:'$H3',n:'analize.pdf',t:'pdf'}]}]" $H1 $H2 $H3
   offline; del Dentist; until_s $((T0 + 20)); still $H1 $H2 $H3; online; files_are "['$A/$H2','$A/$H3']"; echo "Rețeaua a revenit: șters"; rchk 's.items.length===2'
@@ -155,7 +155,7 @@ other_account() {
   account u-mama mama@test.ro; ui tap "Conectează-te" --scroll; login mama@test.ro; chk 's.acct.e==="mama@test.ro"'; ui find polita.pdf >/dev/null; mark=$(log_size)
   ui tap polita.pdf; ui find "Nu am putut deschide documentul." >/dev/null; front | grep -q $W; shot docs-other-account
   lchk "(a=>a.some(x=>x.p==='/storage/v1/object/sign/attachments/u-mama/$H1'&&x.s===400)&&!a.some(x=>x.p.includes('/$A/')||x.m==='GET'&&x.p.startsWith('/storage/')))(l.slice($mark))"
-  ui tap "Scoate" --last; chk 'f("Dentist").att.length===1'; lchk "l.slice($mark).some($erased)"; still $H1 $H2 # „Scoate” al altui cont nu atinge fișierul Anei
+  ui tap "Scoate: polita.pdf"; chk 'f("Dentist").att.length===1'; lchk "l.slice($mark).some($erased)"; still $H1 $H2 # „Scoate” al altui cont nu atinge fișierul Anei
   token=$(curl -s -X POST $FAKE/auth/v1/verify -d '{"email":"mama@test.ro","token":"12345678"}' | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).access_token)')
   curl -s -X POST $FAKE/storage/v1/object/sign/attachments/$A/$H1 -H "apikey: anon" -H "Authorization: Bearer $token" -d '{"expiresIn":120}' | grep '"404"'
 }
@@ -193,7 +193,7 @@ tight() {
   signed "s.items=[$DEN,att:[{id:'$H1',n:'$LUNG',t:'pdf'},{id:'$H2',n:'poza.jpg',t:'img'}]}]" $H1 $H2
   ui tapin Dentist "Documente atașate: 2" --last --dry --tallest >/dev/null; sleep 1; shot $1-card
   ui more Dentist --last --tallest; ui tap "Editează"; ui find "$LUNG" --scroll >/dev/null; ui find "Alege un fișier" --scroll >/dev/null; sleep 1; shot $1-docs
-  for f in "$LUNG" poza.jpg; do n=$(ui find "$f" --box); s=$(ui find "^Scoate.*$f|^Scoate\$" --re --box); echo "$f: $n; „Scoate”: $s"; [ "$(cut -d' ' -f3 <<<"$n")" -le "$(cut -d' ' -f1 <<<"$s")" ]; done
+  for f in "$LUNG" poza.jpg; do n=$(ui find "$f" --box); s=$(ui find "Scoate: $f" --box); echo "$f: $n; „Scoate”: $s"; [ "$(cut -d' ' -f3 <<<"$n")" -le "$(cut -d' ' -f1 <<<"$s")" ]; done
 }
 narrow() { adb shell wm density 540; sleep 3; tight narrow; } # 320 dp
 try narrow "la 320 dp"
