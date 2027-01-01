@@ -102,7 +102,7 @@ strip() {
   if px same strip-0.png strip-$1-4.png; then echo "pagina nu s-a derulat, deci nu dovedește nimic"; false; fi; rm strip-0.png strip-$1-[134].png
 }
 clock_strip() {
-  local m; seed 's.nt.push=true;s.items=Array.from({length:14},(_,i)=>i%2?{id:"s"+i,g:"sub",t:"sub",n:"Abonament"+i,p:20+i,c:"m",d:d(2+i)}:{id:"p"+i,g:"per",t:"prog",n:"Programare"+i,d:d(2+i)}).concat({id:"an",g:"per",t:"prog",n:"Departe",d:d(365)})'
+  local m; seed 's.nl=Date.now();s.items=Array.from({length:14},(_,i)=>i%2?{id:"s"+i,g:"sub",t:"sub",n:"Abonament"+i,p:20+i,c:"m",d:d(2+i)}:{id:"p"+i,g:"per",t:"prog",n:"Programare"+i,d:d(2+i)}).concat({id:"an",g:"per",t:"prog",n:"Departe",d:d(365)})'
   for m in no yes; do
     adb shell cmd uimode night $m; sleep 4; fresh; ui find "Adaugă un termen" >/dev/null; sleep 2; strip agenda-$m
     ui tap "Agendă" --last; ui find "Ce vezi" >/dev/null; sleep 1; shot strip-menu-$m; back; ui more Programare4 --last; ui tap "Editează"; ui find "Nume sau titlu" >/dev/null; sleep 1; shot strip-sheet-$m; back
@@ -251,7 +251,7 @@ killed() {
   local p; signed "s.items=[$DEN},$VAC}]"; form Dentist; write 1 TextulMeu; hidekb; down; ui tap "Alege un fișier" --scroll; reach polita.pdf; p=$(app_pid); [ -n "$p" ]
   for i in $(seq 20); do adb shell am kill $W; sleep 1; if [ -z "$(app_pid)" ]; then break; fi; done; [ -z "$(app_pid)" ]; front | grep documentsui; echo "Procesul $p a fost oprit cu selectorul deschis"
   ui tap polita.pdf --last; in_app; sleep 5; shot killed; ui find "Adaugă un termen" >/dev/null; ui absent "Editează"; echo "Formularul s-a închis, se vede agenda"; still; chk 's.items.length===2 && f("Dentist") && f("Vaccin") && !s.items.some(x=>(x.att||[]).length)'
-  docs_of Vaccin; sleep 8; shot killed-other-item; echo "După deschiderea altui termen: $(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.map(x=>x.n+": "+(x.att||[]).length).join(", "))'); pe server: $(curl -s $FAKE/_files)"
+  docs_of Vaccin; sleep 8; ui texts; shot killed-other-item; echo "După deschiderea altui termen: $(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.map(x=>x.n+": "+(x.att||[]).length).join(", "))'); pe server: $(curl -s $FAKE/_files)"
   ui absent polita.pdf; chk '!(f("Vaccin").att||[]).length'; still
 }
 try killed "aplicația oprită de Android cât selectorul e deschis: agenda întreagă, niciun document la alt termen"
@@ -276,7 +276,7 @@ signout_undo() {
   local m g o now t
   for t in 1 2 3; do
     signed "s.items=[$DEN,$DOCS},$VAC}]" $H1 $H2; m=$(ui tap "Mai mult" --last); g=$(ui tap "Gestionează" --last); ui find "Contul tău" >/dev/null; sleep 1; o=$(ui find "Deconectează-te"); back; ui tap "Agendă" --last
-    del Dentist; now=$(date +%s%3N); adb shell "input tap $m; sleep 0.6; input tap $g; sleep 0.7; input tap $o; sleep 0.8; input tap $o"
+    del Dentist; now=$(date +%s%3N); adb shell "sleep 0.6; input tap $m; sleep 0.5; input tap $g; sleep 0.6; input tap $o; sleep 0.7; input tap $o"; adb exec-out screencap -p > signout-tap.png
     while [ $(($(date +%s%3N) - now)) -lt 4600 ]; do if adb shell run-as $W cat files/buzunar.v2.json | grep -q '"acct":null'; then break; fi; done
     adb exec-out screencap -p > signout-early.png; now=$(($(date +%s%3N) - now)); echo "Ieșit din cont și fotografiat la $now ms după ștergere"; chk '!s.acct && !f("Dentist") && f("Vaccin")'
     if [ $now -lt 4800 ]; then break; fi; echo "prea târziu, „Anulează” ar fi dispărut oricum"; [ $t -lt 3 ]
