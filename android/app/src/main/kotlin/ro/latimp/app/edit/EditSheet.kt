@@ -91,7 +91,8 @@ private fun EditSheetBody(
     onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onSaved: () -> Unit, reminder: @Composable (JsonObject) -> Unit, guard: TapGuard, onCarField: (JsonElement?, String, String) -> Unit, documents: @Composable (JsonObject?) -> Unit,
 ) {
     val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
-    var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
+    val opened = remember { Draft.carInit(draft, cars) }
+    var d by remember { mutableStateOf(opened) }
     var confirmDelete by remember { mutableStateOf(false) } // `cur.del` din delItem: primul tap cere confirmarea, al doilea șterge
     val snack = remember { SnackbarHostState() }; val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -120,12 +121,13 @@ private fun EditSheetBody(
     var saved by remember { mutableStateOf(false) } // o a doua atingere, prelucrată înainte să dispară foaia, ar adăuga termenul nou încă o dată
     fun save() {
         if (saved) return
-        // deviere: pe site rândul scris și necitit se pierde. O atingere dublă nu are voie să și salveze ce nu a văzut nimeni
-        if (!editing && !truthy(d["fromText"]) && quick.isNotBlank()) { guard.allow("qa_save"); return fill() }
+        // deviere: pe site rândul scris și necitit se pierde. Aici completează formularul neatins; în cel completat cu mâna trece doar în nota goală. O atingere dublă nu are voie să și salveze ce nu a văzut nimeni
+        if (d == opened && quick.isNotBlank()) { guard.allow("qa_save"); return fill() }
         if (truthy(d["fromText"]) && !guard.allow("qa_save")) return
+        val ready = if (quick.isNotBlank() && Draft.text(d, "note").isBlank()) Draft.with(d, "note" to JsonPrimitive(quick)) else d
         var res: Saved? = null; var noRoom = false
         onUpdate { cur ->
-            val ok = saveDraft(cur, Draft.grab(d, rate, draft), today, newId).also { res = it } as? Saved.Ok
+            val ok = saveDraft(cur, Draft.grab(ready, rate, draft), today, newId).also { res = it } as? Saved.Ok
             // deviere: pe site pasul scris și neadăugat se pierde. Lista plină oprește salvarea, ca un câmp greșit
             if (ok == null || step.isBlank()) ok?.state else Steps.add(ok.state, ok.id, step).takeIf { it !== ok.state }.also { noRoom = it == null }
         }
