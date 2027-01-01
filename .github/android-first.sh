@@ -77,7 +77,7 @@ tut_back() {
     nav $m; seed 's.nt.ask=""'; ui tap RCA; write 1 Logan; hidekb; next; pick $due; next; ui find "Pasul 3 din 3" >/dev/null
     echo "Cine primește Înapoi (${m% *}):"; adb shell dumpsys window windows | tr -d '\r' | grep -E 'Window #.*latimp|OnBackInvokedCallbackInfo' | head -8 || true
     sys_back "$m"; ui find "Pasul 2 din 3" >/dev/null; [ "$(value)" = $due ]
-    sys_back "$m"; ui find "Pasul 1 din 3" >/dev/null; [ "$(ui edit 1 --text)" = Logan ]; hidekb; ui find "Pasul 1 din 3" >/dev/null
+    sys_back "$m"; ui find "Pasul 1 din 3" >/dev/null; ui find Logan >/dev/null # fără să atingă câmpul: tastatura care tocmai se deschide ar lăsa Înapoi să treacă la foaie
     sys_back "$m"; gone "Pasul 1 din 3"; ui find "Adaugă primul tău termen" >/dev/null; front | grep $W; nothing_saved; shot tut-back-${m% *}
   done
 }
@@ -90,7 +90,7 @@ tut_lock() {
   ui tap RCA; write 1 Logan; hidekb; next; pick $due
   adb shell wm user-rotation lock 1; sleep 4; shot tut-landscape; [ "$(value)" = $due ]; adb shell wm user-rotation lock 0; sleep 4; ui find "Pasul 2 din 3" >/dev/null; shot tut-lock-2
   home; film tut-lock start; pad; covered; shot tut-pad; px hidden tut-lock-2.png tut-lock.mp4 25 tut-pad.png # 25: fundalul lansatorului, ca la fam_join
-  pin 1234; gone "Introdu PIN-ul"; ui find "Pasul 2 din 3" >/dev/null; [ "$(value)" = $due ]; back; ui find "Pasul 1 din 3" >/dev/null; [ "$(ui edit 1 --text)" = Logan ]; hidekb
+  pin 1234; gone "Introdu PIN-ul"; ui find "Pasul 2 din 3" >/dev/null; [ "$(value)" = $due ]; back; ui find "Pasul 1 din 3" >/dev/null; ui find Logan >/dev/null
   home; snap tut-recents; px blank tut-recents.png
   # Android oprește aplicația la pasul 1: nimic pe jumătate
   closed; start; unlock; ui find "Adaugă primul tău termen" >/dev/null; nothing_saved
