@@ -65,12 +65,25 @@ internal class LifeSheetTest : FirstHarness() {
 
     // O nuntă apropiată are pași care trebuiau făcuți deja: rămân cu data lor, cu anul la vedere când e altul.
     @Test fun nearWeddingKeepsPastSteps() {
-        start(ONE); life(); click("life_wed"); pick("life_date", today.plusDays(20)); click("life_go"); assertEquals("${today.minusDays(160)}", items()[1].s("d"))
+        start(ONE); life(); click("life_wed"); pick("life_date", today.plusDays(20)); click("life_row_0"); click("life_go"); assertEquals("${today.minusDays(160)}", items()[1].s("d"))
+    }
+
+    // Un plan nou nu începe cu „Ceva a expirat”: pașii trecuți așteaptă nebifați. Altă dată îi socotește din nou, dar ce a atins omul rămâne.
+    @Test fun pastStepsStartUnticked() {
+        fun on(vararg want: Boolean) { want.forEachIndexed { i, y -> if (y) row(i).assertIsOn() else row(i).assertIsOff() } }
+        fun go(t: String) = rule.onNodeWithTag("life_go").assertTextContains(t)
+        start(ONE); life(); click("life_wed"); on(false, false, true, true); go("Adaugă 2 termene")
+        for (i in 0..1) row(i).assertTextContains("data a trecut", substring = true).assertIsEnabled()
+        assertEquals("doar pașii trecuți o spun", 2, rule.onAllNodesWithText("data a trecut", substring = true).fetchSemanticsNodes().size)
+        click("life_row_0"); click("life_row_3"); on(true, false, true, false); go("Adaugă 2 termene")
+        pick("life_date", today.plusDays(300)); on(true, true, true, false); go("Adaugă 3 termene"); assertFalse(shown("data a trecut"))
+        pick("life_date", today.plusDays(60)); on(true, false, true, false); go("Adaugă 2 termene")
+        click("life_go"); assertEquals(listOf("${today.minusDays(120)}", "${today.plusDays(30)}"), items().drop(1).map { it.s("d") })
     }
 
     // Întrebarea vine și când primele termene sunt mai multe odată; vorbește despre cel mai apropiat pentru care mai vine un memento, nu despre pașii trecuți.
     @Test fun questionFollowsALifeEventOnAnEmptyAgenda() {
-        start(asked = false); life(); click("life_wed"); pick("life_date", today.plusDays(40)); click("life_go"); assertEquals(4, items().size)
+        start(asked = false); life(); click("life_wed"); pick("life_date", today.plusDays(40)); click("life_row_0"); click("life_row_1"); click("life_go"); assertEquals(4, items().size)
         assertTrue(asked()); assertFalse(shown("A expirat pe")); assertTrue(shown("cu 7 zile înainte de „Actele la starea civilă”"))
     }
 
@@ -92,7 +105,7 @@ internal class LifeSheetTest : FirstHarness() {
         start(ONE); life("Add a due date")
         for (t in listOf("What's changing in your life?", "Pick the event and LaTimp makes the plan. You just confirm.", "New car", "Moving", "Baby", "Wedding", "Trip", "New job", "Road tax", "Car tax", "Add 5 dates")) assertTrue(t, shown(t))
         for (k in LifeEvents.Kind.entries) { click("life_$k"); LifeEvents.rows(state(), k, today, today).forEach { r -> if (r.name !in setOf("RCA", "ITP")) assertFalse("${r.name} netradus", rule.onAllNodesWithText(r.name).fetchSemanticsNodes(false).isNotEmpty()) } }
-        click("life_baby"); assertTrue(shown("Birth certificate")); click("life_go"); island("4 dates added from the “Baby” plan"); assertTrue("Certificat de naștere" in items().map { it.s("n") }) // în agendă rămân numele site-ului
+        click("life_wed"); row(0).assertTextContains("date has passed", substring = true); click("life_baby"); assertTrue(shown("Birth certificate")); click("life_go"); island("4 dates added from the “Baby” plan"); assertTrue("Certificat de naștere" in items().map { it.s("n") }) // în agendă rămân numele site-ului
         life("Add a due date"); click("life_baby"); for (i in 0..3) row(i).assertIsNotEnabled(); assertTrue(shown("already in your agenda")); back()
         RuntimeEnvironment.setQualifiers("ro-w360dp-h2400dp"); rotate(); life(); click("life_baby"); for (i in 0..3) row(i).assertIsNotEnabled(); rule.onNodeWithTag("life_go").assertIsNotEnabled()
         assertEquals(5, state()["items"]!!.jsonArray.size)

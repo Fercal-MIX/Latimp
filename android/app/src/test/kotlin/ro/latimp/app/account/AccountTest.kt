@@ -317,9 +317,17 @@ class AccountTest {
         rule.onNodeWithText("Vrei să-ți amintim la timp?").assertExists(); rule.onNodeWithText("În contul tău memento-urile sunt pornite, dar pe acest telefon sunt oprite.").assertExists()
         restore.emulateSavedInstanceStateRestore(); assertTrue("rămâne la rotire", question())
         tap("prm_later"); assertFalse(question()); restore.emulateSavedInstanceStateRestore(); assertFalse(question())
-        assertFalse(p.notifier!!.here); signOut()
+        assertEquals("2026-01-01", (p.state["nt"] as JsonObject).text("ask")); assertFalse(p.notifier!!.here); signOut()
         p.app.update { JsonObject(it + ("items" to JsonArray(emptyList()))) }; signIn(); assertFalse("refuzată o dată pe acest telefon", question())
         start(); assertFalse(question())
+    }
+
+    // Cont cu memento-uri, dar fără termene și fără întrebarea pusă vreodată: primul termen de după conectare nu o aduce din nou.
+    @Test fun questionAfterSignInIsNotRepeatedByTheFirstItem() {
+        bell = true; rev = 5; cloud = agenda(more = mapOf("nt" to Json.parseToJsonElement("""{"d":7,"h":"09:00","push":true}""")))
+        start(agenda()); val p = signIn(); assertTrue(question()); tap("prm_later"); assertFalse(question())
+        tap("tab_agenda"); tap("tab_agenda"); tap("nav_f_fis"); tap("fis_pack"); assertTrue(ids(p.state).isNotEmpty()); assertFalse(question())
+        until("și contul știe") { !(cloud["nt"] as JsonObject).text("ask").isNullOrEmpty() }
     }
 
     @Test fun phoneWithRemindersOnIsNotAsked() {
