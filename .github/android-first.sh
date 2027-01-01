@@ -5,15 +5,6 @@
 set -eE
 . .github/android-common.sh
 SECRET='Logan|RCA|Pasul|valabil|primul tău termen|^Agend'
-# seed '<expresie JS care schimbă s>': aplicația oprită, fără PIN, cu agenda asta; `s.nt.ask` e pus, deci întrebarea despre notificări nu vine decât dacă pasul îl golește
-seed() { stop_app; adb shell run-as $W rm -f files/lock.json files/lock-tries.json; echo '{"onb":true,"items":[],"cars":[],"nt":{"d":7,"h":"09:00","ask":"x"},"at":5}' | write_state "$1"; start; }
-# nothing_saved: niciun termen și nicio mașină pe disc (fișierul poate să nu existe încă)
-nothing_saved() {
-  local s; adb shell run-as $W pwd | grep -q $W; s=$(adb shell "run-as $W sh -c 'if [ -f files/buzunar.v2.json ]; then cat files/buzunar.v2.json; else echo {}; fi'")
-  node -e 'const s=JSON.parse(process.argv[1]),n=(s.items??[]).length+(s.cars??[]).length;if(n){console.log("s-a scris ceva: "+JSON.stringify([s.items,s.cars]));process.exit(1)}' "$s"
-}
-look() { shot $1; night $1-night "$2"; } # zi și noapte
-up() { adb shell input swipe 540 1700 540 ${1:-900} 600; sleep 1; }
 value() { ui find '^Data( nunții| plecării)? [0-9-]*$' --re --text | grep -oE '[0-9-]+$' || true; } # ce scrie în câmpul datei
 # pick <aaaa-ll-zz>: data aleasă cu degetul, din calendarul deschis de câmpul „Data”
 long=(ianuarie februarie martie aprilie mai iunie iulie august septembrie octombrie noiembrie decembrie)
@@ -25,9 +16,6 @@ pick() {
   ui tap "(^|[^0-9])$((10#${1:8:2})) ${long[10#${1:5:2} - 1]} ${1:0:4}" --re; ui tap OK
   sleep 1; if [ "$(value)" != "$1" ]; then echo "data aleasă e $(value), nu $1"; return 1; fi
 }
-# above <y> <text>…: fiecare stă întreg deasupra lui <y>; over_kb: deasupra tastaturii deschise. Mesajele scurte cer marginea tastaturii dinainte
-above() { local t b; for t in "${@:2}"; do b=$(ui find "$t" --box); echo "tastatura începe la $1; „$t”: $b"; [ "${b##* }" -le "$1" ]; done; }
-over_kb() { kb; sleep 1; above "$(kb_top)" "$@"; }
 # save_kb <y>: „Salvează” cu tastatura deschisă: foaia se derulează deasupra ei
 save_kb() { local i b; for i in $(seq 12); do b=$(ui find "Salvează" --box --once 2>/dev/null || true); if [ -n "$b" ] && [ "${b##* }" -lt "$1" ]; then ui tap "Salvează"; return 0; fi; adb shell input swipe 540 $(($1 - 150)) 540 $(($1 - 850)) 400; sleep 1; done; echo "„Salvează” nu ajunge deasupra tastaturii"; return 1; }
 # tagged <titlu> <etichetă>: pe card, oricât de jos ar cădea rândul etichetei
@@ -88,7 +76,7 @@ nav threebutton 0
 tut_lock() {
   local due; due=$(D 24); seed ''; ui find "Adaugă primul tău termen" >/dev/null; more; new_pin; ui tap "Agendă" --last
   ui tap RCA; write 1 Logan; hidekb; next; pick $due
-  adb shell wm user-rotation lock 1; sleep 4; shot tut-landscape; [ "$(value)" = $due ]; adb shell wm user-rotation lock 0; sleep 4; ui find "Pasul 2 din 3" >/dev/null; shot tut-lock-2
+  turn 1; shot tut-landscape; [ "$(value)" = $due ]; turn 0; ui find "Pasul 2 din 3" >/dev/null; shot tut-lock-2
   home; film tut-lock start; pad; covered; shot tut-pad; px hidden tut-lock-2.png tut-lock.mp4 25 tut-pad.png # 25: fundalul lansatorului, ca la fam_join
   pin 1234; gone "Introdu PIN-ul"; ui find "Pasul 2 din 3" >/dev/null; [ "$(value)" = $due ]; back; ui find "Pasul 1 din 3" >/dev/null; ui find Logan >/dev/null
   home; snap tut-recents; px blank tut-recents.png
@@ -147,10 +135,6 @@ life() {
 }
 try life "„Mașină nouă” pe agenda goală: termenele o singură dată, și la a doua încercare, și după repornire"
 
-fill() { # fill <numele câmpului> <text>: ca `write`, dar câmpul se caută după nume
-  local i got; for i in 1 2 3; do ui tap "$1" --scroll; adb shell input keyevent 123 $(printf '67 %.0s' {1..25}); adb shell input text "${2// /%s}"; sleep 1; got=$(ui edit last --text); if [ "$got" = "$2" ]; then return 0; fi; echo "scris „$2”, citit „$got”"; done; return 1
-}
-open_form() { ui more "$1" --last ${TALL:---tall}; ui tap "Editează"; ui find "Pas nou" --scroll >/dev/null; }
 steps() {
   seed "$WEEK"; tagged "ITP · Logan" "2/3 pași"; sleep 5; shot steps-tag
   open_form "ITP · Logan"; ui find "Programare la stație" --checked >/dev/null; if ui find Plata --checked --once 2>/dev/null; then echo "„Plata” e bifat din pornire"; false; fi; sleep 1; look steps-form "Programare la stație"
@@ -160,7 +144,7 @@ steps() {
   ui tap "Salvează" --scroll; fresh; tagged "ITP · Logan" "3/4 pași"; open_form "ITP · Logan"; ui find Plata --checked >/dev/null; if ui find "Sun la service" --checked --once 2>/dev/null; then echo "pasul nou e bifat singur"; false; fi
   chk 'f("Logan").ss.map(x=>!!x.dn).join()==="true,true,true,false"'
   # un pas scris, dar neadăugat: trece peste rotire, iar „Salvează” îl adaugă odată cu restul formularului
-  fill "Pas nou" "Iau actele"; hidekb; adb shell wm user-rotation lock 1; sleep 4; adb shell wm user-rotation lock 0; sleep 4; ui find "Pas nou" --scroll >/dev/null; [ "$(ui edit last --text)" = "Iau actele" ]; hidekb
+  fill "Pas nou" "Iau actele"; hidekb; turn 1; adb exec-out screencap -p > steps-landscape.png; front | grep -q $W; turn 0; ui find "Pas nou" --scroll >/dev/null; [ "$(ui edit last --text)" = "Iau actele" ]; hidekb
   ui tap "Salvează" --scroll; chk 'f("Logan").ss.length===5 && f("Logan").ss[4].t==="Iau actele" && f("Logan").hist.length===3'
   # propunerile tipului, pe un termen fără pași
   open_form "Card bancar · Card BT"; ui tap "+ Activează cardul" --scroll; chk 's.items.find(x=>x.id==="b1").ss[0].t==="Activează cardul"'; gone "+ Activează cardul"; sleep 1; shot steps-suggested
@@ -255,7 +239,7 @@ missed() {
   chk "s.onb===true && s.nl>Date.now()-300000 && s.items.length===1 && s.items[0].d==='$due' && !(s.nh||[]).length"
   t=$(TZ=$(adb shell getprop persist.sys.timezone | tr -d '\r') date -d "$(D 2) 09:00" +%s); closed; clock $((t + 1800)); closed; start
   ui find "LaTimp · acum" --has >/dev/null; adb exec-out screencap -p > missed-banner.png; sees "Termenul e în 7 zile"; chk 's.nh.length===1 && s.nh[0].t==="Ana" && s.onb===true'
-  sleep 7; ui tap "Mai mult" --last; ui tap "Notificări" --has --scroll; ui find "Ultimele notificări" --scroll >/dev/null; ui find Ana --scroll >/dev/null; sleep 1; shot missed-list
+  sleep 7; ui tap "Mai mult" --last; ui tap "Notificări" --has --scroll; ui find "Ultimele notificări" --scroll >/dev/null; ui find Ana --scroll >/dev/null; up 700; above 1900 "Ultimele notificări" Ana; shot missed-list # deasupra barei de jos, deci chiar la vedere
 }
 missed_end() { stop_app; adb shell su 0 date -u "@$(date +%s)" >/dev/null; curl -sf -X POST $FAKE/_clock -d "{\"now\":$(date +%s)}" >/dev/null; adb shell settings put global auto_time 1; }
 try missed "instalare nouă: memento-ul trecut vine ca banner și rămâne în „Ultimele notificări”"
@@ -270,7 +254,7 @@ upgrade() {
   node android/tools/webview.mjs 9222 "(async()=>{for(let i=0;i<40&&!(typeof S!=='undefined'&&S.items&&S.items.length);i++)await new Promise(r=>setTimeout(r,500));if(S.items.filter(x=>x.ex).length!==3)throw new Error('exemplele: '+JSON.stringify(S.items));S.items.splice(1,0,{id:'real1111',g:'per',t:'prog',n:'Dentist',d:'$(D 12)',rep:0,note:'etaj 2'});save();await new Promise(r=>setTimeout(r,1000));return localStorage.getItem('buzunar.v2')})()" | tee old.tmp
   node -e 'const s=JSON.parse(require("fs").readFileSync("old.tmp","utf8"));process.exit(s.items.length===4&&s.items.filter(x=>x.ex).length===3?0:1)'; rm old.tmp
   sleep 3; adb exec-out screencap -p > upgrade-old.png; closed; adb forward --remove tcp:9222; is_offline
-  adb install -r "$kotlin_apk"; online; adb logcat -c; adb shell cmd locale set-app-locales $W --locales ro-RO; start
+  adb install -r "$kotlin_apk"; online; adb logcat -c; log_mark; adb shell cmd locale set-app-locales $W --locales ro-RO; start
   ui card Dentist Programare --scroll >/dev/null; sleep 5; shot upgrade; ui absent 'Netflix|Spotify|Sală|exemplu' --re
   open_form Dentist; ui tap "Salvează" --scroll # exemplele se scot la fiecare încărcare; de pe disc pleacă odată cu prima schimbare
   only="s.items.length===1 && s.items[0].id==='real1111' && s.items[0].d==='$(D 12)' && s.items[0].note==='etaj 2' && !('ex' in s.items[0])"

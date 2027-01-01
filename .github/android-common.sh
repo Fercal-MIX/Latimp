@@ -79,9 +79,12 @@ ln() { for i in $(seq 10); do adb shell run-as ro.latimp.app cat shared_prefs/re
 stop_app() { adb shell am force-stop ro.latimp.app; }
 fresh() { adb shell am force-stop ro.latimp.app; adb shell am start -n ro.latimp.app/.MainActivity; }
 shot() { sleep 1; adb exec-out screencap -p > $1.png; }
+# log_mark: semnul de la care `gate` citește jurnalul, în buffer-ul „system”, unde scrie Android și ANR-urile: numele unui pachet care nu există. Fără el, un jurnal rotit ar părea curat
+log_mark() { adb logcat -G 16M; adb shell am force-stop latimp.proba.start; for i in $(seq 10); do if marked; then return 0; fi; sleep 1; done; echo "semnul nu a ajuns în jurnal"; return 1; }
+marked() { [ "$(adb logcat -d -b system | grep -c 'latimp\.proba\.start')" -gt 0 ]; }
 # calm: fără animații și fără dialogurile „nu răspunde” ale lansatorului peste aplicație; jurnal destul de lung pentru toată proba
 calm() {
-  adb logcat -G 16M; adb shell settings put global hide_error_dialogs 1; awake
+  log_mark; adb shell settings put global hide_error_dialogs 1; awake
   for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
 }
 # night <nume> <text de pe ecran>: același ecran pe tema întunecată, apoi înapoi pe zi
@@ -101,7 +104,7 @@ clock() {
 }
 rings() { closed; clock $(($1 - 60)); closed; rings_at "$@"; } # la fel, cu ora mutată la un minut înainte
 gate() { # Poarta: ANR sau crash al LaTimp pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)
-  local log anr fatal; log=$(adb logcat -d -b main,crash,system)
+  local log anr fatal; marked || { echo "Poarta logcat: jurnalul nu mai ajunge până la începutul probei"; return 1; }; log=$(adb logcat -d -b main,crash,system)
   anr=$(echo "$log" | grep -E "ANR in ro\.latimp\.app" || true)
   fatal=$(echo "$log" | grep -A4 "FATAL EXCEPTION" | grep -E "Process: ro\.latimp\.app" || true)
   echo "Poarta logcat: ANR=[$anr] FATAL=[$fatal]"
@@ -151,6 +154,12 @@ verdict() {
 }
 
 W=ro.latimp.app
+# turn <1|0>: culcat sau drept; pică dacă ecranul nu s-a rotit cu adevărat
+turn() {
+  local want=1080x2400; if [ $1 = 1 ]; then want=2400x1080; fi; adb shell wm user-rotation lock $1
+  for i in $(seq 15); do if [ "$(adb shell dumpsys window displays | grep -c "cur=$want")" -gt 0 ]; then sleep 3; return 0; fi; sleep 1; done
+  echo "ecranul nu s-a rotit la $want"; adb shell dumpsys window displays | grep cur=; return 1
+}
 home() { adb shell input keyevent 3; sleep 1; }
 back() { adb shell input keyevent 4; sleep 1; }
 start() { adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $W/.MainActivity >/dev/null; } # ca din lansator
@@ -175,7 +184,7 @@ kb() { for i in $(seq 10); do if kb_shown; then return 0; fi; sleep 1; done; ech
 # write <n> <text>: în al n-lea câmp; tastatura emulatorului mai pierde câte o literă
 write() {
   local i got; for i in 1 2 3; do
-    ui edit $1 >/dev/null; adb shell input keyevent 123 $(printf '67 %.0s' {1..20}); adb shell input text "$2"; sleep 1
+    ui edit $1 >/dev/null; adb shell input keyevent 123 $(printf '67 %.0s' {1..40}); adb shell input text "${2// /%s}"; sleep 1
     got=$(ui edit $1 --text); if [ "$got" = "$2" ]; then return 0; fi; echo "scris „$2”, citit „$got”"
   done; return 1
 }
@@ -197,3 +206,20 @@ snap() { # ultima imagine a ecranului păstrată de sistem pentru Recente
 }
 months=(ian feb mar apr mai iun iul aug sept oct nov dec)
 short() { echo "$((10#${1:8:2})) ${months[10#${1:5:2} - 1]}"; }
+# Comune probelor care pornesc de la o instalare curată (4b, 4c)
+# seed '<expresie JS care schimbă s>': aplicația oprită, fără PIN, cu agenda asta; `s.nt.ask` e pus, deci întrebarea despre notificări nu vine decât dacă pasul îl golește
+seed() { stop_app; adb shell run-as $W rm -f files/lock.json files/lock-tries.json; echo '{"onb":true,"items":[],"cars":[],"nt":{"d":7,"h":"09:00","ask":"x"},"at":5}' | write_state "$1"; start; }
+# nothing_saved: niciun termen și nicio mașină pe disc (fișierul poate să nu existe încă)
+nothing_saved() {
+  local s; adb shell run-as $W pwd | grep -q $W; s=$(adb shell "run-as $W sh -c 'if [ -f files/buzunar.v2.json ]; then cat files/buzunar.v2.json; else echo {}; fi'")
+  node -e 'const s=JSON.parse(process.argv[1]),n=(s.items??[]).length+(s.cars??[]).length;if(n){console.log("s-a scris ceva: "+JSON.stringify([s.items,s.cars]));process.exit(1)}' "$s"
+}
+look() { shot $1; night $1-night "$2"; } # zi și noapte
+up() { adb shell input swipe 540 1700 540 ${1:-900} 600; sleep 1; }
+# above <y> <text>…: fiecare stă întreg deasupra lui <y>; over_kb: deasupra tastaturii deschise. Mesajele scurte cer marginea tastaturii dinainte
+above() { local t b; for t in "${@:2}"; do b=$(ui find "$t" --box); echo "tastatura începe la $1; „$t”: $b"; [ "${b##* }" -le "$1" ]; done; }
+over_kb() { kb; sleep 1; above "$(kb_top)" "$@"; }
+fill() { # fill <numele câmpului> <text>: ca `write`, dar câmpul se caută după nume
+  local i got; for i in 1 2 3; do ui tap "$1" --scroll; adb shell input keyevent 123 $(printf '67 %.0s' {1..25}); adb shell input text "${2// /%s}"; sleep 1; got=$(ui edit last --text); if [ "$got" = "$2" ]; then return 0; fi; echo "scris „$2”, citit „$got”"; done; return 1
+}
+open_form() { ui more "$1" --last ${TALL:---tall}; ui tap "Editează"; ui find "Pas nou" --scroll >/dev/null; }

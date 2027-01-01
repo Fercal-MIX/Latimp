@@ -51,7 +51,7 @@ closed; adb forward --remove tcp:9222; old_firebase
 is_offline || { echo "rețeaua a revenit cât rula aplicația veche"; false; }
 widget > widget.before
 adb install -r "$kotlin_apk"
-online; adb logcat -c
+online; adb logcat -c; log_mark
 adb shell cmd locale set-app-locales $W --locales ro-RO
 sleep 5
 

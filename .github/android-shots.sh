@@ -24,7 +24,7 @@ is_offline || { echo "rețeaua a revenit cât rula aplicația veche: $(adb shell
 # 2. Aplicația Kotlin peste ea (actualizare), preia datele la prima pornire
 adb install -r "$kotlin_apk"
 online # aplicația veche e înlocuită; de aici doar APK-ul cu serverul fals
-adb logcat -c # poarta de la final (ANR/crash LaTimp) numără doar de aici, nu faza de semănare Capacitor
+adb logcat -c; log_mark # poarta de la final (ANR/crash LaTimp) numără doar de aici, nu faza de semănare Capacitor
 adb shell cmd locale set-app-locales ro.latimp.app --locales ro-RO # Agenda în română, ca referința
 # 2a. Înainte de prima deschidere: memento-urile programate de aplicația veche vin la ora lor, cu textele ei; atingerea celui obișnuit deschide aplicația, care preia datele.
 # El nu mai vine o dată, deși agenda îl cere și ora lui e din ultimele 24 de ore (cel amânat n-ar avea cum: amânarea a trecut).
@@ -583,7 +583,7 @@ up=; for i in $(seq 120); do
 done
 if [ -z "$up" ]; then echo "telefonul nu a repornit până la deblocarea memoriei"; false; fi
 echo "Repornit: $up, ora $(ts "$(phone_now)")"
-awake
+awake; log_mark
 alarm_at $(at9 1) 90
 woken
 echo "Alarma după repornire: $(ts "$(armed)")"
