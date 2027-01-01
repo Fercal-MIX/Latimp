@@ -80,13 +80,14 @@ fun EditSheet(
     reminder: @Composable (JsonObject) -> Unit = {}, // `chLine` (q8b): linia „Memento: …” a ciornei
     guard: TapGuard = remember { TapGuard(System::currentTimeMillis) }, // atingerea dublă la pași
     onCarField: (ref: JsonElement?, k: String, v: String) -> Unit = { _, _, _ -> }, // `k.fr=v;save()` / `k.eu=v;save()` (q8a): se scrie pe mașină imediat, nu la „Salvează”
-) = key(draft) { EditSheetBody(state, draft, editing, today, onUpdate, onDelete, onDismiss, newId, fx, onSaved, reminder, guard, onCarField) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
+    documents: @Composable (JsonObject?) -> Unit = {}, // `attBox`: documentele termenului salvat, `null` = termen nou
+) = key(draft) { EditSheetBody(state, draft, editing, today, onUpdate, onDelete, onDismiss, newId, fx, onSaved, reminder, guard, onCarField, documents) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSheetBody(
     state: JsonObject, draft: JsonObject, editing: Boolean, today: LocalDate,
-    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onSaved: () -> Unit, reminder: @Composable (JsonObject) -> Unit, guard: TapGuard, onCarField: (JsonElement?, String, String) -> Unit,
+    onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, newId: () -> String, fx: JsonObject?, onSaved: () -> Unit, reminder: @Composable (JsonObject) -> Unit, guard: TapGuard, onCarField: (JsonElement?, String, String) -> Unit, documents: @Composable (JsonObject?) -> Unit,
 ) {
     val cars = remember(state) { (state["cars"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
     var d by remember { mutableStateOf(Draft.carInit(draft, cars)) }
@@ -146,7 +147,7 @@ private fun EditSheetBody(
                 FieldLabel(stringResource(R.string.f_note))
                 TextBox("f_note", Draft.text(d, "note"), { set(Draft.with(d, "note" to JsonPrimitive(it))) },
                     stringResource(if (g == "auto") R.string.ph_note_auto else R.string.ph_note), max = 80)
-                // shortcut: memento propriu (f_rd) și km sunt în spatele can()/fHid() (q3c:75-76); etapa 6. Atașamentele (q3c:230) vin la etapa 4c
+                // shortcut: memento propriu (f_rd) și km sunt în spatele can()/fHid() (q3c:75-76); etapa 6
                 OfficialLinks(d, endPad = 0.dp, minHeight = 48.dp)  // `offLinks(cur)` după nota: linkurile oficiale ale tipului, în browser
                 if (Draft.showsMute(d)) CheckRow("f_mu", stringResource(R.string.f_mute), Draft.flag(d, "mu")) { set(Draft.with(d, "mu" to JsonPrimitive(it))) }
                 if (!Draft.flag(d, "ex") && !Draft.flag(d, "mu")) reminder(d)
@@ -156,10 +157,11 @@ private fun EditSheetBody(
                 }
                 if (LocalInFamily.current && g != "sub") CheckRow("f_sh", stringResource(R.string.fam_share), truthy(d["sh"])) { set(Draft.with(d, "sh" to JsonPrimitive(it))) }
                 // shortcut: `can("steps")` și `can("item_history")` vin la etapa 6; până atunci pașii și istoricul sunt deschise tuturor
-                if (editing) state.item(Draft.text(draft, "id"))?.let { x -> // termenul șters între timp nu mai are nici pași
+                if (editing) state.item(Draft.text(draft, "id"))?.let { x -> // termenul șters între timp nu mai are nici pași, nici documente
                     StepsBlock(x, guard, step, { step = it }, onUpdate) { toast(ctx.getString(it)) }
                     HistoryBlock(x, d)
-                }
+                    documents(x)
+                } else documents(null)
                 Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SheetButton(stringResource(R.string.btn_save), primary = true, onClick = ::save)
                     SheetButton(stringResource(R.string.btn_cancel), onClick = onDismiss)

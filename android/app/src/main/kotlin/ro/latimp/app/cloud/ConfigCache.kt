@@ -2,6 +2,7 @@ package ro.latimp.app.cloud
 
 import androidx.core.util.AtomicFile
 import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +33,7 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
     private val _mailRem = MutableStateFlow(mail())
     private val _fcm = MutableStateFlow(fcm())
     private val _fam = MutableStateFlow(fam())
+    private val _attachMax = MutableStateFlow(attachMax())
     /** Cursul valutar; `null` fără copie. */
     val fx: StateFlow<JsonObject?> get() = _fx
     /** `content.rules`; `null` fără copie (atunci implicitele). */
@@ -42,6 +44,8 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
     val fcm: StateFlow<Boolean?> get() = _fcm
     /** `app.flags.fam`: familia e pornită dacă nu scrie `false`, și fără copie. */
     val fam: StateFlow<Boolean> get() = _fam
+    /** `app.plans.limits.attachments_max`: câte documente poate avea un termen; 3 dacă nu e un număr până la 20. */
+    val attachMax: StateFlow<Int> get() = _attachMax
 
     /** Cel mult o citire reușită la 5 minute; o citire eșuată păstrează copia. */
     suspend fun refresh() {
@@ -57,7 +61,7 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
             readAt = now()
             rows = rows + new
             withContext(Dispatchers.IO) { write() }
-            _fx.value = rows["fx"]; _rules.value = rules(); _mailRem.value = mail(); _fcm.value = fcm(); _fam.value = fam()
+            _fx.value = rows["fx"]; _rules.value = rules(); _mailRem.value = mail(); _fcm.value = fcm(); _fam.value = fam(); _attachMax.value = attachMax()
         }
     }
 
@@ -67,6 +71,8 @@ class ConfigCache(dir: File, private val supa: Supa, private val now: () -> Long
     private fun fcm() = rows["app"]?.let { (it["flags"] as? JsonObject)?.get("fcm") == JsonPrimitive(true) }
 
     private fun fam() = (rows["app"]?.get("flags") as? JsonObject)?.get("fam") != JsonPrimitive(false)
+
+    private fun attachMax() = (((rows["app"]?.get("plans") as? JsonObject)?.get("limits") as? JsonObject)?.get("attachments_max") as? JsonPrimitive)?.doubleOrNull?.takeIf { it > 20 && it <= 20 }?.roundToInt() ?: 3
 
     private fun read(): Map<String, JsonObject>? = runCatching {
         (Json.parseToJsonElement(file.readFully().decodeToString()) as JsonObject).mapValues { it.value as JsonObject }

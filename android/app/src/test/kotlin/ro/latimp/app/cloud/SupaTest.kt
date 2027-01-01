@@ -91,6 +91,26 @@ class SupaTest {
         assertEquals("""{"a":1}""", requests[0].body)
     }
 
+    @Test fun storageMatchesSupabaseContract() {
+        reply = { if ("/sign/" in it.path) 200 to """{"signedURL":"/object/sign/attachments/u1/f?token=t"}""" else 200 to "[]" }
+        val s = supa(fresh); val file = byteArrayOf(0, -1, 13, 10, 127)
+        val link = runBlocking { s.upload("u1/f", file, "application/pdf"); s.erase(listOf("u1/f", "u1/g")); s.signed("u1/f", 120) }
+        assertEquals("$url/storage/v1/object/sign/attachments/u1/f?token=t", link)
+        assertEquals(listOf("POST /storage/v1/object/attachments/u1/f", "DELETE /storage/v1/object/attachments", "POST /storage/v1/object/sign/attachments/u1/f"), requests.map { "${it.method} ${it.path}" })
+        for (r in requests) { assertEquals("Bearer good-access", r.header("Authorization")); assertEquals("pub-key", r.header("apikey")) }
+        assertTrue(file.contentEquals(requests[0].bytes)); assertEquals("application/pdf", requests[0].header("Content-Type")); assertEquals("false", requests[0].header("x-upsert"))
+        assertEquals(obj("""{"prefixes":["u1/f","u1/g"]}"""), obj(requests[1].body)); assertEquals(obj("""{"expiresIn":120}"""), obj(requests[2].body))
+    }
+
+    // Storage refuză un token expirat cu 400, nu cu 401. Fără sesiune nu pleacă nimic: la ștergere, serverul ar răspunde că a mers.
+    @Test fun storageRefreshesRefusedTokenAndNeedsSession() {
+        reply = { r -> if (r.path.startsWith("/auth/")) 200 to tokens("new-access", "new-refresh") else if (r.header("Authorization") == "Bearer new-access") 200 to "[]" else 400 to """{"statusCode":"403","error":"Unauthorized","code":"AccessDenied","message":"jwt expired"}""" }
+        val s = supa(fresh); runBlocking { s.erase(listOf("u1/f")) }
+        assertEquals(listOf("Bearer good-access", "Bearer new-access"), requests.filter { it.method == "DELETE" }.map { it.header("Authorization") })
+        reply = { 204 to "" }; runBlocking { s.forget() }; val n = requests.size
+        assertEquals(401, failure { s.erase(listOf("u1/f")) }.status); assertEquals(n, requests.size)
+    }
+
     @Test fun signedOutRequestsUsePublishableKey() {
         reply = { 200 to "[]" }
         runBlocking { supa().rest("GET", "app_config?select=*", null, null) }

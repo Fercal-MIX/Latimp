@@ -21,6 +21,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import ro.latimp.app.agenda.typeNames
+import ro.latimp.app.attach.Attachments
+import ro.latimp.app.attach.readPicked
 import ro.latimp.app.cloud.CloudSync
 import ro.latimp.app.cloud.ConfigCache
 import ro.latimp.app.cloud.SessionStore
@@ -68,6 +70,8 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     var push: PushLink? = null; private set
     /** Familia; există abia când se poate și scrie. */
     var family: FamilySync? = null; private set
+    /** Documentele atașate; ca [family]. */
+    var attach: Attachments? = null; private set
     val notifier = Notifier(ctx) { app.state.value }
     val scheduler = Scheduler(ctx, this) { clock() }
     val widget = WidgetData(ctx, this) { clock() }
@@ -109,6 +113,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
             withContext(Dispatchers.IO) { notifier.takeOver(import::remindersOn); push!!.takeOver(import::pushToken) }
             family = FamilySync(app, supa, sync!!, scope, ctx.getSharedPreferences("family", Context.MODE_PRIVATE), config.fam, { typeNames(roContext(ctx)) }, { visible },
                 derive = { code -> measureTimedValue { FamilyCrypto.derive(code) }.also { Log.i("LaTimp", "family key: ${it.duration.inWholeMilliseconds} ms") }.value }) // doar durata, niciodată codul
+            attach = Attachments(app, supa, sync!!, scope, ctx.getSharedPreferences("attach", Context.MODE_PRIVATE), config.attachMax, { visible }) { readPicked(ctx.contentResolver, it) }
             notifier.ready()
             scheduler.start()
             widget.start()
@@ -119,8 +124,11 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     /** Titlurile nu au voie pe ecranul principal: PIN pornit sau nu se știe încă. */
     internal fun locked(): Boolean = import.needed() || lock.on.value
 
-    /** Sfârșitul sesiunii ([end]): întâi pleacă de pe server, împreună și cel mult 5 s, legătura cu memento-urile și pachetul familiei. */
-    internal suspend fun ending(end: suspend () -> Unit) { family?.close { push!!.drop(it, end) } ?: push!!.drop(null, end) }
+    /** Sfârșitul sesiunii ([end]): întâi pleacă de pe server, împreună și cel mult 5 s, legătura cu memento-urile, pachetul familiei și documentele scoase din agendă. */
+    internal suspend fun ending(end: suspend () -> Unit) {
+        val family = family ?: return push!!.drop(emptyList(), end)
+        attach!!.close { files -> family.close { push!!.drop(listOfNotNull(files, it), end) } }
+    }
 
     /**
      * „Șterge datele de pe telefon”: sistemul golește tot ce ține aplicația, cu alarmele, permisiunile și WebView-ul din care s-ar prelua din nou datele vechi, și o închide.
@@ -146,6 +154,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
             if (app.canWrite.value) app.update { cur -> Actions.fxApply(cur, config.fx.value, Config.rl(config.rules.value)).takeIf { it !== cur } }
             push?.kick()
             family?.kick()
+            attach?.kick()
         }
     }
 

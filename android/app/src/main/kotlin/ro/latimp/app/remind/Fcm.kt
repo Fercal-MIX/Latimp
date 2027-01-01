@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -157,8 +158,8 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
         prefs.edit { remove(ACCOUNT) }
     }
 
-    /** Sfârșitul sesiunii ([end]): rândul de pe server se șterge înainte, cât mai avem voie, dar cel mult [DROP_MS], în același timp cu [other]; tokenul de la Firebase, după. */
-    suspend fun drop(other: Job?, end: suspend () -> Unit) {
+    /** Sfârșitul sesiunii ([end]): rândul de pe server se șterge înainte, cât mai avem voie, dar cel mult [DROP_MS], în același timp cu [others]; tokenul de la Firebase, după. */
+    suspend fun drop(others: List<Job>, end: suspend () -> Unit) {
         closing = true
         job?.cancel()
         try {
@@ -166,7 +167,7 @@ class PushLink(private val core: AppCore, private val tokens: TokenSource, priva
                 registered = null
                 core.scope.launch { known.forEach { remove(it) } } // separat: o cerere pornită nu se poate opri la mijloc
             } else null
-            withTimeoutOrNull(DROP_MS) { row?.join(); other?.join() }
+            withTimeoutOrNull(DROP_MS) { row?.join(); others.joinAll() }
             end()
         } finally { closing = false; kick() }
     }

@@ -39,6 +39,9 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
     /** Chemat după fiecare salvare ([update], reînnoirea din [onResume]), nu și după [adopt]. */
     var onSaved: (() -> Unit)? = null
 
+    /** Ca [onSaved], dar înainte de scriere: starea de acum și cea nouă. */
+    var onChange: ((JsonObject, JsonObject) -> Unit)? = null
+
     /**
      * Orice schimbare făcută de utilizator: `f` primește starea curentă din memorie (nu o copie din compoziție), deci nu se pierde ce s-a schimbat între timp (altă atingere, [adopt]).
      * Ca `save()` din q2.html: `at` = momentul scrierii, memoria întâi, deci o eroare de disc nu pierde nimic. `null` = fără schimbare și fără scriere. Se apelează de pe firul principal.
@@ -66,6 +69,7 @@ class AppState(private val store: StateStore, private val import: LegacyImport) 
     }
 
     private fun persist(s: JsonObject) {
+        onChange?.invoke(_state.value, s)
         write(JsonObject(s + ("at" to JsonPrimitive(System.currentTimeMillis()))))
         onSaved?.invoke()
     }

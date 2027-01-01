@@ -984,4 +984,24 @@
     <string name="f_cost">Cost (lei, optional)</string>
     <string name="qa_done">Filled in from text</string>
     <string name="qa_check">Check each field before saving.</string>
+    <!-- 4c: attached documents -->
+    <string name="att_title">Attached documents</string>
+    <string name="att_later">You can attach the policy or contract after saving the date.</string>
+    <string name="att_no_account">Documents are kept in your account, so you have them on any phone.</string>
+    <string name="att_sign_in_to_see">You\'ll see your attached documents after you sign in.</string>
+    <string name="att_why">Sign in to attach documents. You\'ll then find them on any phone.</string>
+    <string name="att_add">Choose a file</string>
+    <string name="att_remove">Remove</string>
+    <string name="att_note">PDF or photo, at most %1$d, under 5 MB. Cover ID numbers and other data you don\'t want to keep.</string>
+    <string name="att_sending">Uploading…</string>
+    <string name="att_done">Document attached</string>
+    <string name="att_failed">Couldn\'t upload the file.</string>
+    <string name="att_type">Choose a PDF or an image.</string>
+    <string name="att_big">The file is over 5 MB.</string>
+    <string name="att_unreadable">This phone can\'t read the file. Choose a PDF or a JPG or PNG photo.</string>
+    <string name="att_max">You can attach at most %1$d documents.</string>
+    <string name="att_max_one">You can attach only one document.</string>
+    <string name="att_open_offline">The document opens only with the internet.</string>
+    <string name="att_open_failed">Couldn\'t open the document.</string>
+    <string name="att_count">Attached documents: %1$d</string>
 </resources>

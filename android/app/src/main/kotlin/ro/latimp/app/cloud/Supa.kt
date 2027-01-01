@@ -17,8 +17,10 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /** [status] 0 = fără rețea (sau cerere care nu a putut pleca). Fără cauză și fără corp: acolo pot fi tokenuri. */
@@ -64,15 +66,33 @@ class Supa(private val url: String, private val key: String, private val store: 
 
     /** [path] e relativ la `/rest/v1/`, cu parametrii deja codați. */
     suspend fun rest(method: String, path: String, body: JsonElement?, prefer: String?): JsonElement =
-        io { authorized(method, "/rest/v1/$path", body, prefer?.let { mapOf("Prefer" to it) }.orEmpty()) }
+        io { authorized(method, "/rest/v1/$path", body?.bytes(), prefer?.let { mapOf("Prefer" to it) }.orEmpty()) }
 
-    suspend fun rpc(name: String, body: JsonElement): JsonElement = io { authorized("POST", "/rest/v1/rpc/$name", body) }
+    suspend fun rpc(name: String, body: JsonElement): JsonElement = io { authorized("POST", "/rest/v1/rpc/$name", body.bytes()) }
 
-    suspend fun function(name: String, body: JsonElement): JsonElement = io { authorized("POST", "/functions/v1/$name", body) }
+    suspend fun function(name: String, body: JsonElement): JsonElement = io { authorized("POST", "/functions/v1/$name", body.bytes()) }
+
+    // ---- Storage, coșul `attachments`: [path] = `<user_id>/<id>` ----
+
+    suspend fun upload(path: String, file: ByteArray, type: String) { storage("POST", "$BUCKET/$path", file, mapOf("Content-Type" to type, "x-upsert" to "false")) }
+
+    suspend fun erase(paths: List<String>) { storage("DELETE", BUCKET, buildJsonObject { putJsonArray("prefixes") { paths.forEach { add(it) } } }.bytes()) }
+
+    /** Adresa cu care fișierul se deschide și fără cont, [seconds] secunde. */
+    suspend fun signed(path: String, seconds: Int): String {
+        val r = storage("POST", "sign/$BUCKET/$path", buildJsonObject { put("expiresIn", seconds) }.bytes())
+        return url + "/storage/v1" + (((r as? JsonObject)?.get("signedURL") as? JsonPrimitive)?.takeIf { it.isString && it.content.startsWith("/object/sign/") }?.content ?: throw SupaError(200, null))
+    }
+
+    /** Doar cu sesiune: fără ea, serverul ar răspunde la ștergere că a mers, fără să șteargă nimic. */
+    private suspend fun storage(method: String, path: String, body: ByteArray, headers: Map<String, String> = emptyMap()): JsonElement =
+        io { if (path != "") throw SupaError(0, null); if (state.value == null) throw SupaError(401, null); authorized(method, "/storage/v1/object/$path", body, headers) }
+
+    private fun JsonElement.bytes() = toString().encodeToByteArray()
 
     private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
 
-    private fun auth(path: String, body: JsonElement): JsonElement = send("POST", "/auth/v1/$path", body, key, AUTH_VERSION)
+    private fun auth(path: String, body: JsonElement): JsonElement = send("POST", "/auth/v1/$path", body.bytes(), key, AUTH_VERSION)
 
     private fun toSession(r: JsonElement) = (r as? JsonObject)?.let { Session.from(it, now() / 1000) } ?: throw SupaError(200, null)
 
@@ -98,7 +118,7 @@ class Supa(private val url: String, private val key: String, private val store: 
         }
     }
 
-    private suspend fun authorized(method: String, path: String, body: JsonElement?, headers: Map<String, String> = emptyMap()): JsonElement {
+    private suspend fun authorized(method: String, path: String, body: ByteArray?, headers: Map<String, String> = emptyMap()): JsonElement {
         val started = state.value ?: return send(method, path, body, key, headers)
         // sesiune încheiată sau alt cont între timp: cererea nu pleacă (nici anonim, nici în numele altcuiva)
         fun Session?.same() = this?.takeIf { it.userId == started.userId } ?: throw SupaError(401, null)
@@ -106,12 +126,12 @@ class Supa(private val url: String, private val key: String, private val store: 
         return try {
             send(method, path, body, s.access, headers)
         } catch (e: SupaError) {
-            if (e.status != 401) throw e
+            if (e.status != 401 && e.code != "AccessDenied") throw e // Storage refuză un token expirat cu 400 și acest cod
             send(method, path, body, current(stale = s.access).same().access, headers)
         }
     }
 
-    private fun send(method: String, path: String, body: JsonElement?, token: String, headers: Map<String, String>): JsonElement {
+    private fun send(method: String, path: String, body: ByteArray?, token: String, headers: Map<String, String>): JsonElement {
         var status = 0
         try {
             val c = URL(url + path).openConnection() as HttpURLConnection
@@ -121,11 +141,11 @@ class Supa(private val url: String, private val key: String, private val store: 
             c.requestMethod = method
             c.setRequestProperty("apikey", key)
             c.setRequestProperty("Authorization", "Bearer $token")
+            if (body != null) c.setRequestProperty("Content-Type", "application/json")
             headers.forEach(c::setRequestProperty)
             if (body != null) {
-                c.setRequestProperty("Content-Type", "application/json")
                 c.doOutput = true
-                c.outputStream.use { it.write(body.toString().encodeToByteArray()) }
+                c.outputStream.use { it.write(body) }
             }
             status = c.responseCode
             c.date.let { if (it > 0) clock = it - elapsed() }
@@ -141,7 +161,7 @@ class Supa(private val url: String, private val key: String, private val store: 
         }
     }
 
-    /** GoTrue: `error_code` sau `code`; PostgREST: `code`; Edge Functions: `error`. Numai coduri scurte, ca un token să nu ajungă în mesaj. */
+    /** GoTrue: `error_code` sau `code`; PostgREST și Storage: `code`; Edge Functions: `error`. Numai coduri scurte, ca un token să nu ajungă în mesaj. */
     private fun errorCode(text: String): String? {
         val o = runCatching { Json.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return null
         return listOf("error_code", "code", "error").firstNotNullOfOrNull { k ->
@@ -150,6 +170,7 @@ class Supa(private val url: String, private val key: String, private val store: 
     }
 
     private companion object {
+        const val BUCKET = "attachments"
         val AUTH_VERSION = mapOf("X-Supabase-Api-Version" to "2024-01-01")
         val CODE = Regex("[A-Za-z0-9_-]{1,64}")
     }

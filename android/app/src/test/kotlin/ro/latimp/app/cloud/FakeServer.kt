@@ -10,7 +10,7 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
-internal class Req(val method: String, val path: String, val headers: Map<String, String>, val body: String) {
+internal class Req(val method: String, val path: String, val headers: Map<String, String>, val body: String, val bytes: ByteArray = ByteArray(0)) {
     fun header(n: String) = headers[n.lowercase()]
 }
 
@@ -44,7 +44,7 @@ internal class FakeServer {
         val body = ByteArray(headers["content-length"]?.toInt() ?: 0)
         var read = 0
         while (read < body.size) read += input.read(body, read, body.size - read).also { if (it < 0) return }
-        val r = Req(method, path, headers, body.decodeToString())
+        val r = Req(method, path, headers, body.decodeToString(), body)
         requests.add(r)
         raw?.let { x.getOutputStream().apply { write(it.toByteArray()); flush() }; return }
         val (status, text) = reply(r)

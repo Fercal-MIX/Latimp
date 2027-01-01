@@ -72,6 +72,16 @@ class ConfigCacheTest {
         }
     }
 
+    // `lim` (q7x): un număr până la 20, altfel 3.
+    @Test fun attachmentLimitFollowsThePanel() {
+        assertEquals(3, cache().attachMax.value)
+        for ((v, want) in listOf("5" to 5, "\"2\"" to 2, "1.6" to 2, "20" to 20, "21" to 3, "0" to 3, "-1" to 3, "null" to 3, "\"multe\"" to 3)) {
+            server.reply = { 200 to """[{"key":"app","value":{"plans":{"limits":{"attachments_max":$v}}}}]""" }
+            val c = cache(); runBlocking { c.refresh() }
+            for (x in listOf(c, cache())) assertEquals(v, want, x.attachMax.value)
+        }
+    }
+
     @Test fun configFailureKeepsCache() {
         legacy(); val c = cache()
         for (r in listOf(503 to "", 200 to "nu e json", 200 to "[]", 200 to "{}", 200 to """[{"key":"fx","value":{"EUR":0}},{"key":"content","value":null}]""")) {

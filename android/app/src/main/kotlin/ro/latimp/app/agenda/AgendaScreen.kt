@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
+import ro.latimp.app.attach.IC_CLIP
 import ro.latimp.app.edit.IC_MORE
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -468,6 +469,7 @@ private fun ItemCard(x: JsonObject, index: Int, today: LocalDate, maxT: Int, loc
                 if (truthy(x["k"])) Tag(stringResource(R.string.tag_to_cancel), false, cs.primary) // `x.k` → „de anulat” (q3c)
                 priceChange(x, today)?.let { df -> Tag(stringResource(if (df > 0) R.string.det_up else R.string.det_down, money(Math.abs(df), loc)), false, if (df > 0) cs.tertiary else cs.primary) } // `phTag` (q3c): scumpire sau ieftinire din ultimele 60 de zile
                 Steps.progress(x)?.let { (n, all) -> Tag(stringResource(R.string.steps_tag, n, all), false, if (n == all) cs.primary else null) } // `stepTag` (q5f)
+                (x["att"] as? JsonArray)?.size?.let { if (it > 99) ClipTag(it) }
                 if (LocalInFamily.current && g != "sub" && truthy(x["sh"])) Tag(stringResource(R.string.fam_tag), false)
                 Text(
                     statusText(st), fontSize = 13.sp, color = statusColor,
@@ -520,6 +522,16 @@ private fun Tag(t: String, accent: Boolean, tint: Color? = null) {
         t, fontSize = 12.sp, fontWeight = FontWeight.W700, lineHeight = 18.sp, color = tint ?: if (accent) cs.primary else cs.onSurfaceVariant, maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(cs.background).padding(horizontal = 7.dp, vertical = 1.dp),
     )
+}
+
+/** Agrafa și numărul documentelor (`card`, q3c). */
+@Composable
+private fun ClipTag(n: Int) {
+    val cs = MaterialTheme.colorScheme; val about = stringResource(R.string.att_count, n)
+    Row(Modifier.clip(RoundedCornerShape(6.dp)).background(cs.background).padding(horizontal = 7.dp, vertical = 1.dp).clearAndSetSemantics { contentDescription = about }, Arrangement.spacedBy(3.dp), Alignment.CenterVertically) {
+        Icon(IC_CLIP, null, Modifier.size(12.dp), tint = cs.onSurfaceVariant)
+        Text("$n", fontSize = 12.sp, fontWeight = FontWeight.W700, lineHeight = 18.sp, color = cs.onSurfaceVariant)
+    }
 }
 
 /** `leaf` din q3a.html: foaia de calendar, colorată după severitate. */

@@ -1008,4 +1008,24 @@
     <string name="f_cost">Cost (lei, opțional)</string>
     <string name="qa_done">Completat din text</string>
     <string name="qa_check">Verifică fiecare câmp înainte să salvezi.</string>
+    <!-- 4c: documentele atașate -->
+    <string name="att_title">Documente atașate</string>
+    <string name="att_later">Poți atașa polița sau contractul după ce salvezi termenul.</string>
+    <string name="att_no_account">Documentele se păstrează în contul tău, ca să le ai pe orice telefon.</string>
+    <string name="att_sign_in_to_see">Documentele atașate le vezi după ce te conectezi la cont.</string>
+    <string name="att_why">Conectează-te ca să atașezi documente. Le găsești apoi pe orice telefon.</string>
+    <string name="att_add">Alege un fișier</string>
+    <string name="att_remove">Scoate</string>
+    <string name="att_note">PDF sau poză, cel mult %1$d, sub 5 MB. Acoperă CNP-ul și alte date pe care nu vrei să le păstrezi.</string>
+    <string name="att_sending">Se încarcă…</string>
+    <string name="att_done">Document atașat</string>
+    <string name="att_failed">Nu am putut încărca fișierul.</string>
+    <string name="att_type">Alege un PDF sau o imagine.</string>
+    <string name="att_big">Fișierul are peste 5 MB.</string>
+    <string name="att_unreadable">Fișierul nu se poate citi pe acest telefon. Alege un PDF sau o poză JPG ori PNG.</string>
+    <string name="att_max">Poți atașa cel mult %1$d documente.</string>
+    <string name="att_max_one">Poți atașa un singur document.</string>
+    <string name="att_open_offline">Documentul se deschide doar cu internet.</string>
+    <string name="att_open_failed">Nu am putut deschide documentul.</string>
+    <string name="att_count">Documente atașate: %1$d</string>
 </resources>

@@ -164,9 +164,11 @@ import ro.latimp.app.agenda.WeekCard
 import ro.latimp.app.agenda.WeekSheet
 import ro.latimp.app.agenda.solves
 import ro.latimp.app.agenda.toggleCheck
+import ro.latimp.app.attach.AttachBox
+import ro.latimp.app.attach.Attachments
 
 private const val FADE_MS = 240
-private const val UNDO_MS = 5000L
+private const val UNDO_MS = 5000L // `Attachments.KEEP_MS` rămâne mai mare
 private val SIGNED_IN = setOf(R.string.acc_in_saved, R.string.acc_in_phone, R.string.acc_in_cloud)
 private val OPENERS = setOf(Btn.EDIT, Btn.DETAILS, Btn.SNOOZE, Btn.SOLVE, Btn.CANCEL_HOW) // deschid o foaie, nu scriu: fără gardă de atingere dublă
 
@@ -195,6 +197,7 @@ fun Shell(
     lock: Lock? = null, reset: Reset? = null, // blocarea cu PIN și „Am uitat PIN-ul”; lipsesc doar în testele care nu le privesc
     family: FamilySync? = null, familyText: FamilyText = remember { FamilyText() }, // Familia și ce e scris în foaia ei; `null` = oprită din panou sau nu se poate scrie
     firstText: FirstText = remember { FirstText() }, // tutorialul primului termen, profilul și „Eveniment de viață”: ce e scris și ales în foile lor
+    attach: Attachments? = null, // documentele atașate; `null` = nu se poate scrie
     unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
     val snack = remember { SnackbarHostState() } // doar „Anulează” de la ștergere: pe site `undoToast` nu trece prin `toast`, deci nici aici prin insulă
@@ -331,6 +334,7 @@ fun Shell(
         if (it in SIGNED_IN && notifier?.unasked == true) { notifier.chosen = true; primeJoined = true; prime = true }
         if (it in SIGNED_IN && account.why == R.string.fam_why) familyText.isOpen = true
     } }
+    LaunchedEffect(attach) { attach?.messages?.collect { (id, m) -> if (sheet?.first?.str("id") != id) note(m.id, m.n) } } // în formularul lui, mesajul e lângă documente
     LaunchedEffect(reset) { reset?.messages?.collect { note(it) } }
     if (notifier != null) LifecycleResumeEffect(canWrite, rl, locked) { // `remCheck` (q5b, q5c): la pornire, la fiecare revenire și după deblocare; mută `nl`, deci nu sub ecranul blocat
         val job = if (locked) null else scope.launch {
@@ -534,7 +538,8 @@ fun Shell(
             if (first[0]) askAfterFirst()
         }, onDelete = { delete((draft["id"] as? JsonPrimitive)?.content.orEmpty()) }, onDismiss = { sheet = null }, fx = fx,
             reminder = { d -> if (notifier != null) ReminderLine(state, d, phone) }, guard = guard,
-            onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } })
+            onCarField = { ref, k, v -> onUpdate { cur -> ItemRules.setCarField(cur, ref, k, v).takeIf { it !== cur } } },
+            documents = { x -> if (attach != null) AttachBox(x, attach, guard) { account?.open(R.string.att_why) } }) // contul se deschide peste formular: la închidere, ce era scris e tot acolo
     }
     if (canWrite && !locked) {
         Tutorial(state, firstText, guard, today, Instant.ofEpochMilli(clock()), ::saveFirst)
@@ -558,7 +563,7 @@ fun Shell(
     if (family != null && familyText.isOpen && !locked) FamilySheet(state, family, familyText, guard,
         onRotate = { scope.launch(start = CoroutineStart.UNDISPATCHED) { family.rotate() } },
         onLeave = { scope.launch(start = CoroutineStart.UNDISPATCHED) { family.leave() }; familyText.close(); island.show(ctx.getString(R.string.fam_left), Kind.INF, 6_000) }) // două propoziții: 3,2 s nu ajung de citit
-    if (prime && primeShown && !locked && !(family != null && familyText.isOpen)) {
+    if (prime && primeShown && !locked && sheet == null && !(family != null && familyText.isOpen)) {
         val now = Instant.ofEpochMilli(clock())
         if (primeJoined || Sync.realCount(state) > 0) PrimeSheet(state, if (primeJoined) null else remember(state) { Reminders.example(state, now, ZoneId.systemDefault(), rl) }, primeJoined, today, now, phone, still, if (mailRem && !truthy(state.nt["mail"])) ::mailTog else null) { prime = false }
         else LaunchedEffect(Unit) { prime = false } // termenul a dispărut între timp: întrebarea nearătată ar ține pe loc textul partajat
