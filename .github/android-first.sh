@@ -150,7 +150,7 @@ try life "„Mașină nouă” pe agenda goală: termenele o singură dată, și
 fill() { # fill <numele câmpului> <text>: ca `write`, dar câmpul se caută după nume
   local i got; for i in 1 2 3; do ui tap "$1" --scroll; adb shell input keyevent 123 $(printf '67 %.0s' {1..25}); adb shell input text "${2// /%s}"; sleep 1; got=$(ui edit last --text); if [ "$got" = "$2" ]; then return 0; fi; echo "scris „$2”, citit „$got”"; done; return 1
 }
-open_form() { ui more "$1" --last --tall; ui tap "Editează"; ui find "Pas nou" --scroll >/dev/null; }
+open_form() { ui more "$1" --last ${TALL:---tall}; ui tap "Editează"; ui find "Pas nou" --scroll >/dev/null; }
 steps() {
   seed "$WEEK"; tagged "ITP · Logan" "2/3 pași"; sleep 5; shot steps-tag
   open_form "ITP · Logan"; ui find "Programare la stație" --checked >/dev/null; if ui find Plata --checked --once 2>/dev/null; then echo "„Plata” e bifat din pornire"; false; fi; sleep 1; look steps-form "Programare la stație"
@@ -221,6 +221,7 @@ try car_cost "costul mașinii sub numele ei"
 
 # tight <nume>: aceleași ecrane, strâmte; capturile se privesc, iar drumul până la capăt dovedește că butoanele se pot atinge
 tight() {
+  local TALL=--tallest
   seed ''; ui find "Adaugă primul tău termen" >/dev/null; sleep 5; shot $1-empty; ui tap "Nu știi cu ce să începi?" --scroll; ui find "Ce ai în viața ta?" >/dev/null; sleep 1; shot $1-prof; back; shot $1-empty-2
   fresh; ui tap Altceva --scroll; ui find "Termen nou" >/dev/null
   fresh; ui tap Abonament --scroll; ui find "Ce abonament ai?" >/dev/null; write 1 Netflix; write 2 40; hidekb; sleep 1; shot $1-tut-1; next; ui find "Când e următoarea plată?" --scroll >/dev/null; pick "$(D 3)"; shot $1-tut-2; next

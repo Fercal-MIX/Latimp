@@ -87,7 +87,7 @@ fam_lock() {
   at_more; open_family; write 1 AnaMaria; kb; sleep 1; shot fam-lock-typed
   home; film fam-lock start; pad; covered; shot fam-pad-2
   if kb_shown; then echo "tastatura foii e peste ecranul blocat"; false; fi
-  pin 1234; gone "Introdu PIN-ul"; hidekb; sees "ABCDE-23456"; [ "$(ui edit 1 --text)" = AnaMaria ]
+  pin 1234; gone "Introdu PIN-ul"; hidekb; sees "ABCDE-23456"; ui find AnaMaria >/dev/null # fără să atingă câmpul: tastatura care se deschide ar lua ea Înapoi
   close_family; chk 's.fam.who==="AnaMaria"'; packet $CODE 'p.w==="AnaMaria" && p.it.length===1'
   px hidden fam-lock-typed.png fam-lock.mp4 10 fam-pad-2.png
 }
@@ -128,7 +128,7 @@ try fam_account_out "ieșirea din cont șterge pachetul; reconectarea îl pune l
 fam_rotate() {
   local new; at_more; open_family; ui tap "Schimbă codul" --scroll; says '^Apasă din nou: codul nou'; sleep 1; shot fam-rotate-again
   curl -sf -X POST $FAKE/_down -d '{"down":true}' >/dev/null
-  ui tap '^Apasă din nou: codul nou' --re; sees "Codul s-a schimbat."; shot fam-rotated
+  ui tap '^Apasă din nou: codul nou' --re; sees "Codul s-a schimbat." --scroll; shot fam-rotated
   new=$(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).fam.code)'); echo "$new" > fam-code.tmp; [[ $new =~ ^[A-HJ-NP-Z2-9]{10}$ ]]; [ "$new" != $CODE2 ]
   close_family; open_family; sees "${new:0:5}-${new:5}"; sees "Nu am putut trimite sau citi termenele acum."; hidekb; sleep 1; shot fam-failed
   curl -sf -X POST $FAKE/_down -d '{"down":false}' >/dev/null

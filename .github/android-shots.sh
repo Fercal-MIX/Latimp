@@ -19,7 +19,7 @@ old2=$(node -e 'const l=[...require("fs").readFileSync("store.tmp","utf8").match
 echo "Programate de aplicația veche: $(grep -c '<string' store.tmp)"
 adb forward --remove tcp:9222
 old_firebase
-is_offline || { echo "rețeaua a revenit cât rula aplicația veche"; exit 1; }
+is_offline || { echo "rețeaua a revenit cât rula aplicația veche: $(adb shell dumpsys connectivity | grep 'Active default')"; exit 1; }
 
 # 2. Aplicația Kotlin peste ea (actualizare), preia datele la prima pornire
 adb install -r "$kotlin_apk"
