@@ -230,14 +230,22 @@ internal class IdeasTest : FirstHarness() {
 
     // ---- ecranele mici ----
 
+    /** Tot ce scrie pe cartonașe e așezat, cu cuvintele întregi; un text fără loc n-are deloc așezare. */
+    private fun postersFit() {
+        for (i in ideas().indices) rule.onAllNodes(hasAnyAncestor(hasTestTag("poster_$i")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).let { l -> repeat(l.fetchSemanticsNodes().size) { n -> whole(texts(l.fetchSemanticsNodes()[n]).single(), l[n]) } }
+        assertEquals(1, ideas().indices.map { node("poster_$it").size.height }.toSet().size)
+    }
     private fun everythingFits() {
         for (k in listOf("home", "out", "soc", "me", "say")) {
-            click("cat_$k"); ask()
-            for (i in 0..2) rule.onAllNodes(hasAnyAncestor(hasTestTag("poster_$i")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).let { l -> repeat(l.fetchSemanticsNodes().size) { n -> whole(texts(l.fetchSemanticsNodes()[n]).single(), l[n]) } }
+            click("cat_$k"); ask(); postersFit()
         }
         for (t in listOf("Dă-mi idei", "Surprinde-mă", "Idei", "Salvate")) whole(t, rule.onNode(hasText(t) and hasAnyAncestor(hasTestTag("page")), useUnmergedTree = true))
         val page = rule.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("page"))).fetchSemanticsNodes(); assertTrue(page.size > 20)
         for (n in page) assertTrue("${n.config.getOrNull(SemanticsProperties.TestTag)}: ${n.size}", n.size.height >= 48 && n.size.width >= 48)
+    }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h2400dp") fun longPanelTextKeepsEveryButton() {
+        panel("""{"fallback_ideas":[${(1..6).joinToString { """{"t":"Ideea $it ${"cu un titlu lung ".repeat(if (it % 2 == 0) 4 else 0)}","d":"${"o seară cu prietenii ".repeat(it * 2)}","c":"cam 100 sau 150 de lei","m":"parc"}""" }}]}""")
+        start(); free(); ask(); assertEquals(6, ideas().size); postersFit(); for (i in 0..5) assertTrue(has("idea_map_$i"))
     }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun fitsOnACommonPhone() { start(); free(); click("adjust"); everythingFits() }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h2400dp") fun fitsOnASmallPhone() { start(); free(); click("adjust"); everythingFits() }

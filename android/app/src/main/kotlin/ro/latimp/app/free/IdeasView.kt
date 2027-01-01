@@ -14,11 +14,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,14 +29,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -179,18 +180,20 @@ private fun Carousel(text: FreeText, a: Ask, titles: Set<String>, act: FreeActs)
     val cs = MaterialTheme.colorScheme; val d = LocalDensity.current; val n = text.ideas.size
     val card = (maxWidth - 32.dp) * if (d.fontScale > 1.5f) 1f else .82f // cu text foarte mare, un cuvânt lung are nevoie de tot rândul
     val step = with(d) { card.roundToPx() + 12.dp.roundToPx() }; val side = with(d) { ((maxWidth - 32.dp - card) / 2).roundToPx() }; val fast = with(d) { 400.dp.toPx() }
+    // nu `IntrinsicSize`: `FlowRow` își socotește înălțimea după cel mai lung cuvânt al fiecărui buton și ar lăsa pe dinafară rândurile care nu mai încap
+    var tallest by remember(step) { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
     LaunchedEffect(step) {
         scroll.scrollTo(maxOf(0, text.page * step - side)) // după rotire sau întoarcerea în filă, același cartonaș
         snapshotFlow { scroll.value }.collect { text.page = round((it + side) / step.toFloat()).toInt() }
     }
     Column {
-        Row(Modifier.horizontalScroll(scroll, flingBehavior = rememberSnapFlingBehavior(remember(step) { Snap(scroll, step, side, fast) })).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp).height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.horizontalScroll(scroll, flingBehavior = rememberSnapFlingBehavior(remember(step) { Snap(scroll, step, side, fast) })).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp)) {
             text.ideas.forEachIndexed { k, i ->
                 val (bg, fg) = POSTERS[k % POSTERS.size]
                 MaterialTheme(cs.copy(primary = fg, onSurfaceVariant = fg, background = (if (fg == LIGHT) Color.Black else Color.White).copy(alpha = .16f))) {
                     CompositionLocalProvider(LocalContentColor provides fg) {
-                        IdeaCard(k, i, a, i.t in titles, act, Modifier.width(card).heightIn(min = 230.dp).fillMaxHeight().clip(RoundedCornerShape(24.dp)).background(bg).testTag("poster_$k"), stringResource(R.string.idea_place, k + 1, n))
+                        IdeaCard(k, i, a, i.t in titles, act, Modifier.width(card).heightIn(min = maxOf(230.dp, with(d) { tallest.toDp() })).onSizeChanged { tallest = maxOf(tallest, it.height) }.clip(RoundedCornerShape(24.dp)).background(bg).testTag("poster_$k"), stringResource(R.string.idea_place, k + 1, n))
                     }
                 }
             }
