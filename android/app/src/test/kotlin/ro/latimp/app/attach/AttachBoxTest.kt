@@ -169,6 +169,24 @@ internal class AttachBoxTest : AttachHarness() {
         signIn(); soon("conectat") { core.sync!!.signedIn && !has("acc_code") }
         soon("înapoi în formular") { has("att_add") }; assertEquals("notat", typed("f_note")); rule.mainClock.advanceTimeBy(1000); settle(); assertFalse("întrebarea despre notificări așteaptă formularul", has("prm_later"))
     }
+    // Agenda din cont o înlocuiește pe cea de pe telefon, cu tot cu termenul din formularul deschis: „Salvează” nu are ce salva și o spune.
+    @Test fun saveSaysTheItemIsGone() {
+        cloud = state(item("ccc3333", "2099-03-22")); noAccount(); open(); edit(); type("f_note", "notat")
+        click("att_sign_in"); signIn(); soon("alegerea") { has("acc_use_cloud") }; click("acc_use_cloud"); soon("agenda din cont") { saved() == null && !has("acc_use_cloud") }
+        assertEquals("notat", typed("f_note")); val before = core.app.state.value["items"]; press("Salvează")
+        assertTrue(shown("Termenul nu mai e în agendă, deci nu se poate salva.")); assertEquals("notat", typed("f_note")); assertEquals(before, core.app.state.value["items"]); press("Renunță"); assertFalse(has("f_note"))
+    }
+    // Contul șters și-a luat fișierele: termenele nu le mai promit, iar telefonul nu mai are ce șterge de pe server.
+    @Test fun deletedAccountLeavesNoPromises() {
+        account(A1); open(); rule.onNodeWithTag("tab_more").performClick(); settle(); click("acc_open"); click("acc_del"); pump(700); click("acc_del"); soon("șters") { core.app.state.value["acct"] == JsonNull }
+        assertFalse("att" in saved()!!); assertEquals("2099-03-20", saved()!!.text("d")); assertEquals(emptySet<String>(), owed())
+    }
+    // Fără răspuns la cererea de ștergere contul poate exista încă: termenele își păstrează documentele și după deconectare.
+    @Test fun unsureDeletionKeepsDocuments() {
+        account(A1); val normal = refuse; refuse = { r -> if ("delete-account" in r.path) 0 to "" else normal(r) }
+        open(); rule.onNodeWithTag("tab_more").performClick(); settle(); click("acc_open"); click("acc_del"); pump(700); click("acc_del"); soon("mesajul") { shown("Nu am primit confirmarea ștergerii") }
+        click("acc_out"); pump(700); click("acc_out"); soon("deconectat") { core.app.state.value["acct"] == JsonNull }; assertEquals(listOf(A1), saved()!!.docs().map { it.id })
+    }
     @Test fun signedOutWithDocumentsSaysWhere() {
         noAccount(A1); open(); edit(); assertTrue(shown("Documentele atașate le vezi după ce te conectezi la cont.")); assertFalse(shown(SECRET))
         click("att_sign_in"); click("acc_cancel"); assertTrue(has("f_note"))
@@ -189,6 +207,13 @@ internal class AttachBoxTest : AttachHarness() {
         account(A1); open(); edit(); deleteItem(); assertTrue(shown("Anulează")); later(4_000); pump(100); assertEquals(1, bucket.size)
         rule.mainClock.advanceTimeBy(6000); later(6_100); soon("șters") { bucket.isEmpty() && owed().isEmpty() }
     }
+    // După ieșirea din cont „Anulează” ar aduce înapoi un termen cu documente șterse deja.
+    private fun undoGoesWith(button: String) {
+        account(A1); open(); edit(); deleteItem(); rule.onNodeWithTag("tab_more").performClick(); settle(); click("acc_open"); click(button); pump(700); assertTrue("încă pe ecran", shown("Anulează"))
+        click(button); soon("ieșit") { core.app.state.value["acct"] == JsonNull }; settle(); assertFalse(shown("Anulează")); assertEquals(null, saved())
+    }
+    @Test fun signOutClosesUndo() = undoGoesWith("acc_out")
+    @Test fun accountDeletionClosesUndo() = undoGoesWith("acc_del")
     @Test fun undoKeepsFiles() {
         account(A1); open(); edit(); deleteItem(); rule.onNodeWithText("Anulează").performClick(); rule.mainClock.advanceTimeBy(500); settle(); assertEquals(listOf(A1), saved()!!.docs().map { it.id })
         later(10_100); soon("fără notiță") { owed().isEmpty() }; assertEquals(1, bucket.size); assertEquals(0, erased().size)

@@ -1,5 +1,6 @@
 package ro.latimp.app.edit
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
@@ -84,6 +85,27 @@ internal class QuickAddTest : FirstHarness() {
         start(ONE, CAR)
         for (t in listOf("1.500 lei", "450 de lei")) { newItem(); fill("RCA 12 martie 2099 $t"); press("Salvează"); assertEquals(t, "k1", items().last().s("car")) }
         assertEquals(1, cars().size); assertEquals(listOf("1500", "450"), items().takeLast(2).map { it.s("p") })
+    }
+    // Resturile din text nu fac mașini: cu două în agendă, tot două rămân. Ce nu e nume trece în nota goală; cea scrisă de om rămâne a lui.
+    @Test fun ordinaryTextsNeverAddACar() {
+        start(ONE, TWO_CARS)
+        fun add(t: String, note: String = ""): List<String?> { newItem(); if (note.isNotEmpty()) type("f_note", note); fill(t); press("Salvează"); assertEquals(t, listOf("Logan", "Duster"), cars().map { it.s("n") }); return listOf("t", "n", "p", "note").map { items().last().s(it) } }
+        assertEquals(listOf("rov", "Logan", "250", ""), add("Rovinieta 12 martie 250 lei")); assertEquals(listOf("rev", "Duster", "600", ""), add("Revizie Duster 5 mai 600 lei")); assertEquals(listOf("rca", "Logan", "450", ""), add("RCA pe 12 martie 450 lei"))
+        assertEquals(listOf("rca", "Duster", "1500", ""), add("RCA Duster pe 12 martie 1 500 lei")); assertEquals(listOf("rca", "Logan", null, ""), add("RCA expiră pe 12 martie").map { it?.takeIf { v -> v != "null" } }); assertEquals(listOf("cas", "Duster", "900", ""), add("Casco Duster 12 martie 900 lei"))
+        assertEquals("2000 euro", add("RCA 12 martie 2000 euro")[3]); assertEquals("450", add("RCA 12 martie 450")[3]); assertEquals("Asigurătorul", add("RCA 12 martie 450", "Asigurătorul")[3])
+        assertEquals(listOf("cen", ""), add("Revizie centrală 5 mai").take(2))
+    }
+    @Test fun carNamedWithDigitsIsFound() {
+        start(ONE, ""","cars":[{"id":"k1","n":"Logan"},{"id":"k2","n":"208"}]"""); newItem(); fill("RCA 208 12 martie 2099"); press("Salvează"); assertEquals(listOf("k2", ""), listOf("car", "note").map { items().last().s(it) }); assertEquals(2, cars().size)
+    }
+
+    // Rândul scris și necitit nu se pierde la „Salvează”: întâi completează, abia a doua apăsare salvează. O atingere dublă nu sare peste verificare.
+    @Test fun saveReadsTheTypedLineFirst() {
+        start(ONE, CAR); newItem(); type("qa_t", "RCA 12 martie 2099 450 lei")
+        val tap = rule.onNodeWithText("Salvează").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!; rule.runOnUiThread { tap(); tap() }; settle()
+        assertTrue(shown("Completat din text")); assertEquals("450", typed("f_cost")); assertFalse(shown("Completează numele")); assertEquals(1, items().size)
+        click("f_note"); press("Salvează"); assertEquals(listOf("rca", "k1", "2099-03-12", "450"), listOf("t", "car", "d", "p").map { items().last().s(it) }); assertEquals(2, items().size)
+        newItem(); type("qa_t", "   "); type("f_n", "Ana"); rule.onNodeWithText("Salvează").performScrollTo().performClick(); settle(); assertFalse("un rând gol nu e text", shown("Scrie ce vrei să adaugi"))
     }
     @Test fun largeAmountIsReadable() { start(ONE); newItem(); fill("Enel 12345678,5 lei 5 mai 2099"); assertEquals("12345678.5", typed("f_p")) }
 

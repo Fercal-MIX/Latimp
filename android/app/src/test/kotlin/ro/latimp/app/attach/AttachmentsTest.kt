@@ -221,7 +221,11 @@ internal class AttachmentsTest : AttachHarness() {
 
     @Test fun interruptedUploadLeavesNothing() {
         core = start(rca()); storage = { r -> if (isUpload(r)) { keep(r); 0 to "" } else null } // ajuns, dar răspunsul s-a pierdut
-        assertEquals(R.string.att_failed, send(file(SECRET, PDF, pdf())).id); assertTrue(docs().isEmpty()); cleaned(); assertEquals(1, erased().size)
+        assertEquals("Nu am putut încărca fișierul. Verifică internetul.", ctx.getString(send(file(SECRET, PDF, pdf())).id)); assertTrue(docs().isEmpty()); cleaned(); assertEquals(1, erased().size)
+    }
+    @Test fun refusedUploadDoesNotBlameTheInternet() {
+        core = start(rca()); storage = { r -> if (isUpload(r)) 500 to "" else null }
+        assertEquals("Nu am putut încărca fișierul.", ctx.getString(send(file(SECRET, PDF, pdf())).id)); assertTrue(docs().isEmpty())
     }
     @Test fun stoppedAppLeavesNothing() {
         core = start(rca()); val gate = held(); assertEquals(1, owed().size)
