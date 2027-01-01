@@ -877,6 +877,7 @@
     <string name="step_remove">Remove step: %1$s</string>
     <string name="step_missing">Write the step</string>
     <string name="steps_full">A date can have at most 12 steps.</string>
+    <string name="step_no_room">There\'s no room for the step you typed. Remove a step or clear the text.</string>
     <string name="steps_tag">%1$d/%2$d steps</string>
     <string name="hist">History</string>
     <string name="hist_none">After the first “%1$s”, dates and amounts so far appear here.</string>

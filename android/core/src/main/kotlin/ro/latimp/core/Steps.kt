@@ -30,9 +30,9 @@ object Steps {
         return (Config.table("stp")[ItemRules.text(item["t"]) ?: ""] as? JsonArray).orEmpty().mapNotNull(ItemRules::text).filter { it !in have }
     }
 
-    /** `stepAdd`: cel mult 60 de caractere și 12 pași; un text gol nu adaugă nimic. */
+    /** `stepAdd`: cel mult 60 de caractere și 12 pași; un text gol sau o listă plină nu adaugă nimic. */
     fun add(state: JsonObject, id: String, text: String): JsonObject = change(state, id) { l ->
-        ItemRules.jsTrim(text).take(LENGTH).ifEmpty { null }?.let { (l + JsonObject(mapOf("t" to JsonPrimitive(it), "dn" to JsonPrimitive(false)))).take(MAX) }
+        ItemRules.jsTrim(text).take(LENGTH).ifEmpty { null }?.takeIf { l.size < MAX }?.let { l + JsonObject(mapOf("t" to JsonPrimitive(it), "dn" to JsonPrimitive(false))) }
     }
 
     /** `stepTg`. */

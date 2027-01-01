@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +54,7 @@ import ro.latimp.core.Agenda
 import ro.latimp.core.Config
 import ro.latimp.core.ItemRules
 import ro.latimp.core.Saved
+import ro.latimp.core.Steps
 
 /** Salvarea din formular și din tutorial: `saveItem`, apoi `roll`, pe care site-ul îl rulează la desenare (o zi de naștere din 1990 devine aniversarea care vine). */
 internal fun saveDraft(state: JsonObject, draft: JsonObject, today: LocalDate, newId: () -> String): Saved =
@@ -90,6 +92,7 @@ private fun EditSheetBody(
     var confirmDelete by remember { mutableStateOf(false) } // `cur.del` din delItem: primul tap cere confirmarea, al doilea șterge
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
     val msgs = SAVE_ERRORS.mapValues { stringResource(it.value) }
     val set: (JsonObject) -> Unit = { d = Draft.carInit(it, cars) }
     val rl = LocalRl.current
@@ -98,14 +101,19 @@ private fun EditSheetBody(
     val g = Draft.text(d, "g")
     val c = MaterialTheme.colorScheme
 
+    var step by remember { mutableStateOf("") } // „Pas nou”: scris, dar neadăugat
     var saved by remember { mutableStateOf(false) } // o a doua atingere, prelucrată înainte să dispară foaia, ar adăuga termenul nou încă o dată
     fun save() {
         if (saved) return
-        var res: Saved? = null
-        onUpdate { cur -> saveDraft(cur, Draft.grab(d, rate, draft), today, newId).also { res = it }.let { (it as? Saved.Ok)?.state } }
+        var res: Saved? = null; var noRoom = false
+        onUpdate { cur ->
+            val ok = saveDraft(cur, Draft.grab(d, rate, draft), today, newId).also { res = it } as? Saved.Ok
+            // deviere: pe site pasul scris și neadăugat se pierde. Lista plină oprește salvarea, ca un câmp greșit
+            if (ok == null || step.isBlank()) ok?.state else Steps.add(ok.state, ok.id, step).takeIf { it !== ok.state }.also { noRoom = it == null }
+        }
         when (val r = res) {
             null -> {}
-            is Saved.Ok -> { saved = true; onSaved(); onDismiss() }
+            is Saved.Ok -> if (noRoom) toast(ctx.getString(R.string.step_no_room)) else { saved = true; onSaved(); onDismiss() }
             is Saved.Err -> if (r.message.isEmpty()) onDismiss() /* elementul editat nu mai există */ else scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msgs[r.message] ?: r.message) }
         }
     }
@@ -130,9 +138,8 @@ private fun EditSheetBody(
                 if (LocalInFamily.current && g != "sub") CheckRow("f_sh", stringResource(R.string.fam_share), truthy(d["sh"])) { set(Draft.with(d, "sh" to JsonPrimitive(it))) }
                 // shortcut: `can("steps")` și `can("item_history")` vin la etapa 6; până atunci pașii și istoricul sunt deschise tuturor
                 if (editing) state.item(Draft.text(draft, "id"))?.let { x -> // termenul șters între timp nu mai are nici pași
-                    val missing = stringResource(R.string.step_missing)
-                    StepsBlock(x, guard, onUpdate) { toast(missing) }
-                    HistoryBlock(x, g)
+                    StepsBlock(x, guard, step, { step = it }, onUpdate) { toast(ctx.getString(it)) }
+                    HistoryBlock(x, d)
                 }
                 Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SheetButton(stringResource(R.string.btn_save), primary = true, onClick = ::save)
@@ -140,7 +147,7 @@ private fun EditSheetBody(
                     if (editing && onDelete != null) SheetButton(stringResource(if (confirmDelete) R.string.btn_delete_again else R.string.btn_delete), danger = true, onClick = { if (confirmDelete) onDelete() else confirmDelete = true })
                 }
             }
-            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).imePadding()) // deasupra tastaturii
         }
     }
 }

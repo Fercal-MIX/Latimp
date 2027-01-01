@@ -76,7 +76,7 @@ internal fun CarSheet(state: JsonObject, id: String?, onUpdate: ((JsonObject) ->
                     )
                 }
             }
-            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).imePadding()) // deasupra tastaturii
         }
     }
 }

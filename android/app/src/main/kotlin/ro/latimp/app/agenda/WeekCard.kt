@@ -73,7 +73,7 @@ internal fun WeekSheet(state: JsonObject, today: LocalDate, onGo: (JsonObject) -
     SheetButton(stringResource(R.string.btn_close), card = true, modifier = Modifier.padding(top = 14.dp).testTag("wk_done"), onClick = onDismiss)
 } }
 
-/** `wkBody` (q5c, q9w): lista pe opt zile, barele și cifrele pe șapte. shortcut: barele nu cresc animat, ca pe site; când se fac și celelalte animații ale cardurilor. */
+/** `wkBody` (q5c, q9w): propoziția, lista, barele și cifrele, toate pe aceleași șapte zile. shortcut: barele nu cresc animat, ca pe site; când se fac și celelalte animații ale cardurilor. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WeekBody(state: JsonObject, today: LocalDate, onGo: (JsonObject) -> Unit) {
@@ -107,7 +107,7 @@ private fun WeekBody(state: JsonObject, today: LocalDate, onGo: (JsonObject) -> 
         Tiles(listOf(
             Triple("wk_n", "$all", pluralStringResource(R.plurals.wk_n, all)), Triple("wk_pay", money(w.pay, loc), stringResource(R.string.wk_pay)),
             Triple("wk_birthdays", "${w.birthdays}", pluralStringResource(R.plurals.wk_birthdays, w.birthdays)),
-        ), columns(3, 1, 140, 150)) { (tag, value, label), m -> Figure(tag, value, label, 18, m) }
+        ), columns(3, 1, 144, 176)) { (tag, value, label), m -> Figure(tag, value, label, 18, m) }
     }
     if (top.n > 1) Text(stringResource(R.string.wk_top, day(top.date)), Modifier.padding(top = 8.dp), color = cs.onSurfaceVariant, fontSize = 13.sp)
     if (w.actions.isNotEmpty()) FlowRow(Modifier.padding(top = 4.dp), Arrangement.spacedBy(8.dp)) {
