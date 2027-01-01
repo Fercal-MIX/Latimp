@@ -185,7 +185,7 @@ internal class FirstItemTest : FirstHarness() {
         assertTrue(rule.onNodeWithTag("tut_card").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single().startsWith("RCA · Logan, "))
         assertEquals(0, items().size); assertEquals(0, cars().size)
         next(); val x = items().single(); val car = cars().single()
-        assertEquals(setOf("id", "g", "t", "n", "d", "note", "sh", "rep", "auto", "car", "cr"), x.keys)
+        assertEquals(setOf("id", "g", "t", "n", "d", "note", "sh", "rep", "auto", "car", "p", "cr"), x.keys)
         assertEquals(listOf("auto", "rca", "Logan", "${today.plusDays(24)}", "12", car.s("id")), listOf("g", "t", "n", "d", "rep", "car").map { x.s(it) })
         island("Adăugat în agendă"); assertTrue(has("card_" + x.s("id"))); assertFalse(has("first_card"))
         rule.mainClock.advanceTimeBy(1000); settle(); assertTrue(has("prm_later")); assertTrue(shown("Îți trimitem o notificare cu 7 zile înainte de „RCA · Logan”"))

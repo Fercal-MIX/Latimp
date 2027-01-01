@@ -11,6 +11,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,6 +25,7 @@ import org.robolectric.annotation.Config
 import ro.latimp.app.first.FirstHarness
 import ro.latimp.app.first.ONE
 
+private const val TWO_CARS = ""","cars":[{"id":"k1","n":"Logan"},{"id":"k2","n":"Duster"}]"""
 private const val CAR = ""","cars":[{"id":"k1","n":"Logan"}]"""
 
 /** Rândul „Adaugă din text” din „Termen nou” (`qaBox`, `qaGo`, q3c). Anii sunt scriși în text, ca rezultatul să nu țină de ziua în care rulează testul. */
@@ -45,10 +49,39 @@ internal class QuickAddTest : FirstHarness() {
     @Test fun fillsTheFormAndSaysCheck() {
         start(ONE, CAR); newItem(); fill("RCA 12 martie 2099 450 lei")
         assertTrue(shown("Completat din text")); assertTrue(shown("Verifică fiecare câmp înainte să salvezi.")); assertFalse(has("qa_t")); assertFalse(shown("N-am găsit data"))
-        rule.onNodeWithText("Auto").assertIsSelected(); rule.onNodeWithText("RCA").assertIsSelected(); rule.onNodeWithText("Logan").assertIsSelected(); rule.onNodeWithTag("f_d").assertTextContains("2099-03-12")
+        rule.onNodeWithText("Auto").assertIsSelected(); rule.onNodeWithText("RCA").assertIsSelected(); rule.onNodeWithText("Logan").assertIsSelected(); rule.onNodeWithTag("f_d").assertTextContains("2099-03-12"); assertEquals("450", typed("f_cost"))
         assertEquals("nimic în agendă până la „Salvează”", 1, items().size); press("Salvează")
-        val x = items().last(); assertEquals(listOf("auto", "rca", "Logan", "k1", "2099-03-12", "12"), listOf("g", "t", "n", "car", "d", "rep").map { x.s(it) }); assertFalse("fromText" in x)
+        val x = items().last(); assertEquals(listOf("auto", "rca", "Logan", "k1", "2099-03-12", "12", "450"), listOf("g", "t", "n", "car", "d", "rep", "p").map { x.s(it) }); assertFalse("fromText" in x)
     }
+
+    // Costul scris intră în istoric și în costul mașinii abia la „Am reînnoit”, ca pe site.
+    @Test fun costReachesHistoryAndCarYear() {
+        start(ONE, CAR); newItem(); fill("RCA 12 martie 2099 1.500,50 lei"); press("Salvează"); val id = items().last().s("id"); filter("auto"); assertFalse(has("car_cost_k1"))
+        click("act_$id"); rule.onNodeWithTag("car_cost_k1").assertTextContains("dintr-o plată notată", substring = true); assertEquals("2100-03-12", items().last().s("d"))
+        val paid = items().last()["hist"]!!.jsonArray.single().jsonObject; assertEquals(listOf("2099-03-12", "1500.5"), listOf(paid.s("d"), paid.s("p")))
+    }
+    @Test fun costIsOnEveryCarItemAndCanBeCleared() {
+        start("""{"id":"r1","g":"auto","t":"ulei","n":"Logan","car":"k1","d":"2099-03-20","rep":12,"p":300}""", CAR)
+        fun edit() { click("more_r1"); rule.onNodeWithTag("more_edit").performClick(); settle() }
+        edit(); assertTrue(shown("Cost (lei, opțional)")); assertEquals("300", typed("f_cost")); type("f_cost", "350,5"); press("Salvează"); assertEquals("350.5", items().single().s("p"))
+        edit(); type("f_cost", ""); press("Salvează"); assertEquals(JsonNull, items().single()["p"])
+        edit(); assertEquals("", typed("f_cost")); press("Renunță"); newItem(); assertFalse("doar la mașină", has("f_cost"))
+    }
+
+    // Diferență voită față de `qaGo`, care ia prima mașină: textul fără mașină o lasă pe cea aleasă. Nota scrisă rămâne și ea.
+    @Test fun fillKeepsTheChosenCarAndTheNote() {
+        start(ONE, TWO_CARS); filter("auto")
+        click("car_add_term_k2"); type("f_note", "Asigurătorul"); fill("RCA 12 martie 2099 450 lei"); assertEquals("Asigurătorul", typed("f_note")); press("Salvează")
+        assertEquals(listOf("rca", "k2", "Duster", "Asigurătorul"), listOf("t", "car", "n", "note").map { items().last().s(it) })
+        click("car_add_term_k2"); fill("ITP Logan 12 martie 2099"); press("Salvează"); assertEquals("mașina din text", listOf("itp", "k1"), listOf("t", "car").map { items().last().s(it) })
+        click("car_add_term_k2"); press("+ Mașină nouă"); type("f_n", "Astra"); fill("RCA 12 martie 2099"); assertEquals("Astra", typed("f_n")); press("Salvează"); assertEquals(listOf("Logan", "Duster", "Astra"), cars().map { it.s("n") })
+    }
+    @Test fun amountsNeverMakeACar() {
+        start(ONE, CAR)
+        for (t in listOf("1.500 lei", "450 de lei")) { newItem(); fill("RCA 12 martie 2099 $t"); press("Salvează"); assertEquals(t, "k1", items().last().s("car")) }
+        assertEquals(1, cars().size); assertEquals(listOf("1500", "450"), items().takeLast(2).map { it.s("p") })
+    }
+    @Test fun largeAmountIsReadable() { start(ONE); newItem(); fill("Enel 12345678,5 lei 5 mai 2099"); assertEquals("12345678.5", typed("f_p")) }
 
     // Ce era în formular se înlocuiește cu ce s-a citit, ca pe site; avertizarea rămâne și după ce se alege alt tip.
     @Test fun billKeepsNameAndPrice() {
@@ -62,6 +95,14 @@ internal class QuickAddTest : FirstHarness() {
     @Test fun cardTakesTheMonth() {
         start(ONE); newItem(); press("Documente"); press("Card bancar"); type("f_m", "01/2098"); fill("card BT 05.06.2099"); assertEquals("06/2099", typed("f_m")); assertEquals("BT", typed("f_n"))
         press("Salvează"); assertEquals("2099-06-30", items().last().s("d"))
+    }
+
+    // `f_m` la un card deja în agendă: orice salvare duce data la sfârșitul lunii; cel care e deja acolo nu se schimbă.
+    @Test fun savedCardMovesToMonthEnd() {
+        fun card(id: String, d: String, ad: Int) = """{"id":"$id","g":"doc","t":"cb","n":"$id","d":"$d","rep":0,"auto":false,"ad":$ad,"note":"","sh":false,"p":null}"""
+        start(card("c1", "2099-05-15", 15) + "," + card("c2", "2099-05-31", 31)); val before = items()
+        for (id in listOf("c1", "c2")) { click("more_$id"); rule.onNodeWithTag("more_edit").performClick(); settle(); assertEquals("05/2099", typed("f_m")); press("Salvează") }
+        assertEquals(listOf("2099-05-31" to "31", "2099-05-31" to "31"), items().map { it.s("d") to it.s("ad") }); assertEquals(before[1], items()[1])
     }
 
     @Test fun missingDateSaysSo() {
@@ -96,8 +137,12 @@ internal class QuickAddTest : FirstHarness() {
 
     @Test @Config(qualifiers = "en-w360dp-h3000dp") fun englishTexts() {
         start(ONE); newItem("Add a due date"); rule.onNodeWithTag("qa_go").assertTextContains("Fill in")
-        assertEquals(listOf("Quick add from text"), rule.onNodeWithTag("qa_t").fetchSemanticsNode().config[SemanticsProperties.ContentDescription]); assertTrue(shown("E.g.: insurance 12 March 450 lei"))
+        assertEquals(listOf("Quick add from text"), rule.onNodeWithTag("qa_t").fetchSemanticsNode().config[SemanticsProperties.ContentDescription]); assertTrue(shown("E.g.: Netflix 45 lei 25.03"))
         click("qa_go"); assertTrue(shown("Write what you want to add")); rule.mainClock.advanceTimeBy(5000)
         fill("dentist Ana"); for (t in listOf("Filled in from text", "Check each field before saving.", "Couldn't find the date. Pick it in the form.")) assertTrue(t, shown(t))
+    }
+    // Datele și cuvintele englezești vin la etapa 7; până atunci exemplul trebuie să meargă cu regulile de azi.
+    @Test @Config(qualifiers = "en-w360dp-h3000dp") fun englishExampleWorks() {
+        start(ONE); newItem("Add a due date"); fill("Netflix 45 lei 25.03"); assertFalse(shown("Couldn't find the date")); assertEquals("Netflix", typed("f_n")); assertEquals("45", typed("f_p")); rule.onNodeWithTag("f_d").assertTextContains("-03-25", substring = true)
     }
 }
