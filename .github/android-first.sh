@@ -71,21 +71,15 @@ tut_rca() {
 try tut_rca "tutorialul RCA, cu data aleasă cu degetul: un singur termen pe disc, fără „ex”, și după repornire"
 
 back_diag() { # de scos după ce se află de ce se închide
-  local m how i; adb shell su 0 ls -la /data/system_ce/0/snapshots /data/system_ce/0/ || true
-  for how in key button slow gesture anim; do
-    if [ $how = gesture ]; then nav gestural 2; else nav threebutton 0; fi
-    adb shell settings put global animator_duration_scale $([ $how = anim ] && echo 1 || echo 0)
-    seed ''; ui tap RCA; write 1 Logan; hidekb; next; pick "$(D 24)"; next; ui find "Pasul 3 din 3" >/dev/null; adb logcat -c
-    for i in 1 2 3; do
-      case $how in key) adb shell input keyevent 4;; gesture) adb shell input swipe 2 1200 600 1200 250;; *) adb shell input tap 259 2337;; esac
-      if [ $how = slow ]; then sleep 8; else sleep 2; fi
-      echo "DIAG $how $i: $(ui texts | grep -oE 'Pasul [0-9]|Adaugă primul' | paste -sd' ')"
-    done
-    adb logcat -d -v time | grep -iE 'BackPreview|BackAnim|OnBack|CoreBack|KEYCODE_BACK|ackNav' | tail -40
+  local i k; adb shell input keyevent 3; sleep 4; adb shell su 0 find /data/system_ce /data/system /data/misc_ce -iname "'*snapshot*'" -o -iname "'*.jpg'" 2>/dev/null | head -20 || true; adb shell dumpsys activity recents | grep -E 'Task\{.*latimp' | head -3 || true
+  for i in $(seq 8); do
+    seed 's.nt.ask=""'; ui tap RCA; write 1 Logan; hidekb; next; pick "$(D 24)"; next; ui find "Pasul 3 din 3" >/dev/null; adb logcat -c
+    for k in 2 1; do sys_back "threebutton 0"; echo "DIAG $i $k: $(ui texts | grep -oE 'Pasul [0-9]|Adaugă primul' | paste -sd' ')"; value; done
+    adb logcat -d -v time | grep -E 'BackPreview.*(startBack|onBackNavigationDone|Setting)|onBackKeyPressed|sendCancel' | cut -c1-180 | tail -12
   done
 }
+sys_back() { if [ "$1" = "gestural 2" ]; then adb shell input swipe 2 1200 600 1200 250; else ui tap Back --all; fi; sleep 2; }
 try back_diag "ce face Înapoi"
-adb shell settings put global animator_duration_scale 0
 
 # Înapoi din telefon, pe Android 13+: cu butonul și cu gestul, câte un singur pas
 tut_back() {
@@ -167,7 +161,7 @@ try life "„Mașină nouă” pe agenda goală: termenele o singură dată, și
 fill() { # fill <numele câmpului> <text>: ca `write`, dar câmpul se caută după nume
   local i got; for i in 1 2 3; do ui tap "$1" --scroll; adb shell input keyevent 123 $(printf '67 %.0s' {1..25}); adb shell input text "${2// /%s}"; sleep 1; got=$(ui find "$1" --text); if [ "$got" = "$2" ]; then return 0; fi; echo "scris „$2”, citit „$got”"; done; return 1
 }
-open_form() { ui more "$1" --last; ui tap "Editează"; ui find "Pas nou" --scroll >/dev/null; }
+open_form() { ui more "$1" --last --tall; ui tap "Editează"; ui find "Pas nou" --scroll >/dev/null; }
 steps() {
   seed "$WEEK"; tagged "ITP · Logan" "2/3 pași"; sleep 5; shot steps-tag
   open_form "ITP · Logan"; ui find "Programare la stație" --checked >/dev/null; if ui find Plata --checked --once 2>/dev/null; then echo "„Plata” e bifat din pornire"; false; fi; sleep 1; look steps-form "Programare la stație"

@@ -192,6 +192,7 @@ kb_top() {
 }
 snap() { # ultima imagine a ecranului păstrată de sistem pentru Recente
   local id; sleep 3; id=$(adb shell dumpsys activity recents | grep -oE 'Task\{[^}]*#[0-9]+[^}]*ro\.latimp\.app' | head -1 | grep -oE '#[0-9]+' | tr -d '#')
+  adb shell su 0 ls /data/system_ce/0/snapshots | grep -qx "$id.jpg" || { echo "nu e imaginea $id"; adb shell su 0 ls -la /data/system_ce/0/snapshots; return 1; }
   adb exec-out su 0 cat /data/system_ce/0/snapshots/$id.jpg > snap.jpg; ffmpeg -v error -y -i snap.jpg $1.png; rm snap.jpg
 }
 months=(ian feb mar apr mai iun iul aug sept oct nov dec)

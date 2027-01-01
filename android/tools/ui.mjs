@@ -11,6 +11,7 @@
 //   node ui.mjs taps <a> <b> …     atinge pe rând nodurile cu textele exacte, găsite într-o singură privire (tastele PIN-ului)
 //   node ui.mjs texts                scrie tot ce are text, cu marginile
 //   --all: caută în toate ferestrele, nu doar în cea activă
+//   --tall: la tapin și more, cardul e înalt (trei rânduri de etichete)
 //   --dry: la tapin și more scrie doar coordonatele, fără să atingă
 //   --once: o singură încercare
 //   --box: la find scrie marginile, „stânga sus dreapta jos”
@@ -40,7 +41,7 @@ const re = flags.includes("--re") ? new RegExp(arg) : null;
 const checked = flags.includes("--checked");
 const exact = (n) => checked && !n.checked ? false : re ? re.test(n.text) || re.test(n.desc) : has ? (n.text + "\n" + n.desc).includes(arg) : n.text === arg || n.desc === arg;
 const BAR = 2040; // de aici în jos stă bara plutitoare de jos (pixel_6, 2400 px): un buton de card de sub ea nu se atinge, se derulează întâi
-const NEAR = 450; // butonul e al cardului doar dacă e aproape de titlu (titlul apare și în cardul „Următorul”, mult deasupra primului card)
+const NEAR = flags.includes("--tall") ? 560 : 450; // butonul e al cardului doar dacă e aproape de titlu (titlul apare și în cardul „Următorul”, mult deasupra primului card)
 const cards = (nodes) => { const c = nodes.filter((n) => (n.text + n.desc).includes(arg) && !n.cls.includes("EditText")); return flags.includes("--last") ? c.reverse() : c; };
 const pick = (nodes) => {
   if (cmd === "edit") return nodes.filter((n) => n.cls === "android.widget.EditText")[Number(arg) - 1];
