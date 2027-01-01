@@ -1,4 +1,4 @@
-// Regulile serverului fals: memento-urile, ca în src/supabase/tests/reminders.sql, și familia: node --test android/tools/fake-supabase.test.mjs
+// Regulile serverului fals: memento-urile, ca în src/supabase/tests/reminders.sql, familia și documentele: node --test android/tools/fake-supabase.test.mjs
 import { spawn } from "node:child_process";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -63,4 +63,21 @@ test("familia: grupul se vede doar după ce rândul propriu are aceeași amprent
   assert.deepEqual((await call("GET", "/_family")).body.map((r) => r.user_id), ["u-mama"]);
   const seen = async (text) => (await call("POST", "/_seen", { text })).body.n;
   await call("POST", up, { user_id: "u-ana", group_hash: other, blob: "cod abcde-23456" }, merge); assert.equal(await seen("ABCDE23456"), 1); assert.equal(await seen("ABCDE23457"), 0);
+});
+
+test("documentele: coșul privat, fiecare cont doar în dosarul lui", async () => {
+  const at = "/storage/v1/object/", id = "0123456789abcdef".repeat(2), mine = `u-ana/${id}`, other = `u-mama/${id}`;
+  const send = async (name, type, size, head = {}) => { const r = await fetch(`${URL_}${at}attachments/${name}`, { method: "POST", headers: { apikey: "anon", authorization: `Bearer ${auth}`, "content-type": type, ...head }, body: Buffer.alloc(size, 0xff) }); return [r.status, (await r.json()).statusCode]; };
+  const sign = async (name) => (await call("POST", `${at}sign/attachments/${name}`, { expiresIn: 120 })).body, names = async () => (await call("GET", "/_files")).body.map((f) => f.name);
+  await call("POST", "/_files", { name: other, type: "application/pdf", text: "al mamei" });
+  auth = "anon"; assert.deepEqual(await send(mine, "application/pdf", 10), [400, "403"]); assert.equal((await sign(other)).statusCode, "404");
+  auth = "expirat"; assert.deepEqual(await send(mine, "application/pdf", 10), [400, "403"]);
+  auth = (await call("POST", "/auth/v1/verify", { email: "ana@test.ro", token: "12345678" })).body.access_token;
+  assert.deepEqual(await send(other, "application/pdf", 10), [400, "403"]); assert.deepEqual(await send(mine, "text/plain", 10), [400, "415"]); assert.deepEqual(await send(mine, "application/pdf", 5_242_881), [400, "413"]);
+  assert.deepEqual(await send(mine, "application/pdf", 5_242_880), [200, undefined]); assert.deepEqual(await send(mine, "image/jpeg", 10), [400, "409"]); assert.deepEqual(await send(mine, "image/heic", 10, { "x-upsert": "true" }), [200, undefined]);
+  const link = (await sign(mine)).signedURL, get = () => fetch(`${URL_}/storage/v1${link}`), r = await get();
+  assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/heic"); assert.deepEqual([...new Uint8Array(await r.arrayBuffer())], Array(10).fill(0xff));
+  assert.equal((await sign(other)).statusCode, "404"); assert.equal((await fetch(`${URL_}/storage/v1${link}x`)).status, 400);
+  await call("POST", "/_clock", { now: r.headers.get("date") ? Date.parse(r.headers.get("date")) / 1000 + 121 : 0 }); assert.equal((await get()).status, 400);
+  const gone = await call("DELETE", `${at}attachments`, { prefixes: [mine, other, "u-ana/lipsa"] }); assert.deepEqual(gone.body.map((f) => f.name), [mine]); assert.deepEqual(await names(), [other]);
 });
