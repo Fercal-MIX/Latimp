@@ -179,7 +179,7 @@ internal class IdeasTest : FirstHarness() {
         try {
             AppCore.supaUrl = server.url; panel(many()); start(); until("setările citite") { server.requests.isNotEmpty() }; Thread.sleep(300); settle(); val n = server.requests.size
             free(); click("adjust"); click("flt_who_2"); type("free_det", SECRET); ask(); click("refine_rain"); click("idea_save_0"); click("ideas_any"); Thread.sleep(300); settle()
-            assertEquals(server.requests.drop(n).map { it.path }, n, server.requests.size); assertNull(web().firstOrNull())
+            assertEquals("${server.requests.drop(n).map { it.path }}", n, server.requests.size); assertNull(web().firstOrNull())
             assertEquals(emptyList<String>(), ShadowLog.getLogs().filter { SECRET in "${it.msg} ${it.throwable}" || "Ideea " in "${it.msg}" }.map { it.tag })
         } finally { server.close() }
     }
@@ -197,8 +197,8 @@ internal class IdeasTest : FirstHarness() {
         assertEquals("toate cartonașele au aceeași înălțime", 1, (0..5).map { node("poster_$it").size.height }.toSet().size)
         // butoanele spun despre ce idee e vorba
         assertEquals(listOf("Salvează: ${ideas()[1]}"), node("idea_save_1").config[SemanticsProperties.ContentDescription])
-        panel(many(n = 1)); scenario.close(); open(); free(); ask(); assertEquals(1, ideas().size); assertFalse(SemanticsProperties.StateDescription in idea(0)!!.config)
     }
+    @Test fun oneIdeaIsAPlainCard() { panel(many(n = 1)); start(); free(); ask(); assertEquals(listOf("Ideea 1"), ideas()); assertFalse(has("poster_0")); assertFalse(SemanticsProperties.StateDescription in idea(0)!!.config) }
 
     @Test fun tabMenuRows() {
         start(more = ""","saved":[{"t":"Ceva","d":""}]"""); free(); free(); assertTrue(has("nav_menu"))
