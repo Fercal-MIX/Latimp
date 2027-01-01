@@ -17,7 +17,8 @@ object Recap {
     class Day(val date: LocalDate, val n: Int)
 
     /**
-     * [list]: termenele din următoarele 7 zile (0..7), după dată; [subs]: suma abonamentelor dintre ele. Restul numără zilele 0..6 și e gol când nu e nimic în ele:
+     * Săptămâna e azi și încă șase zile, ca în notificarea de luni. Diferență voită: pe site propoziția și lista iau și ziua a opta, deci nu se potrivesc cu barele și cu cifrele de sub ele.
+     * [list]: termenele, după dată; [subs]: suma abonamentelor dintre ele. Fără niciunul, restul e gol:
      * [days] = barele, [top] = bara evidențiată (textul „Cea mai plină zi” apare doar de la 2 termene), [pay] = tot ce e de plătit, [actions] = cel mult două butoane (Rezolvă la tipurile din [Config.guideTypes], altfel salt la card).
      */
     class Week(val list: List<JsonObject>, val subs: Double, val days: List<Day>, val top: Day?, val pay: Double, val birthdays: Int, val actions: List<JsonObject>)
@@ -34,13 +35,12 @@ object Recap {
     private fun paid(x: JsonObject) = plus(x["p"]).coerceAtLeast(0.0)
 
     fun week(state: JsonObject, today: LocalDate): Week {
-        val near = objects(state["items"]).filterNot(Agenda::isEx).mapNotNull { x -> text(x, "d")?.takeIf(Agenda::okDate)?.let { x to Agenda.left(it, today) } }.filter { it.second in 0..7 }
+        val near = objects(state["items"]).filterNot(Agenda::isEx).mapNotNull { x -> text(x, "d")?.takeIf(Agenda::okDate)?.let { x to Agenda.left(it, today) } }.filter { it.second in 0..6 }
         val sorted = near.sortedBy { it.second }.map { it.first }
         val subs = sorted.filter { text(it, "g") == "sub" }.sumOf { plus(it["p"]) }
-        val a = near.filter { it.second < 7 }
-        if (a.isEmpty()) return Week(sorted, subs, emptyList(), null, 0.0, 0, emptyList())
-        val days = (0..6).map { i -> Day(today.plusDays(i.toLong()), a.count { it.second == i }) }
-        val items = a.map { it.first } // în ordinea din agendă, ca pe site
+        if (near.isEmpty()) return Week(sorted, subs, emptyList(), null, 0.0, 0, emptyList())
+        val days = (0..6).map { i -> Day(today.plusDays(i.toLong()), near.count { it.second == i }) }
+        val items = near.map { it.first } // în ordinea din agendă, ca pe site
         return Week(sorted, subs, days, days.maxBy { it.n }, items.sumOf { paid(it) }, items.count { text(it, "g") == "per" && text(it, "t") in setOf("zi", "onom") },
             items.filter { text(it, "t") in Config.guideTypes || text(it, "g") == "fac" || text(it, "g") == "fis" }.take(2))
     }

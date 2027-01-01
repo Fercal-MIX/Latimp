@@ -14,10 +14,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -42,6 +39,7 @@ import ro.latimp.app.agenda.truthy
 import ro.latimp.app.first.CloseButton
 import ro.latimp.app.remind.Line
 import ro.latimp.core.Agenda
+import ro.latimp.core.ItemRules
 import ro.latimp.core.Steps
 
 /** `STP` în limba aplicației. În agendă se scrie textul românesc, ca pe site, care îl traduce la fel la afișare. */
@@ -62,18 +60,17 @@ private fun stepName(t: String) = NAMES[t]?.let { stringResource(it) } ?: t
 private fun JsonObject.steps() = (this["ss"] as? JsonArray).orEmpty()
 private fun JsonObject.number(k: String) = str(k)?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
 
-/** Pașii termenului salvat [x] (`stepBox`, q5f). Se scriu pe loc prin [onUpdate], fără ciorna formularului; `ItemRules.save` nu atinge `ss`. */
+/** Pașii termenului salvat [x] (`stepBox`, q5f). Se scriu pe loc prin [onUpdate], fără ciorna formularului; `ItemRules.save` nu atinge `ss`. [typed]: ce e scris și neadăugat, pe care îl ia și „Salvează”. */
 @Composable
-internal fun StepsBlock(x: JsonObject, guard: TapGuard, onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onMissing: () -> Unit) {
+internal fun StepsBlock(x: JsonObject, guard: TapGuard, typed: String, onTyped: (String) -> Unit, onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, notify: (Int) -> Unit) {
     val cs = MaterialTheme.colorScheme; val id = x.str("id").orEmpty()
-    var typed by remember { mutableStateOf("") }
-    val list = x.steps().map { it as? JsonObject }
+    val list = x.steps().map { it as? JsonObject }; val full = list.size >= Steps.MAX
     fun change(f: (JsonObject) -> JsonObject) = onUpdate { cur -> f(cur).takeIf { it !== cur } } != null
     // lista se poate schimba din cont între desenare și atingere: pe locul [i] trebuie să fie tot pasul [t]
     fun at(i: Int, t: String?, f: (JsonObject) -> JsonObject) = change { cur -> if ((cur.item(id)?.steps()?.getOrNull(i) as? JsonObject)?.str("t") == t) f(cur) else cur }
     // aceeași gardă pentru propuneri și pentru „Adaugă”: după prima atingere, propunerea următoare vine sub deget
-    fun add(t: String) = guard.allow("step_add") && change { Steps.add(it, id, t) }
-    fun addTyped() { if (typed.isBlank()) { if (guard.allow("step_add")) onMissing() } else if (add(typed)) typed = "" }
+    fun add(t: String) = change { Steps.add(it, id, t) }
+    fun addTyped() { if (!guard.allow("step_add")) return; if (typed.isBlank()) notify(R.string.step_missing) else if (add(typed)) onTyped("") else if (full) notify(R.string.step_no_room) }
 
     FieldLabel(stringResource(R.string.steps))
     list.forEachIndexed { i, s ->
@@ -87,21 +84,23 @@ internal fun StepsBlock(x: JsonObject, guard: TapGuard, onUpdate: ((JsonObject) 
             CloseButton("step_del_$i", stringResource(R.string.step_remove, name)) { if (guard.allow("step_del")) at(i, t) { cur -> Steps.remove(cur, id, i) } }
         }
     }
-    if (list.size >= Steps.MAX) { NoteText(stringResource(R.string.steps_full)); return }
-    val more = remember(x) { Steps.suggested(x) }
-    if (more.isNotEmpty()) Pills { more.forEachIndexed { i, t -> Pill("+ " + stepName(t), false, "step_sug_$i", 48.dp) { add(t) } } }
+    if (full) NoteText(stringResource(R.string.steps_full))
+    val more = if (full) emptyList() else remember(x) { Steps.suggested(x) }
+    if (more.isNotEmpty()) Pills { more.forEachIndexed { i, t -> Pill("+ " + stepName(t), false, "step_sug_$i", 48.dp) { if (guard.allow("step_add")) add(t) } } }
+    if (full && typed.isEmpty()) return // un text rămas fără loc stă la vedere
     val label = stringResource(R.string.step_new)
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        TextBox("step_new", typed, { typed = it }, label, max = 60, onDone = { if (typed.isNotBlank()) addTyped() }, modifier = Modifier.weight(1f).semantics { contentDescription = label })
+        TextBox("step_new", typed, onTyped, label, max = 60, onDone = { if (typed.isNotBlank()) addTyped() }, modifier = Modifier.weight(1f).semantics { contentDescription = label })
         SheetButton(stringResource(R.string.prof_add), card = true, modifier = Modifier.width(IntrinsicSize.Max).testTag("step_add"), onClick = ::addTyped)
     }
 }
 
-/** Istoricul termenului salvat [x] (`histBox`, q5e): ultimele zece, cele noi primele. [g] = grupul din formular, pentru numele butonului. */
+/** Istoricul termenului salvat [x] (`histBox`, q5e): ultimele zece, cele noi primele. [d] = ciorna. Diferență voită: gol, apare doar unde butonul „Gata” lasă istoric (`renew`); site-ul îl promite peste tot. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HistoryBlock(x: JsonObject, g: String) {
-    val loc = appLocale(); val past = (x["hist"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+internal fun HistoryBlock(x: JsonObject, d: JsonObject) {
+    val loc = appLocale(); val past = (x["hist"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>(); val g = Draft.text(d, "g")
+    if (past.isEmpty() && g != "fac" && !((g == "auto" || g in ItemRules.XT) && Draft.repValue(d) > 0)) return
     FieldLabel(stringResource(R.string.hist))
     if (past.isEmpty()) NoteText(stringResource(R.string.hist_none, stringResource(doneButton(g).label)))
     past.takeLast(10).asReversed().forEachIndexed { i, e ->

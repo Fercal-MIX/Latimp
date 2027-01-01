@@ -20,10 +20,16 @@ class RecapTest {
     private fun ids(l: List<JsonObject>) = l.map { str(it["id"]) }
 
     @Test fun weekMatchesWebOracle() {
+        var eighth = 0
         for (c in cases("weeks")) {
             val s = c["state"]!!.jsonObject; val today = day(c); val w = Recap.week(s, today)
+            // Diferență voită: propoziția și lista site-ului iau și ziua a opta (azi + 7), pe care barele și cifrele lui nu o au. Aici săptămâna are șapte zile peste tot.
+            val late = (s["items"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().filter { it["d"] == JsonPrimitive("${today.plusDays(7)}") }.associateBy { str(it["id"]) }
             for (web in listOf("out", "ro").map { c[it]!!.jsonObject }) { // aceleași cifre în UTC și în București
-                assertEquals("$today", web["list"]!!.jsonArray.map(::str), ids(w.list)); assertEquals("$today", num(web["subs"]), w.subs, 1e-9)
+                assertEquals("$today", web["list"]!!.jsonArray.map(::str).filter { it !in late }, ids(w.list))
+                val extra = web["list"]!!.jsonArray.mapNotNull { late[str(it)] }; eighth += extra.size
+                assertEquals("$today", num(web["subs"]) - extra.filter { str(it["g"]) == "sub" }.sumOf { num(it["p"]) }, w.subs, 1e-9)
+                assertEquals("lista și barele spun la fel", w.list.size, w.days.sumOf { it.n })
                 assertEquals("$today", web["key"]!!.jsonPrimitive.content, Recap.weekKey(today)); assertEquals("$today ${s["wkd"]} ${s["nt"]}", web["show"]!!.jsonPrimitive.boolean, Recap.showWeek(s, today))
                 val days = web["days"] as? JsonArray
                 assertEquals("$today", days.orEmpty().map { it.jsonArray[1].jsonPrimitive.int }, w.days.map { it.n })
@@ -34,7 +40,16 @@ class RecapTest {
             // Zilele de sub bare: cele din calendar. În București site-ul scrie duminica de două ori când se schimbă ora toamna.
             assertEquals("$today", c["out"]!!.jsonObject["days"]?.jsonArray.orEmpty().map { str(it.jsonArray[0]) }, w.days.map { "${it.date}" })
         }
+        assertTrue("diferența e încercată", eighth > 0)
         assertEquals("2026-12-28", Recap.weekKey(LocalDate.of(2027, 1, 3)))
+    }
+
+    @Test fun weekAgreesWithTheMondayNotification() {
+        val monday = LocalDate.of(2026, 12, 21); val utc = ZoneId.of("UTC")
+        val s = obj("""{"nt":{"d":7,"h":"09:00","wk":true,"mr":false},"items":[${listOf(0, 6, 7).joinToString(",") { """{"id":"abc$it","g":"per","t":"prog","n":"Om $it","d":"${monday.plusDays(it.toLong())}"}""" }}]}""")
+        assertEquals(listOf("abc0", "abc6"), ids(Recap.week(s, monday).list))
+        val said = Reminders.plan(s, monday.atTime(6, 0).atZone(utc).toInstant(), utc, Config.rl(null), emptyMap()).first { it.tag.startsWith("lt-wk-") }
+        assertEquals(monday, said.at.atZone(utc).toLocalDate()); assertEquals("2 termene săptămâna asta: Om 0, Om 6.", said.body)
     }
 
     @Test fun yearMatchesWebOracle() = cases("years").forEach { c ->

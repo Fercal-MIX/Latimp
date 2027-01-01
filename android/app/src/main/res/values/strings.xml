@@ -891,6 +891,7 @@
     <string name="step_remove">Scoate pasul: %1$s</string>
     <string name="step_missing">Scrie pasul</string>
     <string name="steps_full">Un termen poate avea cel mult 12 pași.</string>
+    <string name="step_no_room">Pasul scris nu mai are loc. Scoate un pas sau șterge ce ai scris.</string>
     <string name="steps_tag">%1$d/%2$d pași</string>
     <string name="hist">Istoric</string>
     <string name="hist_none">După primul „%1$s”, aici apar datele și sumele de până acum.</string>
