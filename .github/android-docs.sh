@@ -280,7 +280,7 @@ signout_undo() {
   local m g o now t
   for t in 1 2 3; do
     signed "s.items=[$DEN,$DOCS},$VAC}]" $H1 $H2; m=$(ui tap "Mai mult" --last); g=$(ui tap "Gestionează" --last); ui find "Contul tău" >/dev/null; sleep 1; o=$(ui find "Deconectează-te"); back; ui tap "Agendă" --last
-    del Dentist; now=$(date +%s%3N); adb shell "sleep 0.6; input tap $m; sleep 0.4; screencap -p /data/local/tmp/tab.png; input tap $g; sleep 0.6; input tap $o; sleep 0.7; input tap $o"; adb exec-out screencap -p > signout-tap.png
+    del Dentist; now=$(date +%s%3N); adb shell "sleep 0.5; input tap $m; sleep 0.4; screencap -p /data/local/tmp/tab.png & sleep 0.3; input tap $g; sleep 0.5; input tap $o; sleep 0.65; input tap $o; wait"
     while [ $(($(date +%s%3N) - now)) -lt 4600 ]; do if adb shell run-as $W cat files/buzunar.v2.json | grep -q '"acct":null'; then break; fi; done
     adb exec-out screencap -p > signout-early.png; now=$(($(date +%s%3N) - now)); echo "Ieșit din cont și fotografiat la $now ms după ștergere"; chk '!s.acct && !f("Dentist") && f("Vaccin")'
     if [ $now -lt 4800 ]; then break; fi; echo "prea târziu, „Anulează” ar fi dispărut oricum"; [ $t -lt 3 ]
