@@ -123,7 +123,7 @@ class AccountTest {
         val supa = Supa(server.url, "pub-key", SessionStore(File(folder.root, "session.bin")) { key }) { time }
         // salvările cer trimiterea imediat; mesajul „Se salvează…” și reîncercările nu vin
         val sync = CloudSync(app, supa, baseFile, scope, { time }, { if (it != 1_200L) awaitCancellation() })
-        val flow = AccountFlow(app, supa, sync, scope, prefs, elapsed = { time }) { time }
+        val flow = AccountFlow(app, supa, sync, scope, prefs) { time }
         val state get() = app.state.value
         val notifier = if (bell) Notifier(RuntimeEnvironment.getApplication()) { app.state.value } else null
     }

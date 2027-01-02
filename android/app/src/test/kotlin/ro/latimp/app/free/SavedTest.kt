@@ -149,8 +149,8 @@ internal class SavedTest : FirstHarness() {
         panel("""{"try_lists":[{"name":"Cărți","items":["Unu","Doi","Trei"]}]}"""); saved(more = ""","tl":[{"id":"a1","k":"film","n":"Dune","dn":false},{"id":"a2","k":"film","n":"Solaris","dn":false},{"id":"a3","k":"film","n":"Alien","dn":false}]""")
         var ms = 10_000_000L; val base = Instant.now(); AppCore.elapsed = { ms }; AppCore.clock = { base.plusMillis(ms) }
         fun tap(tag: String, after: Long) { ms += after; rule.onNodeWithTag(tag).performScrollTo().performClick(); settle() }
-        tap("tl_a1", 1000); tap("tl_a2", 400); assertEquals(listOf("true", "true", "false"), list("tl").map { it.s("dn") }); tap("tl_a2", 400); assertEquals("același rând, prea repede", "true", list("tl")[1].s("dn"))
-        tap("tl_a3", 200); assertEquals("atingere dublă, alt rând sub deget", "false", list("tl")[2].s("dn")); tap("tl_offer_0_0", 1000); tap("tl_offer_0_0", 400); assertEquals(listOf("Doi", "Unu"), names().take(2))
+        tap("tl_a1", 1000); tap("tl_a2", 400); assertEquals(listOf("true", "true", "false"), list("tl").map { it.s("dn") }); tap("tl_a3", 200); assertEquals("atingere dublă, alt rând sub deget", "false", list("tl")[2].s("dn"))
+        tap("tl_a2", 300); assertEquals("același rând, prea repede", "true", list("tl")[1].s("dn")); tap("tl_offer_0_0", 1000); tap("tl_offer_0_0", 400); assertEquals(listOf("Doi", "Unu"), names().take(2))
     }
 
     @Test fun clockSetBackDoesNotBlockTaps() { saved(more = LISTS); click("tl_a1"); AppCore.clock = { Instant.now().minusSeconds(3600) }; click("tl_a1"); assertEquals("false", list("tl")[0].s("dn")) }
