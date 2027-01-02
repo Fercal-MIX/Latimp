@@ -79,7 +79,7 @@ internal class WeatherTest : FirstHarness() {
     private fun place(lat: Double = 44.4268, lon: Double = 26.1025, ageMs: Long = 0) = Location(LocationManager.NETWORK_PROVIDER).apply { latitude = lat; longitude = lon; accuracy = 2000f; time = 1; elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() - ageMs * 1_000_000 }
     private fun known(l: Location = place()) = lm.setLastKnownLocation(LocationManager.NETWORK_PROVIDER, l)
     private fun later(ms: Long) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)); settle() }
-    private fun asked() = synchronized(server.requests) { server.requests.filter { "/rpc/wx_" in it.path } }
+    private fun calls() = synchronized(server.requests) { server.requests.filter { "/rpc/wx_" in it.path } }
     private fun tab(t: String) { rule.onNodeWithTag("tab_$t").performClick(); settle() }
     private fun free() = tab("free")
     private fun waitFor(t: String) = until(t) { later(1500); shown(t) }
@@ -103,8 +103,8 @@ internal class WeatherTest : FirstHarness() {
 
     @Test fun asksOnlyAfterTap() {
         known(); start(); free(); assertTrue(shown("Vremea automată")); assertTrue(shown("Folosim locația aproximativă (cam 10 km), doar pentru prognoză.")); later(20_000)
-        assertNull(permissions()); assertEquals(0, asked().size); assertFalse(file.exists())
-        click("wx_on"); assertEquals("doar cea aproximativă", listOf(ACCESS_COARSE_LOCATION), permissions()); assertEquals(0, asked().size); assertFalse("nu se apasă de două ori", has("wx_on"))
+        assertNull(permissions()); assertEquals(0, calls().size); assertFalse(file.exists())
+        click("wx_on"); assertEquals("doar cea aproximativă", listOf(ACCESS_COARSE_LOCATION), permissions()); assertEquals(0, calls().size); assertFalse("nu se apasă de două ori", has("wx_on"))
         answer(true); waitFor(RAIN); assertTrue(shown("Acum 3°. Ideile țin cont de asta: „Ploaie”.")); assertTrue(rule.onAllNodesWithContentDescription("Azi: între 1 și 9 grade, ploaie").fetchSemanticsNodes().isNotEmpty())
         val all = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions!!.filter { "LOCATION" in it }
         assertEquals(listOf(ACCESS_COARSE_LOCATION), all)
@@ -121,37 +121,37 @@ internal class WeatherTest : FirstHarness() {
         known(); start(); free(); click("wx_on"); answer(false); opened()
         assertTrue(shown("Îl poți permite din setările telefonului, la Permisiuni.")); rule.onNodeWithTag("wx_solve").assertTextEquals("Deschide setările")
         click("wx_solve"); opened().single().let { assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, it.action); assertEquals("package:${ctx.packageName}", it.dataString) }
-        leaveAndReturn(); assertTrue("nimic schimbat", has("wx_solve")); allow(); leaveAndReturn(); assertTrue(has("wx_on")); assertFalse(has("wx_solve")); later(2000); assertEquals("se caută doar la apăsare", 0, asked().size)
+        leaveAndReturn(); assertTrue("nimic schimbat", has("wx_solve")); allow(); leaveAndReturn(); assertTrue(has("wx_on")); assertFalse(has("wx_solve")); later(2000); assertEquals("se caută doar la apăsare", 0, calls().size)
         click("wx_on"); waitFor(RAIN)
     }
 
     @Test fun locationOffSaysSo() {
         allow(); known(); location(false); start(); free(); click("wx_on"); opened()
-        assertTrue(shown("Locația e oprită pe telefon.")); click("wx_solve"); assertEquals(Settings.ACTION_LOCATION_SOURCE_SETTINGS, opened().single().action); assertEquals(0, asked().size)
+        assertTrue(shown("Locația e oprită pe telefon.")); click("wx_solve"); assertEquals(Settings.ACTION_LOCATION_SOURCE_SETTINGS, opened().single().action); assertEquals(0, calls().size)
         location(true); known(); leaveAndReturn(); click("wx_on"); waitFor(RAIN)
     }
 
     // Locul de ieri nu e bun: se caută altul, cel mult 15 secunde.
     @Test fun noFixInTime() {
         allow(); known(place(lat = 47.0, ageMs = 86_400_000)); start(); free(); click("wx_on"); assertTrue(shown("Aflăm vremea…")); later(14_000); assertFalse(has("wx_solve"))
-        later(2_000); until("mesajul") { has("wx_solve") }; assertTrue(shown("Nu am putut afla locația.")); assertEquals(0, asked().size)
-        click("wx_solve"); later(1_000); lm.simulateLocation(place()); waitFor(RAIN); assertTrue(asked().all { "47" !in it.body })
+        later(2_000); until("mesajul") { has("wx_solve") }; assertTrue(shown("Nu am putut afla locația.")); assertEquals(0, calls().size)
+        click("wx_solve"); later(1_000); lm.simulateLocation(place()); waitFor(RAIN); assertTrue(calls().all { "47" !in it.body })
     }
     // Telefon fără serviciile Google și fără altă sursă: se spune pe loc.
     @Test fun noSourceAtAll() { allow(); for (p in listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)) lm.setProviderEnabled(p, false); start(); free(); click("wx_on"); until("mesajul") { has("wx_solve") } }
     @Test fun leavingStopsTheSearch() {
-        allow(); start(); free(); click("wx_on"); assertFalse(has("wx_on")); leaveAndReturn(); until("butonul") { has("wx_on") }; lm.simulateLocation(place()); later(2_000); assertEquals(0, asked().size); assertFalse(file.exists())
+        allow(); start(); free(); click("wx_on"); assertFalse(has("wx_on")); leaveAndReturn(); until("butonul") { has("wx_on") }; lm.simulateLocation(place()); later(2_000); assertEquals(0, calls().size); assertFalse(file.exists())
     }
 
     @Test fun roundedBeforeSending() {
-        on(); assertEquals(listOf("/rest/v1/rpc/wx_start", "/rest/v1/rpc/wx_poll"), asked().map { it.path }); for (r in asked()) assertEquals(Json.parseToJsonElement("""{"p_lat":44.4,"p_lon":26.1}"""), Json.parseToJsonElement(r.body))
+        on(); assertEquals(listOf("/rest/v1/rpc/wx_start", "/rest/v1/rpc/wx_poll"), calls().map { it.path }); for (r in calls()) assertEquals(Json.parseToJsonElement("""{"p_lat":44.4,"p_lon":26.1}"""), Json.parseToJsonElement(r.body))
         assertFalse("nici pe telefon", "44.42" in file.readText())
     }
 
     @Test fun cachedForAnHour() {
-        on(); val n = asked().size
-        time = time.plusSeconds(3500); tab("agenda"); free(); leaveAndReturn(); later(2_000); assertEquals(n, asked().size); assertTrue(shown(RAIN))
-        reply = { ok("snow") }; time = time.plusSeconds(200); tab("agenda"); free(); waitFor("Azi: 1…9°, ninsoare"); assertEquals(n + 1, asked().size); assertTrue(shown("Ideile țin cont de asta: „Frig”."))
+        on(); val n = calls().size
+        time = time.plusSeconds(3500); tab("agenda"); free(); leaveAndReturn(); later(2_000); assertEquals(n, calls().size); assertTrue(shown(RAIN))
+        reply = { ok("snow") }; time = time.plusSeconds(200); tab("agenda"); free(); waitFor("Azi: 1…9°, ninsoare"); assertEquals(n + 1, calls().size); assertTrue(shown("Ideile țin cont de asta: „Frig”."))
     }
 
     @Test fun oldCopyOffline() {
@@ -164,9 +164,9 @@ internal class WeatherTest : FirstHarness() {
         var begun = false
         for (bad in listOf("""{"status":"busy"}""", """{"status":"fail"}""", """{"status":"none"}""", """{"status":"bad"}""", "null", "[]", """{"status":"ok"}""", """{"status":"ok","data":{"days":[{"d":"$today","mn":null,"mx":null}]}}""")) {
             reply = { bad }; if (!begun) { begun = true; allow(); known(); start(); free(); click("wx_on") } else click("wx_again")
-            val n = asked().size; until(bad) { has("wx_again") && asked().size >= n }; assertTrue(bad, shown("Nu am putut afla vremea acum")); assertFalse(bad, shown("null"))
+            val n = calls().size; until(bad) { has("wx_again") && calls().size >= n }; assertTrue(bad, shown("Nu am putut afla vremea acum")); assertFalse(bad, shown("null"))
         }
-        reply = { """{"status":"wait"}""" }; val n = asked().size; click("wx_again"); until("renunță") { later(1500); has("wx_again") }; assertEquals("o dată, apoi de 12 ori", n + 13, asked().size)
+        reply = { """{"status":"wait"}""" }; val n = calls().size; click("wx_again"); until("renunță") { later(1500); has("wx_again") }; assertEquals("o dată, apoi de 12 ori", n + 13, calls().size)
         reply = { ok() }; click("wx_again"); waitFor(RAIN)
     }
 
@@ -182,16 +182,16 @@ internal class WeatherTest : FirstHarness() {
     }
 
     /** Cererea pornită deja se termină; alta nu mai pleacă. */
-    private fun quiet(what: String) { Thread.sleep(200); settle(); val n = asked().size; repeat(4) { later(2_000); Thread.sleep(20) }; assertEquals(what, n, asked().size) }
+    private fun quiet(what: String) { Thread.sleep(200); settle(); val n = calls().size; repeat(4) { later(2_000); Thread.sleep(20) }; assertEquals(what, n, calls().size) }
     @Test fun stopsWhenLeft() {
-        reply = { """{"status":"wait"}""" }; allow(); known(); start(pin = true); free(); click("wx_on"); until("întreabă") { later(1500); asked().size >= 3 }
-        tab("agenda"); quiet("altă filă"); free(); var n = asked().size; until("reia") { later(1500); asked().size > n }
-        scenario.moveToState(Lifecycle.State.CREATED); quiet("în fundal"); scenario.moveToState(Lifecycle.State.RESUMED); until("blocat") { has("lock") }; quiet("sub PIN"); n = asked().size; unlock(); until("reia") { later(1500); asked().size > n }
+        reply = { """{"status":"wait"}""" }; allow(); known(); start(pin = true); free(); click("wx_on"); until("întreabă") { later(1500); calls().size >= 3 }
+        tab("agenda"); quiet("altă filă"); free(); var n = calls().size; until("reia") { later(1500); calls().size > n }
+        scenario.moveToState(Lifecycle.State.CREATED); quiet("în fundal"); scenario.moveToState(Lifecycle.State.RESUMED); until("blocat") { has("lock") }; quiet("sub PIN"); n = calls().size; unlock(); until("reia") { later(1500); calls().size > n }
         click("wx_off"); quiet("oprită"); assertEquals("""{"no":1}""", file.readText())
     }
 
     @Test fun notNowRemembered() {
-        start(); free(); click("wx_later"); assertFalse(has("wx_card")); assertEquals("""{"no":1}""", file.readText()); assertNull(permissions()); rotate(); assertTrue(has("sug_0")); assertFalse(has("wx_card")); assertEquals(0, asked().size)
+        start(); free(); click("wx_later"); assertFalse(has("wx_card")); assertEquals("""{"no":1}""", file.readText()); assertNull(permissions()); rotate(); assertTrue(has("sug_0")); assertFalse(has("wx_card")); assertEquals(0, calls().size)
     }
     @Test fun turnedOffForgetsThePlace() { on(); assertEquals(listOf("weather.json"), traces()); click("wx_off"); assertEquals(emptyList<String>(), traces()); assertFalse(has("wx_card")) }
 
