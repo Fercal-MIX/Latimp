@@ -196,6 +196,21 @@ object Leisure {
         return if (l.same() >= old.same()) now else now.with(k, l.toMutableList().also { it.add(minOf(at, l.size), old[at]) })
     }
 
+    /**
+     * Conectarea: ce e pe [phone] se adaugă la ce e în [cloud]; la același titlu, id, lună sau persoană rămâne ce e în cont. Întoarce doar cheile unite.
+     * Mașinile vin la fel: și ele se pot scrie înainte de primul termen. Fără limitele de la [save] și [listAdd]: nimic nu se taie pe ascuns, doar următoarea adăugare e refuzată.
+     */
+    fun joined(cloud: JsonObject, phone: JsonObject): JsonObject = JsonObject(buildMap {
+        for ((k, key) in listOf("saved" to "t", "tl" to "id", "cars" to "id")) {
+            fun of(e: JsonElement) = ItemRules.text((e as? JsonObject)?.get(key))
+            val l = raw(cloud[k]); val have = l.mapNotNull(::of).toSet()
+            put(k, JsonArray(l + raw(phone[k]).filter { e -> of(e)?.let { it !in have } == true }))
+        }
+        if (phone["ch"] is JsonObject) put("ch", JsonObject(ch(phone) + ch(cloud) + mapOf("on" to JsonPrimitive(challengeOn(cloud) || challengeOn(phone)), "m" to JsonObject(months(phone) + months(cloud)))))
+        else cloud["ch"]?.let { put("ch", it) }
+        put("ppl", JsonObject((phone["ppl"] as? JsonObject ?: none) + (cloud["ppl"] as? JsonObject ?: none)))
+    })
+
     /** Grupurile „Idei salvate” și „Liste de încercat” din `srRun`: cel mult 8 fiecare, de la două litere. [tr] = textul de pe ecran, ca în engleză să se găsească ce se vede. */
     fun find(s: JsonObject, q: String, tr: (String) -> String = { it }): Pair<List<Idea>, List<Listed>> {
         val n = AgendaView.dia(ItemRules.jsTrim(q)); if (n.length < 2) return emptyList<Idea>() to emptyList()

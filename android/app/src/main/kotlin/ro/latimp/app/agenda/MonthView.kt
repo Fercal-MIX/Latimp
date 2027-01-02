@@ -143,14 +143,14 @@ private fun Quick(tag: String, label: String, enabled: Boolean = true, onClick: 
     }
 }
 
-/**
- * Ziua din grilă (`.cday`): cifra, punctul de severitate, contur azi, cifră colorată pentru zi liberă, fundal verde când e aleasă.
- * Înălțimea e de 48 dp; lățimea e a coloanei (cam 43 dp pe 360 dp), pentru că șapte coloane de 48 dp nu încap între marginile de 16 dp.
- */
 /** Două sărbători în aceeași zi vin unite cu virgulă ([AgendaView.holidays]). */
 @Composable
 private fun holiday(names: String): String = names.split(", ").map { tr(it) }.joinToString()
 
+/**
+ * Ziua din grilă (`.cday`): cifra, punctul de severitate, contur azi, cifră colorată pentru zi liberă, fundal verde când e aleasă.
+ * Înălțimea e de 48 dp; lățimea e a coloanei (cam 43 dp pe 360 dp), pentru că șapte coloane de 48 dp nu încap între marginile de 16 dp.
+ */
 @Composable
 private fun DayCell(d: AgendaView.Day, on: Boolean, still: Boolean, loc: Locale, modifier: Modifier, onTap: () -> Unit) {
     val cs = MaterialTheme.colorScheme

@@ -68,6 +68,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -379,7 +380,8 @@ fun Shell(
     }
     // Atingerea unei notificări (`localNotificationActionPerformed`, q9n): termenul în editare, peste Agendă; dacă nu mai există, doar Agenda.
     // O foaie în care se poate scrie rămâne deschisă, cu ce e în ea; cererea așteaptă închiderea ei.
-    val form = sheet != null || carSheet != null || account?.step != null || (family != null && familyText.isOpen) || firstText.isOpen || freeText.did != null
+    val didOpen by remember(freeText) { derivedStateOf { freeText.did != null } } // altfel fiecare literă din foaia ei ar redesena toată aplicația
+    val form = sheet != null || carSheet != null || account?.step != null || (family != null && familyText.isOpen) || firstText.isOpen || didOpen
     val writing = form || inbox.isOpen
     LaunchedEffect(family == null, familyText.isOpen) { if (family == null) familyText.close() } // oprită din panou, foaia nu revine singură la repornire
     var pinMode by remember { mutableStateOf<LockMode?>(null) } // alegerea sau oprirea PIN-ului, din „Securitate”
@@ -477,7 +479,8 @@ fun Shell(
         if (!canWrite || !guard.allow("idea_save")) return // în „Salvate” cardurile urcă: a doua atingere ar cădea pe următorul
         val save = { cur: JsonObject -> Leisure.save(cur, i, clock()) }
         if (Leisure.saved(latest).any { it.t == i.t }) take("saved", R.string.idea_removed, save)
-        else note(if (onUpdate { cur -> save(cur).takeIf { it !== cur } } == null) R.string.idea_full else R.string.idea_saved)
+        else if (onUpdate { cur -> save(cur).takeIf { it !== cur } } == null) island.show(ctx.getString(R.string.idea_full), Kind.INF) // „salvate” din text l-ar face reușită
+        else note(R.string.idea_saved)
     }
     // `unsave`: chiar ideea atinsă, nu prima cu titlul ei
     fun unsaveIdea(i: Idea) { if (canWrite && guard.allow("idea_save")) take("saved", R.string.idea_gone) { Leisure.unsave(it, i) } }

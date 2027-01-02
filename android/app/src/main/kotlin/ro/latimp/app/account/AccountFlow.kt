@@ -35,6 +35,8 @@ import ro.latimp.app.cloud.SupaError
 import ro.latimp.app.cloud.SyncInfo
 import ro.latimp.app.data.AppState
 import ro.latimp.core.Family
+import ro.latimp.core.Leisure
+import ro.latimp.core.LtState
 import ro.latimp.core.Sync
 
 /** Ce arată foaia contului (`AC.m` din q5c). [Choose]: câte termene are fiecare parte. */
@@ -212,12 +214,12 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
         }
         if (closed) return
         val cloud = Sync.realCount(row?.second)
-        val phone = Sync.realCount(app.state.value)
+        val here = Sync.realCount(app.state.value)
         when {
-            row != null && cloud > 0 && phone > 0 -> { choice = row; step = Step.Choose(cloud, phone) }
+            row != null && cloud > 0 && here > 0 -> { choice = row; step = Step.Choose(cloud, here) }
             ask -> step = Step.Resume
-            // Fără termene în cont: baza goală face ca prima sincronizare să unească. Site-ul înlocuiește aici tot ce e în cont, deci și mașinile.
-            row == null || cloud == 0 -> finish(R.string.acc_in_saved, Sync.Base(0, null))
+            // Fără termene în cont: prima sincronizare unește. Baza e starea nouă, nu nimic: altfel și ce nu s-a atins niciodată pe telefon ar acoperi ce e în cont. Site-ul înlocuiește aici tot ce e în cont.
+            row == null || cloud == 0 -> { val s = phone(); finish(R.string.acc_in_saved, Sync.Base(0, LtState.fresh()), if (row == null) s else JsonObject(s + Leisure.joined(row.second, s))) }
             else -> takeCloud(row)
         }
     }
@@ -226,7 +228,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     fun pick(fromCloud: Boolean) {
         val row = choice ?: return
         if (supa.session.value == null) return refused() // închisă cât alegerea era deschisă: nu s-ar mai salva nimic
-        if (fromCloud) takeCloud(row) else { files?.replaced(row.second); finish(R.string.acc_in_phone, Sync.Base(row.first, row.second)) }
+        if (fromCloud) takeCloud(row, join = false) else { files?.replaced(row.second); finish(R.string.acc_in_phone, Sync.Base(row.first, row.second)) }
     }
 
     /** Serverul a închis sesiunea înainte de sfârșitul conectării: se ia de la capăt, cu adresa. */
@@ -237,22 +239,24 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
         say(Msg(R.string.sync_expired))
     }
 
-    /** Agenda din cont, cu data confirmării vârstei de aici. Codul familiei (cheia de criptare, nu ajunge în cont) rămâne doar la același cont: altfel termenele acestuia ar ajunge la familia celuilalt. */
-    private fun takeCloud(row: Pair<Long, JsonObject>) {
+    /** Agenda din cont, cu data confirmării vârstei de aici și, cu [join], cu ce s-a scris pe telefon fără niciun termen. Codul familiei (cheia de criptare, nu ajunge în cont) rămâne doar la același cont: altfel termenele acestuia ar ajunge la familia celuilalt. */
+    private fun takeCloud(row: Pair<Long, JsonObject>, join: Boolean = true) {
         val s = app.state.value
         val p = Sync.pulled(JsonObject(mapOf("fam" to (s["fam"]?.takeIf { sameAccount() || it.mail().equals(supa.session.value?.email, ignoreCase = true) } ?: JsonNull))), Sync.Base(-1, null), row.first, row.second, now())!! // `null` doar la aceeași versiune
         val confirmed = s["age16"]?.takeIf { !truthy(p.state["age16"]) }
-        finish(R.string.acc_in_cloud, p.base, if (confirmed == null) p.state else JsonObject(p.state + ("age16" to confirmed)))
+        val added: Map<String, JsonElement> = if (join) Leisure.joined(p.state, if (p.state["fam"] is JsonObject) s else Family.left(s)) else emptyMap() // fără cod, nici bifele familiei de dinainte nu trec
+        finish(R.string.acc_in_cloud, p.base, JsonObject(p.state + added + listOfNotNull(confirmed?.let { "age16" to it })))
     }
 
+    private fun address() = supa.session.value?.email.orEmpty().ifEmpty { email }.lowercase()
+    /** Agenda de pe telefon, cum poate ajunge în contul conectat: familia altui cont nu trece la acesta. */
+    private fun phone() = app.state.value.let { s -> val owner = s["fam"].mail(); if (owner.isEmpty() || owner.equals(address(), ignoreCase = true)) s else Family.left(s) }
+
     /** `sbDone`: de aici sincronizarea e pornită. Fără [base] rămâne cea de pe telefon. */
-    private fun finish(@StringRes msg: Int, base: Sync.Base? = null, state: JsonObject? = null) {
-        val e = supa.session.value?.email.orEmpty().ifEmpty { email }.lowercase()
+    private fun finish(@StringRes msg: Int, base: Sync.Base? = null, state: JsonObject = phone()) {
+        val e = address()
         val acct = buildJsonObject { put("p", "email"); put("e", e); put("n", ""); put("at", now()); put("v", true) }
-        app.update { cur ->
-            val s = state ?: cur; val owner = s["fam"].mail()
-            JsonObject((if (owner.isEmpty() || owner.equals(e, ignoreCase = true)) s else Family.left(s)) + ("acct" to acct)) // familia altui cont nu trece la acesta
-        }
+        app.update { JsonObject(state + ("acct" to acct)) }
         base?.let(sync::keepBase)
         before = null; choice = null; step = null
         prefs.edit { clear() }

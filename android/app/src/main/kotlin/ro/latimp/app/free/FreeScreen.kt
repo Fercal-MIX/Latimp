@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -73,7 +75,9 @@ internal fun FreeScreen(state: JsonObject, today: LocalDate, content: JsonObject
     LifecycleResumeEffect(Unit) { now = time(); onPauseOrDispose { } } // „dimineața asta” nu rămâne și seara
     val saved = Leisure.saved(state)
     MaterialTheme(MaterialTheme.colorScheme.run { copy(primary = secondary, onPrimary = onSecondary) }) {
-        val cs = MaterialTheme.colorScheme; val scroll = rememberScrollState(); val scope = rememberCoroutineScope(); val resultsAt = remember { intArrayOf(0) }; val en = appLocale().language == "en"
+        val cs = MaterialTheme.colorScheme; val scroll = key(text.seg) { rememberScrollState() }; val scope = rememberCoroutineScope(); val resultsAt = remember { intArrayOf(0) }; val en = appLocale().language == "en"; val focus = LocalFocusManager.current
+        // diferență voită: ideile apar mai jos de buton sau deasupra lui, deci pagina vine la ele, după ce sunt așezate; tastatura le-ar acoperi
+        val ask: (Ask) -> Unit = { a -> focus.clearFocus(); act.ask(a); scope.launch { withFrameNanos { }; withFrameNanos { }; scroll.scrollTo(resultsAt[0]) } }
         Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(top = 12.dp + top, bottom = 12.dp + bottom)) {
             Inset {
                 Text(stringResource(R.string.tab_free), Modifier.padding(top = 22.dp).semantics { heading() }.testTag("tab_title"), fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-0.96).sp, fontWeight = FontWeight.W800)
@@ -84,14 +88,11 @@ internal fun FreeScreen(state: JsonObject, today: LocalDate, content: JsonObject
                 }
             }
             when (text.seg) {
-                FreeSeg.IDEAS -> IdeasView(state, today, content, text, saved, now, act, Modifier.onPlaced { resultsAt[0] = it.positionInParent().y.toInt() }) { a ->
-                    // diferență voită: ideile apar deasupra cardului apăsat, deci pagina vine la ele, după ce sunt așezate
-                    text.adjusting = true; act.ask(a); scope.launch { withFrameNanos { }; withFrameNanos { }; scroll.scrollTo(resultsAt[0]) }
-                }
+                FreeSeg.IDEAS -> IdeasView(state, today, content, text, saved, now, act, Modifier.onPlaced { resultsAt[0] = it.positionInParent().y.toInt() }, ask)
                 FreeSeg.SAVED -> {
                     SavedView(saved, act)
-                    ListsCard(state, content, text, act) { // `tlIdeas`; diferență voită: urcă la „Situația”, pe care mesajul cere să o alegi
-                        text.ask = text.ask.copy(det = Leisure.listAsk(state, text.list, en)); text.adjusting = true; text.seg = FreeSeg.IDEAS; act.tip(R.string.tl_ideas_set); scope.launch { scroll.scrollTo(0) }
+                    ListsCard(state, content, text, act) { // `tlIdeas`
+                        text.ask = text.ask.copy(det = Leisure.listAsk(state, text.list, en)); text.adjusting = true; text.seg = FreeSeg.IDEAS; act.tip(R.string.tl_ideas_set)
                     }
                 }
             }

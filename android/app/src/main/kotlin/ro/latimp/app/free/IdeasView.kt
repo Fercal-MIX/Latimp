@@ -97,7 +97,7 @@ private val POSTERS = listOf(Color(0xFF11523A) to LIGHT, Color(0xFFB03D0B) to LI
 
 /** „Idei” (`ideasView`: q4a1, q8d). shortcut: cardul vremii vine cu 5b; cardul de plată și butoanele inteligenței artificiale, cu etapa 6 */
 @Composable
-internal fun IdeasView(state: JsonObject, today: LocalDate, content: JsonObject?, text: FreeText, saved: List<Idea>, now: LocalDateTime, act: FreeActs, results: Modifier, onWeekend: (Ask) -> Unit) {
+internal fun IdeasView(state: JsonObject, today: LocalDate, content: JsonObject?, text: FreeText, saved: List<Idea>, now: LocalDateTime, act: FreeActs, results: Modifier, onAsk: (Ask) -> Unit) {
     val ask = text.ask; val cat = Leisure.categories.first { it.k == ask.cat }; val say = ask.cat == "say"
     Inset {
         FreeHero("free_hero", fullDate(now.toLocalDate(), appLocale()), tr(Leisure.dayTitle(now)), stringResource(R.string.free_hero))
@@ -115,15 +115,15 @@ internal fun IdeasView(state: JsonObject, today: LocalDate, content: JsonObject?
         TextBox("free_det", ask.det, { text.ask = text.ask.copy(det = it) }, stringResource(if (say) R.string.free_det_say else R.string.free_det_ph), max = 200, modifier = Modifier.semantics { contentDescription = det }, onDone = { })
         Box(Modifier.padding(top = 16.dp)) {
             Tiles(listOf(true, false), columns(2, 1, 114, 222)) { go, m ->
-                SheetButton(stringResource(if (go) R.string.free_go else R.string.free_any), primary = go, card = !go, modifier = m.testTag(if (go) "ideas_go" else "ideas_any")) { act.ask(if (go) text.ask else Leisure.surprise(text.ask, Random)) }
+                SheetButton(stringResource(if (go) R.string.free_go else R.string.free_any), primary = go, card = !go, modifier = m.testTag(if (go) "ideas_go" else "ideas_any")) { onAsk(if (go) text.ask else Leisure.surprise(text.ask, Random)) }
             }
         }
         // shortcut: fără numărătoare cât aplicația e gratuită (`qline`, `ideasFree`); etapa 6
         Text(stringResource(R.string.free_unlimited), Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
     }
-    if (text.ideas.isNotEmpty()) key(text.asked) { Column(results) { Results(text, saved, say, act) } }
+    if (text.ideas.isNotEmpty()) key(text.asked) { Column(results) { Results(text, saved, say, act, onAsk) } }
     Inset { Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
-        WeekendCard(state, today, text, onWeekend)
+        WeekendCard(state, today, text) { text.adjusting = true; onAsk(it) }
         ChallengeCard(state, content, today, text, act)
         if (ask.cat == "out" || ask.cat == "soc") Events(content)
     } }
@@ -166,7 +166,7 @@ private fun Adjust(text: FreeText) = Box(Modifier.padding(top = 16.dp)) {
 
 /** Ideile primite, „Nu e ce cauți?” și nota. [say]: categoria aleasă acum e „Ce spun”, care nu se ajustează. */
 @Composable
-private fun Results(text: FreeText, saved: List<Idea>, say: Boolean, act: FreeActs) {
+private fun Results(text: FreeText, saved: List<Idea>, say: Boolean, act: FreeActs, onAsk: (Ask) -> Unit) {
     val a = text.answered; val words = a.cat == "say"; val titles = saved.map { it.t }.toSet()
     val sit = Leisure.categories.first { it.k == a.cat }.situations.first { it.first == a.sit }.second
     Inset { Text(stringResource(if (words) R.string.wordings_of else R.string.ideas_of, tr(sit)), Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp).semantics { heading(); liveRegion = LiveRegionMode.Polite }.testTag("ideas_title"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.W700) }
@@ -175,7 +175,7 @@ private fun Results(text: FreeText, saved: List<Idea>, say: Boolean, act: FreeAc
     Inset {
         if (!words && !say) {
             Text(stringResource(R.string.refine), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            Pills { for ((how, label) in REFINE) Pill(stringResource(label), null, "refine_$how", 48.dp, card = true) { text.adjusting = true; act.ask(Leisure.refine(text.ask, how)) } }
+            Pills { for ((how, label) in REFINE) Pill(stringResource(label), null, "refine_$how", 48.dp, card = true) { text.adjusting = true; onAsk(Leisure.refine(text.ask, how)) } }
         }
         Box(Modifier.testTag("ideas_note")) { NoteText(stringResource(if (words) R.string.wordings_note else R.string.ideas_note)) }
     }
