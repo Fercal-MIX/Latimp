@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- doar locul aproximativ, pentru vremea de la „Timp liber”, și doar după o apăsare; niciodată în fundal -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- altfel Play ar ascunde aplicația pe telefoanele și tabletele fără locație -->
+    <uses-feature android:name="android.hardware.location" android:required="false" />
     <application
         android:name=".LatimpApp"
         android:usesCleartextTraffic="${usesCleartext}"

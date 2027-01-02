@@ -40,7 +40,7 @@ internal fun tr(ro: String, l: Locale): String = if (l.language == "en") Leisure
 class FreeText {
     var seg by mutableStateOf(FreeSeg.IDEAS)
     var ask by mutableStateOf(Ask())
-    /** Ziua pentru care e întrebarea (weekendul, minivacanța), `null` = azi: și „Mai ieftin” ține cont de vremea ei, nu de cea de azi. */
+    /** Ziua pentru care e întrebarea (weekendul, minivacanța), `null` = azi: și „Mai ieftin” ține cont de vremea ei, nu de cea de azi; orice altă cerere e pentru azi. */
     var day by mutableStateOf<LocalDate?>(null)
     /** „Ajustează” e deschis (`ADJ`). */
     var adjusting by mutableStateOf(false)

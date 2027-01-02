@@ -71,12 +71,13 @@ internal fun rememberPlace(perDegree: Int, onPlace: (lat: Double, lon: Double) -
     val ctx = LocalContext.current; val activity = LocalActivity.current; val scope = rememberCoroutineScope(); val found by rememberUpdatedState(onPlace)
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<NoPlace?>(null) }
-    val job = remember { arrayOfNulls<Job>(1) }
+    val job = remember { arrayOfNulls<Job>(1) }; val sent = remember { booleanArrayOf(false) } // trimis la setări
     fun allowed() = ContextCompat.checkSelfPermission(ctx, ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     fun on() = ctx.getSystemService(LocationManager::class.java)?.let(LocationManagerCompat::isLocationEnabled) == true
     fun round(x: Double) = Math.round(x * perDegree) / perDegree.toDouble()
     fun fail(p: NoPlace) { problem = p; busy = false }
     fun look() {
+        busy = true // răspunsul poate veni la un ecran refăcut cât întreba telefonul
         if (!on()) return fail(NoPlace.OFF)
         job[0] = scope.launch(Dispatchers.Main, CoroutineStart.UNDISPATCHED) { // altfel, oprită înainte să înceapă, ar rămâne „se caută”
             try { val l = locate(ctx); if (l == null) problem = NoPlace.NONE else found(round(l.latitude), round(l.longitude)) } finally { busy = false }
@@ -86,7 +87,8 @@ internal fun rememberPlace(perDegree: Int, onPlace: (lat: Double, lon: Double) -
         if (ok) look() else fail(if (activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, ACCESS_COARSE_LOCATION)) NoPlace.REFUSED else NoPlace.BLOCKED)
     }
     LifecycleResumeEffect(Unit) {
-        if ((problem == NoPlace.BLOCKED && allowed()) || (problem == NoPlace.OFF && on())) problem = null // rezolvat din setări: rămâne butonul obișnuit, căutarea cere tot o apăsare
+        // întors din setări: revine butonul obișnuit, iar căutarea cere tot o apăsare; și nerezolvat, fiindcă „Întreabă de fiecare dată” nu se vede de aici
+        if (sent[0] || (problem == NoPlace.BLOCKED && allowed()) || (problem == NoPlace.OFF && on())) { problem = null; sent[0] = false }
         onPauseOrDispose { job[0]?.cancel() }
     }
     val ask = { if (!busy) { busy = true; problem = null; if (allowed()) look() else permission.launch(ACCESS_COARSE_LOCATION) } }
@@ -95,7 +97,7 @@ internal fun rememberPlace(perDegree: Int, onPlace: (lat: Double, lon: Double) -
             NoPlace.BLOCKED -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
             NoPlace.OFF -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
             else -> null
-        }.let { i -> if (i == null) ask() else runCatching { ctx.startActivity(i) } }
+        }.let { i -> if (i == null) ask() else runCatching { ctx.startActivity(i); sent[0] = true } }
     }
 }
 

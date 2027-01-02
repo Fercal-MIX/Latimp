@@ -116,19 +116,22 @@ internal fun IdeasView(state: JsonObject, today: LocalDate, content: JsonObject?
     Inset { FieldLabel(stringResource(R.string.free_sit)) }
     Chips { cat.situations.forEach { (k, n) -> Pill(tr(n), k == ask.sit, "sit_$k", 48.dp, card = true) { text.ask = text.ask.copy(sit = k) } } }
     Inset {
-        if (!say) Adjust(text, auto(text.day))
+        if (!say) Adjust(text, auto(text.day), weather)
         val det = stringResource(R.string.free_det)
         FieldLabel(det)
-        TextBox("free_det", ask.det, { text.ask = text.ask.copy(det = it); if (it.isEmpty()) text.day = null }, stringResource(if (say) R.string.free_det_say else R.string.free_det_ph), max = 200, modifier = Modifier.semantics { contentDescription = det }, onDone = { })
+        TextBox("free_det", ask.det, { text.ask = text.ask.copy(det = it) }, stringResource(if (say) R.string.free_det_say else R.string.free_det_ph), max = 200, modifier = Modifier.semantics { contentDescription = det }, onDone = { })
         Box(Modifier.padding(top = 16.dp)) {
             Tiles(listOf(true, false), columns(2, 1, 114, 222)) { first, m ->
-                SheetButton(stringResource(if (first) R.string.free_go else R.string.free_any), primary = first, card = !first, modifier = m.testTag(if (first) "ideas_go" else "ideas_any")) { if (first) go(text.ask, text.day) else go(Leisure.surprise(text.ask, Random), null) }
+                SheetButton(stringResource(if (first) R.string.free_go else R.string.free_any), primary = first, card = !first, modifier = m.testTag(if (first) "ideas_go" else "ideas_any")) { if (first) go(text.ask, null) else go(Leisure.surprise(text.ask, Random), null) }
             }
         }
         // shortcut: fără numărătoare cât aplicația e gratuită (`qline`, `ideasFree`); etapa 6
         Text(stringResource(R.string.free_unlimited), Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
     }
-    if (text.ideas.isNotEmpty()) key(text.asked) { Column(results) { Results(text, saved, say, act) { go(it, text.day) } } }
+    if (text.ideas.isNotEmpty()) key(text.asked) { Column(results) { Results(text, saved, say, act) { how ->
+        val wx = auto(text.day); val a = Leisure.refine(text.ask.or(wx), how)
+        go(if (text.ask.wx == null && a.wx == wx) a.copy(wx = null) else a, text.day) // vremea automată rămâne automată
+    } } }
     Inset { Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
         WeekendCard(state, today, text, auto(Breaks.weekend(today).first)) { a, d -> text.adjusting = true; go(a, d) }
         ChallengeCard(state, content, today, text, act)
@@ -149,7 +152,7 @@ internal fun Chips(content: @Composable () -> Unit) = Row(Modifier.fillMaxWidth(
 
 /** „Ajustează”: filtrele și bugetul; numărul e al filtrelor, cu vremea automată [wx] cu tot, ca pe site. */
 @Composable
-private fun Adjust(text: FreeText, wx: String?) = Box(Modifier.padding(top = 16.dp)) {
+private fun Adjust(text: FreeText, wx: String?, weather: WeatherStore?) = Box(Modifier.padding(top = 16.dp)) {
     val cs = MaterialTheme.colorScheme; val ask = text.ask.or(wx); val open = text.adjusting
     fun toggle(): Boolean { text.adjusting = !text.adjusting; return true }
     Rows {
@@ -164,6 +167,7 @@ private fun Adjust(text: FreeText, wx: String?) = Box(Modifier.padding(top = 16.
             for (f in Leisure.filters) {
                 FieldLabel(tr(f.n))
                 Pills { f.values.forEachIndexed { n, v -> Pill(tr(v), ask.filter(f.k) == v, "flt_${f.k}_$n", 48.dp) { text.ask = text.ask.filter(f.k, v.takeIf { text.ask.filter(f.k) != v }) } } }
+                if (f.k == "wx" && weather?.refused == true) WeatherBack(weather)
             }
             val bud = stringResource(R.string.free_budget)
             FieldLabel(bud); Select("free_bud", Leisure.budgets.map { it to tr(it) }, ask.bud, bud) { text.ask = text.ask.copy(bud = it) }
@@ -173,7 +177,7 @@ private fun Adjust(text: FreeText, wx: String?) = Box(Modifier.padding(top = 16.
 
 /** Ideile primite, „Nu e ce cauți?” și nota. [say]: categoria aleasă acum e „Ce spun”, care nu se ajustează. */
 @Composable
-private fun Results(text: FreeText, saved: List<Idea>, say: Boolean, act: FreeActs, onAsk: (Ask) -> Unit) {
+private fun Results(text: FreeText, saved: List<Idea>, say: Boolean, act: FreeActs, onRefine: (String) -> Unit) {
     val a = text.answered; val words = a.cat == "say"; val titles = saved.map { it.t }.toSet()
     val sit = Leisure.categories.first { it.k == a.cat }.situations.first { it.first == a.sit }.second
     Inset { Text(stringResource(if (words) R.string.wordings_of else R.string.ideas_of, tr(sit)), Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp).semantics { heading(); liveRegion = LiveRegionMode.Polite }.testTag("ideas_title"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.W700) }
@@ -182,7 +186,7 @@ private fun Results(text: FreeText, saved: List<Idea>, say: Boolean, act: FreeAc
     Inset {
         if (!words && !say) {
             Text(stringResource(R.string.refine), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            Pills { for ((how, label) in REFINE) Pill(stringResource(label), null, "refine_$how", 48.dp, card = true) { text.adjusting = true; onAsk(Leisure.refine(text.ask, how)) } }
+            Pills { for ((how, label) in REFINE) Pill(stringResource(label), null, "refine_$how", 48.dp, card = true) { text.adjusting = true; onRefine(how) } }
         }
         Box(Modifier.testTag("ideas_note")) { NoteText(stringResource(if (words) R.string.wordings_note else R.string.ideas_note)) }
     }

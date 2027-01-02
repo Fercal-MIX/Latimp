@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -43,7 +44,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -65,6 +69,7 @@ import ro.latimp.core.Weather
 
 private const val HOUR_MS = 3_600_000L
 private const val TRIES = 12
+private const val RETRY_MS = 60_000L
 private const val MET = "https://www.met.no/en"
 private const val CLOUD = "M7 14h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 7 14z"
 private const val TEMP = "temp"
@@ -82,12 +87,18 @@ private val ICONS = mapOf(
 
 /**
  * Vremea automată (`latimp.wx`, q8f): locul rotunjit cu ultima prognoză, `{on,la,lo,d,t}`, sau „Nu acum”, `{no}`. Stă în `weather.json`, doar pe telefon: nu în agendă, deci nici în cont.
- * La prima pornire o ia pe cea din aplicația veche. Constructorul citește de pe disc; restul se cheamă de pe firul principal.
+ * La prima pornire o ia pe cea din aplicația veche. Constructorul lucrează cu discul; restul se cheamă de pe firul principal și scrie pe alt fir.
  */
+// shortcut: locul pornit în aplicația veche rămâne și în datele ei din WebView, care nu se ating până nu se șterg toate, la etapa 8
 class WeatherStore(dir: File, private val supa: Supa, private val legacy: LegacyImport, private val now: () -> Long) {
     private val file = AtomicFile(File(dir, "weather.json"))
     private var data by mutableStateOf(runCatching { Json.parseToJsonElement(file.readFully().decodeToString()) as JsonObject }.getOrDefault(JsonObject(emptyMap())))
-    init { if (data.isEmpty()) legacy.weather()?.let(::write) }
+    private val disk = CoroutineScope(Dispatchers.IO.limitedParallelism(1)) // un singur fir: scrierile ajung în ordinea lor
+    private var failedAt = 0L
+    init {
+        if (data.isEmpty()) legacy.weather()?.let { data = it; keep(it) }
+        if (file.baseFile.exists()) runCatching { legacy.dropWeather() } // și dacă omul a răspuns înaintea unei preluări reluate
+    }
     /** Ultima încercare n-a mers. */
     var failed by mutableStateOf(false); private set
     /** Crește la fiecare apăsare care cere prognoza. */
@@ -97,7 +108,7 @@ class WeatherStore(dir: File, private val supa: Supa, private val legacy: Legacy
     private val place: Pair<Double, Double>? get() { val la = num("la"); val lo = num("lo"); return if (truthy(data["on"]) && la != null && lo != null) la to lo else null }
     /** Pornită; locul e știut, deci prognoza se poate cere. */
     val on: Boolean get() = place != null
-    /** „Nu acum” sau „Oprește”. shortcut: ca pe site, nu are drum înapoi; întrerupătorul vine cu setările, la etapa 7 */
+    /** „Nu acum” sau „Oprește”. Se pornește la loc din „Ajustează” ([WeatherBack]), cu locul de atunci. */
     val refused: Boolean get() = truthy(data["no"])
     val forecast: Weather.Forecast? get() = if (on) Weather.read(data["d"]) else null
     /** Când a venit [forecast], după ceasul telefonului. */
@@ -109,23 +120,21 @@ class WeatherStore(dir: File, private val supa: Supa, private val legacy: Legacy
     fun start(lat: Double, lon: Double) { write(JsonObject(mapOf("on" to JsonPrimitive(1), "la" to JsonPrimitive(lat), "lo" to JsonPrimitive(lon)))); again() }
     fun again() { failed = false; asked++ }
 
-    /** Locul dispare de pe telefon, și din copia aplicației vechi. */
+    /** Locul dispare din datele acestei aplicații. */
     fun off() { write(JsonObject(mapOf("no" to JsonPrimitive(1)))); failed = false }
 
-    private fun write(o: JsonObject) {
-        data = o
-        runCatching { file.save(o.toString().encodeToByteArray()) }.onFailure { file.delete() } // mai bine se întreabă din nou decât să rămână pe disc un loc oprit
-        runCatching { legacy.dropWeather() }
-    }
+    private fun write(o: JsonObject) { data = o; disk.launch { keep(o) } }
+    private fun keep(o: JsonObject) { runCatching { file.save(o.toString().encodeToByteArray()) }.onFailure { file.delete() } } // mai bine se întreabă din nou decât să rămână pe disc un loc oprit
 
-    /** `wxLoad`: cel mult o dată pe oră, dacă prognoza are ziua de azi. Oprită la mijloc, nu schimbă nimic. */
+    /** `wxLoad`: cel mult o dată pe oră, dacă prognoza are ziua de azi; după o încercare care n-a mers, abia peste un minut, dacă nu apasă omul. Oprită la mijloc, nu schimbă nimic. */
     suspend fun refresh(today: LocalDate): Unit = withContext(Dispatchers.Main) {
         val p = place ?: return@withContext
         if (!old() && forecast?.day(today) != null) return@withContext
+        if (failed && now() - failedAt in 0 until RETRY_MS) return@withContext
         failed = false
         val got = supa.area("wx", p.first, p.second, TRIES)?.takeIf { Weather.read(it)?.day(today) != null }
         if (place != p) return@withContext // oprită chiar atunci
-        if (got == null) failed = true else write(JsonObject(data + mapOf("d" to got, "t" to JsonPrimitive(now()))))
+        if (got == null) { failed = true; failedAt = now() } else write(JsonObject(data + mapOf("d" to got, "t" to JsonPrimitive(now()))))
     }
 }
 
@@ -138,7 +147,7 @@ internal fun WeatherRefresh(w: WeatherStore, today: LocalDate) {
 
 /**
  * `wxCard` (q8f). [own]: vremea aleasă de om; [day]: ziua întrebării, `null` = azi. Diferențe voite: refuzul locației se spune în card, cu butonul care îl rezolvă (pe site trece ca mesaj);
- * o prognoză veche își spune ora; „din Ajustează” arată ce a ales omul (site-ul scrie acolo vremea de azi).
+ * o prognoză veche își spune ora; „Ideile țin cont” apare doar la ploaie și frig, singurele care scot idei ([ro.latimp.core.Leisure.ideas]); „din Ajustează” arată ce a ales omul (site-ul scrie acolo vremea de azi).
  */
 @Composable
 internal fun WeatherCard(w: WeatherStore, today: LocalDate, own: String?, day: LocalDate?, onOff: () -> Unit) {
@@ -151,11 +160,25 @@ private fun Offer(w: WeatherStore) {
     val place = rememberPlace(perDegree = 10, onPlace = w::start)
     Card("partly", stringResource(R.string.wx_title), null, stringResource(place.problem?.text ?: R.string.wx_body)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val p = place.problem
-            if (place.busy) Loading() else if (p == null) TextLink("wx_on", R.string.wx_on, onClick = place.ask) else TextLink("wx_solve", p.button, onClick = place.solve)
+            PlaceButton(place, "wx_on", R.string.wx_on)
             TextLink("wx_later", R.string.wx_later, quiet = true, about = stringResource(R.string.wx_title), onClick = w::off)
         }
     }
+}
+
+/** „Vremea automată”, lângă filtrele de vreme, cât e oprită: o pornește la loc, cu locul aflat acum. */
+@Composable
+internal fun WeatherBack(w: WeatherStore) {
+    val place = rememberPlace(perDegree = 10, onPlace = w::start)
+    place.problem?.let { Text(stringResource(it.text), Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) }
+    PlaceButton(place, "wx_back", R.string.wx_title, quiet = true)
+}
+
+/** Butonul care pornește căutarea sau, după un refuz, cel care îl rezolvă. */
+@Composable
+private fun PlaceButton(place: Place, tag: String, label: Int, quiet: Boolean = false) {
+    val p = place.problem
+    if (place.busy) Loading() else if (p == null) TextLink(tag, label, quiet, onClick = place.ask) else TextLink("wx_solve", p.button, onClick = place.solve)
 }
 
 /** În locul butonului: apăsat din nou, n-ar avea ce face. */
@@ -180,9 +203,9 @@ private fun Report(w: WeatherStore, today: LocalDate, own: String?, day: LocalDa
         now != null -> stringResource(R.string.wx_now, now) + " "
         else -> ""
     }
-    val about = if (own != null) stringResource(R.string.wx_own, tr(own)) else if (day != null && day > today) stringResource(R.string.wx_other) else if (kind != null) stringResource(R.string.wx_used, tr(kind)) else stringResource(R.string.wx_plain)
-    Card(icon, stringResource(R.string.wx_today, withWord(if (d.mn == d.mx) "${d.mx}°" else "${d.mn}…${d.mx}°")), if (d.mn == d.mx) null else stringResource(R.string.wx_today, withWord(stringResource(R.string.wx_between, d.mn, d.mx))), since + about) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    val about = if (own != null) stringResource(R.string.wx_own, tr(own)) else if (day != null && day > today) stringResource(R.string.wx_other) else if (kind == null) stringResource(R.string.wx_plain) else if (kind in listOf("Ploaie", "Frig")) stringResource(R.string.wx_used, tr(kind)) else stringResource(R.string.wx_fine)
+    Card(icon, stringResource(R.string.wx_today, withWord(if (d.mn == d.mx) "${d.mx}°" else "${d.mn}…${d.mx}°")), if (d.mn == d.mx) null else stringResource(R.string.wx_today, withWord(pluralStringResource(R.plurals.wx_between, abs(d.mx), d.mn, d.mx))), since + about) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.heightIn(min = 48.dp), Alignment.Center) { Text(stringResource(R.string.wx_src), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) }
             TextLink("wx_src", "MET Norway", quiet = true) { openLink(uri, MET) }
             if (old && w.failed) TextLink("wx_again", R.string.place_again, onClick = w::again)
