@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -182,6 +183,7 @@ private fun Carousel(text: FreeText, a: Ask, titles: Set<String>, act: FreeActs)
     var tallest by remember(step) { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
     LaunchedEffect(step) {
+        withFrameNanos { } // după așezare: altfel derularea s-ar opri la capătul lățimii vechi
         scroll.scrollTo(maxOf(0, text.page * step - side)) // după rotire sau întoarcerea în filă, același cartonaș
         snapshotFlow { scroll.value }.collect { text.page = round((it + side) / step.toFloat()).toInt() }
     }

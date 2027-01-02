@@ -270,7 +270,7 @@ internal class IdeasTest : FirstHarness() {
         assertEquals("1 of 3", idea(0)!!.config[SemanticsProperties.StateDescription])
         click("idea_save_0"); island("Saved"); assertTrue("în stare rămâne româna", keptIdeas().single().s("t") in listOf("Misiunea „frunze de 5 culori”", "Drumeție de o zi", "Tren spre un oraș apropiat"))
         fun clean() { for (c in "ăâîșț") assertFalse("$c", rule.onAllNodes(hasText("$c", substring = true) and !hasTestTag("event_0")).fetchSemanticsNodes(false).any { "București" !in texts(it).joinToString() }) }
-        clean(); click("cat_say"); ask(); assertTrue(shown("Wordings · How to say no")); assertTrue(shown("Who it's about, what happened")); clean()
+        clean(); type("free_det", ""); click("cat_say"); ask(); assertTrue(shown("Wordings · How to say no")); assertTrue(shown("Who it's about, what happened")); clean()
         click("idea_save_0"); click("idea_save_1"); click("free_seg_saved"); assertTrue(shown("Saved 3")); clean(); free(); assertTrue(shown("Free time")); clean()
     }
 
