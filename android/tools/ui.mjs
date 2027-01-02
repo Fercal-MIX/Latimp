@@ -98,7 +98,7 @@ for (let i = 0; i < (flags.includes("--once") ? 1 : 25); i++) {
   // ANR al lansatorului pe emulator; un ANR al aplicației LaTimp nu se închide aici (poarta din android-shots.sh îl prinde în logcat)
   const w = all.some((x) => /isn't responding/.test(x.text) && !/latimp/i.test(x.text)) && all.find((x) => x.text === "Wait");
   if (w && anr++ < 10) { tap(mid(w)); await sleep(1000); i--; continue; } // ANR-ul nu consumă încercările (cel mult 10 ori)
-  const n = pick(all);
+  const n = pick(all.filter((x) => x.box[2] > x.box[0] && x.box[3] > x.box[1])); // un nod ieșit cu totul din ecran poate avea marginile 0: atingerea lui ar cădea în colț
   if (n) { const c = mid(n); if (cmd !== "find" && cmd !== "card" && !flags.includes("--dry")) tap(c); console.log(flags.includes("--box") ? n.box.join(" ") : flags.includes("--text") ? n.text || n.desc : c.join(" ")); process.exit(0); }
   if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "600"); // încet: cu avânt ar sări peste un card întreg
   await sleep(800);

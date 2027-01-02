@@ -275,7 +275,7 @@ try other_account "alt cont pe același telefon: vede numele, nu primește fiși
 other_end
 
 
-# ieșirea din cont la câteva secunde după o ștergere: „Anulează” dispare odată cu sesiunea; locul lui pe ecran arată la fel înainte și după cele 5 s
+# ieșirea din cont la câteva secunde după o ștergere: „Anulează” dispare odată cu sesiunea; locul lui pe ecran e liber înainte să treacă cele 5 s
 signout_undo() {
   local m g o now t
   for t in 1 2 3; do
@@ -285,8 +285,9 @@ signout_undo() {
     adb exec-out screencap -p > signout-early.png; now=$(($(date +%s%3N) - now)); echo "Ieșit din cont și fotografiat la $now ms după ștergere"; chk '!s.acct && !f("Dentist") && f("Vaccin")'
     if [ $now -lt 4800 ]; then break; fi; echo "prea târziu, „Anulează” ar fi dispărut oricum"; [ $t -lt 3 ]
   done
-  until_s $((T0 + 9)); adb exec-out screencap -p > signout-late.png; for t in early late; do ffmpeg -v error -y -i signout-$t.png -vf crop=1080:260:0:1900 signout-$t-crop.png; done; px same signout-early-crop.png signout-late-crop.png; ui absent "Anulează"
-  adb pull /data/local/tmp/tab.png signout-tab.png >/dev/null; px color signout-tab.png 600 2042 30 30 22; echo "Aceeași privire, după ieșire, trebuie să fie PICATĂ:"; if px color signout-early.png 600 2042 30 30 22; then echo "bara e tot acolo"; false; fi # bara neagră era pe ecran cu o clipă înainte de ieșire
+  until_s $((T0 + 9)); adb exec-out screencap -p > signout-late.png; ui absent "Anulează"
+  # locul barei: neagră cu o clipă înainte de ieșire, luminos imediat după (foaia contului, care se închide, poate lăsa pagina încă voalată)
+  adb pull /data/local/tmp/tab.png signout-tab.png >/dev/null; px color signout-tab.png 600 2042 30 30 22; for t in early late; do px color signout-$t.png 600 2042 248 246 240; done
   files_are '[]' # ce era șters s-a șters și de pe server înainte de sfârșitul sesiunii
 }
 try signout_undo "ștergere, apoi ieșire din cont în câteva secunde: „Anulează” nu rămâne pe ecran, fișierele se șterg"
