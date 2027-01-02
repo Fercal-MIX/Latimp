@@ -13,7 +13,7 @@ on:
         options: [toate, 3b, 3c, 4b, 4c, 5a]
         default: toate
       pasi:
-        description: "Probele 3c, 4b, 4c și 5a: doar pașii al căror nume se potrivește (expresie regulată, de exemplu ^fam_); gol = toți. O rulare parțială nu schimbă ramura capturilor, doar artefactul"
+        description: "Probele 3c, 4b, 4c și 5a: doar pașii al căror nume se potrivește (expresie regulată, de exemplu ^fam_); gol = toți."
         type: string
         default: ""
   push:
@@ -115,7 +115,7 @@ jobs:
             fail-*.txt
       # Fiecare probă cu ramura ei, rescrisă de tot
       - name: Capturile pe ramura probei (kotlin-shots, kotlin-shots-3c, kotlin-shots-4b, kotlin-shots-4c, kotlin-shots-5a)
-        if: always() && !inputs.pasi
+        if: always()
         env:
           BRANCH: ${{ matrix.proba == '3b' && 'kotlin-shots' || format('kotlin-shots-{0}', matrix.proba) }}
         run: |

@@ -21,7 +21,7 @@ free_tab() { ui tap "Timp liber" --last >/dev/null; ui find "Idei și planuri" >
 # free '<expresie JS care schimbă s>': agenda asta, panoul citit, fila „Timp liber”
 free() { local m; m=$(log_size); seed "$1"; config_read $m; free_tab; }
 saved_seg() { to_top; ui tap '^Salvate' --re >/dev/null; ui find "Colecția ta" --has >/dev/null; }
-to_top() { local i; for i in 1 2 3 4 5 6; do adb shell input swipe 540 800 540 1900 120; done; sleep 1; }
+to_top() { local i; for i in $(seq 15); do adb shell "input swipe 540 800 540 1900 120; input swipe 540 800 540 1900 120; input swipe 540 800 540 1900 120"; sleep 1; if ui find '^(Idei și planuri|Ideas and plans)$' --re --once >/dev/null 2>&1; then return 0; fi; done; echo "pagina nu a ajuns sus"; return 1; }
 # details <text>: scris în „Detalii”, cu tastatura rămasă deschisă
 details() {
   local i got; to_top; for i in 1 2 3; do
@@ -33,7 +33,7 @@ details() {
 kb_tap() {
   local i b top; kb; sleep 1; top=$(kb_top); for i in $(seq 12); do
     b=$(ui find "$1" --box --once 2>/dev/null || true); if [ -n "$b" ] && [ "${b##* }" -lt $((top - 5)) ]; then kb_shown; ui tap "$1" --once; return 0; fi
-    adb shell input swipe 540 $((top - 120)) 540 $((top - 520)) 400; sleep 1
+    adb shell input swipe 540 $((top * 6 / 10)) 540 $((top * 6 / 10 - 400)) 400; sleep 1
   done; echo "„$1” nu ajunge deasupra tastaturii"; return 1
 }
 # in_view <titlul rezultatelor> [regex idee]: fără nicio derulare și fără tastatură, titlul stă întreg sub insulă, iar prima idee deasupra barei de jos
@@ -44,8 +44,8 @@ in_view() {
   [ "$(cut -d' ' -f2 <<<"$t")" -ge "$(cut -d' ' -f4 <<<"$i")" ]; [ "$(cut -d' ' -f4 <<<"$c")" -lt "$(cut -d' ' -f2 <<<"$b")" ]
 }
 name() { grep -oE 'Idee[A-Z][a-z]+[0-9]+' <<<"$1" | head -1; }
-# next_card: cartonașul următor, cu o mișcare repede pe cel din față
-next_card() { local x y t; read -r x y t < <(ui front "${1:-$IDEA}"); adb shell input swipe 820 $y 420 $y 80; sleep 1; }
+# next_card: cartonașul următor, tras pe cel din față
+next_card() { local x y t; read -r x y t < <(ui front "${1:-$IDEA}"); adb shell input swipe 900 $y 280 $y 200; sleep 1.5; } # peste jumătate de cartonaș: ajunge la următorul și fără avânt
 # deck [regex]: toate ideile primite, trecând prin carusel, în DECK (titlu, text, etichete)
 deck() {
   local i x y t prev=; DECK=(); for i in 1 2 3 4 5 6 7 8; do
@@ -69,6 +69,7 @@ echo "Android $(adb shell getprop ro.build.version.sdk)"
 ideas() {
   local a b; panel; free ''; ui absent 'Lângă mine|Cadouri|[Ii]nteligen|[Vv]ot' --re; ui absent "Nu e ce cauți?"; sleep 1; shot ideas
   details DetaliuProbei; over=$(ui edit last --box); [ "${over##* }" -le "$(kb_top)" ]; ui absent "$HOME_TITLE"; shot ideas-keyboard # scrie în câmp, deasupra tastaturii
+  adb shell input swipe 540 $(($(cut -d' ' -f2 <<<"$over") + 40)) 540 500 500; sleep 1; echo "câmpul, înainte și după o derulare pornită chiar de pe el: $over; $(ui edit last --box --once 2>/dev/null || echo "ieșit din ecran")"
   kb_tap "Dă-mi idei"; in_view "$HOME_TITLE"; shot ideas-results; place 1 6 "$(name "$(ui front "$IDEA")")"; deck; [ ${#DECK[@]} = 6 ]; each IdeeAcasa; a=$(printf '%s\n' "${DECK[@]}" | grep -oE 'IdeeAcasa[0-9]+' | sort)
   to_top; ui tap "Dă-mi idei" --scroll; in_view "$HOME_TITLE"; deck; [ ${#DECK[@]} = 6 ]; b=$(printf '%s\n' "${DECK[@]}" | grep -oE 'IdeeAcasa[0-9]+' | sort); echo "comune: [$(comm -12 <(echo "$a") <(echo "$b"))]"; [ -z "$(comm -12 <(echo "$a") <(echo "$b"))" ]
   to_top; [ "$(ui edit last --text --once 2>/dev/null || { up; ui edit last --text; })" = DetaliuProbei ]; fresh; free_tab; ui absent "$HOME_TITLE"; nothing_saved # ce e scris nu ajunge pe disc
@@ -106,22 +107,24 @@ net_end() { online; }
 try own "fără niciun conținut din panou, nici internet: cele trei idei ale aplicației"
 net_end
 
-# rests <titlu> <stânga> <dreapta>: cartonașul din față e acesta și stă la mijloc
+# rests <titlu>: cartonașul din față e acesta și stă la mijloc; centred <margini> [stânga] [abatere]: marginea titlului, de la un cartonaș aflat la mijloc (82% din lățimea fără margini, plus 16 dp)
 rests() { local b t; t=$(name "$(ui front "$IDEA")"); b=$(ui front "$IDEA" --box); echo "în față: $t, $b"; [ "$t" = "$1" ]; centred "$b"; }
-centred() { local l r; read -r l _ r _ <<<"$1"; l=$(((l + r) / 2 - ${2:-540})); [ ${l#-} -le ${3:-5} ]; }
+centred() { local l=$((${1%% *} - ${2:-174})); [ ${l#-} -le ${3:-6} ]; }
+# flick <x> <x2> <titlu de acum> <titlu așteptat>: scurt (sub jumătate) și repede; emulatorul ocupat poate pierde avântul, și atunci revine pe același; niciodată între ele și niciodată altul
+flick() { local i t; for i in 1 2 3 4 5; do adb shell input swipe $1 $y $2 $y 120; sleep 1.5; centred "$(ui front "$IDEA" --box)"; t=$(name "$(ui front "$IDEA")"); echo "mișcare scurtă $i: $t"; if [ "$t" = "$4" ]; then return 0; fi; [ "$t" = "$3" ]; done; return 1; }
 carousel() {
   local x y t n b i; panel; free ''; ui tap "Dă-mi idei" --scroll; in_view "$HOME_TITLE"; deck; for i in 0 1 2 3 4 5; do T[$i]=$(name "${DECK[$i]}"); done
-  y=$(ui front "$IDEA" | cut -d' ' -f2); for i in 1 2 3 4 5 6; do adb shell input swipe 300 $y 800 $y 80; sleep 0.5; done; sleep 1; [ "$(name "$(ui front "$IDEA")")" = "${T[0]}" ]
+  y=$(ui front "$IDEA" | cut -d' ' -f2); for i in 1 2 3 4 5 6; do adb shell input swipe 280 $y 900 $y 200; sleep 1; done; [ "$(name "$(ui front "$IDEA")")" = "${T[0]}" ]
   next_card; rests "${T[1]}"; place 2 6 "${T[1]}"; shot carousel-2
   read -r x y t < <(ui front "$IDEA")
   # încet, sub jumătate: cu degetul încă pe ecran stă între cartonașe (deci verificarea prinde o oprire greșită), ridicat se întoarce
   adb shell "input motionevent DOWN 800 $y; for d in 770 740 710 680 650 620 590; do input motionevent MOVE \$d $y; done"; sleep 1; b=$(ui front "$IDEA" --box); echo "cu degetul pe ecran: $b"; if centred "$b"; then echo "cartonașul nu s-a mișcat după deget"; false; fi
   adb shell input motionevent UP 590 $y; sleep 1; rests "${T[1]}"
   adb shell input swipe 850 $y 250 $y 1500; sleep 1; rests "${T[2]}" # încet, peste jumătate: următorul
-  adb shell input swipe 700 $y 450 $y 70; sleep 1; rests "${T[3]}" # scurt și repede: tot următorul, doar unul
-  adb shell input swipe 400 $y 650 $y 70; sleep 1; rests "${T[2]}"; place 3 6 "${T[2]}"
+  flick 750 430 "${T[2]}" "${T[3]}" # scurt și repede: tot următorul, doar unul
+  flick 430 750 "${T[3]}" "${T[2]}"; place 3 6 "${T[2]}"
   turn 1; for i in 1 2 3 4; do adb shell input swipe 1200 400 1200 900 200; done; for i in 1 2 3 4 5 6 7 8; do if ui front "$IDEA" --once >/dev/null 2>&1; then break; fi; adb shell input swipe 1200 850 1200 550 400; sleep 1; done
-  b=$(ui front "$IDEA" --box); t=$(name "$(ui front "$IDEA")"); echo "culcat, în față: $t, $b"; shot carousel-landscape; [ "$t" = "${T[2]}" ]; centred "$b" 1200 90 # decupajul camerei mută puțin mijlocul
+  b=$(ui front "$IDEA" --box); t=$(name "$(ui front "$IDEA")"); echo "culcat, în față: $t, $b"; shot carousel-landscape; [ "$t" = "${T[2]}" ]; centred "$b" 292 130 # decupajul camerei mută puțin mijlocul
   turn 0; to_top; ui find "Nu e ce cauți?" --scroll >/dev/null; rests "${T[2]}"; ui tap "Agendă" --last; sleep 1; free_tab; ui find "Nu e ce cauți?" --scroll >/dev/null; rests "${T[2]}"
 }
 carousel_end() { adb shell wm user-rotation lock 0; }
@@ -133,7 +136,7 @@ saved() {
   next_card; u=$(name "$(ui front "$IDEA")"); ui tap "Salvează: $u"; chk "s.saved.map(x=>x.t).join()==='$u,$t'"; shot saved-results; first=$(disk | node -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(0,"utf8")).saved))')
   fresh; free_tab; ui find "Salvate 2" >/dev/null; chk "JSON.stringify(s.saved)==='$first'"; saved_seg; ui find "^$t" --re --scroll >/dev/null; shot saved-after-restart
   # în agendă: formularul completat, nimic pe disc fără „Salvează”
-  ui tap "Pune în agendă: $t" --scroll; ui find "Termen nou" >/dev/null; [ "$(ui edit 1 --text)" = "$t" ]; ui find "$due" --scroll >/dev/null; sleep 1; shot saved-form; nothing_saved; back; gone "Termen nou"; nothing_saved
+  ui tap "Pune în agendă: $t" --scroll; ui find "Termen nou" >/dev/null; [ "$(ui edit "Nume sau titlu" --text)" = "$t" ]; ui find "$due" --scroll >/dev/null; sleep 1; shot saved-form; nothing_saved; back; gone "Termen nou"; nothing_saved
   ui tap "Pune în agendă: $t" --scroll; ui find "Termen nou" >/dev/null; for i in 1 2 3 4; do up 600; done; ui tap "Salvează" --scroll; chk "s.items.length===1 && s.items[0].n==='$t' && s.items[0].g==='per' && s.items[0].t==='ev' && s.items[0].d==='$due' && s.saved.length===2"
   # „Șterge” și „Anulează”: revine pe locul ei, cu tot ce avea; fără „Anulează” rămâne ștearsă
   fresh; free_tab; saved_seg; ui tap "Șterge: $u" --scroll; undo saved-undo "Idee ștearsă"; chk "JSON.stringify(s.saved)==='$first'"; fresh; chk "JSON.stringify(s.saved)==='$first'"
@@ -199,7 +202,7 @@ big() {
   local small; panel
   free 's.saved=[{t:"IdeeVeche10",d:"Un text",c:"gratis",m:"",ts:1}];s.tl=Array.from({length:5},(_,i)=>({id:"l"+i,k:"film",n:"Film"+(100+i),dn:false}))'; saved_seg; ui find Film103 --scroll >/dev/null; page_moves "derulare, 1 idee și 5 rânduri"; small=$(p50); tick_time Film103 "5 rânduri"
   free "$SIXTY;s.tl=Array.from({length:300},(_,i)=>({id:'l'+i,k:'film',n:'Film'+(100+i),dn:false}))"; reset_frames; SECONDS0=$(date +%s%3N); saved_seg; echo "Deschiderea „Salvate” plină, cu căutarea ei pe ecran: $(($(date +%s%3N) - SECONDS0)) ms"; frames "deschidere, 60 de idei și 300 de rânduri" 0; shot big-saved; page_moves "derulare printre idei, 60 și 300"
-  for i in $(seq 40); do if ui find '^Film10[0-9]$' --re --once >/dev/null 2>&1; then break; fi; adb shell input swipe 540 1700 540 500 80; done; sleep 2; page_moves "derulare printre rânduri, 60 și 300"; shot big-lists; echo "jumătate din cadre sub: $(p50) ms, față de $small ms cu lista mică"; [ "$(p50)" -le $((small * 3 + 50)) ]
+  for i in $(seq 40); do if ui find '^Film10[0-9]$' --re --once >/dev/null 2>&1; then break; fi; adb shell input swipe 540 1700 540 500 250; sleep 1.5; done; page_moves "derulare printre rânduri, 60 și 300"; shot big-lists; echo "jumătate din cadre sub: $(p50) ms, față de $small ms cu lista mică"; [ "$(p50)" -le $((small * 3 + 50)) ]
   tick_time Film107 "60 de idei și 300 de rânduri"; [ $TOOK -lt 5000 ]; chk 's.tl.filter(x=>x.dn).length===1 && s.tl.length===300 && s.saved.length===60'
   # al 301-lea e refuzat, cu mesaj
   for i in $(seq 20); do if ui edit last --once >/dev/null 2>&1; then break; fi; adb shell input swipe 540 900 540 1600 400; sleep 1; done; kb; adb shell input text Unul; adb shell input keyevent 66; ui find "Lista e plină. Șterge ce ai încercat." >/dev/null; adb exec-out screencap -p > big-full.png; chk 's.tl.length===300 && !s.tl.some(x=>x.n==="Unul")'

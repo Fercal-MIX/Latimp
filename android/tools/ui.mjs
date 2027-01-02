@@ -8,7 +8,7 @@
 //   node ui.mjs tapin <text> <buton> atinge butonul (text exact) de sub titlul cardului care conține textul
 //   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus); la find/tap, nodul de jos (eticheta filei Agendă are textul titlului ecranului)
 //   node ui.mjs card <titlu> <regex> iese 0 când există un card cu titlul exact și, chiar sub el (cel mult 150 px), un text care se potrivește (preț, etichetă); nu atinge nimic. Cartonașul din „Ce urmează” și eroul n-au prețul sau eticheta cardului.
-//   node ui.mjs front <regex>        cartonașul din față: dintre nodurile potrivite, cel mai aproape de mijlocul ecranului pe lățime; scrie „x y text”, pe un rând
+//   node ui.mjs front <regex>        cartonașul din față: dintre nodurile potrivite, cel mai aproape de mijlocul ecranului pe lățime; scrie „x y titlu / text / etichete”, pe un rând
 //   node ui.mjs absent <text>       o singură privire (doar ecranul vizibil): iese 0 dacă elementul NU e, 1 dacă e sau dacă dump-ul nu reușește
 //   node ui.mjs taps <a> <b> …     atinge pe rând nodurile cu textele exacte, găsite într-o singură privire (tastele PIN-ului)
 //   node ui.mjs texts                scrie tot ce are text, cu marginile
@@ -101,7 +101,7 @@ for (let i = 0; i < (flags.includes("--once") ? 1 : 25); i++) {
   const w = all.some((x) => /isn't responding/.test(x.text) && !/latimp/i.test(x.text)) && all.find((x) => x.text === "Wait");
   if (w && anr++ < 10) { tap(mid(w)); await sleep(1000); i--; continue; } // ANR-ul nu consumă încercările (cel mult 10 ori)
   const n = pick(all.filter((x) => x.box[2] > x.box[0] && x.box[3] > x.box[1])); // un nod ieșit cu totul din ecran poate avea marginile 0: atingerea lui ar cădea în colț
-  if (n) { const c = mid(n); if (!["find", "card", "front"].includes(cmd) && !flags.includes("--dry")) tap(c); console.log(flags.includes("--box") ? n.box.join(" ") : flags.includes("--text") ? n.text || n.desc : c.join(" ") + (cmd === "front" ? " " + (n.text || n.desc).replace(/\n/g, " / ") : "")); process.exit(0); }
+  if (n) { const c = mid(n); if (!["find", "card", "front"].includes(cmd) && !flags.includes("--dry")) tap(c); console.log(flags.includes("--box") ? n.box.join(" ") : flags.includes("--text") ? n.text || n.desc : c.join(" ") + (cmd === "front" ? " " + [n, ...all.filter((o) => o !== n && o.text && o.box[0] >= n.box[0] - 5 && o.box[0] < n.box[0] + 0.72 * Math.max(...all.map((z) => z.box[2])) && o.box[1] >= n.box[1] - 10 && o.box[1] < n.box[1] + 430)].map((o) => o.text).join(" / ").replace(/\n/g, " ") : "")); process.exit(0); }
   if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "600"); // încet: cu avânt ar sări peste un card întreg
   await sleep(800);
 }
