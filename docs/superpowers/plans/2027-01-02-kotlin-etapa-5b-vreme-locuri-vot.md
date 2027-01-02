@@ -20,6 +20,8 @@
 - **Votul** cere cont; 2–4 variante de 80 de caractere, cel mult 6 ore de câte 20; numele, cel mult 20. Linkul e al paginii publice `vot.html?c=COD`. Cine vede numele: doar cel care a deschis votul (textul corect din inventar 8.8). Dacă închiderea nu reușește pe server, votul rămâne deschis în aplicație și se spune.
 - Codul din link sau scris de mână e text nesigur: doar `[A-HJ-NP-Z2-9]{8}`.
 
+- **Din verificarea finală a etapei 5a:** vremea automată nu se scrie în `text.ask` (rămâne `wx = null` cât omul nu alege; cererea efectivă se face doar pentru `Leisure.ideas`; weekendul primește o copie cu vremea de sâmbătă). „Salvează” la un loc nu comută, ca `nearSave`. Textul scris în foile votului intră în `form` din `Shell`, iar foile stau sub `!LocalLocked`. Argumentele lui `FreeActs` se scriu cu nume.
+
 ## Review Focus
 
 1. **Refuz:** o dată, definitiv („nu mai întreba”), locația oprită din telefon, locație veche de ieri, niciuna în 15 s. Fiecare are un text care spune ce e de făcut și un buton care merge. Test în Task 1.
