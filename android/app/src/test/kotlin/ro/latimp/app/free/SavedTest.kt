@@ -170,14 +170,14 @@ internal class SavedTest : FirstHarness() {
     @Test @Config(qualifiers = "ro-w360dp-h700dp") fun ideasComeIntoView() {
         ideas()
         for (t in listOf("ideas_go", "refine_cheap", "ideas_any", "we_ideas")) {
-            pass(1); rule.onNodeWithTag("free_det").performScrollTo().performClick(); settle(); rule.onNodeWithTag("free_det").assertIsFocused()
+            pass(1); type("free_det", "ceva"); rule.onNodeWithTag("free_det").assertIsFocused()
             rule.onNodeWithTag(t).performScrollTo().performSemanticsAction(SemanticsActions.OnClick); settle(); rule.mainClock.advanceTimeBy(200); settle()
             val at = y("ideas_title"); assertTrue("$t: $at", at in 0f..rule.onNodeWithTag("page").fetchSemanticsNode().size.height / 2f); rule.onNodeWithTag("free_det").assertIsNotFocused()
         }
     }
 
     @Test @Config(qualifiers = "ro-w360dp-h700dp") fun savedOpensAtTheTop() {
-        ideas(TWO + LISTS); click("ch_on"); tab("free"); rule.onNodeWithTag("nav_s_saved").performClick(); settle(); val at = y("tab_title"); assertTrue("$at", at >= 0f)
+        ideas(TWO + LISTS); rule.onNodeWithTag("ch_on").performScrollTo(); tab("free"); rule.onNodeWithTag("nav_s_saved").performClick(); settle(); val at = y("tab_title"); assertTrue("$at", at >= 0f)
     }
 
     @Test fun searchFindsSavedAndLists() {
