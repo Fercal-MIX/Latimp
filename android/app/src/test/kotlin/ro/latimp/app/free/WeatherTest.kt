@@ -206,7 +206,7 @@ internal class WeatherTest : FirstHarness() {
     }
 
     @Test fun nothingInLogOrAccount() {
-        on(); tab("agenda"); free(); assertFalse("44.4" in state().toString()); assertFalse("44.4" in saved())
+        on(); assertFalse("44.4" in state().toString()); tab("agenda"); assertFalse("44.4" in saved()) // `saved` cere fila Agendă
         for (l in ShadowLog.getLogs()) assertFalse(l.msg.orEmpty(), "44.4" in l.msg.orEmpty() || "44.4" in l.throwable?.toString().orEmpty())
         assertEquals("în nicio altă cerere", emptyList<String>(), server.requests.filter { "/rpc/wx_" !in it.path && "44.4" in it.path + it.body + it.headers }.map { it.path })
     }
