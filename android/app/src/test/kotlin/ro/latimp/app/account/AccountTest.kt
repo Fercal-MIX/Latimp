@@ -312,11 +312,11 @@ class AccountTest {
         "ch" to """{"on":$on,"m":{"$month":{"t":"$n","d":""},"2026-01":{"t":"$n","d":""}}}""", "ppl" to """{"ana":{"n":"$n"},"$n":{"n":"$n"$person}}""",
     ).mapValues { Json.parseToJsonElement(it.value) }
     private fun JsonObject.list(k: String, name: String) = this[k]!!.jsonArray.map { it.jsonObject.text(name) }
-    private fun bothSides(s: JsonObject) {
-        assertEquals(listOf("Comună", "Cont", "Telefon"), s.list("saved", "t")); assertEquals("Cont", s["saved"]!!.jsonArray[0].jsonObject.text("d"))
+    private fun bothSides(s: JsonObject, wins: String) { // [wins]: partea care rămâne unde amândouă au același element
+        assertEquals(listOf("Comună", "Cont", "Telefon"), s.list("saved", "t").map { it!! }.sorted()); assertEquals(wins, s["saved"]!!.jsonArray[0].jsonObject.text("d"))
         assertEquals(setOf("Cont", "Telefon"), s.list("tl", "n").toSet()); assertEquals("pornită într-o parte", "true", s["ch"]!!.jsonObject.text("on"))
-        assertEquals(mapOf("2026-01" to "Cont", "2026-10" to "Cont", "2026-11" to "Telefon"), s["ch"]!!.jsonObject["m"]!!.jsonObject.mapValues { it.value.jsonObject.text("t") })
-        assertEquals(mapOf("ana" to "Cont", "Cont" to "Cont", "Telefon" to "Telefon"), s["ppl"]!!.jsonObject.mapValues { it.value.jsonObject.text("n") })
+        assertEquals(mapOf("2026-01" to wins, "2026-10" to "Cont", "2026-11" to "Telefon"), s["ch"]!!.jsonObject["m"]!!.jsonObject.mapValues { it.value.jsonObject.text("t") })
+        assertEquals(mapOf("ana" to wins, "Cont" to "Cont", "Telefon" to "Telefon"), s["ppl"]!!.jsonObject.mapValues { it.value.jsonObject.text("n") })
     }
 
     @Test fun signInAddsThePhonesIdeasToTheAccount() {
@@ -324,7 +324,7 @@ class AccountTest {
         val car = "cars" to Json.parseToJsonElement("""[{"id":"k1","n":"Dacia"}]""")
         val p = start(agenda(more = leisure("Telefon", "2026-11", true, ""","gifts":[{"t":"Carte","sh":true}]""") + car)); toCode(); enterCode(); signedIn(); message("Ești conectat. Agenda din cont a fost adusă.")
         until("trimis") { rev == 6L }
-        for (s in listOf(p.state, disk(), cloud)) { bothSides(s); assertEquals(setOf("srv"), ids(s)); assertEquals(listOf("Dacia"), s.list("cars", "n")); assertFalse("ce se distribuia în altă familie nu trece la aceasta", "\"sh\"" in "$s") }
+        for (s in listOf(p.state, disk(), cloud)) { bothSides(s, "Cont"); assertEquals(setOf("srv"), ids(s)); assertEquals(listOf("Dacia"), s.list("cars", "n")); assertFalse("ce se distribuia în altă familie nu trece la aceasta", "\"sh\"" in "$s") }
     }
 
     @Test fun signInAddsTheAccountsIdeasToThePhone() {
@@ -332,7 +332,15 @@ class AccountTest {
         val other = "fam" to Json.parseToJsonElement("""{"c":"COD-SECRET","e":"alt@b.ro"}""")
         val p = start(agenda("a", more = leisure("Telefon", "2026-11", false, ""","gifts":[{"t":"Carte","sh":true}]""") + other)); toCode(); enterCode(); signedIn(); message("Ești conectat. Agenda se salvează în cont.")
         until("trimis") { rev == 6L }
-        for (s in listOf(p.state, disk(), cloud)) { bothSides(s); assertEquals(setOf("a"), ids(s)); assertEquals("doar cadoul contului rămâne distribuit", listOf(true, false), listOf("Cont", "Telefon").map { "\"sh\"" in "${s["ppl"]!!.jsonObject[it]}" }) }
+        for (s in listOf(p.state, disk(), cloud)) { bothSides(s, "Telefon"); assertEquals(setOf("a"), ids(s)); assertEquals("doar cadoul contului rămâne distribuit", listOf(true, false), listOf("Cont", "Telefon").map { "\"sh\"" in "${s["ppl"]!!.jsonObject[it]}" }) }
+    }
+
+    // Fără niciun termen, agenda din cont și cea de pe telefon sunt aceeași: ce s-a schimbat cât era deconectat nu se întoarce la loc.
+    @Test fun changesMadeWhileSignedOutSurvive() {
+        rev = 5; cloud = agenda(more = leisure("Cont", "2026-10", true)); start(LtState.fresh()); val p = signIn(); until("adus") { p.state.list("tl", "n") == listOf("Cont") && p.sync.info.value.at != 0L }; signOut()
+        val edit = mapOf("tl" to """[{"id":"Cont","k":"film","n":"Schimbat","dn":true}]""", "ppl" to """{"ana":{"n":"Ana","gifts":[{"t":"Carte"}]}}""").mapValues { Json.parseToJsonElement(it.value) }
+        p.app.update { JsonObject(it + edit) }; signIn(); until("trimis") { cloud.list("tl", "n") == listOf("Schimbat") }
+        for (s in listOf(p.state, disk(), cloud)) { assertEquals(edit["tl"], s["tl"]); assertEquals(edit["ppl"]!!.jsonObject["ana"], s["ppl"]!!.jsonObject["ana"]); assertEquals("ce e doar în cont rămâne", "Cont", s["ppl"]!!.jsonObject["Cont"]!!.jsonObject.text("n")); assertEquals(listOf("Comună", "Cont"), s.list("saved", "t")) }
     }
 
     @Test fun emptyPhoneWipesNothingFromTheAccount() {

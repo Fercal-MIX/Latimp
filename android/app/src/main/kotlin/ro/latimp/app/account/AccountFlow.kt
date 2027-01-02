@@ -218,8 +218,8 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
         when {
             row != null && cloud > 0 && here > 0 -> { choice = row; step = Step.Choose(cloud, here) }
             ask -> step = Step.Resume
-            // Fără termene în cont: prima sincronizare unește. Baza e starea nouă, nu nimic: altfel și ce nu s-a atins niciodată pe telefon ar acoperi ce e în cont. Site-ul înlocuiește aici tot ce e în cont.
-            row == null || cloud == 0 -> { val s = phone(); finish(R.string.acc_in_saved, Sync.Base(0, LtState.fresh()), if (row == null) s else JsonObject(s + Leisure.joined(row.second, s))) }
+            // Fără termene în cont: prima sincronizare unește. Baza e starea nouă, nu nimic: altfel și ce nu s-a atins niciodată pe telefon ar acoperi ce e în cont. La același element câștigă telefonul: cine s-a deconectat, a schimbat ceva și s-a conectat la loc nu-și pierde schimbarea. Site-ul înlocuiește aici tot ce e în cont.
+            row == null || cloud == 0 -> { val s = phone(); finish(R.string.acc_in_saved, Sync.Base(0, LtState.fresh()), if (row == null) s else JsonObject(s + Leisure.joined(s, row.second))) }
             else -> takeCloud(row)
         }
     }

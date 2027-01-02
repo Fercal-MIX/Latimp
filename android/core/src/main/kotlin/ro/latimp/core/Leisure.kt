@@ -197,18 +197,18 @@ object Leisure {
     }
 
     /**
-     * Conectarea: ce e pe [phone] se adaugă la ce e în [cloud]; la același titlu, id, lună sau persoană rămâne ce e în cont. Întoarce doar cheile unite.
+     * Conectarea: ce e în [other] se adaugă la ce e în [first]; la același titlu, id, lună sau persoană rămâne ce e în [first]. Întoarce doar cheile unite.
      * Mașinile vin la fel: și ele se pot scrie înainte de primul termen. Fără limitele de la [save] și [listAdd]: nimic nu se taie pe ascuns, doar următoarea adăugare e refuzată.
      */
-    fun joined(cloud: JsonObject, phone: JsonObject): JsonObject = JsonObject(buildMap {
+    fun joined(first: JsonObject, other: JsonObject): JsonObject = JsonObject(buildMap {
         for ((k, key) in listOf("saved" to "t", "tl" to "id", "cars" to "id")) {
             fun of(e: JsonElement) = ItemRules.text((e as? JsonObject)?.get(key))
-            val l = raw(cloud[k]); val have = l.mapNotNull(::of).toSet()
-            put(k, JsonArray(l + raw(phone[k]).filter { e -> of(e)?.let { it !in have } == true }))
+            val l = raw(first[k]); val have = l.mapNotNull(::of).toSet()
+            put(k, JsonArray(l + raw(other[k]).filter { e -> of(e)?.let { it !in have } == true }))
         }
-        if (phone["ch"] is JsonObject) put("ch", JsonObject(ch(phone) + ch(cloud) + mapOf("on" to JsonPrimitive(challengeOn(cloud) || challengeOn(phone)), "m" to JsonObject(months(phone) + months(cloud)))))
-        else cloud["ch"]?.let { put("ch", it) }
-        put("ppl", JsonObject((phone["ppl"] as? JsonObject ?: none) + (cloud["ppl"] as? JsonObject ?: none)))
+        if (other["ch"] is JsonObject) put("ch", JsonObject(ch(other) + ch(first) + mapOf("on" to JsonPrimitive(challengeOn(first) || challengeOn(other)), "m" to JsonObject(months(other) + months(first)))))
+        else first["ch"]?.let { put("ch", it) }
+        put("ppl", JsonObject((other["ppl"] as? JsonObject ?: none) + (first["ppl"] as? JsonObject ?: none)))
     })
 
     /** Grupurile „Idei salvate” și „Liste de încercat” din `srRun`: cel mult 8 fiecare, de la două litere. [tr] = textul de pe ecran, ca în engleză să se găsească ce se vede. */
