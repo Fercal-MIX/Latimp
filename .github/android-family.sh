@@ -3,7 +3,6 @@
 # Codurile sunt ale probei. Fiecare pas pornește de la ecranul Mai mult, cu PIN-ul 1234.
 CODE=ABCDE23456 CODE2=FGHJK65432 # al doilea: cel pus de celălalt telefon
 AFTER=$SECRET # ce nu are voie să se vadă blocat, în pașii de aici
-D() { date -d "+$1 days" +%F; }
 family() { node android/tools/family.mjs "$1" $FAKE "${@:2}"; }
 # packet <cod> <expresie JS cu `p`>: pachetul trimis de aplicație, decriptat cu codul site-ului; așteaptă și reluarea de după un eșec
 packet() { local i; for i in $(seq 40); do if family read u-ana "$1" "$2"; then return 0; fi; sleep 2; done; echo "PACHETUL aplicației nu e cel așteptat: $2"; curl -s $FAKE/_family | cut -c1-600; return 1; }
@@ -15,9 +14,9 @@ at_more() { fam_look; hidekb; closed; start; unlock; if ! ui find "Agendă" --on
 open_family() { ui tap "Gestionează" --scroll >/dev/null; ui find "Cum te numesc ceilalți?" >/dev/null; sleep 1; } # al Familiei: cardul ei e deasupra contului
 close_family() { hidekb; sleep 1; back; gone "Cum te numesc ceilalți?"; }
 later() { sleep 2; if ui tap "Mai târziu" --once 2>/dev/null; then sleep 1; fi; } # întrebarea despre notificări, după conectare
-sees() { ui find "$1" --has "${@:2}" >/dev/null; }
 
 fam_account() {
+  adb shell log -t LaTimpProba familia-start # semnul de la care fam_secret citește jurnalul
   adb shell pm clear $W; adb shell cmd locale set-app-locales $W --locales ro-RO; curl -sf -X POST $FAKE/_fcm -d '{"on":false}' >/dev/null
   for u in u-ana u-mama u-tata; do curl -sf -X POST $FAKE/_family -d "{\"user_id\":\"$u\"}" >/dev/null; done
   # agenda din cont, cu ce nu are voie să plece la familie: nota, prețul, termenul nebifat și abonamentul
@@ -66,8 +65,11 @@ fam_join() {
 try fam_join "codul scris cu litere mici și fără liniuță; rotirea și blocarea păstrează ce e scris"
 
 fam_card() {
-  at_more; ui card "Mama · Medic de familie" "^$(short "$(D 2)")" >/dev/null; sees "Mama · Ziua lui Andrei"; sees "3 persoane"
-  ui absent "Vizită la bunici" --has # al șaptelea rând
+  local rows
+  at_more; ui card "Mama · Medic de familie" "^$(short "$(D 2)")" >/dev/null; sees "3 persoane"
+  # exact primele șase termene ale celor doi, după dată; al șaptelea („Vizită la bunici”) nu încape
+  rows=$(ui texts | grep -oE 'text="(Mama|Tata) · [^"]*"' | cut -d'"' -f2); echo "$rows"
+  [ "$rows" = "$(printf '%s\n' "Mama · Medic de familie" "Tata · Factura la gaz" "Tata · RCA" "Mama · Impozit local" "Mama · ITP Dacia" "Mama · Ziua lui Andrei")" ]
   sleep 5; shot fam-card; night fam-card-night "Medic de familie"
 }
 try fam_card "cardul cu termenele celorlalți, criptate de codul site-ului"
@@ -85,15 +87,15 @@ fam_lock() {
   at_more; open_family; write 1 AnaMaria; kb; sleep 1; shot fam-lock-typed
   home; film fam-lock start; pad; covered; shot fam-pad-2
   if kb_shown; then echo "tastatura foii e peste ecranul blocat"; false; fi
-  pin 1234; gone "Introdu PIN-ul"; hidekb; sees "ABCDE-23456"; [ "$(ui edit 1 --text)" = AnaMaria ]
+  pin 1234; gone "Introdu PIN-ul"; hidekb; sees "ABCDE-23456"; ui find AnaMaria >/dev/null # fără să atingă câmpul: tastatura care se deschide ar lua ea Înapoi
   close_family; chk 's.fam.who==="AnaMaria"'; packet $CODE 'p.w==="AnaMaria" && p.it.length===1'
-  px hidden fam-lock-typed.png fam-lock.mp4 25 fam-pad-2.png # 25: vezi fam_join
+  px hidden fam-lock-typed.png fam-lock.mp4 10 fam-pad-2.png
 }
 try fam_lock "blocarea cu foaia și codul la vedere: niciun cadru, iar numele scris rămâne"
 
 fam_clip() {
   at_more; open_family; ui tap "Copiază invitația"
-  if ui find '^•+$' --re --all --once; then ui absent "Intră în familia mea" --has --all; echo "Previzualizarea din clipboard ascunde invitația"; else echo "NEDOVEDIT: previzualizarea din clipboard nu a apărut pe emulatorul acesta"; fi
+  ui find '^•+$' --re --all >/dev/null; ui absent "Intră în familia mea" --has --all # Android 15 arată mereu previzualizarea: fără puncte, invitația ar fi la vedere
   adb exec-out screencap -p > fam-clip.png; ui find "Invitația a fost copiată" >/dev/null
 }
 try fam_clip "previzualizarea din clipboard nu arată codul"
@@ -126,7 +128,7 @@ try fam_account_out "ieșirea din cont șterge pachetul; reconectarea îl pune l
 fam_rotate() {
   local new; at_more; open_family; ui tap "Schimbă codul" --scroll; says '^Apasă din nou: codul nou'; sleep 1; shot fam-rotate-again
   curl -sf -X POST $FAKE/_down -d '{"down":true}' >/dev/null
-  ui tap '^Apasă din nou: codul nou' --re; sees "Codul s-a schimbat."; shot fam-rotated
+  ui tap '^Apasă din nou: codul nou' --re; sees "Codul s-a schimbat." --scroll; shot fam-rotated
   new=$(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).fam.code)'); echo "$new" > fam-code.tmp; [[ $new =~ ^[A-HJ-NP-Z2-9]{10}$ ]]; [ "$new" != $CODE2 ]
   close_family; open_family; sees "${new:0:5}-${new:5}"; sees "Nu am putut trimite sau citi termenele acum."; hidekb; sleep 1; shot fam-failed
   curl -sf -X POST $FAKE/_down -d '{"down":false}' >/dev/null
@@ -161,14 +163,14 @@ fam_leave() {
 try fam_leave "ieșirea: pachetul dispare de pe server, eticheta de pe card; apoi o familie nouă, goală"
 
 fam_secret() {
-  local c n left; closed; n=$(curl -s -X POST $FAKE/_seen -d '{"text":"u-ana"}'); echo "cereri care numesc contul: $n"; [ "$n" != '{"n":0}' ]
+  local c n left last; closed; last=$(tail -1 fam-code.tmp); chk "s.fam.code==='$last'";  n=$(curl -s -X POST $FAKE/_seen -d '{"text":"u-ana"}'); echo "cereri care numesc contul: $n"; [ "$n" != '{"n":0}' ]
   echo "Calculul cheii, în aplicație:"; adb logcat -d -s LaTimp:I | grep 'family key'
-  adb logcat -d > log.tmp; adb shell run-as $W grep -q '"fam"' files/buzunar.v2.json # căutarea din fișiere merge
-  for c in $CODE $CODE2 $(cat fam-code.tmp); do
+  adb logcat -d > log.tmp; grep -q familia-start log.tmp # jurnalul ajunge înapoi până la primul pas al Familiei
+  app_files app.tmp; for c in $CODE $CODE2 $(cat fam-code.tmp); do
     [ "$(curl -s -X POST $FAKE/_seen -d "{\"text\":\"$c\"}")" = '{"n":0}' ]
     if grep -iE "$c|${c:0:5}-${c:5}" log.tmp; then echo "codul e în jurnalul telefonului"; false; fi
-    left=$(adb shell "run-as $W grep -rliE '$c|${c:0:5}-${c:5}' . || true" | tr -d '\r' | sort | paste -sd' '); echo "$c: niciodată la server sau în jurnal; pe telefon în [$left]"
-    if [ -n "$left" ] && [ "$left" != ./files/buzunar.v2.json ]; then echo "codul e și în alte fișiere"; false; fi
-  done; rm log.tmp
+    left=$(cd app.tmp; grep -rliaE "$c|${c:0:5}-${c:5}" . | sort | paste -sd' '); echo "$c: niciodată la server sau în jurnal; pe telefon în [$left]"
+    if [ "$left" != "$([ $c != "$last" ] || echo ./files/buzunar.v2.json)" ]; then echo "pe telefon trebuie să fie doar codul de acum, doar în agendă"; false; fi
+  done; rm -r log.tmp app.tmp
 }
-try fam_secret "codurile nu au ajuns la server sau în jurnal; pe telefon doar în agendă"
+try fam_secret "codurile nu au ajuns la server sau în jurnal; pe telefon e doar cel de acum, doar în agendă"

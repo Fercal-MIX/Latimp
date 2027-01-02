@@ -4,6 +4,7 @@
 // Memento-urile le programează chiar aplicația veche (`natSched`, prin pluginul ei): „Buletin” e amânat până la secunda cerută, celelalte vin la ora cerută. Înregistrarea la Firebase, cerută fără rețea, doar lasă pe telefon fișierul ei.
 // Cu [PIN]: aplicația veche își scrie întâi widgetul, prin pluginul ei, apoi primește PIN-ul și o încercare greșită, prin tastatura ei. PIN-ul se pune fără `lockPut`, care de la 1.41 ascunde titlurile:
 // așa arată un telefon cu PIN și cu widgetul scris de o versiune mai veche.
+import { run } from "./webview.mjs";
 const [port, fake, ring, hour, pin] = process.argv.slice(2);
 if (!port || !fake || !ring || !/^\d\d:\d\d$/.test(hour)) { console.error("usage: seed-webview.mjs <port> <fake-url> <seconds> <HH:MM> [pin]"); process.exit(2); }
 // Aceleași date ca android/docs/ref/refshots.py (date relative la azi), plus „Vaccin” (expirat), ca Agenda să se compare cu referința.
@@ -38,23 +39,4 @@ const salt = "0123456789abcdef0123456789abcdef";
 const lock = !pin ? "" : `save(); await new Promise((r) => setTimeout(r, 3000)); localStorage.setItem("latimp.lock", JSON.stringify({ s: "${salt}", h: await pinHash("${pin}", "${salt}"), b: false, t: 0 })); LKF = { n: 0, t: 0, k: 0 }; lockShow("lock"); for (const k of "0000") await lockKey(k); if (LKF.n !== 1) throw new Error("încercarea greșită nu s-a numărat");`;
 const expr = `(async () => { ${Object.entries(entries).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))})`).join(";")}; S = mig(JSON.parse(localStorage.getItem("buzunar.v2"))); await Capacitor.Plugins.PushNotifications.register(); const n = await natSched(); if (!(n > 0)) throw new Error("natSched: " + n); ${lock} return localStorage.getItem("buzunar.v2") })()`;
 
-let target;
-for (let i = 0; i < 60 && !target; i++) { // pagina Capacitor poate apărea târziu
-  try {
-    const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-    target = list.find((t) => t.type === "page" && t.webSocketDebuggerUrl);
-  } catch {}
-  if (!target) await new Promise((r) => setTimeout(r, 1000));
-}
-if (!target) { console.error("nicio pagină WebView pe DevTools"); process.exit(1); }
-
-const ws = new WebSocket(target.webSocketDebuggerUrl);
-const out = await new Promise((resolve, reject) => {
-  const t = setTimeout(() => reject(new Error("timeout DevTools")), 20000);
-  ws.onerror = () => reject(new Error("eroare WebSocket"));
-  ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: expr, awaitPromise: true } }));
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === 1) { clearTimeout(t); resolve(d); } };
-});
-ws.close();
-if (out.error || out.result?.exceptionDetails) { console.error(JSON.stringify(out)); process.exit(1); }
-console.log(out.result.result.value);
+console.log(await run(port, expr));

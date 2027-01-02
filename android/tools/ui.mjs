@@ -1,7 +1,9 @@
 // Ajutor pentru proba pe emulator: găsește elemente în `uiautomator dump` și le atinge.
 //   node ui.mjs find <text|desc>     scrie "x y" (centrul) când apare; iese 1 după ~25 s
 //   node ui.mjs tap <text|desc>      la fel, apoi atinge; --scroll derulează foaia cât timp nu apare
-//   node ui.mjs edit <n>             atinge al n-lea câmp de text (1 = nume, 2 = preț la abonament)
+//                                    (ce stă sub bara plutitoare a paginii se derulează întâi)
+//   node ui.mjs edit <n|last>        atinge al n-lea câmp de text (1 = nume, 2 = preț la abonament)
+//   node ui.mjs edit <etichetă>     câmpul de sub eticheta cu textul exact: rândul „Adaugă rapid” schimbă numerele câmpurilor
 //   node ui.mjs more <text>          atinge „⋯” de pe cardul care conține textul
 //   node ui.mjs tapin <text> <buton> atinge butonul (text exact) de sub titlul cardului care conține textul
 //   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus); la find/tap, nodul de jos (eticheta filei Agendă are textul titlului ecranului)
@@ -10,9 +12,12 @@
 //   node ui.mjs taps <a> <b> …     atinge pe rând nodurile cu textele exacte, găsite într-o singură privire (tastele PIN-ului)
 //   node ui.mjs texts                scrie tot ce are text, cu marginile
 //   --all: caută în toate ferestrele, nu doar în cea activă
+//   --tall, --tallest: la tapin și more, cardul e înalt (trei rânduri de etichete; și text mare)
+//   --dry: la tapin și more scrie doar coordonatele, fără să atingă
 //   --once: o singură încercare
 //   --box: la find scrie marginile, „stânga sus dreapta jos”
 //   --text: la tap/find scrie textul nodului găsit (sau descrierea, dacă n-are text), nu coordonatele
+//   --checked: doar nodurile bifate (căsuțe, comutatoare)
 //   --re: textul e o expresie regulată, ancorată de tine (^…$), peste text sau descriere
 import { execFileSync } from "node:child_process";
 const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 24 });
@@ -23,7 +28,7 @@ const dump = () => {
     return [...x.matchAll(/<node ([^>]*?)\/?>/g)].map((m) => {
       const a = Object.fromEntries([...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map((k) => [k[1], dec(k[2])]));
       const b = (a.bounds || "").match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/);
-      return { text: a.text || "", desc: a["content-desc"] || "", cls: a.class || "", box: b ? b.slice(1).map(Number) : [0, 0, 0, 0] };
+      return { text: a.text || "", desc: a["content-desc"] || "", cls: a.class || "", checked: a.checked === "true", box: b ? b.slice(1).map(Number) : [0, 0, 0, 0] };
     });
   } catch { return []; }
 };
@@ -36,10 +41,18 @@ const has = flags.includes("--has"); // --has: textul conține (cardul unit are 
 const re = flags.includes("--re") ? new RegExp(arg) : null;
 const exact = (n) => re ? re.test(n.text) || re.test(n.desc) : has ? (n.text + "\n" + n.desc).includes(arg) : n.text === arg || n.desc === arg;
 const BAR = 2040; // de aici în jos stă bara plutitoare de jos (pixel_6, 2400 px): un buton de card de sub ea nu se atinge, se derulează întâi
-const NEAR = 450; // butonul e al cardului doar dacă e aproape de titlu (titlul apare și în cardul „Următorul”, mult deasupra primului card)
+const NEAR = flags.includes("--tallest") ? 1000 : flags.includes("--tall") ? 560 : 450; // butonul e al cardului doar dacă e aproape de titlu (titlul apare și în cardul „Următorul”, mult deasupra primului card)
 const cards = (nodes) => { const c = nodes.filter((n) => (n.text + n.desc).includes(arg) && !n.cls.includes("EditText")); return flags.includes("--last") ? c.reverse() : c; };
 const pick = (nodes) => {
-  if (cmd === "edit") return nodes.filter((n) => n.cls === "android.widget.EditText")[Number(arg) - 1];
+  if (flags.includes("--checked")) { // bifa stă pe rândul întreg, textul e un nod din el
+    const on = nodes.filter((n) => n.checked);
+    return nodes.find((n) => exact(n) && on.some((o) => o.box[1] <= mid(n)[1] && mid(n)[1] <= o.box[3] && o.box[0] <= n.box[2]));
+  }
+  if (cmd === "edit" && !/^(last|\d+)$/.test(arg)) {
+    const lab = nodes.find((n) => n.text === arg && !n.cls.includes("EditText"));
+    return lab && nodes.filter((n) => n.cls === "android.widget.EditText" && n.box[1] >= lab.box[3] - 20 && n.box[1] - lab.box[3] < 120 && n.box[0] <= lab.box[0] + 20 && n.box[2] >= lab.box[0]).sort((a, b) => a.box[1] - b.box[1])[0];
+  }
+  if (cmd === "edit") return nodes.filter((n) => n.cls === "android.widget.EditText").at(arg === "last" ? -1 : Number(arg) - 1);
   if (cmd === "card") {
     const rx = new RegExp(flags.find((f) => !f.startsWith("--")));
     return nodes.filter((t) => t.text === arg).find((t) => nodes.some((o) => o !== t && rx.test(o.text + "\n" + o.desc) && o.box[1] >= t.box[1] - 20 && o.box[1] - t.box[1] < 150));
@@ -60,7 +73,9 @@ const pick = (nodes) => {
     }
     return undefined;
   }
-  return flags.includes("--last") ? [...nodes].reverse().find(exact) : nodes.find(exact);
+  const n = flags.includes("--last") ? [...nodes].reverse().find(exact) : nodes.find(exact);
+  const bar = scroll && cmd === "tap" && n && nodes.find((o) => o.text === "Timp liber" || o.text === "Free time"); // pagina, nu o foaie: sub bara plutitoare atingerea ar cădea pe ea sau pe butoanele telefonului
+  return bar && n !== bar && mid(n)[1] > bar.box[1] - 40 ? undefined : n;
 };
 if (cmd === "absent") {
   let nodes = dump(); // un dump eșuat nu dovedește nimic
@@ -83,9 +98,9 @@ for (let i = 0; i < (flags.includes("--once") ? 1 : 25); i++) {
   // ANR al lansatorului pe emulator; un ANR al aplicației LaTimp nu se închide aici (poarta din android-shots.sh îl prinde în logcat)
   const w = all.some((x) => /isn't responding/.test(x.text) && !/latimp/i.test(x.text)) && all.find((x) => x.text === "Wait");
   if (w && anr++ < 10) { tap(mid(w)); await sleep(1000); i--; continue; } // ANR-ul nu consumă încercările (cel mult 10 ori)
-  const n = pick(all);
-  if (n) { const c = mid(n); if (cmd !== "find" && cmd !== "card") tap(c); console.log(flags.includes("--box") ? n.box.join(" ") : flags.includes("--text") ? n.text || n.desc : c.join(" ")); process.exit(0); }
-  if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300");
+  const n = pick(all.filter((x) => x.box[2] > x.box[0] && x.box[3] > x.box[1])); // un nod ieșit cu totul din ecran poate avea marginile 0: atingerea lui ar cădea în colț
+  if (n) { const c = mid(n); if (cmd !== "find" && cmd !== "card" && !flags.includes("--dry")) tap(c); console.log(flags.includes("--box") ? n.box.join(" ") : flags.includes("--text") ? n.text || n.desc : c.join(" ")); process.exit(0); }
+  if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "600"); // încet: cu avânt ar sări peste un card întreg
   await sleep(800);
 }
 console.error(`nu am găsit: ${cmd} ${arg}`);

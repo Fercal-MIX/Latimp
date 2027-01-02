@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bucățile comune ale probelor pe emulator (android-shots.sh, android-lock.sh); se încarcă din ele, cu `set -eE` pornit deja.
+# Bucățile comune ale probelor pe emulator (android-shots.sh, android-lock.sh, android-first.sh); se încarcă din ele, cu `set -eE` pornit deja.
 kotlin_apk=$(ls "$PWD"/app-debug.apk 2>/dev/null || ls "$PWD"/*.apk | grep -v latimp.apk | head -1)
 
 # Nicio rulare pe emulator nu vorbește cu producția: APK-ul are serverul fals (-PsbUrl) și nu are adresa reală,
@@ -79,10 +79,20 @@ ln() { for i in $(seq 10); do adb shell run-as ro.latimp.app cat shared_prefs/re
 stop_app() { adb shell am force-stop ro.latimp.app; }
 fresh() { adb shell am force-stop ro.latimp.app; adb shell am start -n ro.latimp.app/.MainActivity; }
 shot() { sleep 1; adb exec-out screencap -p > $1.png; }
+# log_mark: semnul de la care `gate` citește jurnalul, în buffer-ul „system”, unde scrie Android și ANR-urile: numele unui pachet care nu există. Fără el, un jurnal rotit ar părea curat
+log_mark() { adb logcat -G 16M; adb shell am force-stop latimp.proba.start; for i in $(seq 10); do if marked; then return 0; fi; sleep 1; done; echo "semnul nu a ajuns în jurnal"; return 1; }
+marked() { [ "$(adb logcat -d -b system | grep -c 'latimp\.proba\.start')" -gt 0 ]; }
+# calm: fără animații și fără dialogurile „nu răspunde” ale lansatorului peste aplicație; jurnal destul de lung pentru toată proba
+calm() {
+  log_mark; adb shell settings put global hide_error_dialogs 1; awake
+  for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+}
 # night <nume> <text de pe ecran>: același ecran pe tema întunecată, apoi înapoi pe zi
 night() { adb shell cmd uimode night yes; sleep 4; ui find "$2" --has >/dev/null; adb exec-out screencap -p > $1.png; adb shell cmd uimode night no; sleep 3; }
 # put '<expresie JS care schimbă s>': starea de pe disc, cu aplicația oprită
-put() { stop_app; disk | node -e 'const s=JSON.parse(require("fs").readFileSync(0,"utf8"));eval(process.argv[1]);process.stdout.write(JSON.stringify(s))' "$1" > put.tmp; adb push put.tmp /data/local/tmp/put.json >/dev/null; adb shell "run-as ro.latimp.app sh -c 'cat /data/local/tmp/put.json > files/buzunar.v2.json'"; rm put.tmp; }
+put() { stop_app; disk | write_state "$1"; }
+# write_state '<expresie JS care schimbă s>': agenda de la intrare, schimbată, pe disc; `d(n)` = data de peste n zile
+write_state() { node -e 'const d=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10),s=JSON.parse(require("fs").readFileSync(0,"utf8"));eval(process.argv[1]);process.stdout.write(JSON.stringify(s))' "$1" > put.tmp; adb push put.tmp /data/local/tmp/put.json >/dev/null; adb shell "run-as ro.latimp.app sh -c 'mkdir -p files && cat /data/local/tmp/put.json > files/buzunar.v2.json'"; rm put.tmp; }
 # json <cale> <expresie JS cu `x`>: la fel ca lchk, pe orice listă a serverului fals
 json() { for i in $(seq 30); do curl -s $FAKE/$1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8"));process.exit((eval(process.argv[1]))?0:1)' "$2" && return 0; sleep 1; done; echo "VERIFICARE PICATĂ în $1: $2"; curl -s $FAKE/$1; return 1; }
 # clock <secunde>: aceeași oră la serverul fals (programul trimis se face după antetul lui `Date`) și pe telefon; aplicația, închisă, află de la Android
@@ -94,7 +104,7 @@ clock() {
 }
 rings() { closed; clock $(($1 - 60)); closed; rings_at "$@"; } # la fel, cu ora mutată la un minut înainte
 gate() { # Poarta: ANR sau crash al LaTimp pică jobul (hide_error_dialogs ascunde dialogurile, nu logcat-ul)
-  local log anr fatal; log=$(adb logcat -d -b main,crash,system)
+  local log anr fatal; marked || { echo "Poarta logcat: jurnalul nu mai ajunge până la începutul probei"; return 1; }; log=$(adb logcat -d -b main,crash,system)
   anr=$(echo "$log" | grep -E "ANR in ro\.latimp\.app" || true)
   fatal=$(echo "$log" | grep -A4 "FATAL EXCEPTION" | grep -E "Process: ro\.latimp\.app" || true)
   echo "Poarta logcat: ANR=[$anr] FATAL=[$fatal]"
@@ -124,3 +134,97 @@ old_firebase() {
   firebase0=$(firebase); echo "Instalarea Firebase a aplicației vechi: $firebase0"
   if [ -z "$firebase0" ]; then echo "aplicația veche nu a scris fișierul Firebase"; adb shell run-as ro.latimp.app find . -type f | grep -v app_webview; exit 1; fi
 }
+
+# Pentru probele cu pași independenți (3c, 4b): unul picat își lasă diagnosticul (fail-<pas>*), proba merge mai departe și iese cu eroare la sfârșit (`verdict`, ultima comandă)
+failed=() ran=0
+# try <funcție> <ce dovedește>: `set -e` rămâne pornit înăuntru, deci nu merge în `if` sau `||`
+try() {
+  if [[ ! $1 =~ ${PASI:-.} ]]; then return 0; fi # rulare parțială, cerută din „pasi”
+  ran=$((ran + 1)); FAIL=fail-$1; step "$1: $2"; set +e; trap - ERR
+  (set -eE; trap 'diag >&2' ERR; "$1"); local rc=$?
+  set -e; trap 'diag >&2' ERR; FAIL=fail
+  if [ $rc = 0 ]; then echo "=== BUN: $1"; else failed+=("$1"); echo "=== PICAT: $1"; fi
+}
+verdict() {
+  if [ -n "$PASI" ]; then echo "PROBĂ PARȚIALĂ: doar pașii /$PASI/, $ran la număr"; fi
+  if [ $ran = 0 ]; then echo "niciun pas nu se potrivește cu /$PASI/"; false; fi
+  echo "Pași picați: ${failed[*]:-niciunul}"
+  trap - ERR
+  [ ${#failed[@]} = 0 ]
+}
+
+W=ro.latimp.app
+# app_files <dosar>: toate fișierele aplicației, copiate aici; căutarea pe telefon nu e de încredere (grep-ul lui a picat cu „Segmentation fault”, iar o listă goală ar fi părut curată)
+app_files() {
+  local n; rm -rf "$1"; mkdir "$1"; n=$(adb shell "run-as $W find . -type f" | grep -c .); adb exec-out "run-as $W tar cf - ." | tar xf - -C "$1"
+  echo "Fișierele aplicației: $n pe telefon, $(find "$1" -type f | wc -l) copiate"; [ "$n" -gt 5 ]; [ "$(find "$1" -type f | wc -l)" = "$n" ]
+}
+# turn <1|0>: culcat sau drept; pică dacă ecranul nu s-a rotit cu adevărat
+turn() {
+  local want=1080x2400; if [ $1 = 1 ]; then want=2400x1080; fi; adb shell wm user-rotation lock $1
+  for i in $(seq 15); do if [ "$(adb shell dumpsys window displays | grep -c "cur=$want")" -gt 0 ]; then sleep 3; return 0; fi; sleep 1; done
+  echo "ecranul nu s-a rotit la $want"; adb shell dumpsys window displays | grep cur=; return 1
+}
+home() { adb shell input keyevent 3; sleep 1; }
+back() { adb shell input keyevent 4; sleep 1; }
+start() { adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $W/.MainActivity >/dev/null; } # ca din lansator
+front() { adb shell dumpsys activity activities | grep -m1 -oE '(top)?ResumedActivity.*' ; }
+background() { for i in 1 2 3 4 5; do if ! front | grep -q $W; then return 0; fi; sleep 1; done; echo "aplicația e tot în față: $(front)"; return 1; }
+gone() { for i in $(seq 10); do if ui absent "$@" 2>/dev/null; then return 0; fi; sleep 1; done; ui absent "$@"; }
+pin() { ui taps ${1:0:1} ${1:1:1} ${1:2:1} ${1:3:1}; } # pe tastele de pe ecran
+pad() { ui find "Introdu PIN-ul" >/dev/null; }
+covered() { ui absent "$SECRET" --re --all; } # nimic din agendă, în nicio fereastră
+unlock() { pad; covered; pin 1234; gone "Introdu PIN-ul"; }
+says() { ui find "$1" --re >/dev/null; }
+px() { node android/tools/px.mjs "$@"; }
+# film <nume> <comandă…>: tot ce apare pe ecran în 10 s în jurul comenzii, cadru cu cadru. Comanda e scurtă (fără `ui`, care caută secunde întregi), ca filmul să prindă deschiderea
+film() {
+  local n=$1 p; shift; adb shell rm -f /data/local/tmp/film.mp4
+  adb shell screenrecord --time-limit 10 /data/local/tmp/film.mp4 & p=$!
+  sleep 2; "$@"; wait $p; adb pull /data/local/tmp/film.mp4 $n.mp4 >/dev/null
+  ffmpeg -v error -y -i $n.mp4 -vf "mpdecimate,scale=216:-1,tile=8x2" -frames:v 1 film-$n.png
+}
+kb_shown() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
+kb() { for i in $(seq 10); do if kb_shown; then return 0; fi; sleep 1; done; echo "tastatura nu a apărut"; return 1; }
+# write <n> <text>: în al n-lea câmp; tastatura emulatorului mai pierde câte o literă
+write() {
+  local i got; for i in 1 2 3; do
+    ui edit $1 >/dev/null; adb shell input keyevent 123 $(printf '67 %.0s' {1..40}); adb shell input text "${2// /%s}"; sleep 1
+    got=$(ui edit $1 --text); if [ "$got" = "$2" ]; then return 0; fi; echo "scris „$2”, citit „$got”"
+  done; return 1
+}
+log_size() { curl -s $FAKE/_log | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).length)'; }
+more() { ui tap "Mai mult" --last >/dev/null; sleep 1; for i in 1 2 3; do adb shell input swipe 540 1700 540 600 300; done; sleep 1; }
+new_pin() { ui tap "Blocare cu PIN"; ui find "Alege un PIN de 4 cifre" >/dev/null; pin 1234; ui find "Scrie din nou PIN-ul" >/dev/null; pin 1234; gone "Scrie din nou PIN-ul"; }
+D() { date -d "+$1 days" +%F; }
+sees() { ui find "$1" --has "${@:2}" >/dev/null; }
+# kb_top: unde începe tastatura
+kb_top() {
+  local top; adb shell dumpsys window | tr -d '\r' > window.tmp
+  top=$(grep -E 'ime' window.tmp | grep -oE 'rame=\[0,[0-9]+\]\[1080,[0-9]+\],? m?[vV]isible=true' | grep -oE '^rame=\[0,[0-9]+' | grep -oE '[0-9]+$' | sort -rn | head -1); [ -n "$top" ] || { grep -iE 'ime|InputMethod' window.tmp | head -40 >&2; return 1; }
+  echo "$top"
+}
+snap() { # ultima imagine a ecranului păstrată de sistem pentru Recente
+  local id; sleep 3; id=$(adb shell dumpsys activity recents | grep -oE 'Task\{[^}]*#[0-9]+[^}]*ro\.latimp\.app' | grep -oE '#[0-9]+' | tr -d '#' | sort -n | tail -1) # lista le ține și pe cele închise cu forța
+  adb shell su 0 ls /data/system_ce/0/snapshots | grep -qx "$id.jpg" || { echo "nu e imaginea $id"; adb shell su 0 ls -la /data/system_ce/0/snapshots; return 1; }
+  adb exec-out su 0 cat /data/system_ce/0/snapshots/$id.jpg > snap.jpg; ffmpeg -v error -y -i snap.jpg $1.png; rm snap.jpg
+}
+months=(ian feb mar apr mai iun iul aug sept oct nov dec)
+short() { echo "$((10#${1:8:2})) ${months[10#${1:5:2} - 1]}"; }
+# Comune probelor care pornesc de la o instalare curată (4b, 4c)
+# seed '<expresie JS care schimbă s>': aplicația oprită, fără PIN, cu agenda asta; `s.nt.ask` e pus, deci întrebarea despre notificări nu vine decât dacă pasul îl golește
+seed() { stop_app; adb shell run-as $W rm -f files/lock.json files/lock-tries.json; echo '{"onb":true,"items":[],"cars":[],"nt":{"d":7,"h":"09:00","ask":"x"},"at":5}' | write_state "$1"; start; }
+# nothing_saved: niciun termen și nicio mașină pe disc (fișierul poate să nu existe încă)
+nothing_saved() {
+  local s; adb shell run-as $W pwd | grep -q $W; s=$(adb shell "run-as $W sh -c 'if [ -f files/buzunar.v2.json ]; then cat files/buzunar.v2.json; else echo {}; fi'")
+  node -e 'const s=JSON.parse(process.argv[1]),n=(s.items??[]).length+(s.cars??[]).length;if(n){console.log("s-a scris ceva: "+JSON.stringify([s.items,s.cars]));process.exit(1)}' "$s"
+}
+look() { shot $1; night $1-night "$2"; } # zi și noapte
+up() { adb shell input swipe 540 1700 540 ${1:-900} 600; sleep 1; }
+# above <y> <text>…: fiecare stă întreg deasupra lui <y>; over_kb: deasupra tastaturii deschise. Mesajele scurte cer marginea tastaturii dinainte
+above() { local t b; for t in "${@:2}"; do b=$(ui find "$t" --box); echo "tastatura începe la $1; „$t”: $b"; [ "${b##* }" -le "$1" ]; done; }
+over_kb() { kb; sleep 1; above "$(kb_top)" "$@"; }
+fill() { # fill <numele câmpului> <text>: ca `write`, dar câmpul se caută după nume
+  local i got; for i in 1 2 3; do ui tap "$1" --scroll; adb shell input keyevent 123 $(printf '67 %.0s' {1..25}); adb shell input text "${2// /%s}"; sleep 1; got=$(ui edit last --text); if [ "$got" = "$2" ]; then return 0; fi; echo "scris „$2”, citit „$got”"; done; return 1
+}
+open_form() { ui more "$1" --last ${TALL:---tall}; ui tap "Editează"; ui find "Pas nou" --scroll >/dev/null; }

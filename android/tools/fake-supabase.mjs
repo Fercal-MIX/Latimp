@@ -1,15 +1,15 @@
 // Supabase fals pentru proba pe emulator: node fake-supabase.mjs <port>. Imită doar ce folosesc cloud/Supa.kt și CloudSync.kt.
-// Un singur cont. Codul bun e 12345678. Refresh tokenul se rotește: a doua folosire dă 400. Token de acces necunoscut sau expirat: 401.
+// Un singur cont odată; /_user îl schimbă cu altul (fără agendă, sesiunile dinainte nu mai sunt bune), iar fișierele rămân în dosarele lor. Codul bun e 12345678. Refresh tokenul se rotește: a doua folosire dă 400. Token de acces necunoscut sau expirat: 401.
 // Un rând `user_state`: `rev` crește la fiecare UPDATE (ca triggerul real); spre deosebire de el, `fam` NU e șters, ca proba să arate că aplicația nu-l trimite.
 // Familia: `family_blobs`, câte un rând pe cont; îl vezi pe al tău și pe cele cu aceeași amprentă ca a rândului tău. Ceilalți membri se pun cu /_family.
 // Documentele: coșul privat `attachments`, ca pe serverul adevărat: 5 242 880 de octeți, jpeg, png, webp, heic și pdf, fiecare cont doar în dosarul lui; ca Storage, refuză cu 400, iar motivul e în corp.
 // Memento-urile: `set_reminders` cu regulile din private.set_reminders, `register_fcm` și ștergerea tokenului. Nimic nu se trimite: cele ajunse la oră trec doar drept trimise.
 // Fără date reale: nimic din producție nu ajunge aici.
-// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, POST /_fcm {on}, POST /_clock {now}, POST /_family {user_id,group_hash,blob} (fără blob = șters), POST /_files {name,type,text} (un fișier pus direct), POST /_seen {text} (câte cereri ale aplicației îl au, oricum ar fi scris: litere mici, liniuță), GET /_files (ce e în coș), /_family, /_row, /_log, /_tokens, /_reminders, /_phones.
+// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, POST /_fcm {on}, POST /_clock {now}, POST /_family {user_id,group_hash,blob} (fără blob = șters), POST /_files {name,type,text} (un fișier pus direct; {clear} golește coșul), POST /_user {id,email}, GET /_file/<nume> (conținutul), POST /_seen {text} (câte cereri ale aplicației îl au, oricum ar fi scris: litere mici, liniuță), GET /_files (ce e în coș), /_family, /_row, /_log, /_tokens, /_reminders, /_phones.
 import http from "node:http";
 
 const port = Number(process.argv[2] || 8799);
-const USER = { id: "u-ana", email: "ana@test.ro" };
+let USER = { id: "u-ana", email: "ana@test.ro" };
 const CODE = "12345678";
 const CONFIG = { app: {}, content: {}, fx: { EUR: 5.0, USD: 4.5, GBP: 5.8 } };
 
@@ -175,8 +175,10 @@ function control(method, path, body) {
   if (path === "/_phones") return phones;
   if (path === "/_files") {
     if (method === "GET") return [...files].map(([name, f]) => ({ name, type: f.type, size: f.data.length }));
-    files.set(body.name, { type: body.type, data: Buffer.from(body.text) });
+    if (body.clear) files.clear(); else files.set(body.name, { type: body.type, data: Buffer.from(body.text) });
   }
+  if (path.startsWith("/_file/")) return files.get(path.slice("/_file/".length)) ?? null;
+  if (path === "/_user") { USER = { id: body.id, email: body.email }; row = null; access.clear(); refresh.clear(); }
   if (path === "/_seen") return { n: heard.filter((t) => t.includes(plain(body.text))).length };
   if (path === "/_family") {
     if (method === "GET") return [...family].map(([user_id, r]) => ({ user_id, ...r }));

@@ -80,4 +80,9 @@ test("documentele: coșul privat, fiecare cont doar în dosarul lui", async () =
   assert.equal((await sign(other)).statusCode, "404"); assert.equal((await fetch(`${URL_}/storage/v1${link}x`)).status, 400);
   await call("POST", "/_clock", { now: r.headers.get("date") ? Date.parse(r.headers.get("date")) / 1000 + 121 : 0 }); assert.equal((await get()).status, 400);
   const gone = await call("DELETE", `${at}attachments`, { prefixes: [mine, other, "u-ana/lipsa"] }); assert.deepEqual(gone.body.map((f) => f.name), [mine]); assert.deepEqual(await names(), [other]);
+  await send(mine, "application/pdf", 10); assert.equal((await (await fetch(`${URL_}/_file/${mine}`)).arrayBuffer()).byteLength, 10);
+  await call("POST", "/_user", { id: "u-mama", email: "mama@test.ro" }); assert.equal((await sign(other)).statusCode, "403"); // sesiunea contului dinainte
+  auth = (await call("POST", "/auth/v1/verify", { email: "mama@test.ro", token: "12345678" })).body.access_token;
+  assert.equal((await sign(mine)).statusCode, "404"); assert.ok((await sign(other)).signedURL); assert.deepEqual((await call("GET", "/rest/v1/user_state?user_id=eq.u-mama")).body, []);
+  await call("POST", "/_files", { clear: true }); assert.deepEqual(await names(), []);
 });
