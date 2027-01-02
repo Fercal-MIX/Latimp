@@ -168,7 +168,7 @@ internal class SavedTest : FirstHarness() {
     }
 
     @Test @Config(qualifiers = "ro-w360dp-h700dp") fun ideasComeIntoView() {
-        ideas()
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true); ideas() // ca pe telefon: altfel Android dă focusul înapoi primului câmp care îl poate primi
         for (t in listOf("ideas_go", "refine_cheap", "ideas_any", "we_ideas")) {
             pass(1); type("free_det", "ceva"); rule.onNodeWithTag("free_det").assertIsFocused()
             rule.onNodeWithTag(t).performScrollTo().performSemanticsAction(SemanticsActions.OnClick); settle(); rule.mainClock.advanceTimeBy(200); settle()
