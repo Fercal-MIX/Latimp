@@ -211,7 +211,7 @@ snap() { # ultima imagine a ecranului păstrată de sistem pentru Recente
 }
 months=(ian feb mar apr mai iun iul aug sept oct nov dec)
 short() { echo "$((10#${1:8:2})) ${months[10#${1:5:2} - 1]}"; }
-# Comune probelor care pornesc de la o instalare curată (4b, 4c)
+# Comune probelor care pornesc de la o instalare curată (4b, 4c, 5a)
 # seed '<expresie JS care schimbă s>': aplicația oprită, fără PIN, cu agenda asta; `s.nt.ask` e pus, deci întrebarea despre notificări nu vine decât dacă pasul îl golește
 seed() { stop_app; adb shell run-as $W rm -f files/lock.json files/lock-tries.json; echo '{"onb":true,"items":[],"cars":[],"nt":{"d":7,"h":"09:00","ask":"x"},"at":5}' | write_state "$1"; start; }
 # nothing_saved: niciun termen și nicio mașină pe disc (fișierul poate să nu existe încă)
@@ -228,3 +228,13 @@ fill() { # fill <numele câmpului> <text>: ca `write`, dar câmpul se caută dup
   local i got; for i in 1 2 3; do ui tap "$1" --scroll; adb shell input keyevent 123 $(printf '67 %.0s' {1..25}); adb shell input text "${2// /%s}"; sleep 1; got=$(ui edit last --text); if [ "$got" = "$2" ]; then return 0; fi; echo "scris „$2”, citit „$got”"; done; return 1
 }
 open_form() { ui more "$1" --last ${TALL:---tall}; ui tap "Editează"; ui find "Pas nou" --scroll >/dev/null; }
+post() { curl -sf -X POST $FAKE/$1 -d "$2" >/dev/null; }
+account() { post _user "{\"id\":\"$1\",\"email\":\"$2\"}"; }
+# login <adresa>: din foaia contului deschisă până la sfârșitul conectării
+login() {
+  write 1 $1; hidekb; if ! ui find "Am cel puțin 16 ani" --has --checked --once >/dev/null 2>&1; then ui tap "Am cel puțin 16 ani" --has --scroll; fi; ui tap "Trimite e-mailul" --scroll
+  ui find "Verifică e-mailul" >/dev/null; write 1 12345678; hidekb; ui tap "Conectează-te" --scroll
+}
+# sized <densitate|reset> <mărimea textului> <ce se face>: 1080 px la 540 dpi = 320 dp
+sized() { adb shell wm density $1; adb shell settings put system font_scale $2; sleep 3; "${@:3}"; }
+plain() { adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 3; }

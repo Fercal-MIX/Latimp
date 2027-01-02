@@ -8,6 +8,7 @@
 //   node ui.mjs tapin <text> <buton> atinge butonul (text exact) de sub titlul cardului care conține textul
 //   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus); la find/tap, nodul de jos (eticheta filei Agendă are textul titlului ecranului)
 //   node ui.mjs card <titlu> <regex> iese 0 când există un card cu titlul exact și, chiar sub el (cel mult 150 px), un text care se potrivește (preț, etichetă); nu atinge nimic. Cartonașul din „Ce urmează” și eroul n-au prețul sau eticheta cardului.
+//   node ui.mjs front <regex>        cartonașul din față: dintre nodurile potrivite, cel mai aproape de mijlocul ecranului pe lățime; scrie „x y text”, pe un rând
 //   node ui.mjs absent <text>       o singură privire (doar ecranul vizibil): iese 0 dacă elementul NU e, 1 dacă e sau dacă dump-ul nu reușește
 //   node ui.mjs taps <a> <b> …     atinge pe rând nodurile cu textele exacte, găsite într-o singură privire (tastele PIN-ului)
 //   node ui.mjs texts                scrie tot ce are text, cu marginile
@@ -38,7 +39,7 @@ const [cmd, arg, ...flags] = process.argv.slice(2);
 const scroll = flags.includes("--scroll");
 const tap = ([x, y]) => adb("shell", "input", "tap", String(x), String(y));
 const has = flags.includes("--has"); // --has: textul conține (cardul unit are titlul, data și prețul într-un singur nod)
-const re = flags.includes("--re") ? new RegExp(arg) : null;
+const re = flags.includes("--re") || cmd === "front" ? new RegExp(arg) : null;
 const exact = (n) => re ? re.test(n.text) || re.test(n.desc) : has ? (n.text + "\n" + n.desc).includes(arg) : n.text === arg || n.desc === arg;
 const BAR = 2040; // de aici în jos stă bara plutitoare de jos (pixel_6, 2400 px): un buton de card de sub ea nu se atinge, se derulează întâi
 const NEAR = flags.includes("--tallest") ? 1000 : flags.includes("--tall") ? 560 : 450; // butonul e al cardului doar dacă e aproape de titlu (titlul apare și în cardul „Următorul”, mult deasupra primului card)
@@ -53,6 +54,7 @@ const pick = (nodes) => {
     return lab && nodes.filter((n) => n.cls === "android.widget.EditText" && n.box[1] >= lab.box[3] - 20 && n.box[1] - lab.box[3] < 120 && n.box[0] <= lab.box[0] + 20 && n.box[2] >= lab.box[0]).sort((a, b) => a.box[1] - b.box[1])[0];
   }
   if (cmd === "edit") return nodes.filter((n) => n.cls === "android.widget.EditText").at(arg === "last" ? -1 : Number(arg) - 1);
+  if (cmd === "front") { const half = Math.max(...nodes.map((n) => n.box[2])) / 2; return nodes.filter(exact).sort((a, b) => Math.abs(mid(a)[0] - half) - Math.abs(mid(b)[0] - half))[0]; }
   if (cmd === "card") {
     const rx = new RegExp(flags.find((f) => !f.startsWith("--")));
     return nodes.filter((t) => t.text === arg).find((t) => nodes.some((o) => o !== t && rx.test(o.text + "\n" + o.desc) && o.box[1] >= t.box[1] - 20 && o.box[1] - t.box[1] < 150));
@@ -74,7 +76,7 @@ const pick = (nodes) => {
     return undefined;
   }
   const n = flags.includes("--last") ? [...nodes].reverse().find(exact) : nodes.find(exact);
-  const bar = scroll && cmd === "tap" && n && nodes.find((o) => o.text === "Timp liber" || o.text === "Free time"); // pagina, nu o foaie: sub bara plutitoare atingerea ar cădea pe ea sau pe butoanele telefonului
+  const bar = scroll && cmd === "tap" && n && nodes.findLast((o) => o.text === "Timp liber" || o.text === "Free time"); // ultimul: în fila ei și titlul are textul acesta; pagina, nu o foaie: sub bara plutitoare atingerea ar cădea pe ea sau pe butoanele telefonului
   return bar && n !== bar && mid(n)[1] > bar.box[1] - 40 ? undefined : n;
 };
 if (cmd === "absent") {
@@ -99,7 +101,7 @@ for (let i = 0; i < (flags.includes("--once") ? 1 : 25); i++) {
   const w = all.some((x) => /isn't responding/.test(x.text) && !/latimp/i.test(x.text)) && all.find((x) => x.text === "Wait");
   if (w && anr++ < 10) { tap(mid(w)); await sleep(1000); i--; continue; } // ANR-ul nu consumă încercările (cel mult 10 ori)
   const n = pick(all.filter((x) => x.box[2] > x.box[0] && x.box[3] > x.box[1])); // un nod ieșit cu totul din ecran poate avea marginile 0: atingerea lui ar cădea în colț
-  if (n) { const c = mid(n); if (cmd !== "find" && cmd !== "card" && !flags.includes("--dry")) tap(c); console.log(flags.includes("--box") ? n.box.join(" ") : flags.includes("--text") ? n.text || n.desc : c.join(" ")); process.exit(0); }
+  if (n) { const c = mid(n); if (!["find", "card", "front"].includes(cmd) && !flags.includes("--dry")) tap(c); console.log(flags.includes("--box") ? n.box.join(" ") : flags.includes("--text") ? n.text || n.desc : c.join(" ") + (cmd === "front" ? " " + (n.text || n.desc).replace(/\n/g, " / ") : "")); process.exit(0); }
   if (i >= 3 && (scroll || cmd === "more" || cmd === "tapin")) adb("shell", "input", "swipe", "540", "1700", "540", "1000", "600"); // încet: cu avânt ar sări peste un card întreg
   await sleep(800);
 }

@@ -86,3 +86,9 @@ test("documentele: coșul privat, fiecare cont doar în dosarul lui", async () =
   assert.equal((await sign(mine)).statusCode, "404"); assert.ok((await sign(other)).signedURL); assert.deepEqual((await call("GET", "/rest/v1/user_state?user_id=eq.u-mama")).body, []);
   await call("POST", "/_files", { clear: true }); assert.deepEqual(await names(), []);
 });
+
+test("conținutul din panou ajunge la aplicație așa cum e pus", async () => {
+  const content = { fallback_ideas: ["Acasă | Titlu | Text | gratis"] };
+  await call("POST", "/_content", content);
+  auth = "anon"; assert.deepEqual((await call("GET", "/rest/v1/app_config")).body.find((r) => r.key === "content").value, content);
+});

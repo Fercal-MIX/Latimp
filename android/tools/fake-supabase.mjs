@@ -5,7 +5,7 @@
 // Documentele: coșul privat `attachments`, ca pe serverul adevărat: 5 242 880 de octeți, jpeg, png, webp, heic și pdf, fiecare cont doar în dosarul lui; ca Storage, refuză cu 400, iar motivul e în corp.
 // Memento-urile: `set_reminders` cu regulile din private.set_reminders, `register_fcm` și ștergerea tokenului. Nimic nu se trimite: cele ajunse la oră trec doar drept trimise.
 // Fără date reale: nimic din producție nu ajunge aici.
-// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, POST /_fcm {on}, POST /_clock {now}, POST /_family {user_id,group_hash,blob} (fără blob = șters), POST /_files {name,type,text} (un fișier pus direct; {clear} golește coșul), POST /_user {id,email}, GET /_file/<nume> (conținutul), POST /_seen {text} (câte cereri ale aplicației îl au, oricum ar fi scris: litere mici, liniuță), GET /_files (ce e în coș), /_family, /_row, /_log, /_tokens, /_reminders, /_phones.
+// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, POST /_fcm {on}, POST /_content {…} (`content` din panou, înlocuit cu totul), POST /_clock {now}, POST /_family {user_id,group_hash,blob} (fără blob = șters), POST /_files {name,type,text} (un fișier pus direct; {clear} golește coșul), POST /_user {id,email}, GET /_file/<nume> (conținutul), POST /_seen {text} (câte cereri ale aplicației îl au, oricum ar fi scris: litere mici, liniuță), GET /_files (ce e în coș), /_family, /_row, /_log, /_tokens, /_reminders, /_phones.
 import http from "node:http";
 
 const port = Number(process.argv[2] || 8799);
@@ -185,6 +185,7 @@ function control(method, path, body) {
     if (body.blob) family.set(body.user_id, { group_hash: body.group_hash, blob: body.blob }); else family.delete(body.user_id);
   }
   if (path === "/_fcm") CONFIG.app = { flags: { fcm: body.on } };
+  if (path === "/_content") CONFIG.content = body;
   if (path === "/_clock") ahead = body.now * 1000 - Date.now();
   if (path === "/_seed") { row = { rev: body.rev, state: body.state }; refresh.set(body.refresh, false); issued.push(body.refresh); }
   if (path === "/_edit") { // „alt telefon”: {add:[…], remove:[nume], rename:{vechi:nou}}

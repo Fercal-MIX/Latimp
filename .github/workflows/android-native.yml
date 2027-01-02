@@ -8,12 +8,12 @@ on:
         type: boolean
         default: false
       only:
-        description: Care probă (3b = agenda, contul și memento-urile; 3c = textul partajat, widgetul, PIN-ul, Familia; 4b = primul termen, evenimentele de viață, pașii, rezumatele; 4c = adăugarea din text, documentele). Cu una singură, testele nu se rulează
+        description: Care probă (3b = agenda, contul și memento-urile; 3c = textul partajat, widgetul, PIN-ul, Familia; 4b = primul termen, evenimentele de viață, pașii, rezumatele; 4c = adăugarea din text, documentele; 5a = Timp liber). Cu una singură, testele nu se rulează
         type: choice
-        options: [toate, 3b, 3c, 4b, 4c]
+        options: [toate, 3b, 3c, 4b, 4c, 5a]
         default: toate
       pasi:
-        description: "Probele 3c, 4b și 4c: doar pașii al căror nume se potrivește (expresie regulată, de exemplu ^fam_); gol = toți"
+        description: "Probele 3c, 4b, 4c și 5a: doar pașii al căror nume se potrivește (expresie regulată, de exemplu ^fam_); gol = toți. O rulare parțială nu schimbă ramura capturilor, doar artefactul"
         type: string
         default: ""
   push:
@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        proba: ${{ fromJSON(inputs.only == 'toate' && '["3b","3c","4b","4c"]' || format('["{0}"]', inputs.only)) }}
+        proba: ${{ fromJSON(inputs.only == 'toate' && '["3b","3c","4b","4c","5a"]' || format('["{0}"]', inputs.only)) }}
     name: Proba ${{ matrix.proba }}
     permissions:
       contents: write
@@ -97,12 +97,12 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a # v2.37.0
         with:
-          # 4b și 4c pe Android 16: abia acolo Înapoi trece prin OnBackInvokedDispatcher fără nicio setare în manifest (targetSdk 36)
-          api-level: ${{ contains('4b 4c', matrix.proba) && 36 || 35 }}
-          target: ${{ contains('4b 4c', matrix.proba) && 'google_apis' || 'default' }}
+          # 4b, 4c și 5a pe Android 16: abia acolo Înapoi trece prin OnBackInvokedDispatcher fără nicio setare în manifest (targetSdk 36)
+          api-level: ${{ contains('4b 4c 5a', matrix.proba) && 36 || 35 }}
+          target: ${{ contains('4b 4c 5a', matrix.proba) && 'google_apis' || 'default' }}
           arch: x86_64
           profile: pixel_6
-          script: bash .github/android-${{ fromJSON('{"3b":"shots","3c":"lock","4b":"first","4c":"docs"}')[matrix.proba] }}.sh
+          script: bash .github/android-${{ fromJSON('{"3b":"shots","3c":"lock","4b":"first","4c":"docs","5a":"free"}')[matrix.proba] }}.sh
         env:
           GH_TOKEN: ${{ github.token }}
           PASI: ${{ inputs.pasi }}
@@ -114,8 +114,8 @@ jobs:
             *.png
             fail-*.txt
       # Fiecare probă cu ramura ei, rescrisă de tot
-      - name: Capturile pe ramura probei (kotlin-shots, kotlin-shots-3c, kotlin-shots-4b, kotlin-shots-4c)
-        if: always()
+      - name: Capturile pe ramura probei (kotlin-shots, kotlin-shots-3c, kotlin-shots-4b, kotlin-shots-4c, kotlin-shots-5a)
+        if: always() && !inputs.pasi
         env:
           BRANCH: ${{ matrix.proba == '3b' && 'kotlin-shots' || format('kotlin-shots-{0}', matrix.proba) }}
         run: |

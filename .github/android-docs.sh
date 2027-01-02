@@ -8,14 +8,7 @@ A=u-ana; H1=$(printf 'a1%.0s' {1..16}) H2=$(printf 'b2%.0s' {1..16}) H3=$(printf
 DEN="{id:'p11',g:'per',t:'prog',n:'Dentist',d:d(12),rep:0,note:''" # rămâne deschis, pentru `att`
 VAC="{id:'p12',g:'per',t:'prog',n:'Vaccin',d:d(20),rep:0,note:''"
 DOCS="att:[{id:'$H1',n:'polita.pdf',t:'pdf'},{id:'$H2',n:'poza.jpg',t:'img'}]"
-post() { curl -sf -X POST $FAKE/$1 -d "$2" >/dev/null; }
-account() { post _user "{\"id\":\"$1\",\"email\":\"$2\"}"; }
 put_file() { post _files "{\"name\":\"$1\",\"type\":\"application/pdf\",\"text\":\"%PDF-1.4 proba\"}"; }
-# login <adresa>: din foaia contului deschisă până la sfârșitul conectării
-login() {
-  write 1 $1; hidekb; if ! ui find "Am cel puțin 16 ani" --has --checked --once >/dev/null 2>&1; then ui tap "Am cel puțin 16 ani" --has --scroll; fi; ui tap "Trimite e-mailul" --scroll
-  ui find "Verifică e-mailul" >/dev/null; write 1 12345678; hidekb; ui tap "Conectează-te" --scroll
-}
 empty_phone() { stop_app; adb shell pm clear $W; adb shell cmd locale set-app-locales $W --locales ro-RO; account $A ana@test.ro; post _files '{"clear":true}'; }
 # signed '<expresie JS care pune s.items…>' [fișier…]: agenda asta, pe telefon și în contul Anei, conectat, fără PIN; fișierele sunt deja pe server, în dosarul ei
 signed() {
@@ -114,9 +107,6 @@ clock_strip_end() { adb shell cmd uimode night no; sleep 2; }
 try clock_strip "derulate, zi și noapte: nimic sub ceas; „365 de zile”"
 clock_strip_end
 
-# sized <densitate|reset> <mărimea textului> <ce se face>: 1080 px la 540 dpi = 320 dp
-sized() { adb shell wm density $1; adb shell settings put system font_scale $2; sleep 3; "${@:3}"; }
-plain() { adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 3; }
 tight_text() {
   seed ''; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; sleep 1; shot $1-quick; ui tap "Completează" --scroll; sleep 3; hidekb; from_top; shot $1-filled
   fresh; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; press_save; from_top; nothing_saved; shot $1-save-reads; press_save; chk 's.items.length===1 && s.items[0].p===450'
