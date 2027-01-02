@@ -56,8 +56,8 @@ private fun pattern(l: Locale, skeleton: String) = DateTimeFormatter.ofPattern(D
 /** `nice`: ziua și luna scurtă, ca „17 dec.”. */
 internal fun shortDate(d: LocalDate, l: Locale): String = pattern(l, "dMMM").format(d)
 
-/** `dt` (q5c): ziua săptămânii și data, ca „sâm., 2 ian.”. */
-internal fun weekDate(d: LocalDate, l: Locale): String = pattern(l, "EEEdMMM").format(d)
+/** `dt` (q5c): ziua săptămânii și data, ca „sâm., 2 ian.”; [year] = și anul. */
+internal fun weekDate(d: LocalDate, l: Locale, year: Boolean = false): String = pattern(l, if (year) "EEEdMMMyyyy" else "EEEdMMM").format(d)
 
 /** Ziua din titlul „Timp liber”: „Sâmbătă, 2 ianuarie”. */
 internal fun fullDate(d: LocalDate, l: Locale): String = pattern(l, "EEEEdMMMM").format(d).replaceFirstChar { it.titlecase(l) }

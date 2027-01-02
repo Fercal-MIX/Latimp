@@ -79,6 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.R
 import ro.latimp.app.account.AccountBlock
@@ -91,6 +92,7 @@ import ro.latimp.app.agenda.TapGuard
 import ro.latimp.app.agenda.appLocale
 import ro.latimp.app.agenda.item
 import ro.latimp.app.agenda.mapItem
+import ro.latimp.app.agenda.monthLabel
 import ro.latimp.app.agenda.shortDate
 import ro.latimp.app.agenda.str
 import ro.latimp.app.family.FamilyCard
@@ -105,9 +107,13 @@ import ro.latimp.app.first.ProfileCard
 import ro.latimp.app.first.ProfileList
 import ro.latimp.app.first.ProfileSheet
 import ro.latimp.app.first.Tutorial
+import ro.latimp.app.free.BreakCard
 import ro.latimp.app.free.FreeActs
 import ro.latimp.app.free.FreeScreen
+import ro.latimp.app.free.FreeSeg
 import ro.latimp.app.free.FreeText
+import ro.latimp.app.free.breakNote
+import ro.latimp.app.free.tr
 import ro.latimp.app.inbox.InboxSheet
 import ro.latimp.app.inbox.InboxText
 import ro.latimp.app.lock.LocalCover
@@ -132,6 +138,7 @@ import ro.latimp.app.agenda.CarSheet
 import ro.latimp.app.agenda.LEDGER_PAGE
 import ro.latimp.app.agenda.LocalNowMs
 import ro.latimp.app.agenda.LocalRl
+import ro.latimp.core.Breaks
 import ro.latimp.core.Config
 import ro.latimp.core.Idea
 import ro.latimp.core.Leisure
@@ -265,7 +272,15 @@ fun Shell(
     val latest by rememberUpdatedState(state)
     val fadeMs = if (reduceMotion(latest, ctx)) 0 else FADE_MS
     var fadingId by remember { mutableStateOf<String?>(null) }
-    val deletedMsg = stringResource(R.string.deleted); val undoLbl = stringResource(R.string.undo)
+    /** Bara „Anulează”, cinci secunde; apăsată, [back] pune la loc ce s-a șters și [done] o spune. */
+    suspend fun offerUndo(@StringRes msg: Int, @StringRes done: Int, back: (JsonObject) -> JsonObject) {
+        val r = try {
+            undoOpen++
+            snack.currentSnackbarData?.dismiss()
+            withTimeoutOrNull(UNDO_MS) { snack.showSnackbar(ctx.getString(msg), ctx.getString(R.string.undo), duration = SnackbarDuration.Indefinite) }
+        } finally { undoOpen-- }
+        if (r == SnackbarResult.ActionPerformed) { onUpdate { cur -> back(cur).takeIf { it !== cur } }; note(done) }
+    }
     fun delete(id: String) {
         sheet = null
         fadingId = id // înainte de `launch`: între foaia închisă și ștergere nu are voie să se strecoare un text partajat
@@ -275,16 +290,8 @@ fun Shell(
             onUpdate { cur -> val (gone, r) = ItemRules.remove(cur, id); out = r; gone.takeIf { r != null } }
             fadingId = null
             val removed = out ?: return@launch
-            val r = try {
-                undoOpen++
-                note(R.string.item_deleted) // `delItem` (q3b:68) întâi „Șters”, apoi bara „Anulează” (q8h)
-                snack.currentSnackbarData?.dismiss()
-                withTimeoutOrNull(UNDO_MS) { snack.showSnackbar(deletedMsg, undoLbl, duration = SnackbarDuration.Indefinite) }
-            } finally { undoOpen-- }
-            if (r == SnackbarResult.ActionPerformed) {
-                onUpdate { cur -> ItemRules.restore(cur, removed.first, removed.second).takeIf { it !== cur } }
-                note(R.string.restored)
-            }
+            note(R.string.item_deleted) // `delItem` (q3b:68) întâi „Șters”, apoi bara „Anulează” (q8h)
+            offerUndo(R.string.deleted, R.string.restored) { ItemRules.restore(it, removed.first, removed.second) }
         }
     }
     // Acțiunile cardului (q3c `renew`, q8i `spDone`, q3a `mark`): scriu prin `update`; o a doua atingere în 600 ms pe același buton se ignoră.
@@ -371,13 +378,13 @@ fun Shell(
     }
     // Atingerea unei notificări (`localNotificationActionPerformed`, q9n): termenul în editare, peste Agendă; dacă nu mai există, doar Agenda.
     // O foaie în care se poate scrie rămâne deschisă, cu ce e în ea; cererea așteaptă închiderea ei.
-    val form = sheet != null || carSheet != null || account?.step != null || (family != null && familyText.isOpen) || firstText.isOpen
+    val form = sheet != null || carSheet != null || account?.step != null || (family != null && familyText.isOpen) || firstText.isOpen || freeText.did != null
     val writing = form || inbox.isOpen
     LaunchedEffect(family == null, familyText.isOpen) { if (family == null) familyText.close() } // oprită din panou, foaia nu revine singură la repornire
     var pinMode by remember { mutableStateOf<LockMode?>(null) } // alegerea sau oprirea PIN-ului, din „Securitate”
     var proposals by remember { mutableStateOf(false) } // „De completat”, ca listă
     fun closeViews() { navOpen = false; searchOpen = false; forecastOpen = false; weekOpen = false; yearOpen = false; panel = null; pinMode = null; proposals = false }
-    fun closeOthers() { closeViews(); prime = false }
+    fun closeOthers() { closeViews(); prime = false; freeText.holidays = false }
     LaunchedEffect(locked) { if (locked) closeViews() } // formularul și întrebarea despre notificări rămân și revin
     LaunchedEffect(openItem, writing, locked) {
         if (openItem == null || locked) return@LaunchedEffect
@@ -457,13 +464,52 @@ fun Shell(
         // `fsMark("idea")` (q7z): pasul din „Primii pași”, în starea comună cu site-ul
         if (canWrite) onUpdate { cur -> (cur["fs"] as? JsonObject)?.takeIf { !truthy(it["idea"]) }?.let { cur.with("fs", it.with("idea", JsonPrimitive(1))) } }
     }
+    /** Scoate ceva din lista [k] a stării, cu [f]; pe site dispare pe loc, aici se poate pune înapoi, ca un termen șters. */
+    fun take(k: String, @StringRes msg: Int, f: (JsonObject) -> JsonObject) {
+        var was: JsonObject? = null
+        val left = onUpdate { cur -> was = cur; f(cur).takeIf { it !== cur } } ?: return
+        val before = was ?: return
+        scope.launch { offerUndo(msg, R.string.free_back) { Leisure.putBack(k, before, left, it) } }
+    }
     // `saveIdea`: comutator după titlu
     fun saveIdea(i: Idea) {
         if (!canWrite || !guard.allow("idea_save")) return // în „Salvate” cardurile urcă: a doua atingere ar cădea pe următorul
-        val had = Leisure.saved(latest).any { it.t == i.t }
-        val s = onUpdate { cur -> Leisure.save(cur, i, clock()).takeIf { it !== cur } }
-        note(if (s == null) R.string.idea_full else if (had) R.string.idea_removed else R.string.idea_saved)
+        val save = { cur: JsonObject -> Leisure.save(cur, i, clock()) }
+        if (Leisure.saved(latest).any { it.t == i.t }) { note(R.string.idea_removed); take("saved", R.string.idea_gone, save) }
+        else note(if (onUpdate { cur -> save(cur).takeIf { it !== cur } } == null) R.string.idea_full else R.string.idea_saved)
     }
+    // `tlAdd` și, cu [offer], `tlPick`: propunerea aleasă se spune, fiindcă lista e mai sus
+    fun listAdd(k: String, name: String, offer: Boolean): Boolean {
+        if (!canWrite || !guard.allow("tl_add")) return false
+        if (name.isBlank()) { note(R.string.tl_empty); return false }
+        if (onUpdate { cur -> Leisure.listAdd(cur, k, name).takeIf { it !== cur } } == null) { note(R.string.tl_full); return false }
+        if (offer) note(R.string.tl_added, tr(Leisure.lists.first { it.first == k }.second, loc).lowercase(loc))
+        return true
+    }
+    // Rândul bifat coboară, cel șters lasă locul următorului: o singură cheie pentru toate, ca a doua atingere să nu cadă pe vecin
+    fun listTick(id: String, done: Boolean) {
+        if (!canWrite || !guard.allow("tl_row")) return
+        var also = false
+        onUpdate { cur -> Leisure.listDone(cur, id, done, today).takeIf { it !== cur }?.also { also = it["ch"] !== cur["ch"] } }
+        if (also) note(R.string.tl_also)
+    }
+    fun listRemove(id: String) { if (canWrite && guard.allow("tl_row")) take("tl", R.string.tl_gone) { Leisure.listDelete(it, id) } }
+    fun challenge(on: Boolean) {
+        if (!canWrite || !guard.allow("ch_set")) return
+        onUpdate { cur -> Leisure.challengeSet(cur, on).takeIf { it !== cur } }; note(if (on) R.string.ch_started else R.string.ch_stopped)
+    }
+    // `chSave`; [t] `null` = scoate bifa
+    fun challengeDid(t: String?) {
+        if (!canWrite || freeText.did == null) return // foaia s-a închis: a doua atingere
+        freeText.did = null
+        val s = onUpdate { cur -> Leisure.challengeDone(cur, t, today).takeIf { it !== cur } }
+        if (s == null || t == null) return
+        val n = Leisure.streak(s, YearMonth.from(today))
+        if (n > 1) noteCount(R.plurals.ch_bravo, n) else note(R.string.ch_ticked, monthLabel(today, today, loc).let { if (loc.language == "ro") it.lowercase(loc) else it })
+    }
+    val maxT = Agenda.maxT(state)
+    val urgent = remember(state, today) { AgendaView.urgent(state, today, maxT, Instant.ofEpochMilli(clock())) } // `urg()` (q9i); amânările după ceasul injectat
+    val breakSoon = remember(state, today) { Breaks.warn(state, today) }
     fun weekGo(x: JsonObject) { weekOpen = false; if (solves(x)) act(Btn.SOLVE, x) else x.str("id")?.let(::jumpTo) }
     val nav = AgendaNav(
         fil, calv, lim, jumpId, jumpSeq, onFilters = { navOpen = true }, onSearch = { searchOpen = true }, onJumpDone = { jumpId = null },
@@ -473,15 +519,14 @@ fun Shell(
         onMore = { lim += LEDGER_PAGE }, onFlash = ::flash, onEditCar = { carSheet = it ?: "" }, onAddForCar = ::addForCar, onFisPack = ::fisPack,
         onStart = { if (canWrite) firstText.begin(it, latest, today) }, onOther = { if (canWrite) sheet = ItemRules.draftNew("all", null, today) to false },
         onUnsure = profile.open.takeIf { Profile.selected(state).isEmpty() }, profile = { ProfileCard(state, profile) },
-        week = { if (Recap.showWeek(state, today)) WeekCard(state, today, onClose = { onUpdate { cur -> cur.with("wkd", JsonPrimitive(Recap.weekKey(today))) } }, onGo = ::weekGo) },
+        // `wkCard()+alertsPlus()` (q5h): minivacanța stă în insulă cât are ceva urgent, altfel aici
+        week = { if (Recap.showWeek(state, today)) WeekCard(state, today, onClose = { onUpdate { cur -> cur.with("wkd", JsonPrimitive(Recap.weekKey(today))) } }, onGo = ::weekGo); breakSoon?.takeIf { urgent.isEmpty() }?.let { BreakCard(it) } },
         // `budSet` (q5e): scrie `bud` o singură dată, cu valoarea normalizată; câmpul cheamă doar la confirmare
         onBudget = { k, raw -> if (canWrite) onUpdate { cur -> cur.with("bud", Money.budSet(cur["bud"] as? JsonObject, k, raw)) } },
         onForecast = { forecastOpen = true },
     )
     val backdrop = rememberBackdrop()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val maxT = Agenda.maxT(state)
-    val urgent = remember(state, today) { AgendaView.urgent(state, today, maxT, Instant.ofEpochMilli(clock())) } // `urg()` (q9i); amânările după ceasul injectat
     val badge = remember(state, today) { AgendaView.urgentCount(state, today, maxT) } // `urgent()` (q3a): insigna filei Agendă
     val ui = state["ui"] as? JsonObject
     var pointer by remember { mutableStateOf<Offset?>(null) } // unde e degetul, ca fața să se uite spre el (`pointermove`)
@@ -529,7 +574,7 @@ fun Shell(
                 if (lock != null && canWrite) SecurityBlock(lock, { pinMode = it }) { note(it) }
                 Text(stringResource(tab.label), Modifier.fillMaxWidth().padding(top = 48.dp).testTag("tab_title"), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
             }
-            else FreeScreen(state, content, freeText, clock, FreeActs(::askIdeas, ::saveIdea) { if (canWrite) sheet = Leisure.toDraft(it, today) to false }, top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)
+            else FreeScreen(state, today, content, freeText, clock, FreeActs(::askIdeas, ::saveIdea, { if (canWrite) sheet = Leisure.toDraft(it, today) to false }, { searchOpen = true }, { note(it) }, ::listAdd, ::listTick, ::listRemove, ::challenge, ::challengeDid), top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(statusTop).background(MaterialTheme.colorScheme.background)) // `body::before` (q1): pagina derulată nu trece pe sub ceas
         }
         val veil by animateFloatAsState(if (backdrop.menuOpen) 1f else 0f, if (still) snap() else tween(250), label = "veil")
@@ -558,7 +603,7 @@ fun Shell(
         Island(
             island, urgent, today, statusTop + 8.dp, truthy(ui?.get("simple")), still, (ui?.get("fs") as? JsonPrimitive)?.content.let { it == "l" || it == "xl" }, islandCompact(backdrop), canWrite,
             clock, { pointer }, { hapticFor(view, it) }, onDone = { x -> act(doneButton((x["g"] as? JsonPrimitive)?.content), x) }, onOpen = ::openFromIsland,
-            reminder = reminderSummary(state, today), onReminder = ::openNotif,
+            reminder = reminderSummary(state, today), onReminder = ::openNotif, breakNote = breakSoon?.let { breakNote(it) },
         )
         banner?.let { ReminderBanner(it, clock, still, statusTop, Modifier.align(Alignment.TopCenter), onOpen = { banner = null; tab = Tab.AGENDA }, onGone = { banner = null }) }
     }
@@ -602,7 +647,7 @@ fun Shell(
     if (forecastOpen) ForecastSheet(state, today) { forecastOpen = false }
     if (weekOpen) WeekSheet(state, today, ::weekGo) { weekOpen = false }
     if (yearOpen) YearSheet(state, today) { yearOpen = false }
-    if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onDismiss = { searchOpen = false })
+    if (searchOpen) SearchSheet(state, today, onGo = { searchOpen = false; jumpTo(it) }, onSaved = { k -> searchOpen = false; freeText.seg = FreeSeg.SAVED; if (Leisure.lists.any { it.first == k }) freeText.list = k!!; tab = Tab.FREE }, onDismiss = { searchOpen = false })
     carSheet?.takeIf { canWrite }?.let { cid -> CarSheet(state, cid.takeIf { it.isNotEmpty() }, onUpdate, onDone = { note(it) }, onDismiss = { carSheet = null }) }
     panel?.takeIf { canWrite }?.let { (p, id) ->
         val item = state.item(id)

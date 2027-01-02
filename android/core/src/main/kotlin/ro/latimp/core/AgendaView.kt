@@ -34,7 +34,7 @@ object AgendaView {
     /**
      * Grupul „Termene” din `srRun`; `null` sub două litere. [tyn] și [gn] sunt numele tipurilor și grupurilor în limba aplicației (în `:core` nu există texte).
      * [today] nu intră în potrivire; rămâne în semnătură ca la restul regulilor vederii.
-     * shortcut: grupurile Persoane, Idei salvate și Liste din căutare vin la etapele 4 și 5, când există ecranele lor.
+     * Ideile salvate și listele: [Leisure.find]. shortcut: grupul Persoane vine cu etapa 5c, odată cu ecranul lui.
      */
     @Suppress("UNUSED_PARAMETER")
     fun search(state: JsonObject, q: String, today: LocalDate, tyn: Map<String, String>, gn: Map<String, String>): List<JsonObject>? {

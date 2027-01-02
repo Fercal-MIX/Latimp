@@ -223,6 +223,22 @@ class LeisureTest {
         }
     }
 
+    @Test fun putBackRestoresWhatWasTaken() {
+        val s = obj("""{"saved":[null,{"t":"A","d":"a","ts":1,"ai":1},{"t":"B","d":"b"}],"tl":[{"id":"x","k":"film","n":"Dune","zz":1},{"id":"y","k":"film","n":"Arrival"}]}""")
+        for ((k, gone) in listOf("saved" to Leisure.save(s, Idea("A", ""), 9), "saved" to Leisure.save(s, Idea("B", ""), 9), "tl" to Leisure.listDelete(s, "x"), "tl" to Leisure.listDelete(s, "y"))) {
+            assertEquals(k, s, Leisure.putBack(k, s, gone, gone)); assertSame("a doua apăsare", s, Leisure.putBack(k, s, gone, s)); assertSame(gone, Leisure.putBack(k, gone, gone, gone))
+        }
+        // între timp a apărut altceva sau s-a golit lista: nimic nu se suprascrie
+        val gone = Leisure.listDelete(s, "y"); assertEquals(listOf("Nou", "Arrival", "Dune"), Leisure.listed(Leisure.putBack("tl", s, gone, Leisure.listAdd(gone, "film", "Nou") { "n" })).map { it.n }); assertEquals(listOf("Arrival"), Leisure.listed(Leisure.putBack("tl", s, gone, obj("{}"))).map { it.n })
+    }
+
+    @Test fun findLooksInIdeasAndLists() {
+        val s = obj("""{"saved":[{"t":"Drumeție de o zi","d":"Un traseu"},{"t":"Puzzle","d":"Seară cu țuică"}],"tl":[{"id":"a","k":"film","n":"Țara mea","dn":true},${(1..9).joinToString { """{"id":"m$it","k":"loc","n":"Muzeu $it"}""" }}]}""")
+        fun found(q: String) = Leisure.find(s, q).let { (i, l) -> i.map { it.t } + l.map { it.n } }
+        assertEquals(listOf("Drumeție de o zi"), found(" DRUMETIE ")); assertEquals(listOf("Puzzle"), found("țuic")); assertEquals(listOf("Țara mea"), found("tara")); assertEquals(8, found("muz").size)
+        for (q in listOf("", " m ", "ț")) assertEquals(q, 0, found(q).size); assertEquals(0, found("hike").size); assertEquals(listOf("Drumeție de o zi"), Leisure.find(s, "hike", Leisure::en).first.map { it.t })
+    }
+
     @Test fun everyVisibleTextHasEnglish() {
         val en = web["en"]!!.jsonObject
         val visible = Leisure.categories.flatMap { c -> listOf(c.n) + c.situations.map { it.second } + Leisure.ideas(Ask(c.k), null, emptyList(), Random(1)).flatMap { listOf(it.t, it.d, it.c) } } + Leisure.filters.flatMap { listOf(it.n) + it.values } + Leisure.budgets + Leisure.lists.map { it.second } +

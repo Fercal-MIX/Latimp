@@ -335,13 +335,13 @@ private fun night(ms: Long): Boolean = Instant.ofEpochMilli(ms).atZone(ZoneId.sy
  * Liniștită: doar fața (clipește, privește spre deget, doarme între 23 și 7 după [clock]). Cu termene urgente: „!” roșu sau galben; atingerea desface panoul cu lista lor.
  * [compact]: o foaie e deschisă sau tastatura e sus (pastila rămâne un punct). [simple]: modul simplu ascunde fața și pastila liniștită. [still]: `reduceMotion`.
  * [reminder]: `remSum`, în rândul „Memento: … Schimbă” al panoului (`alerts`, q3a); [onReminder] duce la Notificări.
- * shortcut: panoul nu arată minivacanța (`brLine`); vine cu etapa 7 (Timp liber).
+ * [breakNote]: `brLine`, ce ai de rezolvat în minivacanța care se apropie.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Island(
     msgs: IslandMessages, urgent: List<JsonObject>, today: LocalDate, top: Dp, simple: Boolean, still: Boolean, large: Boolean, compact: Boolean, canWrite: Boolean,
-    clock: () -> Long, pointer: () -> Offset?, haptic: (String) -> Unit, onDone: (JsonObject) -> Unit, onOpen: (String) -> Unit, reminder: String, onReminder: () -> Unit,
+    clock: () -> Long, pointer: () -> Offset?, haptic: (String) -> Unit, onDone: (JsonObject) -> Unit, onOpen: (String) -> Unit, reminder: String, onReminder: () -> Unit, breakNote: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     var bigOpen by remember { mutableStateOf(false) }
@@ -443,7 +443,7 @@ internal fun Island(
             ) {
                 Box(Modifier.graphicsLayer { alpha = show.value; translationY = (1f - show.value) * 6.dp.toPx() }) {
                     when (shape) {
-                        Form.BIG -> BigPanel(urgent, today, red, large, canWrite, faceOn, mood, blink, animated, pointer, onDone = { close(); onDone(it) }, onOpen = { close(); onOpen(it) }, reminder, onReminder = { close(); onReminder() })
+                        Form.BIG -> BigPanel(urgent, today, red, large, canWrite, faceOn, mood, blink, animated, pointer, onDone = { close(); onDone(it) }, onOpen = { close(); onOpen(it) }, reminder, onReminder = { close(); onReminder() }, breakNote)
                         else -> Pill(shape, msg, red, large, faceOn, mood, blink, animated, still, pointer)
                     }
                 }
@@ -476,7 +476,7 @@ private fun Pill(shape: Form, msg: IslandMsg?, red: Boolean, large: Boolean, fac
 @Composable
 private fun BigPanel(
     urgent: List<JsonObject>, today: LocalDate, red: Boolean, large: Boolean, canWrite: Boolean, faceOn: Boolean, mood: Mood, blink: Boolean, animated: Boolean, pointer: () -> Offset?,
-    onDone: (JsonObject) -> Unit, onOpen: (String) -> Unit, reminder: String, onReminder: () -> Unit,
+    onDone: (JsonObject) -> Unit, onOpen: (String) -> Unit, reminder: String, onReminder: () -> Unit, breakNote: String?,
 ) {
     val w = min(278, LocalConfiguration.current.screenWidthDp - 118).dp
     val first = urgent.first()
@@ -509,6 +509,7 @@ private fun BigPanel(
                     Text(stringResource(R.string.rem_change), color = CREAM, fontSize = 13.sp, fontWeight = FontWeight.W700, textDecoration = TextDecoration.Underline)
                 }
             }
+            if (breakNote != null) Text(breakNote, Modifier.padding(vertical = 4.dp), color = CREAM, fontSize = 13.sp, lineHeight = 18.sp)
             Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(8.dp)) {
                 if (canDone) IslandButton("island_done", stringResource(doneButton(g).label), true, canWrite, Modifier.weight(1f)) { onDone(first) }
                 IslandButton("island_open", stringResource(R.string.isl_open), false, true, Modifier.weight(1f)) { onOpen(id) }

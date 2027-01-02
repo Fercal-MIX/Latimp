@@ -2,7 +2,6 @@ package ro.latimp.app.free
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -23,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,18 +36,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.R
 import ro.latimp.app.agenda.Seg
-import ro.latimp.app.remind.Rows
+import ro.latimp.app.agenda.appLocale
+import ro.latimp.app.lock.LocalLocked
 import ro.latimp.core.Ask
 import ro.latimp.core.Idea
 import ro.latimp.core.Leisure
 
-/** Ce face o idee în afara ecranului ei: cere altele, după o întrebare nouă, o salvează sau o scoate, deschide formularul completat. */
-internal class FreeActs(val ask: (Ask) -> Unit, val save: (Idea) -> Unit, val toAgenda: (Idea) -> Unit)
+/** Ce cere ecranul de la [ro.latimp.app.ui.Shell], unde se scrie starea și se opresc atingerile duble. */
+internal class FreeActs(
+    val ask: (Ask) -> Unit, val save: (Idea) -> Unit, val toAgenda: (Idea) -> Unit, // idei după o întrebare nouă; o idee se salvează sau se scoate; formularul completat
+    val search: () -> Unit, val tip: (Int) -> Unit, // „Caută”; un mesaj în insulă
+    val add: (k: String, name: String, offer: Boolean) -> Boolean, val tick: (id: String, done: Boolean) -> Unit, val remove: (id: String) -> Unit, // listele; `true` = s-a adăugat
+    val challenge: (on: Boolean) -> Unit, val did: (String?) -> Unit, // provocarea; ce s-a făcut luna asta, `null` = scoate bifa
+)
 
 /** Marginea paginii; rândurile de pastile și caruselul merg până la marginea ecranului, deci nu stau în ea. */
 @Composable
@@ -56,14 +64,14 @@ internal fun Inset(content: @Composable ColumnScope.() -> Unit) = Column(Modifie
 /** Fila „Timp liber” (`free`, q4a1, cu segmentele din q9v), cu accentul ei portocaliu. [content] = `content` din panou. */
 // shortcut: lipsesc „Lângă mine” (etapa 5b), „Cadouri” (5c) și pilula cu scântei (ascunsă și pe site, etapa 6)
 @Composable
-internal fun FreeScreen(state: JsonObject, content: JsonObject?, text: FreeText, clock: () -> Long, act: FreeActs, top: Dp, bottom: Dp) {
+internal fun FreeScreen(state: JsonObject, today: LocalDate, content: JsonObject?, text: FreeText, clock: () -> Long, act: FreeActs, top: Dp, bottom: Dp) {
     fun time() = LocalDateTime.ofInstant(Instant.ofEpochMilli(clock()), ZoneId.systemDefault())
     var now by remember { mutableStateOf(time()) }
     LifecycleResumeEffect(Unit) { now = time(); onPauseOrDispose { } } // „dimineața asta” nu rămâne și seara
     val saved = Leisure.saved(state)
     MaterialTheme(MaterialTheme.colorScheme.run { copy(primary = secondary, onPrimary = onSecondary) }) {
-        val cs = MaterialTheme.colorScheme
-        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(top = 12.dp + top, bottom = 12.dp + bottom)) {
+        val cs = MaterialTheme.colorScheme; val scroll = rememberScrollState(); val scope = rememberCoroutineScope(); val en = appLocale().language == "en"
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(top = 12.dp + top, bottom = 12.dp + bottom)) {
             Inset {
                 Text(stringResource(R.string.tab_free), Modifier.padding(top = 22.dp).semantics { heading() }.testTag("tab_title"), fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-0.96).sp, fontWeight = FontWeight.W800)
                 Text(stringResource(R.string.free_sub), Modifier.padding(top = 3.dp, bottom = 12.dp), color = cs.onSurfaceVariant, fontSize = 14.sp)
@@ -73,16 +81,18 @@ internal fun FreeScreen(state: JsonObject, content: JsonObject?, text: FreeText,
                 }
             }
             when (text.seg) {
-                FreeSeg.IDEAS -> IdeasView(content, text, saved, now, act)
-                FreeSeg.SAVED -> Inset { SavedIdeas(saved, act) }
+                FreeSeg.IDEAS -> IdeasView(state, today, content, text, saved, now, act)
+                FreeSeg.SAVED -> {
+                    SavedView(saved, act)
+                    ListsCard(state, content, text, act) { // `tlIdeas`; diferență voită: urcă la „Situația”, pe care mesajul cere să o alegi
+                        text.ask = text.ask.copy(det = Leisure.listAsk(state, text.list, en)); text.adjusting = true; text.seg = FreeSeg.IDEAS; act.tip(R.string.tl_ideas_set); scope.launch { scroll.scrollTo(0) }
+                    }
+                }
             }
         }
+        if (!LocalLocked.current) {
+            ChallengeSheet(state, today, text, act)
+            if (text.holidays) HolidaySheet(today) { text.holidays = false }
+        }
     }
-}
-
-/** Ideile salvate; „Salvată” o scoate. shortcut: căutarea, titlul colecției și listele „de încercat” vin în `SavedView` (sarcina 3 din 5a) */
-@Composable
-private fun SavedIdeas(saved: List<Idea>, act: FreeActs) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    if (saved.isEmpty()) Rows { Text(stringResource(R.string.idea_none), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    saved.forEachIndexed { n, i -> Rows { IdeaCard(n, i, null, true, act) } }
 }

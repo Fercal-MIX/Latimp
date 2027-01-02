@@ -1060,4 +1060,76 @@
     <string name="refine_rain">Bad weather</string>
     <string name="events">Real events</string>
     <string name="events_body">Concerts, shows and weekend outings, on the sites that list them.</string>
+    <!-- Free time: saved ideas, lists, the monthly challenge, the weekend and the days off -->
+    <string name="saved_label">Your collection</string>
+    <string name="saved_title">Saved ideas</string>
+    <string name="idea_gone">Idea deleted</string>
+    <string name="tl_gone">Deleted from the list</string>
+    <string name="free_back">Put back what you deleted</string>
+    <string name="tl_title">Lists to try</string>
+    <string name="tl_to">Add to %1$s</string>
+    <string name="tl_in">Add to the list</string>
+    <string name="tl_none">Nothing here yet. Write what you want to try.</string>
+    <string name="tl_empty">Write what you want to add</string>
+    <string name="tl_full">The list is full. Delete what you\'ve tried.</string>
+    <string name="tl_also">Also ticked for this month\'s challenge</string>
+    <string name="tl_ideas">Ideas from my list</string>
+    <string name="tl_ideas_set">I put the list in Details. Pick the situation and ask for ideas.</string>
+    <string name="tl_offers">Suggestions for your lists</string>
+    <string name="tl_offers_note">Tap a suggestion to put it in the list that\'s open now.</string>
+    <string name="tl_added">Added to %1$s</string>
+    <string name="tl_delete">Delete %1$s</string>
+    <string name="tl_tried">%1$s · tried</string>
+    <string name="we_title">Your weekend, %1$s</string>
+    <string name="we_none">Nothing in your agenda this weekend.</string>
+    <string name="we_busy">Already in your agenda: %1$s.</string>
+    <string name="we_budget">Outings budget: about %1$s lei per weekend.</string>
+    <string name="we_wx">What\'s the weather like?</string>
+    <string name="we_ideas">Ideas for the weekend</string>
+    <string name="br_title">Long weekend: %1$s</string>
+    <string name="br_leave">, or %1$d with one day of leave (%2$s)</string>
+    <string name="br_have">On your days off you have: %1$s.</string>
+    <string name="br_before">Sort it out before, so your break stays free.</string>
+    <string name="br_line">Long weekend %1$s: you have %2$s. Sort it out before.</string>
+    <string name="br_ideas">Ideas for the long weekend</string>
+    <string name="br_all">All days off</string>
+    <string name="hol_title">Days off and long weekends</string>
+    <string name="hol_body">Public holidays on weekdays and how long the break can be.</string>
+    <string name="hol_note">Public holidays from the Labour Code, until the end of %1$d. Some companies have their own rules for bridge days.</string>
+    <string name="ch_off_title">Challenge: something new every month</string>
+    <string name="ch_off_body">An outing or activity you\'ve never done. Tick it when you\'ve done it. No notifications.</string>
+    <string name="ch_now">This month:</string>
+    <string name="ch_title">This month\'s challenge · %1$s</string>
+    <string name="ch_yes">done</string>
+    <string name="ch_no">not yet</string>
+    <string name="ch_did">You did: %1$s.</string>
+    <string name="ch_any">Something new this month: a place, an activity, a recipe.</string>
+    <string name="ch_do">I did it</string>
+    <string name="ch_stop">Stop the challenge</string>
+    <string name="ch_started">Challenge started</string>
+    <string name="ch_stopped">Challenge stopped. What you ticked stays.</string>
+    <string name="ch_ask">What new thing did you do?</string>
+    <string name="ch_short">In short</string>
+    <string name="ch_ph">For example: I went to a pottery workshop</string>
+    <string name="ch_from">Or choose from saved ideas</string>
+    <string name="ch_tick">Tick the month</string>
+    <string name="ch_untick">Remove the tick</string>
+    <string name="ch_empty">Briefly write what you did</string>
+    <string name="ch_ticked">Ticked for %1$s.</string>
+    <plurals name="saved_count">
+        <item quantity="one">%1$d idea. Saving is free.</item>
+        <item quantity="other">%1$d ideas. Saving is free.</item>
+    </plurals>
+    <plurals name="br_days">
+        <item quantity="one">%1$d day off</item>
+        <item quantity="other">%1$d days off</item>
+    </plurals>
+    <plurals name="ch_streak">
+        <item quantity="one">Streak: %1$d month in a row.</item>
+        <item quantity="other">Streak: %1$d months in a row.</item>
+    </plurals>
+    <plurals name="ch_bravo">
+        <item quantity="one">Well done! %1$d month in a row.</item>
+        <item quantity="other">Well done! %1$d months in a row.</item>
+    </plurals>
 </resources>

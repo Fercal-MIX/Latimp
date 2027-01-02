@@ -1,5 +1,6 @@
 package ro.latimp.app.agenda
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -39,19 +41,21 @@ import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.R
 import ro.latimp.app.edit.SheetScaffold
 import ro.latimp.app.edit.TextBox
+import ro.latimp.app.free.tr
 import ro.latimp.app.ui.groupLabel
 import ro.latimp.core.Agenda
 import ro.latimp.core.AgendaView
+import ro.latimp.core.Leisure
 
 private val GROUPS = listOf("sub", "fac", "auto", "casa", "san", "doc", "fis", "per")
 
 /**
- * Foaia „Caută” (`srOpen`/`srRun`, q5f): câmpul (max 60, cu focus din prima), apoi rezultatele „Termene” ca regiune live pentru TalkBack.
+ * Foaia „Caută” (`srOpen`/`srRun`, q5f): câmpul (max 60, cu focus din prima), apoi rezultatele, pe grupuri, ca regiune live pentru TalkBack.
  * Până la prima tastă nu scrie nimic (pe site `srRun` rulează doar la `oninput`); sub 2 litere: „Scrie cel puțin două litere.”.
- * shortcut: grupurile „Persoane”, „Idei salvate” și „Liste de încercat” vin cu etapele 4 și 5, odată cu ecranele lor.
+ * [onSaved] deschide „Salvate”, cu lista dată sau, la o idee, cu cea de acum (`srGo`). shortcut: grupul „Persoane” vine cu etapa 5c, odată cu ecranul lui.
  */
 @Composable
-internal fun SearchSheet(state: JsonObject, today: LocalDate, onGo: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun SearchSheet(state: JsonObject, today: LocalDate, onGo: (String) -> Unit, onSaved: (String?) -> Unit, onDismiss: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val loc = appLocale()
     val tyn = typeNames()
@@ -67,29 +71,43 @@ internal fun SearchSheet(state: JsonObject, today: LocalDate, onGo: (String) -> 
             val v = q
             if (v != null) {
                 val hits = AgendaView.search(state, v, today, tyn, gn)
+                val (ideas, lists) = Leisure.find(state, v) { tr(it, loc) }
                 when {
                     hits == null -> Note(stringResource(R.string.sr_two))
-                    hits.isEmpty() -> Note(stringResource(R.string.sr_none, v.trim()))
+                    hits.isEmpty() && ideas.isEmpty() && lists.isEmpty() -> Note(stringResource(R.string.sr_none, v.trim()))
                     else -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, cs.outline, RoundedCornerShape(16.dp))) {
-                        Text(stringResource(R.string.sr_terms), Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp), color = cs.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.W700)
-                        hits.forEachIndexed { i, x ->
-                            val id = x.str("id").orEmpty()
-                            if (i > 0) HorizontalDivider(color = cs.outline)
-                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sr_$id").clickable(role = Role.Button) { onGo(id) }.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(Agenda.title(x, tyn), fontWeight = FontWeight.W700)
-                                    val d = x.str("d")?.takeIf { Agenda.okDate(it) }?.let { shortDate(LocalDate.parse(it), loc) }.orEmpty() // `nice(x.d)`
-                                    Text((gn[x.str("g")].orEmpty()) + " · " + d, color = cs.onSurfaceVariant, fontSize = 14.sp)
-                                }
-                                Text("›", color = cs.onSurfaceVariant)
-                            }
+                        Hits(R.string.sr_terms, hits) { x ->
+                            val id = x.str("id").orEmpty(); val d = x.str("d")?.takeIf { Agenda.okDate(it) }?.let { shortDate(LocalDate.parse(it), loc) }.orEmpty() // `nice(x.d)`
+                            Hit("sr_$id", Agenda.title(x, tyn), gn[x.str("g")].orEmpty() + " · " + d) { onGo(id) }
                         }
+                        if (hits.isNotEmpty() && ideas.isNotEmpty()) HorizontalDivider(color = cs.outline)
+                        Hits(R.string.saved_title, ideas) { Hit("sr_idea_${ideas.indexOf(it)}", tr(it.t), null) { onSaved(null) } }
+                        if (hits.size + ideas.size > 0 && lists.isNotEmpty()) HorizontalDivider(color = cs.outline)
+                        Hits(R.string.tl_title, lists) { x -> val name = tr(Leisure.lists.firstOrNull { it.first == x.k }?.second.orEmpty()); Hit("sr_tl_${x.id}", x.n, if (x.done) stringResource(R.string.tl_tried, name) else name) { onSaved(x.k) } }
                     }
                 }
             }
         }
     }
 }
+
+/** Un grup de rezultate, cu titlul lui; nimic dacă e gol. */
+@Composable
+private fun <T> Hits(@StringRes title: Int, l: List<T>, row: @Composable (T) -> Unit) {
+    if (l.isEmpty()) return
+    Text(stringResource(title), Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp).semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.W700)
+    l.forEachIndexed { i, x -> if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline); row(x) }
+}
+
+@Composable
+private fun Hit(tag: String, title: String, sub: String?, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.W700)
+            if (sub != null) Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        }
+        Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 
 @Composable
 private fun Note(t: String) = Text(t, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)

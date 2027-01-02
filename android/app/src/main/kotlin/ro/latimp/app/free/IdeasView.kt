@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -96,14 +97,10 @@ private val POSTERS = listOf(Color(0xFF11523A) to LIGHT, Color(0xFFB03D0B) to LI
 
 /** „Idei” (`ideasView`: q4a1, q8d). shortcut: cardul vremii vine cu 5b; cardul de plată și butoanele inteligenței artificiale, cu etapa 6 */
 @Composable
-internal fun IdeasView(content: JsonObject?, text: FreeText, saved: List<Idea>, now: LocalDateTime, act: FreeActs) {
+internal fun IdeasView(state: JsonObject, today: LocalDate, content: JsonObject?, text: FreeText, saved: List<Idea>, now: LocalDateTime, act: FreeActs) {
     val ask = text.ask; val cat = Leisure.categories.first { it.k == ask.cat }; val say = ask.cat == "say"
     Inset {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(tabAccent(Tab.FREE, isSystemInDarkTheme())).padding(22.dp).testTag("free_hero").semantics(mergeDescendants = true) { }) {
-            HeroText(fullDate(now.toLocalDate(), appLocale()), 14, FontWeight.W700, 0.86f)
-            HeroText(tr(Leisure.dayTitle(now)), 26, FontWeight.W800, 1f)
-            HeroText(stringResource(R.string.free_hero), 14, FontWeight.W400, 0.94f)
-        }
+        FreeHero("free_hero", fullDate(now.toLocalDate(), appLocale()), tr(Leisure.dayTitle(now)), stringResource(R.string.free_hero))
         FieldLabel(stringResource(R.string.free_suggest))
     }
     Chips { Leisure.suggestions(now).forEachIndexed { n, (t, a) -> val det = tr(a.det); Pill(tr(t), null, "sug_$n", 48.dp, card = true) { text.ask = a.copy(det = det); text.adjusting = a.filtered > 0 } } }
@@ -125,12 +122,23 @@ internal fun IdeasView(content: JsonObject?, text: FreeText, saved: List<Idea>, 
         Text(stringResource(R.string.free_unlimited), Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
     }
     if (text.ideas.isNotEmpty()) key(text.asked) { Results(text, saved, say, act) }
-    if (ask.cat == "out" || ask.cat == "soc") Inset { Events(content) }
+    Inset { Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
+        WeekendCard(state, today, text, act)
+        ChallengeCard(state, content, today, text, act)
+        if (ask.cat == "out" || ask.cat == "soc") Events(content)
+    } }
 }
+
+/** `.hero` în culoarea filei. */
+@Composable
+internal fun FreeHero(tag: String, label: String, title: String, sub: String) =
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(tabAccent(Tab.FREE, isSystemInDarkTheme())).padding(22.dp).testTag(tag).semantics(mergeDescendants = true) { }) {
+        HeroText(label, 14, FontWeight.W700, 0.86f); HeroText(title, 26, FontWeight.W800, 1f); HeroText(sub, 14, FontWeight.W400, 0.94f)
+    }
 
 /** `.chips.sc`: un rând care se derulează până la marginea ecranului. */
 @Composable
-private fun Chips(content: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) { content() }
+internal fun Chips(content: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) { content() }
 
 /** „Ajustează”: filtrele și bugetul; numărul e al filtrelor. */
 @Composable
@@ -231,9 +239,10 @@ internal fun IdeaCard(n: Int, i: Idea, a: Ask?, on: Boolean, act: FreeActs, modi
             if (tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { tags.forEach { Tag(it, false) } }
         }
         FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(8.dp)) {
-            TextLink("idea_save_$n", if (on) R.string.idea_saved else R.string.idea_save, about = title) { act.save(i) }
+            if (a != null) TextLink("idea_save_$n", if (on) R.string.idea_saved else R.string.idea_save, about = title) { act.save(i) }
             if (a?.cat != "say") TextLink("idea_agenda_$n", R.string.idea_agenda, about = title) { act.toAgenda(i) }
             if (i.m.isNotEmpty()) TextLink("idea_map_$n", R.string.idea_map, about = title) { openLink(uri, MAPS + Uri.encode(i.m)) }
+            if (a == null) TextLink("idea_save_$n", R.string.btn_delete, quiet = true, about = title) { act.save(i) }
         }
     }
 }
@@ -242,9 +251,9 @@ internal fun IdeaCard(n: Int, i: Idea, a: Ask?, on: Boolean, act: FreeActs, modi
 @Composable
 private fun Events(content: JsonObject?) {
     val l = remember(content) { Leisure.events(content) }; val uri = LocalUriHandler.current
-    if (l.isNotEmpty()) Box(Modifier.padding(top = 14.dp)) { Rows { Column(Modifier.padding(16.dp)) {
+    if (l.isNotEmpty()) Rows { Column(Modifier.padding(16.dp)) {
         Text(stringResource(R.string.events), Modifier.semantics { heading() }, fontWeight = FontWeight.W700)
         Text(stringResource(R.string.events_body), Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Pills { l.forEachIndexed { n, (name, url) -> Pill(name, null, "event_$n", 48.dp) { openLink(uri, url) } } }
-    } } }
+    } }
 }

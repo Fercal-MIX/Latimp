@@ -49,14 +49,16 @@ object Breaks {
     /** `budWk`: bugetul de ieșiri pe un weekend; 0 dacă nu e pus. */
     fun budget(s: JsonObject): Double = ItemRules.plus((s["bud"] as? JsonObject)?.get("fun")).let { if (it > 0) it / 4 else 0.0 }
 
-    /** `wkndIdeas`: [a] pentru weekend, cu agenda și vremea în Detalii (în română, ca pe site) și bugetul pus de om. */
-    fun weekendAsk(a: Ask, s: JsonObject, today: LocalDate): Ask {
-        val names = Config.table("tyn").mapValues { ItemRules.text(it.value).orEmpty() }; val b = budget(s)
-        val busy = weekendBusy(s, today).joinToString("; ") { (d, x) -> (if (d.dayOfWeek == DayOfWeek.SATURDAY) "sâmbătă: " else "duminică: ") + Agenda.title(x, names) }
+    /** `wkndIdeas`: [a] pentru weekend, cu agenda și vremea în Detalii și bugetul pus de om. [en] = în engleză, cu numele tipurilor din [names]: textul se vede în câmp. */
+    fun weekendAsk(a: Ask, s: JsonObject, today: LocalDate, names: Map<String, String> = Config.table("tyn").mapValues { ItemRules.text(it.value).orEmpty() }, en: Boolean = false): Ask {
+        val b = budget(s); val sat = if (en) "Saturday" else "sâmbătă"; val sun = if (en) "Sunday" else "duminică"
+        val busy = weekendBusy(s, today).joinToString("; ") { (d, x) -> (if (d.dayOfWeek == DayOfWeek.SATURDAY) sat else sun) + ": " + Agenda.title(x, names) }
         return a.copy(time = "O zi", bud = if (b == 0.0) a.bud else if (b < 50) "Sub 50 lei" else if (b < 150) "Sub 150 lei" else Leisure.ANY_BUDGET,
-            det = ((if (busy.isEmpty()) "" else "În weekend am deja: $busy. ") + (a.wx?.let { "Vremea: ${it.lowercase()}." } ?: "")).take(200))
+            det = ((if (busy.isEmpty()) "" else (if (en) "This weekend I already have" else "În weekend am deja") + ": $busy. ") + (a.wx?.let { if (en) "Weather: ${Leisure.en(it).lowercase()}." else "Vremea: ${it.lowercase()}." } ?: "")).take(200))
     }
 
-    /** `brIdeas`: [a] pentru minivacanța [b]; [day] scrie o dată în română („sâm., 2 ian.”). */
-    fun breakAsk(a: Ask, b: Break, day: (LocalDate) -> String): Ask = a.copy(time = "Weekend", det = "Avem ${b.days} zile libere, ${day(b.from)} – ${day(b.to)}. Vrem o mică vacanță sau ieșiri.".take(200))
+    /** `brIdeas`: [a] pentru minivacanța [b]; [day] scrie o dată („sâm., 2 ian.”), în limba textului. */
+    fun breakAsk(a: Ask, b: Break, en: Boolean = false, day: (LocalDate) -> String): Ask = "${day(b.from)} – ${day(b.to)}".let { r ->
+        a.copy(time = "Weekend", det = (if (en) "We have ${b.days} ${if (b.days == 1) "day" else "days"} off, $r. We'd like a short trip or some outings." else "Avem ${b.days} zile libere, $r. Vrem o mică vacanță sau ieșiri.").take(200))
+    }
 }

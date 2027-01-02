@@ -12,9 +12,9 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -192,7 +192,7 @@ internal class SavedTest : FirstHarness() {
     }
     private fun everythingFits() {
         panel("""{"try_lists":[{"name":"Filme","items":["Arrival","Un film cu un titlu mai lung decât rândul"]}],"challenge":{"month":"$month","title":"Patinoar","text":"Mergi o dată.","steps":["Alege unul"]}}""")
-        val page = hasAnyAncestor(hasTestTag("page")); val sheet = hasAnyAncestor(isDialog())
+        val page = hasAnyAncestor(hasTestTag("page")); val sheet = !hasAnyAncestor(hasAnyDescendant(hasTestTag("page"))) // altă fereastră
         saved(more = TWO + LISTS + ""","bud":{"fun":300}"""); fits(page); click("free_seg_ideas"); fits(page); click("ch_on"); fits(page); click("ch_do"); fits(sheet); click("ch_cancel"); click("hol_open"); fits(sheet)
     }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun fitsOnACommonPhone() = everythingFits()

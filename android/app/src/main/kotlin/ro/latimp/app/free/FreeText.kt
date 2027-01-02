@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import java.util.Locale
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonObject
 import ro.latimp.app.R
@@ -31,7 +32,8 @@ internal fun segName(s: FreeSeg, saved: Int): String = stringResource(s.label) +
 
 /** Un text din [Leisure], în limba aplicației; în stare și în linkuri rămâne româna. */
 @Composable
-internal fun tr(ro: String): String = if (appLocale().language == "en") Leisure.en(ro) else ro
+internal fun tr(ro: String): String = tr(ro, appLocale())
+internal fun tr(ro: String, l: Locale): String = if (l.language == "en") Leisure.en(ro) else ro
 
 /** „Timp liber”: ce e ales, scris și primit, în `ViewModel`: trece peste rotire, peste blocarea cu PIN și peste schimbarea filei, dar nu ajunge în starea salvată la sistem și nici pe disc. */
 class FreeText {
@@ -46,6 +48,13 @@ class FreeText {
     var asked by mutableIntStateOf(0); private set
     /** Cartonașul din față. */
     var page by mutableIntStateOf(0)
+    /** Lista „de încercat” deschisă (`TLF`) și ce e scris în câmpul ei. */
+    var list by mutableStateOf("film")
+    var entry by mutableStateOf("")
+    /** Ce e scris în foaia „Ce ai făcut nou?”; `null` = închisă. */
+    var did by mutableStateOf<String?>(null)
+    /** Foaia „Zile libere și minivacanțe” e deschisă. */
+    var holidays by mutableStateOf(false)
     /** Titlurile arătate, oricare ar fi fost întrebarea: ce tocmai s-a refuzat nu revine cât mai sunt altele. */
     private var shown = emptyList<String>()
 

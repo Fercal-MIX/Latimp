@@ -37,7 +37,7 @@ import ro.latimp.core.Recap
 
 /**
  * „Anul tău în LaTimp” (`yrShow`, `yrCopy`, q5f).
- * shortcut: ce vine din Timp liber (lucruri noi, liste, idei, cadouri) se arată doar când agenda, adusă de pe site, le are; mereu de la etapele 5 și 7.
+ * shortcut: cadourile se arată doar când agenda, adusă de pe site, le are; mereu de la etapa 5c.
  */
 @Composable
 internal fun YearSheet(state: JsonObject, today: LocalDate, onDismiss: () -> Unit) {
@@ -45,7 +45,7 @@ internal fun YearSheet(state: JsonObject, today: LocalDate, onDismiss: () -> Uni
     val y = remember(state, today) { Recap.year(state, today) }; val saving = money(y.saving * 12, loc)
     val done = pluralStringResource(R.plurals.yr_done, y.done); val new = pluralStringResource(R.plurals.yr_new, y.tried.size); val lists = pluralStringResource(R.plurals.yr_lists, y.listed)
     val text = stringResource(R.string.yr_text, y.year, listOfNotNull(
-        "${y.done} $done", "${y.tried.size} $new".takeIf { y.tried.isNotEmpty() }, "${y.listed} $lists".takeIf { y.listed > 0 }, stringResource(R.string.yr_text_save, saving).takeIf { y.saving > 0 },
+        "${y.done} $done", "${y.tried.size} $new", "${y.listed} $lists", stringResource(R.string.yr_text_save, saving).takeIf { y.saving > 0 },
     ).joinToString())
     var copied by remember { mutableIntStateOf(0) }
     SheetScaffold(onDismiss) {
@@ -54,9 +54,9 @@ internal fun YearSheet(state: JsonObject, today: LocalDate, onDismiss: () -> Uni
             Tiles(listOfNotNull(
                 Triple("yr_done", "${y.done}", done),
                 Triple("yr_save", stringResource(R.string.price_lei, saving), stringResource(if (y.saving > 0) R.string.yr_save else R.string.yr_save_none)),
-                Triple("yr_new", "${y.tried.size}", new).takeIf { y.tried.isNotEmpty() },
-                Triple("yr_lists", "${y.listed}", lists).takeIf { y.listed > 0 },
-                Triple("yr_ideas", "${y.saved}", pluralStringResource(R.plurals.yr_ideas, y.saved)).takeIf { y.saved > 0 },
+                Triple("yr_new", "${y.tried.size}", new),
+                Triple("yr_lists", "${y.listed}", lists),
+                Triple("yr_ideas", "${y.saved}", pluralStringResource(R.plurals.yr_ideas, y.saved)),
                 Triple("yr_gifts", "${y.gifts}", pluralStringResource(R.plurals.yr_gifts, y.gifts)).takeIf { y.gifts > 0 },
             ), columns(2, 1, 90, 200)) { (tag, value, label), m -> Figure(tag, value, label, 24, m) }
         }

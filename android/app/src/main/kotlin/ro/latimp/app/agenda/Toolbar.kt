@@ -39,7 +39,7 @@ import ro.latimp.app.R
 import ro.latimp.app.edit.siteIcon
 import ro.latimp.app.ui.groupLabel
 
-private val IC_SEARCH = siteIcon("search", "M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0z", "M16 16l4.5 4.5")
+internal val IC_SEARCH = siteIcon("search", "M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0z", "M16 16l4.5 4.5")
 private val IC_FILTER = siteIcon("filter", "M4 6h16M7 12h10M10 18h4") // `FIC` din q9v
 
 /**

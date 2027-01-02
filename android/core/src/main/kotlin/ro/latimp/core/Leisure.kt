@@ -187,6 +187,21 @@ object Leisure {
     /** `unsave`, după idee, nu după loc: a doua apăsare nu șterge alta. */
     fun unsave(s: JsonObject, i: Idea): JsonObject { val l = raw(s["saved"]); val at = l.indexOfFirst { idea(it) == i }; return if (at < 0) s else s.with("saved", l.filterIndexed { k, _ -> k != at }) }
 
+    /** „Anulează”: ce a scos [after] din lista [k] (`saved` sau `tl`) a lui [before] revine în [now], pe locul lui, cu tot ce avea. Aceeași stare = nu lipsește nimic sau a revenit altfel. */
+    fun putBack(k: String, before: JsonObject, after: JsonObject, now: JsonObject): JsonObject {
+        val old = raw(before[k]); val left = raw(after[k]); val l = raw(now[k])
+        val at = old.indices.firstOrNull { old[it] != left.getOrNull(it) } ?: return now
+        fun key(e: JsonElement) = (e as? JsonObject)?.get(if (k == "tl") "id" else "t")
+        return if (l.any { key(it) == key(old[at]) }) now else now.with(k, l.toMutableList().also { it.add(minOf(at, l.size), old[at]) })
+    }
+
+    /** Grupurile „Idei salvate” și „Liste de încercat” din `srRun`: cel mult 8 fiecare, de la două litere. [tr] = textul de pe ecran, ca în engleză să se găsească ce se vede. */
+    fun find(s: JsonObject, q: String, tr: (String) -> String = { it }): Pair<List<Idea>, List<Listed>> {
+        val n = AgendaView.dia(ItemRules.jsTrim(q)); if (n.length < 2) return emptyList<Idea>() to emptyList()
+        fun has(vararg t: String) = t.any { n in AgendaView.dia(it) || n in AgendaView.dia(tr(it)) }
+        return saved(s).filter { has(it.t, it.d) }.take(8) to listed(s).filter { has(it.n) }.take(8)
+    }
+
     /** `toAgenda`: ciorna formularului, peste o săptămână; nu salvează nimic. */
     fun toDraft(i: Idea, today: LocalDate): JsonObject = JsonObject(mapOf("g" to JsonPrimitive("per"), "t" to JsonPrimitive("ev"), "n" to JsonPrimitive(i.t.take(60)), "d" to JsonPrimitive("${today.plusDays(7)}"), "rep" to JsonPrimitive(0), "auto" to JsonPrimitive(false), "note" to JsonPrimitive("")))
 
@@ -214,8 +229,8 @@ object Leisure {
 
     fun listDelete(s: JsonObject, id: String): JsonObject { val l = raw(s["tl"]); val left = l.filter { listed(it)?.id != id }; return if (left.size == l.size) s else s.with("tl", left) }
 
-    /** `tlIdeas`: textul pentru Detalii, din primele cinci nebifate ale listei [k]. */
-    fun listAsk(s: JsonObject, k: String): String = ("Vreau ceva din lista mea: " + listed(s).filter { it.k == k && !it.done }.take(5).joinToString(", ") { it.n } + ".").take(200)
+    /** `tlIdeas`: textul pentru Detalii, din primele cinci nebifate ale listei [k]; [en] = în engleză, cum îl vede omul în câmp. */
+    fun listAsk(s: JsonObject, k: String, en: Boolean = false): String = ((if (en) "I want something from my list: " else "Vreau ceva din lista mea: ") + listed(s).filter { it.k == k && !it.done }.take(5).joinToString(", ") { it.n } + ".").take(200)
 
     /** „Propuneri pentru liste” din panou: numele și ce nu e deja în vreo listă. */
     fun offers(content: JsonObject?, s: JsonObject): List<Pair<String, List<String>>> {

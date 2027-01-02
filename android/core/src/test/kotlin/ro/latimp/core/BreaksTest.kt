@@ -57,6 +57,12 @@ class BreaksTest {
         }
     }
 
+    @Test fun requestsInEnglish() {
+        val sat = LocalDate.of(2027, 1, 2); val s = obj("""{"items":[{"id":"r","g":"auto","t":"rca","n":"B 12","d":"2027-01-03"}]}""")
+        assertEquals("This weekend I already have: Sunday: Insurance · B 12. Weather: rain.", Breaks.weekendAsk(Ask(wx = "Ploaie"), s, sat, mapOf("rca" to "Insurance"), true).det); assertEquals("", Breaks.weekendAsk(Ask(), obj("{}"), sat, emptyMap(), true).det)
+        assertEquals("We have 2 days off, 2027-01-06 – 2027-01-07. We'd like a short trip or some outings.", Breaks.breakAsk(Ask(), Breaks.next(sat).first(), true) { "$it" }.det); assertEquals("I want something from my list: .", Leisure.listAsk(s, "film", true))
+    }
+
     @Test fun damagedAgendaDoesNotThrow() {
         val day = LocalDate.of(2026, 12, 31)
         for (bad in listOf("null", "5", "{}", "[null,5,{}]", """[{"d":{}},{"d":"2027-01-02","g":[]}]""")) { val s = obj("""{"items":$bad,"bud":$bad}"""); Breaks.weekendBusy(s, day); Breaks.warn(s, day); assertEquals(0.0, Breaks.budget(s), 0.0); Breaks.weekendAsk(Ask(), s, day) }
