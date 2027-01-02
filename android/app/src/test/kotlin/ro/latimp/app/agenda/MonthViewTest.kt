@@ -158,8 +158,9 @@ class MonthViewTest {
     @Test @Config(qualifiers = "en-w360dp-h2400dp") fun englishMonthNameAndDescriptions() {
         start()
         rule.onNodeWithTag("cal_title").assertTextEquals("December 2026")
-        assertEquals("Dec 25, 2 due dates, Crăciunul", desc("cday_2026-12-25"))
+        assertEquals("Dec 25, 2 due dates, Christmas Day", desc("cday_2026-12-25"))
         assertEquals("Dec 21, 1 due date", desc("cday_2026-12-21"))
+        rule.onNodeWithTag("cday_2026-12-25").performClick(); rule.waitForIdle(); rule.onNodeWithTag("cal_day_title").assertTextEquals("Dec 25 · Christmas Day")
         rule.onNodeWithText("Dot: due date. Coloured number: public holiday.").assertExists()
     }
 

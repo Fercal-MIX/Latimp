@@ -6,6 +6,8 @@ import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -25,9 +27,11 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.time.Instant
 import java.time.YearMonth
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -43,6 +47,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLog
+import ro.latimp.app.AppCore
 import ro.latimp.app.MainActivity
 import ro.latimp.app.first.FirstHarness
 import ro.latimp.app.remind.FcmHarness
@@ -72,7 +77,7 @@ internal class SavedTest : FirstHarness() {
         inOrder("sr_open", "saved_hero", "idea_0", "idea_1", "tl_film", "tl_n", "tl_a1", "tl_a2", "tl_ideas")
         for (t in listOf("Colecția ta", "Idei salvate", "2 idei. Salvarea este gratuită.")) assertTrue(t, shown(t))
         rule.onNodeWithTag("idea_save_0").assertTextEquals("Șterge"); assertFalse("fără loc în hartă, fără buton", has("idea_map_0")); assertTrue(has("idea_map_1")); assertTrue(has("idea_agenda_0"))
-        click("idea_save_0"); island("Scoasă din salvate"); assertEquals(listOf("Drumeție de o zi"), list("saved").map { it.s("t") }); assertTrue(shown("1 idee. Salvarea este gratuită.")); rule.onNodeWithTag("free_seg_saved").assertTextEquals("Salvate 1")
+        click("idea_save_0"); assertTrue(shown("Idee ștearsă")); assertFalse("un singur mesaj", shown("Scoasă din salvate")); assertEquals(listOf("Drumeție de o zi"), list("saved").map { it.s("t") }); assertTrue(shown("1 idee. Salvarea este gratuită.")); rule.onNodeWithTag("free_seg_saved").assertTextEquals("Salvate 1")
         click("idea_save_0"); assertTrue(shown("0 idei. Salvarea este gratuită.")); assertTrue(shown("Nu ai salvat nimic încă."))
         for (t in listOf("Alegeți împreună", "vot", "Raportează")) assertFalse(t, shown(t)) // votul vine cu 5b
     }
@@ -93,6 +98,7 @@ internal class SavedTest : FirstHarness() {
         click("tl_add"); island("Scrie ce vrei să adaugi"); assertEquals(3, list("tl").size)
         type("tl_n", "  Arrival  "); click("tl_add"); val x = list("tl").first(); assertEquals(listOf("film", "Arrival", "false"), listOf("k", "n", "dn").map { x.s(it) }); assertEquals("câmpul se golește", "", typed("tl_n"))
         type("tl_n", "x".repeat(99)); assertEquals(80, typed("tl_n")!!.length); done("tl_n"); assertEquals(5, list("tl").size)
+        rule.onNodeWithTag("tl_n").assertIsFocused(); type("tl_n", "Alien"); done("tl_n"); assertEquals("mai multe la rând, cu tastatura deschisă", 6, list("tl").size); done("tl_n"); rule.onNodeWithTag("tl_n").assertIsNotFocused(); click("tl_x_" + list("tl").first().s("id"))
         click("tl_a1"); rule.onNodeWithTag("tl_a1").assertIsOn(); assertEquals("true", list("tl").first { it.s("id") == "a1" }.s("dn")); inOrder("tl_${x.s("id")}", "tl_a1"); click("tl_a1"); rule.onNodeWithTag("tl_a1").assertIsOff(); assertNull("fără provocare pornită nu se bifează luna", did())
         assertEquals(listOf("Șterge Dune"), rule.onNodeWithTag("tl_x_a1").fetchSemanticsNode().config[SemanticsProperties.ContentDescription]); click("tl_x_a1"); assertFalse(has("tl_a1"))
         click("tl_carte"); assertTrue(shown("Nimic aici încă. Scrie ce vrei să încerci.")); assertTrue(shown("Adaugă la cărți")); assertFalse(has("tl_ideas"))
@@ -106,7 +112,7 @@ internal class SavedTest : FirstHarness() {
     @Test fun panelProposalsShown() {
         panel("""{"try_lists":[{"name":"Filme bune","items":["dune","Arrival","Blade Runner"]},{"name":"Gol","items":["Solaris"]},5]}"""); saved(more = LISTS)
         assertTrue(shown("Propuneri pentru liste")); assertTrue(shown("Filme bune")); for (t in listOf("+ dune", "Gol", "+ Solaris")) assertFalse(t, shown(t))
-        click("tl_carte"); twice("tl_offer_0_0"); island("Adăugat la cărți"); assertEquals("în lista deschisă, o singură dată", listOf("Arrival"), list("tl").filter { it.s("k") == "carte" }.map { it.s("n") }); assertFalse(shown("+ Arrival")); assertTrue(shown("+ Blade Runner"))
+        assertEquals(listOf("Adaugă Arrival"), rule.onNodeWithTag("tl_offer_0_0").fetchSemanticsNode().config[SemanticsProperties.ContentDescription]); click("tl_carte"); twice("tl_offer_0_0"); island("Adăugat la cărți"); assertEquals("în lista deschisă, o singură dată", listOf("Arrival"), list("tl").filter { it.s("k") == "carte" }.map { it.s("n") }); assertFalse(shown("+ Arrival")); assertTrue(shown("+ Blade Runner"))
     }
     @Test fun noProposalsWithoutThePanel() { saved(more = LISTS); assertFalse(shown("Propuneri pentru liste")) }
 
@@ -134,6 +140,28 @@ internal class SavedTest : FirstHarness() {
         rule.onNodeWithTag("tl_a2").performScrollTo().performClick(); settle(); assertEquals("a doua atingere nu bifează vecinul", "false", list("tl")[2].s("dn"))
         click("tl_a2"); assertEquals("luna rămâne a primului", "Dune", did()); twice("tl_x_a1"); assertEquals(listOf("Arrival", "Solaris"), names())
         rule.onNodeWithTag("tl_x_a2").performScrollTo().performClick(); settle(); assertEquals(2, names().size)
+    }
+
+    // Rânduri diferite, atinse repede una după alta: nu e o atingere dublă.
+    @Test fun quickTicksOnDifferentRowsAllCount() {
+        panel("""{"try_lists":[{"name":"Cărți","items":["Unu","Doi","Trei"]}]}"""); saved(more = ""","tl":[{"id":"a1","k":"film","n":"Dune","dn":false},{"id":"a2","k":"film","n":"Solaris","dn":false},{"id":"a3","k":"film","n":"Alien","dn":false}]""")
+        var ms = 10_000_000L; val base = Instant.now(); AppCore.elapsed = { ms }; AppCore.clock = { base.plusMillis(ms) }
+        fun tap(tag: String, after: Long) { ms += after; rule.onNodeWithTag(tag).performScrollTo().performClick(); settle() }
+        tap("tl_a1", 1000); tap("tl_a2", 400); assertEquals(listOf("true", "true", "false"), list("tl").map { it.s("dn") }); tap("tl_a2", 400); assertEquals("același rând, prea repede", "true", list("tl")[1].s("dn"))
+        tap("tl_a3", 200); assertEquals("atingere dublă, alt rând sub deget", "false", list("tl")[2].s("dn")); tap("tl_offer_0_0", 1000); tap("tl_offer_0_0", 400); assertEquals(listOf("Doi", "Unu"), names().take(2))
+    }
+
+    @Test fun clockSetBackDoesNotBlockTaps() { saved(more = LISTS); click("tl_a1"); AppCore.clock = { Instant.now().minusSeconds(3600) }; click("tl_a1"); assertEquals("false", list("tl")[0].s("dn")) }
+
+    @Test fun challengeDoubleTapOnOnAndOff() { ideas(); twice("ch_on"); assertEquals("true", state()["ch"]!!.jsonObject.s("on")); twice("ch_off"); assertEquals("false", state()["ch"]!!.jsonObject.s("on")) }
+
+    // Două idei cu același titlu, dintr-o stare veche: pleacă și revine chiar cea atinsă.
+    @Test fun deleteTakesTheTappedCard() {
+        saved(more = ""","saved":[{"t":"Picnic","d":"unu"},{"t":"Picnic","d":"doi"}]"""); val was = state()["saved"]; click("idea_save_1"); assertEquals(listOf("unu"), list("saved").map { it.s("d") }); undo(); assertEquals(was, state()["saved"])
+    }
+
+    @Test @Config(qualifiers = "ro-w360dp-h700dp") fun weekendIdeasComeIntoView() {
+        ideas(); click("we_ideas"); rule.mainClock.advanceTimeBy(200); settle(); val at = y("ideas_title"); assertTrue("$at", at in 0f..rule.onNodeWithTag("page").fetchSemanticsNode().size.height / 2f)
     }
 
     @Test fun searchFindsSavedAndLists() {
@@ -215,7 +243,11 @@ internal class SavedAccountTest : FcmHarness() {
             rule.onNodeWithTag("tab_free").performClick(); settle(); tap("free_seg_saved"); tap("idea_save_0"); rule.onNodeWithTag("tl_n").performScrollTo().performTextReplacement("Dune"); settle(); tap("tl_add")
             fun tl() = (cloud["tl"] as? JsonArray).orEmpty().map { it.jsonObject }
             until("ideea ștearsă și lista ajung în cont") { later(300); (cloud["saved"] as? JsonArray)?.size == 1 && tl().size == 1 }
-            tap("tl_" + tl().single()["id"]!!.toString().trim('"')); until("bifa și luna ajung în cont") { later(300); "\"dn\":true" in "${tl()}" && "Dune" in "${cloud["ch"]}" }
+            // alt telefon pune ceva între timp, apoi „Anulează”: revin amândouă
+            cloud = JsonObject(cloud + ("tl" to JsonArray(tl() + JsonObject(mapOf("id" to JsonPrimitive("alt"), "k" to JsonPrimitive("loc"), "n" to JsonPrimitive("Bran"), "dn" to JsonPrimitive(false)))))); rev++
+            tap("idea_save_0"); until("unirea cu celălalt telefon") { later(300); (cloud["saved"] as? JsonArray).orEmpty().isEmpty() && tl().size == 2 }
+            rule.onNodeWithText("Anulează").performClick(); settle(); until("ideea revine în cont") { later(300); (cloud["saved"] as? JsonArray)?.size == 1 && tl().size == 2 }
+            tap("tl_" + tl().first { "Dune" in "$it" }["id"]!!.toString().trim('"')); until("bifa și luna ajung în cont") { later(300); "\"dn\":true" in "${tl()}" && "Dune" in "${cloud["ch"]}" }
         }
     }
 }

@@ -3,8 +3,11 @@ package ro.latimp.app.free
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -17,6 +20,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.serialization.json.JsonObject
@@ -27,7 +31,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
 import ro.latimp.core.LtState
@@ -74,7 +80,14 @@ class WeekendTest {
         click("we_wx_1"); rule.onNodeWithTag("we_wx_1").assertIsSelected(); click("we_wx_1"); rule.onNodeWithTag("we_wx_1").assertIsNotSelected(); click("we_wx_1"); click("we_ideas")
         assertEquals("În weekend am deja: sâmbătă: RCA · B 12 ABC. Vremea: ploaie.", details()); assertTrue(has("idea_0"))
         rule.onNodeWithTag("flt_time_2").assertIsSelected(); rule.onNodeWithTag("flt_wx_1").assertIsSelected(); rule.onNodeWithTag("free_bud").assertTextContains("Sub 150 lei")
-        click("br_ideas"); assertEquals("Avem 2 zile libere, mie., 6 ian. – joi, 7 ian.. Vrem o mică vacanță sau ieșiri.", details()); rule.onNodeWithTag("flt_time_3").assertIsSelected()
+        click("br_ideas"); assertEquals("Avem 2 zile libere, mie., 6 ian. – joi, 7 ian. Vrem o mică vacanță sau ieșiri.", details()); rule.onNodeWithTag("flt_time_3").assertIsSelected()
+    }
+    // 1 iunie 2027 e marți: lunea de punte a trecut deja.
+    @Test fun oneDayBreakInPlainWords() {
+        show(today = LocalDate.of(2027, 6, 1)); free(); assertTrue(shown("mar., 1 iun.: 1 zi liberă")); assertFalse(shown("cu o zi de concediu")); click("br_ideas"); assertEquals("Avem o zi liberă, mar., 1 iun. Vrem o mică vacanță sau ieșiri.", details())
+    }
+    @Test fun breakInProgress() {
+        show(BILL, today = LocalDate.of(2027, 1, 7)); assertFalse("a început deja", has("br_warn")); free(); assertTrue(shown("mie., 6 ian. – joi, 7 ian.: 2 zile libere, sau 5 cu o zi de concediu (vin., 8 ian.)"))
     }
     // Pe site, din „Ce spun” ar veni formulări de refuz, nu idei de weekend.
     @Test fun weekendIdeasAreNeverWordings() { show(); free(); click("cat_say"); click("we_ideas"); rule.onNodeWithTag("cat_out").assertIsSelected(); assertTrue(shown("Idei · ")); assertFalse(shown("Formulări")) }
@@ -93,6 +106,18 @@ class WeekendTest {
     @Test fun agendaCardWhenNothingIsUrgent() {
         show(BILL, d = 1); assertTrue(has("br_warn")); assertTrue(shown("Minivacanță: mie., 6 ian. – joi, 7 ian.")); assertTrue(shown("În zilele libere ai: Curent · Enel (6 ian.). Rezolvă înainte, ca să ai pauza liberă."))
     }
+    // Oricâte ar fi în minivacanță, butoanele insulei rămân pe ecran, iar cuvintele întregi.
+    private fun manyInTheBreak() { show((1..9).joinToString { """{"id":"b$it","g":"fac","t":"xf","n":"Factura lungă numărul $it","d":"2027-01-06"}""" } + ",$RCA"); rule.onNodeWithTag("island").performClick(); rule.waitForIdle(); rule.onNodeWithTag("island_open").assertIsDisplayed() }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h640dp") fun longBreakKeepsTheIslandButtons() { manyInTheBreak(); assertTrue(shown("și încă 7")) }
+    private fun words(tag: String) {
+        for (n in rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).fetchSemanticsNodes().also { assertTrue(it.size > 1) }) {
+            val l = mutableListOf<TextLayoutResult>(); n.config[SemanticsActions.GetTextLayoutResult].action!!(l); val t = l.single().layoutInput.text.text
+            for (i in 0 until l.single().lineCount - 1) l.single().getLineEnd(i).let { assertTrue("$t, rândul $i: rupt la $it", t[it - 1].isWhitespace() || t[it - 1] == '-' || t.getOrNull(it)?.isWhitespace() != false) }
+        }
+    }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h3600dp") fun breakFitsWithHugeText() { RuntimeEnvironment.setFontScale(2f); show("$RCA,$BILL"); rule.onNodeWithTag("island").performClick(); rule.waitForIdle(); words("island_big") }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h3600dp") fun breakCardFitsWithHugeText() { RuntimeEnvironment.setFontScale(2f); show(BILL, d = 1); words("br_warn") }
+
     @Test fun noWarningWithoutItemsInTheBreak() { show(DENT, d = 1); assertFalse(has("br_warn")) }
 
     @Test @Config(qualifiers = "en-w360dp-h3600dp") fun englishTexts() {

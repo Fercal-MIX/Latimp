@@ -146,7 +146,7 @@ internal class IdeasTest : FirstHarness() {
         rule.onNodeWithTag("idea_save_0").assertTextEquals("Salvată"); rule.onNodeWithTag("free_seg_saved").assertTextEquals("Salvate 1")
         twice("idea_save_1"); assertEquals("a doua atingere nu o scoate", listOf(b, a), keptIdeas().map { it.s("t") })
         click("free_seg_saved"); assertEquals(listOf(b, a), ideas()); assertFalse(has("ideas_go")); assertFalse("fără loc în carusel", SemanticsProperties.StateDescription in idea(0)!!.config)
-        click("idea_save_0"); island("Scoasă din salvate"); assertEquals(listOf(a), ideas()); click("idea_save_0"); assertTrue(shown("Nu ai salvat nimic încă.")); rule.onNodeWithTag("free_seg_saved").assertTextEquals("Salvate")
+        click("idea_save_0"); assertTrue(shown("Idee ștearsă")); assertEquals(listOf(a), ideas()); click("idea_save_0"); assertTrue(shown("Nu ai salvat nimic încă.")); rule.onNodeWithTag("free_seg_saved").assertTextEquals("Salvate")
         click("free_seg_ideas"); assertEquals("rezultatele au rămas", 3, ideas().size); rule.onNodeWithTag("idea_save_0").assertTextEquals("Salvează")
     }
 
@@ -242,6 +242,13 @@ internal class IdeasTest : FirstHarness() {
         rotate(); centred(4, "rotire"); tab("agenda"); free(); centred(4, "altă filă"); RuntimeEnvironment.setQualifiers("ro-w700dp-h2400dp"); rotate(); centred(4, "alt ecran")
         ask(); assertEquals("alte idei, de la început", 0, front().first)
         rule.onNodeWithTag("poster_0").performTouchInput { swipeLeft() }; settle(); front().first.let { assertTrue("$it", it > 0); centred(it, "glisare") }
+    }
+    // Întoarcerea în filă nu arată o clipă primul cartonaș.
+    @Test fun carouselOpensAtItsCard() {
+        panel(many()); start(); free(); ask(); rule.onNodeWithTag("poster_4").performScrollTo(); settle(); tab("agenda")
+        rule.mainClock.autoAdvance = false; rule.onNodeWithTag("tab_free").performClick()
+        for (i in 1..20) { if (has("poster_0")) break; rule.mainClock.advanceTimeByFrame(); shadowOf(Looper.getMainLooper()).idle() }
+        centred(4, "primul desen"); rule.mainClock.autoAdvance = true; settle()
     }
     @Test fun oneIdeaIsAPlainCard() { panel(many(n = 1)); start(); free(); ask(); assertEquals(listOf("Ideea 1"), ideas()); assertFalse(has("poster_0")); assertFalse(SemanticsProperties.StateDescription in idea(0)!!.config) }
 
