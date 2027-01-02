@@ -304,6 +304,44 @@ class AccountTest {
         for (s in listOf(p.state, cloud)) { assertEquals(setOf("a"), ids(s)); assertEquals(1, s["cars"]!!.jsonArray.size) }
     }
 
+    // ---- „Timp liber” la conectare: cu termene într-o singură parte nu se întreabă nimic, deci nu are voie să dispară nimic ----
+
+    /** O idee, ceva dintr-o listă, luna [month] și o persoană, toate cu numele [n]; ideea „Comună” și persoana „ana” sunt în ambele părți. */
+    private fun leisure(n: String, month: String, on: Boolean, person: String = "") = mapOf(
+        "saved" to """[{"t":"Comună","d":"$n","ts":2},{"t":"$n","d":"","ts":1}]""", "tl" to """[{"id":"$n","k":"film","n":"$n","dn":false}]""",
+        "ch" to """{"on":$on,"m":{"$month":{"t":"$n","d":""},"2026-01":{"t":"$n","d":""}}}""", "ppl" to """{"ana":{"n":"$n"},"$n":{"n":"$n"$person}}""",
+    ).mapValues { Json.parseToJsonElement(it.value) }
+    private fun JsonObject.list(k: String, name: String) = this[k]!!.jsonArray.map { it.jsonObject.text(name) }
+    private fun bothSides(s: JsonObject) {
+        assertEquals(listOf("Comună", "Cont", "Telefon"), s.list("saved", "t")); assertEquals("Cont", s["saved"]!!.jsonArray[0].jsonObject.text("d"))
+        assertEquals(setOf("Cont", "Telefon"), s.list("tl", "n").toSet()); assertEquals("pornită într-o parte", "true", s["ch"]!!.jsonObject.text("on"))
+        assertEquals(mapOf("2026-01" to "Cont", "2026-10" to "Cont", "2026-11" to "Telefon"), s["ch"]!!.jsonObject["m"]!!.jsonObject.mapValues { it.value.jsonObject.text("t") })
+        assertEquals(mapOf("ana" to "Cont", "Cont" to "Cont", "Telefon" to "Telefon"), s["ppl"]!!.jsonObject.mapValues { it.value.jsonObject.text("n") })
+    }
+
+    @Test fun signInAddsThePhonesIdeasToTheAccount() {
+        rev = 5; cloud = agenda("srv", more = leisure("Cont", "2026-10", false))
+        val car = "cars" to Json.parseToJsonElement("""[{"id":"k1","n":"Dacia"}]""")
+        val p = start(agenda(more = leisure("Telefon", "2026-11", true, ""","gifts":[{"t":"Carte","sh":true}]""") + car)); toCode(); enterCode(); signedIn(); message("Ești conectat. Agenda din cont a fost adusă.")
+        until("trimis") { rev == 6L }
+        for (s in listOf(p.state, disk(), cloud)) { bothSides(s); assertEquals(setOf("srv"), ids(s)); assertEquals(listOf("Dacia"), s.list("cars", "n")); assertFalse("ce se distribuia în altă familie nu trece la aceasta", "\"sh\"" in "$s") }
+    }
+
+    @Test fun signInAddsTheAccountsIdeasToThePhone() {
+        rev = 5; cloud = agenda(more = leisure("Cont", "2026-10", true, ""","gifts":[{"t":"Inel","sh":true}]"""))
+        val other = "fam" to Json.parseToJsonElement("""{"c":"COD-SECRET","e":"alt@b.ro"}""")
+        val p = start(agenda("a", more = leisure("Telefon", "2026-11", false, ""","gifts":[{"t":"Carte","sh":true}]""") + other)); toCode(); enterCode(); signedIn(); message("Ești conectat. Agenda se salvează în cont.")
+        until("trimis") { rev == 6L }
+        for (s in listOf(p.state, disk(), cloud)) { bothSides(s); assertEquals(setOf("a"), ids(s)); assertEquals("doar cadoul contului rămâne distribuit", listOf(true, false), listOf("Cont", "Telefon").map { "\"sh\"" in "${s["ppl"]!!.jsonObject[it]}" }) }
+    }
+
+    @Test fun emptyPhoneWipesNothingFromTheAccount() {
+        val set = mapOf("bud" to """{"fun":300}""", "theme" to "\"dark\"", "pro" to "true", "nt" to """{"d":14,"h":"08:00","rep":false,"n":3,"i":7,"day":false,"wk":true}""", "ref" to "\"R1\"", "nh" to """["x"]""").mapValues { Json.parseToJsonElement(it.value) }
+        rev = 5; cloud = agenda(more = leisure("Cont", "2026-10", true) + set); val was = cloud
+        val p = start(LtState.fresh()); toCode(); enterCode(); signedIn(); until("trimis") { rev == 6L }
+        for (s in listOf(p.state, disk(), cloud)) for (k in listOf("saved", "tl", "ch", "ppl") + set.keys) assertEquals(k, was[k], s[k])
+    }
+
     // ---- memento-urile contului, pe un telefon care nu le are pornite ----
 
     private val reminders = "nt" to Json.parseToJsonElement("""{"d":7,"h":"09:00","push":true,"ask":"2026-01-01"}""")

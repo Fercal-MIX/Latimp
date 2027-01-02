@@ -76,12 +76,12 @@ internal class SavedTest : FirstHarness() {
 
     @Test fun savedListAndRemove() {
         saved(more = TWO + LISTS)
-        inOrder("sr_open", "saved_hero", "idea_0", "idea_1", "tl_film", "tl_n", "tl_a1", "tl_a2", "tl_ideas")
+        inOrder("sr_open", "saved_hero", "idea_0", "idea_1", "tl_film", "tl_n", "tl_a1", "tl_a2")
         for (t in listOf("Colecția ta", "Idei salvate", "2 idei. Salvarea este gratuită.")) assertTrue(t, shown(t))
         rule.onNodeWithTag("idea_save_0").assertTextEquals("Șterge"); assertFalse("fără loc în hartă, fără buton", has("idea_map_0")); assertTrue(has("idea_map_1")); assertTrue(has("idea_agenda_0"))
         click("idea_save_0"); assertTrue(shown("Idee ștearsă")); assertFalse("un singur mesaj", shown("Scoasă din salvate")); assertEquals(listOf("Drumeție de o zi"), list("saved").map { it.s("t") }); assertTrue(shown("1 idee. Salvarea este gratuită.")); rule.onNodeWithTag("free_seg_saved").assertTextEquals("Salvate 1")
         click("idea_save_0"); assertTrue(shown("0 idei. Salvarea este gratuită.")); assertTrue(shown("Nu ai salvat nimic încă."))
-        for (t in listOf("Alegeți împreună", "vot", "Raportează")) assertFalse(t, shown(t)) // votul vine cu 5b
+        for (t in listOf("Alegeți împreună", "vot", "Raportează", "Idei din lista mea")) assertFalse(t, shown(t)) // votul vine cu 5b, ideile din listă cu etapa 6
     }
 
     // Site-ul șterge pe loc, fără cale înapoi; aici rămâne „Anulează” cinci secunde, ca la termene.
@@ -103,8 +103,13 @@ internal class SavedTest : FirstHarness() {
         rule.onNodeWithTag("tl_n").assertIsFocused(); type("tl_n", "Alien"); done("tl_n"); assertEquals("mai multe la rând, cu tastatura deschisă", 6, list("tl").size); done("tl_n"); rule.onNodeWithTag("tl_n").assertIsNotFocused(); click("tl_x_" + list("tl").first().s("id"))
         click("tl_a1"); rule.onNodeWithTag("tl_a1").assertIsOn(); assertEquals("true", list("tl").first { it.s("id") == "a1" }.s("dn")); inOrder("tl_${x.s("id")}", "tl_a1"); click("tl_a1"); rule.onNodeWithTag("tl_a1").assertIsOff(); assertNull("fără provocare pornită nu se bifează luna", did())
         assertEquals(listOf("Șterge Dune"), rule.onNodeWithTag("tl_x_a1").fetchSemanticsNode().config[SemanticsProperties.ContentDescription]); click("tl_x_a1"); assertFalse(has("tl_a1"))
-        click("tl_carte"); assertTrue(shown("Nimic aici încă. Scrie ce vrei să încerci.")); assertTrue(shown("Adaugă la cărți")); assertFalse(has("tl_ideas"))
-        click("tl_rest"); click("tl_ideas"); island("Am pus lista în Detalii. Alege situația și cere idei."); rule.onNodeWithTag("free_seg_ideas").assertIsSelected(); assertEquals("Vreau ceva din lista mea: La colț.", typed("free_det")); assertTrue(has("flt_wx_0"))
+        click("tl_carte"); assertTrue(shown("Nimic aici încă. Scrie ce vrei să încerci.")); assertTrue(shown("Adaugă la cărți"));
+    }
+
+    // Rândul bifat coboară cu tot cu animația și cu locul lui TalkBack, nu le lasă vecinului.
+    @Test fun tickedRowMovesAsItself() {
+        saved(more = ""","tl":[{"id":"a1","k":"film","n":"Dune","dn":false},{"id":"a2","k":"film","n":"Solaris","dn":false}]"""); fun id(t: String) = rule.onNodeWithTag(t).fetchSemanticsNode().id
+        val was = listOf(id("tl_a1"), id("tl_a2")); click("tl_a1"); inOrder("tl_a2", "tl_a1"); assertEquals(was, listOf(id("tl_a1"), id("tl_a2")))
     }
 
     @Test fun fullListSaysSo() {
@@ -162,8 +167,17 @@ internal class SavedTest : FirstHarness() {
         saved(more = ""","saved":[{"t":"Picnic","d":"unu"},{"t":"Picnic","d":"doi"}]"""); val was = state()["saved"]; click("idea_save_1"); assertEquals(listOf("unu"), list("saved").map { it.s("d") }); undo(); assertEquals(was, state()["saved"])
     }
 
-    @Test @Config(qualifiers = "ro-w360dp-h700dp") fun weekendIdeasComeIntoView() {
-        ideas(); rule.onNodeWithTag("we_ideas").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); settle(); rule.mainClock.advanceTimeBy(200); settle(); val at = y("ideas_title"); assertTrue("$at", at in 0f..rule.onNodeWithTag("page").fetchSemanticsNode().size.height / 2f)
+    @Test @Config(qualifiers = "ro-w360dp-h700dp") fun ideasComeIntoView() {
+        ideas()
+        for (t in listOf("ideas_go", "refine_cheap", "ideas_any", "we_ideas")) {
+            pass(1); rule.onNodeWithTag("free_det").performScrollTo().performClick(); settle(); rule.onNodeWithTag("free_det").assertIsFocused()
+            rule.onNodeWithTag(t).performScrollTo().performSemanticsAction(SemanticsActions.OnClick); settle(); rule.mainClock.advanceTimeBy(200); settle()
+            val at = y("ideas_title"); assertTrue("$t: $at", at in 0f..rule.onNodeWithTag("page").fetchSemanticsNode().size.height / 2f); rule.onNodeWithTag("free_det").assertIsNotFocused()
+        }
+    }
+
+    @Test @Config(qualifiers = "ro-w360dp-h700dp") fun savedOpensAtTheTop() {
+        ideas(TWO + LISTS); click("ch_on"); tab("free"); rule.onNodeWithTag("nav_s_saved").performClick(); settle(); val at = y("tab_title"); assertTrue("$at", at >= 0f)
     }
 
     @Test fun searchFindsSavedAndLists() {
@@ -205,9 +219,9 @@ internal class SavedTest : FirstHarness() {
     @Test @Config(qualifiers = "en-w360dp-h2400dp") fun englishTexts() {
         fun clean() { for (c in "ăâîșț") assertFalse("$c", shown("$c")) }
         saved(more = ""","saved":[{"t":"Drumeție de o zi","d":"Un traseu ușor și sandvișuri de acasă.","c":"gratis","m":"","ts":4}],"tl":[{"id":"a1","k":"film","n":"Dune","dn":false}]""")
-        for (t in listOf("Your collection", "Saved ideas", "1 idea. Saving is free.", "Day hike", "Delete", "Lists to try", "Films 1", "Books", "Add to films", "Ideas from my list")) assertTrue(t, shown(t)); clean()
+        for (t in listOf("Your collection", "Saved ideas", "1 idea. Saving is free.", "Day hike", "Delete", "Lists to try", "Films 1", "Books", "Add to films")) assertTrue(t, shown(t)); clean()
         click("sr_open"); type("sr_q", "hike"); assertTrue("se găsește după textul de pe ecran", has("sr_idea_0")); clean(); click("sr_idea_0")
-        click("tl_ideas"); assertEquals("I want something from my list: Dune.", typed("free_det")); clean(); click("ch_on"); island("Challenge started")
+        click("free_seg_ideas"); clean(); click("ch_on"); island("Challenge started")
         for (t in listOf("This month's challenge · ", "not yet", "Something new this month: a place, an activity, a recipe.", "I did it", "Stop the challenge")) assertTrue(t, shown(t)); clean()
         click("ch_do"); for (t in listOf("What new thing did you do?", "In short", "For example: I went to a pottery workshop", "Or choose from saved ideas", "Tick the month", "Cancel")) assertTrue(t, shown(t)); clean(); click("ch_idea_0"); assertEquals("Day hike", typed("ch_t")); click("ch_save"); assertTrue(shown("You did: Day hike. Streak: 1 month in a row."))
         click("hol_open"); assertTrue(shown("Days off and long weekends")); clean(); click("hol_close"); click("we_ideas"); clean()

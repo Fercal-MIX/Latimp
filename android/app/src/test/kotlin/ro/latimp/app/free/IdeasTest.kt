@@ -3,6 +3,8 @@ package ro.latimp.app.free
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
+import android.view.HapticFeedbackConstants
+import android.view.ViewGroup
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -30,6 +32,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -159,7 +162,9 @@ internal class IdeasTest : FirstHarness() {
 
     @Test fun fullListSaysSo() {
         start(more = ""","saved":[${(1..60).joinToString { """{"t":"Veche $it","d":"","ts":1}""" }}]"""); free(); ask()
-        click("idea_save_0"); island("Ai 60 de idei salvate. Șterge câteva."); assertEquals(60, keptIdeas().size); rule.onNodeWithTag("idea_save_0").assertTextEquals("Salvează")
+        click("idea_save_0"); island("Ai 60 de idei salvate. Șterge câteva.")
+        scenario.onActivity { val page = (it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup).getChildAt(0); assertNotEquals("un refuz nu vibrează ca o reușită", HapticFeedbackConstants.CONFIRM, shadowOf(page).lastHapticFeedbackPerformed()) }
+        assertEquals(60, keptIdeas().size); rule.onNodeWithTag("idea_save_0").assertTextEquals("Salvează")
     }
 
     @Test fun toAgendaOpensFilledForm() {
