@@ -81,3 +81,11 @@ test("documentele: coșul privat, fiecare cont doar în dosarul lui", async () =
   await call("POST", "/_clock", { now: r.headers.get("date") ? Date.parse(r.headers.get("date")) / 1000 + 121 : 0 }); assert.equal((await get()).status, 400);
   const gone = await call("DELETE", `${at}attachments`, { prefixes: [mine, other, "u-ana/lipsa"] }); assert.deepEqual(gone.body.map((f) => f.name), [mine]); assert.deepEqual(await names(), [other]);
 });
+
+test("vremea: întâi „wait”, apoi prognoza, și fără cont", async () => {
+  auth = "anon"; const ask = async (f, lat = 44.4, lon = 26.1) => (await call("POST", `/rest/v1/rpc/wx_${f}`, { p_lat: lat, p_lon: lon })).body;
+  assert.equal((await ask("poll")).status, "none"); assert.equal((await ask("start")).status, "wait"); assert.equal((await ask("poll")).status, "wait");
+  const ok = await ask("poll"); assert.equal(ok.status, "ok"); assert.equal(ok.data.days.length, 4); assert.equal(ok.data.area, "44.4,26.1");
+  assert.equal((await ask("start", 99)).status, "bad"); await call("POST", "/_wx", { status: "busy" }); assert.equal((await ask("start")).status, "busy"); await call("POST", "/_wx", {});
+  assert.deepEqual((await call("GET", "/_wx")).body[0], [44.4, 26.1]);
+});

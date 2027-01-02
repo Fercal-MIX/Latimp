@@ -95,10 +95,10 @@ internal abstract class FirstHarness {
         while (true) { settle(); if (c()) return; assertTrue("așteptat: $what", System.nanoTime() < end); Thread.sleep(5) }
     }
     protected fun open() { scenario = ActivityScenario.launch(Intent(ctx, MainActivity::class.java)); until("ecranul") { has("lock") || has("tab_agenda") } }
-    /** [asked]: întrebarea despre notificări a fost deja pusă. */
-    protected fun start(items: String = "", more: String = "", pin: Boolean = false, asked: Boolean = true) {
+    /** [asked]: întrebarea despre notificări a fost deja pusă; [legacy]: alte chei din aplicația veche. */
+    protected fun start(items: String = "", more: String = "", pin: Boolean = false, asked: Boolean = true, legacy: Map<String, String> = emptyMap()) {
         val state = """{"at":1,"onb":true,"nt":{"d":7,"h":"09:00","ask":"${if (asked) "x" else ""}"},"cars":[],"items":[$items]$more}"""
-        LegacyImport(ctx.filesDir, StateStore(ctx.filesDir)).apply(mapOf("buzunar.v2" to state) + if (pin) mapOf("latimp.lock" to PIN) else emptyMap())
+        LegacyImport(ctx.filesDir, StateStore(ctx.filesDir)).apply(mapOf("buzunar.v2" to state) + legacy + if (pin) mapOf("latimp.lock" to PIN) else emptyMap())
         open(); if (pin) unlock()
     }
     protected fun leaveAndReturn() { scenario.moveToState(Lifecycle.State.CREATED); settle(); scenario.moveToState(Lifecycle.State.RESUMED); settle() }

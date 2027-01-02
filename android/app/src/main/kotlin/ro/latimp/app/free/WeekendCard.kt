@@ -76,11 +76,12 @@ internal fun BreakCard(w: Pair<Breaks.Break, List<JsonObject>>) = Box(Modifier.p
 
 /**
  * „Weekendul tău” (`forYou`, q4c, q5e), cu minivacanța care se apropie.
- * Diferențe voite: nota „Prognoza automată vine cu aplicația instalată” lipsește, iar din „Ce spun” ideile trec pe „Afară” (pe site ar veni formulări de refuz).
+ * [wx]: vremea de sâmbătă (duminica, cea de azi) din prognoză; `null` = nu se știe.
+ * Diferențe voite: fără prognoză pentru sâmbătă, site-ul ia vremea de azi; nota „Prognoza automată vine cu aplicația instalată” lipsește, iar din „Ce spun” ideile trec pe „Afară” (pe site ar veni formulări de refuz).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun WeekendCard(state: JsonObject, today: LocalDate, text: FreeText, onAsk: (Ask) -> Unit) = Rows { Column(Modifier.testTag("we_card").padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp)) {
+internal fun WeekendCard(state: JsonObject, today: LocalDate, text: FreeText, wx: String?, onAsk: (Ask, LocalDate) -> Unit) = Rows { Column(Modifier.testTag("we_card").padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp)) {
     val cs = MaterialTheme.colorScheme; val loc = appLocale(); val en = loc.language == "en"; val tyn = typeNames()
     val (sat, sun) = Breaks.weekend(today); val busy = Breaks.weekendBusy(state, today); val budget = Breaks.budget(state); val br = remember(today) { Breaks.soon(today) }
     fun ask() = text.ask.let { if (it.cat == "say") Leisure.inCategory(it, "out") else it }
@@ -88,8 +89,8 @@ internal fun WeekendCard(state: JsonObject, today: LocalDate, text: FreeText, on
     Text(if (busy.isEmpty()) stringResource(R.string.we_none) else stringResource(R.string.we_busy, busy.joinToString("; ") { (d, x) -> dayName(d.dayOfWeek.value % 7, loc) + ": " + Agenda.title(x, tyn) }), Modifier.padding(top = 4.dp), color = cs.onSurfaceVariant)
     if (budget > 0) Text(stringResource(R.string.we_budget, money(budget, loc)), Modifier.padding(top = 4.dp), color = cs.onSurfaceVariant, fontSize = 14.sp)
     FieldLabel(stringResource(R.string.we_wx))
-    Pills { Leisure.filters.first { it.k == "wx" }.values.forEachIndexed { n, v -> val on = text.ask.wx == v; Pill(tr(v), on, "we_wx_$n", 48.dp) { text.ask = text.ask.copy(wx = if (on) null else v) } } }
-    TextLink("we_ideas", R.string.we_ideas) { onAsk(Breaks.weekendAsk(ask(), state, today, tyn, en)) }
+    Pills { Leisure.filters.first { it.k == "wx" }.values.forEachIndexed { n, v -> Pill(tr(v), text.ask.or(wx).wx == v, "we_wx_$n", 48.dp) { text.ask = text.ask.copy(wx = v.takeIf { text.ask.wx != v }) } } }
+    TextLink("we_ideas", R.string.we_ideas) { onAsk(Breaks.weekendAsk(ask().or(wx), state, today, tyn, en).copy(wx = text.ask.wx), sat) }
     if (br == null) TextLink("hol_open", R.string.hol_title) { text.holidays = true }
     else {
         val have = Breaks.inBreak(state, br)
@@ -98,7 +99,7 @@ internal fun WeekendCard(state: JsonObject, today: LocalDate, text: FreeText, on
         Text(breakLine(br, today), Modifier.padding(top = 4.dp), color = cs.onSurfaceVariant)
         if (have.isNotEmpty()) Text(stringResource(R.string.br_have, due(have)), Modifier.padding(top = 4.dp), color = cs.onSurfaceVariant, fontSize = 14.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextLink("br_ideas", R.string.br_ideas) { onAsk(Breaks.breakAsk(ask(), br, en) { weekDate(it, loc) }) }
+            TextLink("br_ideas", R.string.br_ideas) { onAsk(Breaks.breakAsk(ask(), br, en) { weekDate(it, loc) }, br.from) }
             TextLink("hol_open", R.string.br_all) { text.holidays = true }
         }
     }

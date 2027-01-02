@@ -113,6 +113,7 @@ import ro.latimp.app.free.FreeActs
 import ro.latimp.app.free.FreeScreen
 import ro.latimp.app.free.FreeSeg
 import ro.latimp.app.free.FreeText
+import ro.latimp.app.free.WeatherStore
 import ro.latimp.app.free.breakNote
 import ro.latimp.app.free.tr
 import ro.latimp.app.inbox.InboxSheet
@@ -214,6 +215,7 @@ fun Shell(
     family: FamilySync? = null, familyText: FamilyText = remember { FamilyText() }, // Familia și ce e scris în foaia ei; `null` = oprită din panou sau nu se poate scrie
     firstText: FirstText = remember { FirstText() }, // tutorialul primului termen, profilul și „Eveniment de viață”: ce e scris și ales în foile lor
     freeText: FreeText = remember { FreeText() }, content: JsonObject? = null, // „Timp liber”: ce e ales, scris și primit; `content` din panou, cu ideile lui
+    weather: WeatherStore? = null, // vremea automată; lipsește doar în testele care nu o privesc
     attach: Attachments? = null, // documentele atașate; `null` = nu se poate scrie
     unsaved: Boolean = true, // ultima scriere a eșuat; la deschiderea ecranului, eșecurile rezolvate nu se mai anunță
 ) {
@@ -461,9 +463,9 @@ fun Shell(
         firstText.life = null
         if (n > 0) { fil = "all"; tab = Tab.AGENDA; noteCount(R.plurals.life_added, n, ctx.getString(lifeLabel(kind))); if (none) askAfterFirst() }
     }
-    fun askIdeas(a: Ask) {
+    fun askIdeas(a: Ask, wx: String?) {
         if (!guard.allow("ideas")) return // primul set ar trece nevăzut
-        freeText.request(a, content)
+        freeText.request(a, content, wx)
         // `fsMark("idea")` (q7z): pasul din „Primii pași”, în starea comună cu site-ul
         if (canWrite) onUpdate { cur -> (cur["fs"] as? JsonObject)?.takeIf { !truthy(it["idea"]) }?.let { cur.with("fs", it.with("idea", JsonPrimitive(1))) } }
     }
@@ -580,7 +582,10 @@ fun Shell(
                 if (lock != null && canWrite) SecurityBlock(lock, { pinMode = it }) { note(it) }
                 Text(stringResource(tab.label), Modifier.fillMaxWidth().padding(top = 48.dp).testTag("tab_title"), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
             }
-            else FreeScreen(state, today, content, freeText, clock, FreeActs(::askIdeas, ::saveIdea, ::unsaveIdea, { if (canWrite) sheet = Leisure.toDraft(it, today) to false }, { searchOpen = true }, { note(it) }, ::listAdd, ::listTick, ::listRemove, ::challenge, ::challengeDid), top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)
+            else FreeScreen(state, today, content, freeText, weather, clock, FreeActs(
+                ask = ::askIdeas, save = ::saveIdea, unsave = ::unsaveIdea, toAgenda = { if (canWrite) sheet = Leisure.toDraft(it, today) to false }, search = { searchOpen = true }, tip = { note(it) },
+                add = ::listAdd, tick = ::listTick, remove = ::listRemove, challenge = ::challenge, did = ::challengeDid,
+            ), top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(statusTop).background(MaterialTheme.colorScheme.background)) // `body::before` (q1): pagina derulată nu trece pe sub ceas
         }
         val veil by animateFloatAsState(if (backdrop.menuOpen) 1f else 0f, if (still) snap() else tween(250), label = "veil")

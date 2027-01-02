@@ -56,7 +56,7 @@ import ro.latimp.core.Leisure
 
 /** Ce cere ecranul de la [ro.latimp.app.ui.Shell], unde se scrie starea și se opresc atingerile duble. */
 internal class FreeActs(
-    val ask: (Ask) -> Unit, val save: (Idea) -> Unit, val unsave: (Idea) -> Unit, val toAgenda: (Idea) -> Unit, // idei după o întrebare nouă; o idee se salvează sau se scoate; cea atinsă se șterge; formularul completat
+    val ask: (Ask, wx: String?) -> Unit, val save: (Idea) -> Unit, val unsave: (Idea) -> Unit, val toAgenda: (Idea) -> Unit, // idei după o întrebare nouă, cu vremea automată; o idee se salvează sau se scoate; cea atinsă se șterge; formularul completat
     val search: () -> Unit, val tip: (Int) -> Unit, // „Caută”; un mesaj în insulă
     val add: (k: String, name: String, offer: Boolean) -> Boolean, val tick: (id: String, done: Boolean) -> Unit, val remove: (id: String) -> Unit, // listele; `true` = s-a adăugat
     val challenge: (on: Boolean) -> Unit, val did: (String?) -> Unit, // provocarea; ce s-a făcut luna asta, `null` = scoate bifa
@@ -69,7 +69,7 @@ internal fun Inset(content: @Composable ColumnScope.() -> Unit) = Column(Modifie
 /** Fila „Timp liber” (`free`, q4a1, cu segmentele din q9v), cu accentul ei portocaliu. [content] = `content` din panou. */
 // shortcut: lipsesc „Lângă mine” (etapa 5b), „Cadouri” (5c) și pilula cu scântei (ascunsă și pe site, etapa 6)
 @Composable
-internal fun FreeScreen(state: JsonObject, today: LocalDate, content: JsonObject?, text: FreeText, clock: () -> Long, act: FreeActs, top: Dp, bottom: Dp) {
+internal fun FreeScreen(state: JsonObject, today: LocalDate, content: JsonObject?, text: FreeText, weather: WeatherStore?, clock: () -> Long, act: FreeActs, top: Dp, bottom: Dp) {
     fun time() = LocalDateTime.ofInstant(Instant.ofEpochMilli(clock()), ZoneId.systemDefault())
     var now by remember { mutableStateOf(time()) }
     LifecycleResumeEffect(Unit) { now = time(); onPauseOrDispose { } } // „dimineața asta” nu rămâne și seara
@@ -77,7 +77,7 @@ internal fun FreeScreen(state: JsonObject, today: LocalDate, content: JsonObject
     MaterialTheme(MaterialTheme.colorScheme.run { copy(primary = secondary, onPrimary = onSecondary) }) {
         val cs = MaterialTheme.colorScheme; val scroll = key(text.seg) { rememberScrollState() }; val scope = rememberCoroutineScope(); val resultsAt = remember { intArrayOf(0) }; val en = appLocale().language == "en"; val focus = LocalFocusManager.current
         // diferență voită: ideile apar mai jos de buton sau deasupra lui, deci pagina vine la ele, după ce sunt așezate; tastatura le-ar acoperi
-        val ask: (Ask) -> Unit = { a -> focus.clearFocus(); act.ask(a); scope.launch { withFrameNanos { }; withFrameNanos { }; scroll.scrollTo(resultsAt[0]) } }
+        val ask: (Ask, String?) -> Unit = { a, wx -> focus.clearFocus(); act.ask(a, wx); scope.launch { withFrameNanos { }; withFrameNanos { }; scroll.scrollTo(resultsAt[0]) } }
         Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(top = 12.dp + top, bottom = 12.dp + bottom)) {
             Inset {
                 Text(stringResource(R.string.tab_free), Modifier.padding(top = 22.dp).semantics { heading() }.testTag("tab_title"), fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-0.96).sp, fontWeight = FontWeight.W800)
@@ -88,11 +88,11 @@ internal fun FreeScreen(state: JsonObject, today: LocalDate, content: JsonObject
                 }
             }
             when (text.seg) {
-                FreeSeg.IDEAS -> IdeasView(state, today, content, text, saved, now, act, Modifier.onPlaced { resultsAt[0] = it.positionInParent().y.toInt() }, ask)
+                FreeSeg.IDEAS -> IdeasView(state, today, content, text, weather, saved, now, act, Modifier.onPlaced { resultsAt[0] = it.positionInParent().y.toInt() }, ask)
                 FreeSeg.SAVED -> {
                     SavedView(saved, act)
                     ListsCard(state, content, text, act) { // `tlIdeas`
-                        text.ask = text.ask.copy(det = Leisure.listAsk(state, text.list, en)); text.adjusting = true; text.seg = FreeSeg.IDEAS; act.tip(R.string.tl_ideas_set)
+                        text.ask = text.ask.copy(det = Leisure.listAsk(state, text.list, en)); text.day = null; text.adjusting = true; text.seg = FreeSeg.IDEAS; act.tip(R.string.tl_ideas_set)
                     }
                 }
             }

@@ -1092,6 +1092,30 @@
     <string name="refine_rain">Vreme rea</string>
     <string name="events">Evenimente reale</string>
     <string name="events_body">Concerte, spectacole și ieșiri de weekend, pe site-urile care le publică.</string>
+    <!-- Timp liber: vremea automată (q8f) și de ce nu avem locația (și pentru locurile din apropiere) -->
+    <string name="wx_title">Vremea automată</string>
+    <string name="wx_body">Ideile țin cont de vremea de azi de la tine. Folosim locația aproximativă (cam 10 km), doar pentru prognoză.</string>
+    <string name="wx_on">Pornește</string>
+    <string name="wx_later">Nu acum</string>
+    <string name="wx_stop">Oprește</string>
+    <string name="wx_load">Aflăm vremea…</string>
+    <string name="wx_failed">Nu am putut afla vremea acum</string>
+    <string name="wx_failed_body">Încearcă din nou peste puțin timp.</string>
+    <string name="wx_off">Vremea automată e oprită</string>
+    <string name="wx_today">Azi: %1$s</string>
+    <string name="wx_between">între %1$d și %2$d grade</string>
+    <string name="wx_now">Acum %1$d°.</string>
+    <string name="wx_at">Prognoza de la %1$s.</string>
+    <string name="wx_used">Ideile țin cont de asta: „%1$s”.</string>
+    <string name="wx_own">Vremea pentru idei: „%1$s”, din Ajustează.</string>
+    <string name="wx_plain">Vreme obișnuită, fără filtru.</string>
+    <string name="wx_other">Ideile de acum sunt pentru altă zi.</string>
+    <string name="wx_src">Date meteo:</string>
+    <string name="place_again">Încearcă din nou</string>
+    <string name="place_refused">Ai refuzat accesul la locație. Îl poți permite acum: încearcă din nou și alege „Permite”.</string>
+    <string name="place_blocked">Ai refuzat accesul la locație. Îl poți permite din setările telefonului, la Permisiuni.</string>
+    <string name="place_off">Locația e oprită pe telefon. Pornește-o din setări, apoi revino aici.</string>
+    <string name="place_none">Nu am putut afla locația. Încearcă din nou, eventual afară sau cu internetul pornit.</string>
     <!-- Timp liber: „Salvate”, listele, provocarea lunii, weekendul și zilele libere (q4c, q5e, q5h, q7c) -->
     <string name="saved_label">Colecția ta</string>
     <string name="saved_title">Idei salvate</string>

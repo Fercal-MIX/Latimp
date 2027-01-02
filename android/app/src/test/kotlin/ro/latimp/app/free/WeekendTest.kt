@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.serialization.json.JsonObject
@@ -29,11 +30,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import ro.latimp.app.cloud.SessionStore
+import ro.latimp.app.cloud.Supa
+import ro.latimp.app.cloud.aesKey
+import ro.latimp.app.data.LegacyImport
+import ro.latimp.app.data.StateStore
 import ro.latimp.app.ui.LtTheme
 import ro.latimp.app.ui.Shell
 import ro.latimp.core.LtState
@@ -48,13 +55,16 @@ private const val DENT = """{"id":"d1","g":"per","t":"prog","n":"Dentist","d":"2
 @Config(sdk = [35], qualifiers = "ro-w360dp-h3600dp")
 class WeekendTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val folder = TemporaryFolder()
     private lateinit var cur: MutableState<JsonObject>
     private var now = 0L
 
-    private fun show(items: String = "", today: LocalDate = SAT, more: String = "", d: Int = 7) {
+    private fun show(items: String = "", today: LocalDate = SAT, more: String = "", d: Int = 7, forecast: String? = null) {
         now = today.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val dir = folder.root; if (forecast != null) File(dir, "weather.json").writeText("""{"on":1,"la":44.4,"lo":26.1,"t":$now,"d":{"days":[$forecast]}}""")
+        val weather = WeatherStore(dir, Supa("http://127.0.0.1:1", "k", SessionStore(File(dir, "session.bin")) { aesKey() }) { now }, LegacyImport(dir, StateStore(dir))) { now }
         cur = mutableStateOf(LtState.parse("""{"items":[$items],"cars":[],"nt":{"d":$d}$more}"""))
-        rule.setContent { LtTheme { Shell(cur.value, today, true, onUpdate = { f -> f(cur.value)?.also { cur.value = it } }, clock = { now }) } }
+        rule.setContent { LtTheme { Shell(cur.value, today, true, onUpdate = { f -> f(cur.value)?.also { cur.value = it } }, clock = { now }, weather = weather.takeIf { forecast != null }) } }
     }
     private fun free() { rule.onNodeWithTag("tab_free").performClick(); rule.waitForIdle() }
     private fun click(tag: String) { now += 1000; rule.onNodeWithTag(tag).performScrollTo().performClick(); rule.waitForIdle() }
@@ -81,6 +91,23 @@ class WeekendTest {
         assertEquals("În weekend am deja: sâmbătă: RCA · B 12 ABC. Vremea: ploaie.", details()); assertTrue(has("idea_0"))
         rule.onNodeWithTag("flt_time_2").assertIsSelected(); rule.onNodeWithTag("flt_wx_1").assertIsSelected(); rule.onNodeWithTag("free_bud").assertTextContains("Sub 150 lei")
         click("br_ideas"); assertEquals("Avem 2 zile libere, mie., 6 ian. – joi, 7 ian. Vrem o mică vacanță sau ieșiri.", details()); rule.onNodeWithTag("flt_time_3").assertIsSelected()
+    }
+    private fun day(d: String, sy: String, mx: Int) = """{"d":"$d","mn":1,"mx":$mx,"pr":0,"wet":0,"sy":"$sy"}"""
+    // Joi plouă, sâmbătă e senin: weekendul nu ia vremea de azi, nici la redesenare, nici la „Mai ieftin”; alegerea omului e înaintea amândurora.
+    @Test fun weekendUsesSaturday() {
+        show(today = LocalDate.of(2026, 12, 31), forecast = day("2026-12-31", "rain", 9) + "," + day("2027-01-02", "clearsky_day", 18)); free()
+        rule.onNodeWithTag("we_wx_0").assertIsSelected(); click("adjust"); rule.onNodeWithTag("flt_wx_1").assertIsSelected()
+        click("we_ideas"); assertEquals("Vremea: senin.", details()); assertTrue(shown("Ideile de acum sunt pentru altă zi.")); rule.onNodeWithTag("flt_wx_0").assertIsSelected()
+        click("refine_cheap"); rule.onNodeWithTag("flt_wx_0").assertIsSelected(); rule.onNodeWithTag("flt_wx_1").assertIsNotSelected()
+        click("ideas_any"); rule.onNodeWithTag("flt_wx_1").assertIsSelected(); assertTrue(shown("Ideile țin cont de asta: „Ploaie”."))
+        click("we_wx_3"); click("we_ideas"); assertEquals("Vremea: cald.", details()); rule.onNodeWithTag("flt_wx_3").assertIsSelected(); assertTrue(shown("Vremea pentru idei: „Cald”, din Ajustează."))
+    }
+    @Test fun unknownSaturdayIsNotToday() {
+        show(today = LocalDate.of(2026, 12, 29), forecast = day("2026-12-29", "rain", 9)); free(); click("adjust"); rule.onNodeWithTag("flt_wx_1").assertIsSelected()
+        for (n in 0..3) rule.onNodeWithTag("we_wx_$n").assertIsNotSelected(); click("we_ideas"); assertEquals("", details().orEmpty()); rule.onNodeWithTag("flt_wx_1").assertIsNotSelected()
+    }
+    @Test fun onSundayTheWeekendIsToday() {
+        show(today = SAT.plusDays(1), forecast = day("2027-01-03", "rain", 9)); free(); rule.onNodeWithTag("we_wx_1").assertIsSelected(); click("we_ideas"); assertEquals("Vremea: ploaie.", details()); assertTrue(shown("Ideile țin cont de asta: „Ploaie”."))
     }
     // 1 iunie 2027 e marți: lunea de punte a trecut deja.
     @Test fun oneDayBreakInPlainWords() {

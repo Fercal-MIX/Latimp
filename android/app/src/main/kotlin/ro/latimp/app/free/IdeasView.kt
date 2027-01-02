@@ -86,8 +86,10 @@ import ro.latimp.app.remind.Rows
 import ro.latimp.app.ui.Tab
 import ro.latimp.app.ui.tabAccent
 import ro.latimp.core.Ask
+import ro.latimp.core.Breaks
 import ro.latimp.core.Idea
 import ro.latimp.core.Leisure
+import ro.latimp.core.Weather
 
 private const val MAPS = "https://www.google.com/maps/search/?api=1&query="
 private val REFINE = listOf("cheap" to R.string.refine_cheap, "short" to R.string.refine_short, "in" to R.string.refine_in, "rain" to R.string.refine_rain)
@@ -95,35 +97,38 @@ private val REFINE = listOf("cheap" to R.string.refine_cheap, "short" to R.strin
 private val LIGHT = Color(0xFFF4F2EA)
 private val POSTERS = listOf(Color(0xFF11523A) to LIGHT, Color(0xFFB03D0B) to LIGHT, Color(0xFF1C7752) to LIGHT, Color(0xFFA95433) to LIGHT, Color(0xFF4F6B5C) to LIGHT, Color(0xFFF29A6E) to Color(0xFF1B1F16))
 
-/** „Idei” (`ideasView`: q4a1, q8d). shortcut: cardul vremii vine cu 5b; cardul de plată și butoanele inteligenței artificiale, cu etapa 6 */
+/** „Idei” (`ideasView`: q4a1, q8d). shortcut: cardul de plată și butoanele inteligenței artificiale, cu etapa 6 */
 @Composable
-internal fun IdeasView(state: JsonObject, today: LocalDate, content: JsonObject?, text: FreeText, saved: List<Idea>, now: LocalDateTime, act: FreeActs, results: Modifier, onAsk: (Ask) -> Unit) {
+internal fun IdeasView(state: JsonObject, today: LocalDate, content: JsonObject?, text: FreeText, weather: WeatherStore?, saved: List<Idea>, now: LocalDateTime, act: FreeActs, results: Modifier, onAsk: (Ask, String?) -> Unit) {
     val ask = text.ask; val cat = Leisure.categories.first { it.k == ask.cat }; val say = ask.cat == "say"
+    // vremea automată se ține în seamă doar aici și în [FreeText.request]; ce a ales omul (`ask.wx`) e mereu înainte
+    val forecast = weather?.forecast; fun auto(d: LocalDate?) = forecast?.day(d?.takeIf { it > today } ?: today)?.let(Weather::kind)
+    val go = { a: Ask, d: LocalDate? -> text.day = d; onAsk(a, auto(d)) }
     Inset {
         FreeHero("free_hero", fullDate(now.toLocalDate(), appLocale()), tr(Leisure.dayTitle(now)), stringResource(R.string.free_hero))
         FieldLabel(stringResource(R.string.free_suggest))
     }
-    Chips { Leisure.suggestions(now).forEachIndexed { n, (t, a) -> val det = tr(a.det); Pill(tr(t), null, "sug_$n", 48.dp, card = true) { text.ask = a.copy(det = det); text.adjusting = a.filtered > 0 } } }
+    Chips { Leisure.suggestions(now).forEachIndexed { n, (t, a) -> val det = tr(a.det); Pill(tr(t), null, "sug_$n", 48.dp, card = true) { text.ask = a.copy(det = det); text.day = null; text.adjusting = a.filtered > 0 } } }
     Inset { FieldLabel(stringResource(R.string.free_cat)) }
     Chips { Leisure.categories.forEach { c -> Pill(tr(c.n), c == cat, "cat_${c.k}", 48.dp, card = true) { text.ask = Leisure.inCategory(text.ask, c.k) } } }
     Inset { FieldLabel(stringResource(R.string.free_sit)) }
     Chips { cat.situations.forEach { (k, n) -> Pill(tr(n), k == ask.sit, "sit_$k", 48.dp, card = true) { text.ask = text.ask.copy(sit = k) } } }
     Inset {
-        if (!say) Adjust(text)
+        if (!say) Adjust(text, auto(text.day))
         val det = stringResource(R.string.free_det)
         FieldLabel(det)
-        TextBox("free_det", ask.det, { text.ask = text.ask.copy(det = it) }, stringResource(if (say) R.string.free_det_say else R.string.free_det_ph), max = 200, modifier = Modifier.semantics { contentDescription = det }, onDone = { })
+        TextBox("free_det", ask.det, { text.ask = text.ask.copy(det = it); if (it.isEmpty()) text.day = null }, stringResource(if (say) R.string.free_det_say else R.string.free_det_ph), max = 200, modifier = Modifier.semantics { contentDescription = det }, onDone = { })
         Box(Modifier.padding(top = 16.dp)) {
-            Tiles(listOf(true, false), columns(2, 1, 114, 222)) { go, m ->
-                SheetButton(stringResource(if (go) R.string.free_go else R.string.free_any), primary = go, card = !go, modifier = m.testTag(if (go) "ideas_go" else "ideas_any")) { onAsk(if (go) text.ask else Leisure.surprise(text.ask, Random)) }
+            Tiles(listOf(true, false), columns(2, 1, 114, 222)) { first, m ->
+                SheetButton(stringResource(if (first) R.string.free_go else R.string.free_any), primary = first, card = !first, modifier = m.testTag(if (first) "ideas_go" else "ideas_any")) { if (first) go(text.ask, text.day) else go(Leisure.surprise(text.ask, Random), null) }
             }
         }
         // shortcut: fără numărătoare cât aplicația e gratuită (`qline`, `ideasFree`); etapa 6
         Text(stringResource(R.string.free_unlimited), Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
     }
-    if (text.ideas.isNotEmpty()) key(text.asked) { Column(results) { Results(text, saved, say, act, onAsk) } }
+    if (text.ideas.isNotEmpty()) key(text.asked) { Column(results) { Results(text, saved, say, act) { go(it, text.day) } } }
     Inset { Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
-        WeekendCard(state, today, text) { text.adjusting = true; onAsk(it) }
+        WeekendCard(state, today, text, auto(Breaks.weekend(today).first)) { a, d -> text.adjusting = true; go(a, d) }
         ChallengeCard(state, content, today, text, act)
         if (ask.cat == "out" || ask.cat == "soc") Events(content)
     } }
@@ -140,10 +145,10 @@ internal fun FreeHero(tag: String, label: String, title: String, sub: String) =
 @Composable
 internal fun Chips(content: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) { content() }
 
-/** „Ajustează”: filtrele și bugetul; numărul e al filtrelor. */
+/** „Ajustează”: filtrele și bugetul; numărul e al filtrelor, cu vremea automată [wx] cu tot, ca pe site. */
 @Composable
-private fun Adjust(text: FreeText) = Box(Modifier.padding(top = 16.dp)) {
-    val cs = MaterialTheme.colorScheme; val ask = text.ask; val open = text.adjusting
+private fun Adjust(text: FreeText, wx: String?) = Box(Modifier.padding(top = 16.dp)) {
+    val cs = MaterialTheme.colorScheme; val ask = text.ask.or(wx); val open = text.adjusting
     fun toggle(): Boolean { text.adjusting = !text.adjusting; return true }
     Rows {
         Row(
@@ -156,7 +161,7 @@ private fun Adjust(text: FreeText) = Box(Modifier.padding(top = 16.dp)) {
         if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             for (f in Leisure.filters) {
                 FieldLabel(tr(f.n))
-                Pills { f.values.forEachIndexed { n, v -> val on = ask.filter(f.k) == v; Pill(tr(v), on, "flt_${f.k}_$n", 48.dp) { text.ask = text.ask.filter(f.k, if (on) null else v) } } }
+                Pills { f.values.forEachIndexed { n, v -> Pill(tr(v), ask.filter(f.k) == v, "flt_${f.k}_$n", 48.dp) { text.ask = text.ask.filter(f.k, v.takeIf { text.ask.filter(f.k) != v }) } } }
             }
             val bud = stringResource(R.string.free_budget)
             FieldLabel(bud); Select("free_bud", Leisure.budgets.map { it to tr(it) }, ask.bud, bud) { text.ask = text.ask.copy(bud = it) }

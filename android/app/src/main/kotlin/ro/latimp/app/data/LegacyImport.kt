@@ -50,10 +50,18 @@ class LegacyImport(private val dir: File, private val store: StateStore, private
     fun lockTries(): String? = old(LOCK_TRIES)
 
     /** Amândouă ies din copie. */
-    fun dropLock() {
+    fun dropLock() = drop(LOCK, LOCK_TRIES)
+
+    /** `latimp.wx`: vremea automată din aplicația veche, pornită (cu locul) sau „Nu acum”. */
+    fun weather(): JsonObject? = cachedObject(WEATHER)
+
+    /** Iese din copie: acolo e și locul. */
+    fun dropWeather() = drop(WEATHER)
+
+    private fun drop(vararg keys: String) {
         if (!dump.baseFile.isFile) return
         val o = readDump()
-        if (LOCK in o || LOCK_TRIES in o) writeDump(JsonObject(o - LOCK - LOCK_TRIES))
+        if (keys.any { it in o }) writeDump(JsonObject(o - keys.toSet()))
     }
 
     private fun old(key: String): String? = if (dump.baseFile.isFile) (readDump()[key] as? JsonPrimitive)?.contentOrNull else null

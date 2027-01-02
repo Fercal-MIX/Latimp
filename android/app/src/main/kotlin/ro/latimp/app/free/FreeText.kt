@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonObject
@@ -39,10 +40,12 @@ internal fun tr(ro: String, l: Locale): String = if (l.language == "en") Leisure
 class FreeText {
     var seg by mutableStateOf(FreeSeg.IDEAS)
     var ask by mutableStateOf(Ask())
+    /** Ziua pentru care e întrebarea (weekendul, minivacanța), `null` = azi: și „Mai ieftin” ține cont de vremea ei, nu de cea de azi. */
+    var day by mutableStateOf<LocalDate?>(null)
     /** „Ajustează” e deschis (`ADJ`). */
     var adjusting by mutableStateOf(false)
     var ideas by mutableStateOf<List<Idea>>(emptyList()); private set
-    /** Întrebarea la care răspund [ideas]. */
+    /** Întrebarea la care răspund [ideas], cu vremea ținută în seamă. */
     var answered by mutableStateOf(Ask()); private set
     /** A câta întrebare: caruselul pornește de la primul cartonaș, iar titlul se anunță din nou. */
     var asked by mutableIntStateOf(0); private set
@@ -58,9 +61,9 @@ class FreeText {
     /** Titlurile arătate, oricare ar fi fost întrebarea: ce tocmai s-a refuzat nu revine cât mai sunt altele. */
     private var shown = emptyList<String>()
 
-    /** `askIdeas`, fără inteligența artificială: nu pleacă nimic de pe telefon. */
-    fun request(a: Ask, content: JsonObject?) {
-        ask = a; ideas = Leisure.ideas(ask, content, shown, Random); answered = ask; page = 0; asked++
+    /** `askIdeas`, fără inteligența artificială: nu pleacă nimic de pe telefon. [wx] = vremea automată: contează doar cât omul n-a ales el una și nu ajunge în [ask]. */
+    fun request(a: Ask, content: JsonObject?, wx: String?) {
+        ask = a; answered = a.or(wx); ideas = Leisure.ideas(answered, content, shown, Random); page = 0; asked++
         shown = (shown + ideas.map { it.t }).takeLast(SHOWN_MAX)
     }
 }
@@ -68,4 +71,6 @@ class FreeText {
 /** Valoarea filtrului [k] din [Leisure.filters]. */
 internal fun Ask.filter(k: String): String? = when (k) { "who" -> who; "time" -> time; "wx" -> wx; else -> energy }
 internal fun Ask.filter(k: String, v: String?): Ask = when (k) { "who" -> copy(who = v); "time" -> copy(time = v); "wx" -> copy(wx = v); else -> copy(energy = v) }
+/** Cu vremea automată [wx], dacă omul n-a ales una. */
+internal fun Ask.or(wx: String?): Ask = copy(wx = this.wx ?: wx)
 internal val Ask.filtered: Int get() = Leisure.filters.count { filter(it.k) != null }

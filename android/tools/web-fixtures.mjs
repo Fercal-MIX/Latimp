@@ -960,6 +960,15 @@ for (const s of [...leisure.cats.flatMap((c) => [c.n, ...c.s.map((x) => x[1]), .
 // Detaliile scrise de sugestii: site-ul le lasă în română și în engleză, deci traducerea lor e a aplicației.
 const lsDet = { "2 copii de 4 și 7 ani": "2 kids aged 4 and 7", "iarnă, luminițe și târguri de sărbători": "winter, lights and holiday fairs" };
 for (const s of [...leisure.now, ...leisure.exs].map((x) => x[1].det).filter(Boolean)) { if (!lsDet[s]) throw new Error(`„${s}” nu are traducere în lsDet`); leisure.en[s] = lsDet[s]; }
+// Vremea automată (q8f): cuvintele prognozei trec prin regula „Azi: …” a site-ului, fiindcă nu sunt în dicționar.
+const q8f = readFileSync(join(root, "src/parts/q8f.html"), "utf8");
+const wx = new Function(`let W=null,NOW="";const td=()=>new Date(NOW),${grab(src, /\bfmt=.*;$/m, "fmt")}\n${slice(q8f, "function wxWord(", "async function wxFetch", "regulile vremii q8f").replace(/^function wxApply.*$/m, "")}
+const wxGet=()=>W;return{word:wxWord,kind:wxKind,days:(d,now)=>{W={d};NOW=now;return[wxDay(0),wxSat()]}}`)();
+const wxSyms = [..."clearsky_day fair_night partlycloudy_day cloudy rainshowers_day lightrain rain heavyrain heavyrainshowers_night rainandthunder heavysleet sleetshowers_day lightsnow snow snowshowersandthunder_day fog".split(" "), "", "altceva"];
+for (const w of new Set(wxSyms.map((s) => wx.word(s)[1]).filter(Boolean))) { const en = lsTr("Azi: 1°, " + w); if (!en?.startsWith("Today: 1°, ") || en.endsWith(w)) throw new Error(`„${w}” nu are traducere pe site`); leisure.en[w] = en.slice("Today: 1°, ".length); }
+const wxKinds = wxSyms.flatMap((sy) => [-5, 7, 8, 26, 27].flatMap((mx) => [[0, 0], [0.9, 1], [1, 0], [0, 2]].map(([pr, wet]) => { const d = { mn: mx - 4, mx, pr, wet, sy }; return [d, wx.kind(d), ...wx.word(sy)]; })));
+const wxData = { now: { tp: 3, sy: "rain" }, days: [0, 1, 2, 3].map((n) => ({ d: wkD("2026-12-31", n), mn: n, mx: 9 + n, pr: 0, wet: 0, sy: "rain" })) }, wxText = (d) => (d ? `${d.d} ${d.mn} ${d.mx}` : null);
+writeFileSync(join(out, "weather-cases.json"), JSON.stringify({ kinds: wxKinds, data: wxData, days: Array.from({ length: 8 }, (_, i) => wkD("2026-12-30", i)).map((today) => { const [at, sat] = wx.days(wxData, today + "T12:00:00").map(wxText); return { today, at, sat }; }) }));
 writeFileSync(join(mainRes, "leisure.json"), JSON.stringify(leisure));
 
 let lsSeed = 20270101; const lsRnd = () => (lsSeed = (lsSeed * 1103515245 + 12345) % 2147483648) / 2147483648, lsDraws = (n) => Array.from({ length: n }, () => Math.floor(lsRnd() * 1e6) / 1e6);

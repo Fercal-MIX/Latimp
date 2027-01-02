@@ -4,8 +4,9 @@
 // Familia: `family_blobs`, câte un rând pe cont; îl vezi pe al tău și pe cele cu aceeași amprentă ca a rândului tău. Ceilalți membri se pun cu /_family.
 // Documentele: coșul privat `attachments`, ca pe serverul adevărat: 5 242 880 de octeți, jpeg, png, webp, heic și pdf, fiecare cont doar în dosarul lui; ca Storage, refuză cu 400, iar motivul e în corp.
 // Memento-urile: `set_reminders` cu regulile din private.set_reminders, `register_fcm` și ștergerea tokenului. Nimic nu se trimite: cele ajunse la oră trec doar drept trimise.
+// Vremea: `wx_start` și `wx_poll` cu stările serverului adevărat (ok, wait, none, bad), prognoza inventată pentru patru zile; a doua întrebare o primește. Merge și fără cont.
 // Fără date reale: nimic din producție nu ajunge aici.
-// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, POST /_fcm {on}, POST /_clock {now}, POST /_family {user_id,group_hash,blob} (fără blob = șters), POST /_files {name,type,text} (un fișier pus direct), POST /_seen {text} (câte cereri ale aplicației îl au, oricum ar fi scris: litere mici, liniuță), GET /_files (ce e în coș), /_family, /_row, /_log, /_tokens, /_reminders, /_phones.
+// Comenzi pentru script: POST /_seed {rev,state,refresh}, POST /_edit {add,remove,rename}, POST /_down {down}, POST /_fcm {on}, POST /_clock {now}, POST /_family {user_id,group_hash,blob} (fără blob = șters), POST /_files {name,type,text} (un fișier pus direct), POST /_seen {text} (câte cereri ale aplicației îl au, oricum ar fi scris: litere mici, liniuță), GET /_files (ce e în coș), POST /_wx {status,days} (altă stare în locul prognozei, de exemplu fail sau busy, ori alte zile; gol = ca la început), GET /_wx (locurile cerute), /_family, /_row, /_log, /_tokens, /_reminders, /_phones.
 import http from "node:http";
 
 const port = Number(process.argv[2] || 8799);
@@ -31,6 +32,22 @@ const files = new Map(); // „<user_id>/<id>” -> {type, data}
 const links = new Map(); // tokenul unei adrese semnate -> {name, until}
 const BUCKET = { max: 5_242_880, types: ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"] };
 let phones = []; // {token, platform, lang}
+let weather = {}; // {status, days}
+const areas = new Map(); // locul rotunjit -> de câte ori s-a întrebat
+const places = []; // [latitudine, longitudine], cum au venit
+
+/** wx_start și wx_poll. */
+function forecast(poll, { p_lat: lat, p_lon: lon } = {}) {
+  places.push([lat, lon]);
+  if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return { status: "bad" };
+  if (weather.status) return { status: weather.status };
+  const area = `${lat.toFixed(1)},${lon.toFixed(1)}`, n = areas.get(area) ?? 0;
+  if (poll && !n) return { status: "none" };
+  areas.set(area, n + 1);
+  if (n < 2) return { status: "wait" };
+  const day = (k) => new Date(ms() + k * 86_400_000).toLocaleDateString("sv", { timeZone: "Europe/Bucharest" });
+  return { status: "ok", data: { at: new Date(ms()).toISOString(), area, now: { tp: 3, sy: "rain" }, src: "MET Norway", days: weather.days ?? [["rain", 1, 9, 4.2, 6], ["cloudy", 2, 10, 0, 0], ["clearsky_day", 8, 18, 0, 0], ["snow", -3, 1, 2, 5]].map(([sy, mn, mx, pr, wet], k) => ({ d: day(k), mn, mx, pr, wet, sy })) } };
+}
 
 /** private.set_reminders: rândurile din următoarele 10 minute rămân, aceeași oră și etichetă netrimisă nu se pune de două ori, cel mult 200 odată și 300 netrimise; întoarce câte a pus. */
 function setReminders(p) {
@@ -110,6 +127,7 @@ function api(method, url, body, headers, raw) {
   }
   if (!anon && !good) return [401, { code: "PGRST301" }];
   if (path === "/rest/v1/app_config") return [200, Object.entries(CONFIG).map(([key, value]) => ({ key, value }))];
+  if (path === "/rest/v1/rpc/wx_start" || path === "/rest/v1/rpc/wx_poll") return [200, forecast(path.endsWith("poll"), body ?? {})];
   if (path === "/rest/v1/rpc/set_reminders") return anon ? [401, { code: "28000" }] : setReminders(body?.p);
   if (path === "/rest/v1/rpc/register_fcm") {
     const { p_token: token, p_platform: platform, p_lang: lang } = body ?? {};
@@ -177,6 +195,7 @@ function control(method, path, body) {
     if (method === "GET") return [...files].map(([name, f]) => ({ name, type: f.type, size: f.data.length }));
     files.set(body.name, { type: body.type, data: Buffer.from(body.text) });
   }
+  if (path === "/_wx") { if (method === "GET") return places; weather = body; areas.clear(); }
   if (path === "/_seen") return { n: heard.filter((t) => t.includes(plain(body.text))).length };
   if (path === "/_family") {
     if (method === "GET") return [...family].map(([user_id, r]) => ({ user_id, ...r }));

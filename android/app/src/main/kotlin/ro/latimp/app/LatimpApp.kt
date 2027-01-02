@@ -33,6 +33,7 @@ import ro.latimp.app.data.AppState
 import ro.latimp.app.data.LegacyImport
 import ro.latimp.app.data.StateStore
 import ro.latimp.app.family.FamilySync
+import ro.latimp.app.free.WeatherStore
 import ro.latimp.app.lock.Lock
 import ro.latimp.app.lock.Reset
 import ro.latimp.app.remind.FirebaseTokens
@@ -56,7 +57,7 @@ open class LatimpApp : Application() {
 
 /**
  * Starea, sesiunea și sincronizarea, o singură dată pe proces: ecranul, alarmele și FCM lucrează pe aceleași obiecte. Totul pe firul principal, ca [AppState];
- * [scope] trăiește cât procesul. Constructorul nu citește nimic de pe disc: [supa], [config] și [sync] există abia după [ready].
+ * [scope] trăiește cât procesul. Constructorul nu citește nimic de pe disc: [supa], [config], [weather] și [sync] există abia după [ready].
  */
 class AppCore(private val ctx: Application, internal val scope: CoroutineScope) {
     private val sessions = SessionStore(File(ctx.filesDir, "session.bin"), ::dropKeystoreKey, sessionKey)
@@ -65,6 +66,8 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
     val app = AppState(store, import)
     lateinit var supa: Supa; private set
     lateinit var config: ConfigCache; private set
+    /** Vremea automată din „Timp liber”; doar pe telefon. */
+    lateinit var weather: WeatherStore; private set
     var sync: CloudSync? = null; private set
     /** Memento-urile de la server; ca [sync], există abia după [ready]. */
     var push: PushLink? = null; private set
@@ -104,6 +107,7 @@ class AppCore(private val ctx: Application, internal val scope: CoroutineScope) 
         withContext(Dispatchers.IO) { // sesiunea și copiile se citesc după preluare
             supa = Supa(supaUrl, BuildConfig.SB_KEY, sessions, elapsed, System::currentTimeMillis)
             config = ConfigCache(ctx.filesDir, supa)
+            weather = WeatherStore(ctx.filesDir, supa, import) { clock().toEpochMilli() }
         }
         if (imported) app.load(if (screen) LocalDate.now() else null)
         sync = CloudSync(app, supa, File(ctx.filesDir, "sync-base.json"), scope, System::currentTimeMillis, moveBase = import::moveBase, visible = { visible })
