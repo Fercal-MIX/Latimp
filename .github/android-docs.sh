@@ -255,7 +255,7 @@ killed() {
   docs_of Vaccin; sleep 8; ui texts; shot killed-other-item; echo "După deschiderea altui termen: $(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.map(x=>x.n+": "+(x.att||[]).length).join(", "))'); pe server: $(curl -s $FAKE/_files)"
   ui absent polita.pdf; chk '!(f("Vaccin").att||[]).length'; still
   # termenul lui îl primește singur la prima deschidere, cel mult o dată
-  save; docs_of Dentist; sleep 8; shot killed-same-item; n=$(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="Dentist").att?.map(a=>a.id).join(" ")??"")'); echo "După deschiderea termenului lui: documente [$n]"; [[ $n != *" "* ]]; still $n
+  save; ui more Dentist --last; ui tap "Editează"; ui find "Documente atașate" --scroll >/dev/null; sleep 8; shot killed-same-item; n=$(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="Dentist").att?.map(a=>a.id).join(" ")??"")'); echo "După deschiderea termenului lui: documente [$n]"; [[ $n != *" "* ]]; still $n
   save; docs_of Dentist; sleep 8; still $n; chk '!(f("Vaccin").att||[]).length'
 }
 try killed "aplicația oprită de Android cât selectorul e deschis: agenda întreagă, niciun document la alt termen"
