@@ -146,6 +146,13 @@ item_gone() {
 }
 try item_gone "termenul dispărut odată cu agenda din cont: „Salvează” spune de ce nu se poate, formularul rămâne"
 
+# no_copies: aplicația a ținut documente adevărate în mână, dar nicio copie nu a rămas în fișierele ei. Martorii: un PDF și o poză puse acum în cache, singurele pe care căutarea are voie să le găsească
+no_copies() {
+  local f left; stop_app
+  for f in polita.pdf poza.jpg; do adb push $f /data/local/tmp/martor >/dev/null; adb shell "run-as $W sh -c 'mkdir -p cache && cat /data/local/tmp/martor > cache/martor-$f'"; done
+  app_files app.tmp; left=$(cd app.tmp; grep -rlaE '%PDF-|JFIF|Exif' . | sort | paste -sd' '); adb shell "run-as $W rm cache/martor-polita.pdf cache/martor-poza.jpg"; rm -r app.tmp
+  echo "Documente în fișierele aplicației, cu tot cu martorii: [$left]"; [ "$left" = "./cache/martor-polita.pdf ./cache/martor-poza.jpg" ]
+}
 # opened <nume> <id>: atingerea ajunge în browser, care chiar cere fișierul de la adresa semnată
 opened() {
   local mark; mark=$(log_size); ui tap "$1" --scroll
@@ -167,6 +174,7 @@ docs() {
   fresh; ui tapin Dentist "Documente atașate: 2" --last --dry >/dev/null; sleep 1; docs_of Dentist; ui find polita.pdf >/dev/null; ui find poza.jpg >/dev/null; chk "$two"; files_are "['$A/$i1','$A/$i2']"
   opened polita.pdf $i1; ui find polita.pdf >/dev/null; opened poza.jpg $i2
   offline; ui tap polita.pdf; ui find "Documentul se deschide doar cu internet." >/dev/null; front | grep -q $W; shot docs-offline; online
+  no_copies
 }
 net_end() { online; }
 try docs "un PDF și o poză culcată, cu loc, alese din selectorul sistemului: pe server în dosarul contului; rămân după repornire și se deschid în browser"
@@ -195,11 +203,14 @@ try removal "„Scoate”, apoi ștergerea fără rețea: se face la revenirea e
 net_end
 
 refused() {
-  local mark; signed "s.items=[$DEN}]"; mark=$(log_size); form Dentist; write 1 TextulMeu; hidekb; down; ui find "Documente atașate" --scroll >/dev/null
+  local mark seen last now f i; signed "s.items=[$DEN}]"; mark=$(log_size); form Dentist; write 1 TextulMeu; hidekb; down; ui find "Documente atașate" --scroll >/dev/null
   add_file mare.pdf; ui find "Fișierul are peste 5 MB." >/dev/null; sleep 1; shot refuse-big
   add_file fals.pdf; ui find "Fișierul nu se poate citi pe acest telefon. Alege un PDF sau o poză JPG ori PNG." >/dev/null; sleep 1; look refuse-type "Fișierul nu se poate citi"
   # un text nu se poate alege: selectorul arată doar PDF-uri și imagini
-  ui tap "Alege un fișier"; reach polita.pdf; if ui tap notite.txt --once 2>/dev/null; then sleep 3; fi; front | grep documentsui; back; in_app
+  ui tap "Alege un fișier"; reach polita.pdf; adb shell ls /sdcard/Download/notite.txt; seen=; last=
+  for i in $(seq 12); do now=$(ui texts); seen+=$now; if [ "$now" = "$last" ]; then break; fi; last=$now; adb shell input swipe 540 1900 540 900 600; sleep 1; done; [ "$now" = "$last" ] # până la capătul listei
+  shot picker-end; echo "Oferite de selector: $(grep -oE 'text="[^"]*\.(pdf|jpg|txt)"' <<<"$seen" | sort -u | paste -sd' ')"; for f in polita.pdf mare.pdf fals.pdf poza.jpg; do grep -qF "\"$f\"" <<<"$seen"; done; if grep -qF notite.txt <<<"$seen"; then echo "selectorul oferă și un text"; false; fi
+  front | grep documentsui; back; in_app
   offline; add_file polita.pdf; ui find "Nu am putut încărca fișierul. Verifică internetul." >/dev/null; sleep 1; shot refuse-offline; ui absent polita.pdf; online
   still; chk '!(f("Dentist").att||[]).length'; lchk "!l.slice($mark).some(x=>x.m==='POST'&&x.p.startsWith('/storage/'))" # niciun fișier trimis
   add_file polita.pdf; ui find "Document atașat" >/dev/null; json _files 'x.length===1'; chk 'f("Dentist").att.length===1' # după refuzuri, alegerea merge
@@ -211,12 +222,13 @@ net_end
 pin_picker() {
   local x y; signed "s.items=[$DEN}]"; more; new_pin; ui tap "Agendă" --last; form Dentist; write 1 TextulMeu; hidekb; down; ui find "Documente atașate" --scroll >/dev/null; sleep 1; shot pin-form
   ui tap "Alege un fișier" --scroll; reach polita.pdf; sleep 1; shot pin-picker; read -r x y < <(ui find polita.pdf --last)
-  film pin-pick adb shell input tap $x $y; pad; covered; shot pin-pad; px hidden pin-form.png pin-pick.mp4 25 pin-pad.png
+  film pin-pick adb shell input tap $x $y; pad; covered; shot pin-pad; px hidden pin-form.png pin-pick.mp4 10 pin-pad.png
   pin 1234; gone "Introdu PIN-ul"; ui find polita.pdf >/dev/null; chk 'f("Dentist").att.length===1'; json _files 'x.length===1'; sleep 1; shot pin-back
   # ieșire cu selectorul deschis, întoarcere de pe ecranul principal
-  ui tap "Alege un fișier" --scroll; in_picker; home; snap pin-recents; film pin-return start; sleep 1; shot pin-return; echo "După întoarcere: $(front)"; pad; covered; px hidden pin-form.png pin-return.mp4 25 pin-pad.png
+  ui tap "Alege un fișier" --scroll; in_picker; home; snap pin-recents; film pin-return start; sleep 1; shot pin-return; echo "După întoarcere: $(front)"; pad; covered; px hidden pin-form.png pin-return.mp4 10 pin-pad.png
   pin 1234; gone "Introdu PIN-ul"; ui find polita.pdf --scroll >/dev/null; add_file poza.jpg; pad; covered; pin 1234; gone "Introdu PIN-ul"; ui find poza.jpg >/dev/null; json _files 'x.length===2'
   save; chk 'f("TextulMeu").att.length===2'
+  no_copies
 }
 try pin_picker "PIN cât selectorul e deschis: nimic la vedere înainte de el, apoi formularul la loc"
 
@@ -254,8 +266,8 @@ killed() {
   ui tap polita.pdf --last; in_app; sleep 5; shot killed; ui find "Adaugă un termen" >/dev/null; ui absent "Editează"; echo "Formularul s-a închis, se vede agenda"; still; chk 's.items.length===2 && f("Dentist") && f("Vaccin") && !s.items.some(x=>(x.att||[]).length)'
   docs_of Vaccin; sleep 8; ui texts; shot killed-other-item; echo "După deschiderea altui termen: $(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.map(x=>x.n+": "+(x.att||[]).length).join(", "))'); pe server: $(curl -s $FAKE/_files)"
   ui absent polita.pdf; chk '!(f("Vaccin").att||[]).length'; still
-  # termenul lui îl primește singur la prima deschidere, cel mult o dată
-  save; ui more Dentist --last; ui tap "Editează"; ui find "Documente atașate" --scroll >/dev/null; sleep 8; shot killed-same-item; n=$(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="Dentist").att?.map(a=>a.id).join(" ")??"")'); echo "După deschiderea termenului lui: documente [$n]"; [[ $n != *" "* ]]; still $n
+  # termenul lui îl primește singur la prima deschidere, o singură dată
+  save; ui more Dentist --last; ui tap "Editează"; ui find "Documente atașate" --scroll >/dev/null; sleep 8; shot killed-same-item; n=$(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="Dentist").att?.map(a=>a.id).join(" ")??"")'); echo "După deschiderea termenului lui: documente [$n]"; [[ $n =~ ^[0-9a-f]{32}$ ]]; still $n
   save; docs_of Dentist; sleep 8; still $n; chk '!(f("Vaccin").att||[]).length'
 }
 try killed "aplicația oprită de Android cât selectorul e deschis: agenda întreagă, niciun document la alt termen"
@@ -292,15 +304,13 @@ signout_undo() {
 }
 try signout_undo "ștergere, apoi ieșire din cont în câteva secunde: „Anulează” nu rămâne pe ecran, fișierele se șterg"
 
-# numele fișierelor, ce s-a scris și adresele semnate nu intră în jurnalul aplicației; nicio copie a unui document nu rămâne pe telefon
+# numele fișierelor, ce s-a scris și adresele semnate nu intră în jurnalul aplicației
 traces() {
-  local uid left; stop_app; adb logcat -d > log.tmp; grep -q documente-start log.tmp; lchk 'l.some(x=>x.m==="POST"&&x.p.startsWith("/storage/v1/object/attachments/")&&x.s===200)' # jurnalul ajunge până la început, iar pe drum s-au trimis documente
+  local uid; stop_app; adb logcat -d > log.tmp; grep -q documente-start log.tmp; lchk 'l.some(x=>x.m==="POST"&&x.p.startsWith("/storage/v1/object/attachments/")&&x.s===200)' # jurnalul ajunge până la început, iar pe drum s-au trimis documente
   uid=$(adb shell pm list packages -U $W | tr -d '\r' | sed 's/.*uid://'); adb logcat -d -b main,system,crash --uid $uid > log.tmp; echo "Rânduri ale aplicației (uid $uid) în jurnal: $(wc -l < log.tmp)"; [ "$(wc -l < log.tmp)" -gt 20 ]
-  if grep -E 'polita|poza|TextulMeu|ft-proba|at-proba|rt-proba' log.tmp; then echo "în jurnal a ajuns ceva al omului"; rm log.tmp; false; fi; rm log.tmp
-  app_files app.tmp; [ "$(cd app.tmp; grep -rlaE '<map|"items"' . | wc -l)" -gt 1 ] # căutarea chiar găsește
-  left=$(cd app.tmp; grep -rlaE '%PDF-|JFIF' . || [ $? = 1 ]); echo "Copii de documente pe telefon: [$left]"; [ -z "$left" ]; rm -r app.tmp
+  if grep -iE 'polita|poza|analize\.pdf|mare\.pdf|fals\.pdf|textulmeu|asigurare|rca logan|martie|[afr]t-proba|test\.ro' log.tmp; then echo "în jurnal a ajuns ceva al omului"; rm log.tmp; false; fi; rm log.tmp
 }
-try traces "nimic despre documente în jurnal; nicio copie pe telefon"
+try traces "nimic despre documente, texte sau sesiune în jurnalul aplicației"
 
 no_crash() { gate; }
 try no_crash "fără ANR sau crash"
