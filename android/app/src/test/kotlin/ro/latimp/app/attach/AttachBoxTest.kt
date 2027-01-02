@@ -111,6 +111,21 @@ internal class AttachBoxTest : AttachHarness() {
         account(); open(); edit(); pick(file(SECRET, "text/plain", "ceva".toByteArray())); soon("mesajul") { shown("Alege un PDF sau o imagine.") }; assertTrue(has("att_add")); press("Renunță"); pump(100); assertFalse(shown("Alege un PDF sau o imagine."))
     }
 
+    /** Android a refăcut ecranul cât era deschisă aplicația de fișiere: alegerea ajunge la ecranul nou, unde nu mai e niciun formular deschis. */
+    private fun pickWhileRecreated() {
+        account(); open(); edit(); click("att_add"); var code = 0; scenario!!.onActivity { code = shadowOf(it).nextStartedActivityForResult.requestCode }
+        scenario!!.recreate(); settle(); assertFalse(has("f_note"))
+        scenario!!.onActivity { assertTrue(it.activityResultRegistry.dispatchResult(code, Activity.RESULT_OK, Intent().setData(file(SECRET, PDF, pdf())))) }; settle()
+    }
+    // Alegerea așteaptă formularul termenului ei, fiindcă `EditSheet` stă sub `key(draft)`: fără el, documentul ar ajunge la primul formular deschis.
+    @Test fun latePickNeverLandsOnAnotherItem() {
+        pickWhileRecreated(); edit("bbb2222"); pump(300); settle(); assertEquals(0, core.app.state.value.item("bbb2222")!!.docs().size); assertEquals(0, saved()!!.docs().size); assertTrue(bucket.isEmpty())
+        press("Renunță"); edit(); soon("atașat la al lui") { saved()!!.docs().size == 1 }; assertEquals(0, core.app.state.value.item("bbb2222")!!.docs().size); assertEquals(1, bucket.size)
+    }
+    @Test fun latePickForTheSameItemAttachesOnce() {
+        pickWhileRecreated(); edit(); soon("atașat") { saved()!!.docs().size == 1 }; press("Renunță"); scenario!!.recreate(); settle(); edit(); pump(300); settle(); assertEquals(1, saved()!!.docs().size); assertEquals(1, bucket.size)
+    }
+
     @Test fun newItemSaysLater() {
         account(); open(); rule.onNodeWithContentDescription("Adaugă un termen").performClick(); settle(); rule.onNodeWithTag("add_zi").performClick(); settle()
         assertTrue(shown("Poți atașa polița sau contractul după ce salvezi termenul.")); assertFalse(has("att_add"))
