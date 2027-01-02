@@ -129,6 +129,7 @@ class LegacyImport(private val dir: File, private val store: StateStore, private
         private const val SBASE = "latimp.sbase:"
         private const val LOCK = "latimp.lock"
         private const val LOCK_TRIES = "latimp.lkf"
+        private const val WEATHER = "latimp.wx"
 
         /** Citește `localStorage` dintr-un WebView invizibil; `null` la eroare sau după 5 secunde. Se apelează pe firul principal. */
         @SuppressLint("SetJavaScriptEnabled")
