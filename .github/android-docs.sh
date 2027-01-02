@@ -35,7 +35,8 @@ new_form() { ui tap "Adaugă un termen"; ui tap Altceva --last; ui find "Termen 
 # read_text <text>: scris și „Completează”; câmpul dispare și își închide singur tastatura: un Înapoi trimis prea devreme ar închide foaia
 read_text() { write 1 "$1"; if [ -n "${2:-}" ]; then over_kb "$1" "Completează"; shot $2; fi; ui tap "Completează"; sleep 3; hidekb; ui find "Completat din text" --has >/dev/null; }
 docs_of() { form "$1"; down; ui find "Documente atașate" --scroll >/dev/null; }
-save() { ui tap "Salvează" --scroll; gone "Editează"; }
+press_save() { down; ui tap "Salvează" --scroll; }
+save() { press_save; gone "Editează"; }
 in_picker() { for i in $(seq 15); do if front | grep -q documentsui; then sleep 2; return 0; fi; sleep 1; done; echo "selectorul sistemului nu e în față: $(front)"; return 1; }
 in_app() { for i in $(seq 15); do if front | grep -q $W; then return 0; fi; sleep 1; done; echo "LaTimp nu e în față: $(front)"; return 1; }
 # reach <fișier>: se vede în selector; din dosarul Download, dacă nu e printre cele recente
@@ -74,7 +75,7 @@ quick() {
   read_text "RCA 12 martie 450 lei" quick-typed; ui absent "Completează"; ui find "$due" --scroll >/dev/null; nothing_saved; sleep 1; look quick-filled "Completat din text"
   ui find 450 --scroll >/dev/null; nothing_saved; shot quick-filled-2
   fresh; ui find "Adaugă primul tău termen" >/dev/null; nothing_saved # ieșirea fără „Salvează” nu lasă nimic
-  new_form; read_text "RCA Logan 12 martie 450 lei"; ui find Logan >/dev/null; nothing_saved; ui tap "Salvează" --scroll
+  new_form; read_text "RCA Logan 12 martie 450 lei"; ui find Logan >/dev/null; nothing_saved; press_save
   one="s.items.length===1 && s.items[0].g==='auto' && s.items[0].t==='rca' && s.items[0].n==='Logan' && s.items[0].d==='$due' && s.items[0].p===450 && s.items[0].rep===12 && !('fromText' in s.items[0]) && s.cars.length===1 && s.cars[0].n==='Logan' && s.items[0].car===s.cars[0].id"
   chk "$one"; ui card "RCA · Logan" Auto --scroll >/dev/null; fresh; ui card "RCA · Logan" Auto --scroll >/dev/null; chk "$one"; sleep 1; shot quick-saved
 }
@@ -82,14 +83,14 @@ try quick "„RCA 12 martie 450 lei” completează formularul; pe disc abia dup
 
 texts() {
   # două mașini rămân două: nimic din ce nu s-a înțeles nu devine mașină
-  take_text() { new_form; read_text "$1"; ui tap "Salvează" --scroll; gone "Termen nou"; }
+  take_text() { new_form; read_text "$1"; press_save; gone "Termen nou"; }
   seed 's.cars=[{id:"k1",n:"Logan"},{id:"k2",n:"Duster"}];s.items=[{id:"p11",g:"per",t:"prog",n:"Dentist",d:d(12)}]'; ui find Dentist >/dev/null
   take_text "Rovinieta 12 martie 250 lei"; take_text "RCA pe 12 martie 1 500 lei"; take_text "RCA 12 martie 2000 euro"
   chk 's.cars.map(c=>c.n).join()==="Logan,Duster" && s.items.length===4 && s.items.slice(1).every(x=>["k1","k2"].includes(x.car) && x.d.endsWith("-03-12")) && s.items.slice(1).map(x=>x.t+":"+x.p).join()==="rov:250,rca:1500,rca:null" && /2000 euro/i.test(s.items[3].note) && !s.items[1].note && !s.items[2].note'
   # rândul scris și necitit: „Salvează” întâi completează, apoi salvează
-  seed ''; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; ui tap "Salvează" --scroll; from_top; nothing_saved; shot save-reads-line; ui tap "Salvează" --scroll; chk 's.items.length===1 && s.items[0].t==="rca" && s.items[0].n==="Logan" && s.items[0].p===450 && s.cars.length===1'
+  seed ''; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; press_save; from_top; nothing_saved; shot save-reads-line; press_save; chk 's.items.length===1 && s.items[0].t==="rca" && s.items[0].n==="Logan" && s.items[0].p===450 && s.cars.length===1'
   # dar nu schimbă ce a fost completat cu mâna: rândul trece în notă
-  seed ''; new_form; write 1 "RCA 12 martie 450 lei"; hidekb; ui tap Netflix; up 800; write 2 40; hidekb; ui tap "Salvează" --scroll; chk 's.items.length===1 && s.items[0].g==="sub" && s.items[0].n==="Netflix" && s.items[0].p===40 && s.items[0].note==="RCA 12 martie 450 lei" && !(s.cars||[]).length'
+  seed ''; new_form; write 1 "RCA 12 martie 450 lei"; hidekb; ui tap Netflix; up 800; write 2 40; hidekb; press_save; chk 's.items.length===1 && s.items[0].g==="sub" && s.items[0].n==="Netflix" && s.items[0].p===40 && s.items[0].note==="RCA 12 martie 450 lei" && !(s.cars||[]).length'
 }
 # from_top: completat și arătat de sus, fără nicio derulare
 from_top() { local b; sleep 2; b=$(ui find "Completat din text" --box); echo "„Completat din text”: $b"; [ "${b##* }" -lt 2250 ]; ui find "Termen nou" >/dev/null; }
@@ -99,7 +100,7 @@ try texts "din text: două mașini rămân două; „Salvează” citește rând
 strip() {
   local i; adb exec-out screencap -p > strip-0.png
   for i in 1 2 3 4; do adb shell input swipe 540 1500 540 1150 400; sleep 1; adb exec-out screencap -p > strip-$1-$i.png; px flat strip-$1-$i.png 300 0 500 124; done
-  if px same strip-0.png strip-$1-4.png; then echo "pagina nu s-a derulat, deci nu dovedește nimic"; false; fi; rm strip-0.png strip-$1-[134].png
+  echo "Înainte și după derulare trebuie să difere:"; if px same strip-0.png strip-$1-4.png; then echo "pagina nu s-a derulat, deci nu dovedește nimic"; false; fi; rm strip-0.png strip-$1-[134].png
 }
 clock_strip() {
   local m; seed 's.nl=Date.now();s.items=Array.from({length:14},(_,i)=>i%2?{id:"s"+i,g:"sub",t:"sub",n:"Abonament"+i,p:20+i,c:"m",d:d(2+i)}:{id:"p"+i,g:"per",t:"prog",n:"Programare"+i,d:d(2+i)}).concat({id:"an",g:"per",t:"prog",n:"Departe",d:d(365)})'
@@ -118,7 +119,7 @@ sized() { adb shell wm density $1; adb shell settings put system font_scale $2; 
 plain() { adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 3; }
 tight_text() {
   seed ''; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; sleep 1; shot $1-quick; ui tap "Completează" --scroll; sleep 3; hidekb; from_top; shot $1-filled
-  fresh; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; ui tap "Salvează" --scroll; from_top; nothing_saved; shot $1-save-reads; ui tap "Salvează" --scroll; chk 's.items.length===1 && s.items[0].p===450'
+  fresh; new_form; write 1 "RCA Logan 12 martie 450 lei"; hidekb; press_save; from_top; nothing_saved; shot $1-save-reads; press_save; chk 's.items.length===1 && s.items[0].p===450'
 }
 text_narrow() { sized 540 1.0 tight_text narrow; }
 try text_narrow "din text, la 320 dp"
@@ -140,7 +141,7 @@ try signed_out "fără cont: textul de sub documente, conectarea peste formular,
 item_gone() {
   empty_phone; post _seed "{\"rev\":70,\"refresh\":\"rt-proba-4c\",\"state\":{\"onb\":true,\"at\":$(date +%s)000,\"items\":[{\"id\":\"q1\",\"g\":\"per\",\"t\":\"prog\",\"n\":\"DinCont\",\"d\":\"$(D 9)\"}]}}"
   seed "s.items=[$DEN}]"; form Dentist; write 1 TextulMeu; hidekb; down; ui tap "Conectează-te" --scroll; ui find "Cont LaTimp" >/dev/null; login ana@test.ro; ui tap "Folosește agenda din cont" --scroll
-  chk 's.acct?.e==="ana@test.ro" && f("DinCont") && !f("Dentist")'; ui tap "Salvează" --scroll; ui find "Termenul nu mai e în agendă, deci nu se poate salva." >/dev/null; adb exec-out screencap -p > item-gone.png
+  chk 's.acct?.e==="ana@test.ro" && f("DinCont") && !f("Dentist")'; press_save; ui find "Termenul nu mai e în agendă, deci nu se poate salva." >/dev/null; adb exec-out screencap -p > item-gone.png
   ui find "Notă (opțional)" >/dev/null; chk 's.items.length===1' # formularul e tot deschis, nimic adăugat
 }
 try item_gone "termenul dispărut odată cu agenda din cont: „Salvează” spune de ce nu se poate, formularul rămâne"
@@ -248,11 +249,14 @@ plain
 
 # Android oprește aplicația cât selectorul e deschis (memorie puțină): la întoarcere formularul nu mai e. Fișierul ales nu are voie să ajungă la alt termen
 killed() {
-  local p; signed "s.items=[$DEN},$VAC}]"; form Dentist; write 1 TextulMeu; hidekb; down; ui tap "Alege un fișier" --scroll; reach polita.pdf; p=$(app_pid); [ -n "$p" ]
+  local p n; signed "s.items=[$DEN},$VAC}]"; form Dentist; write 1 TextulMeu; hidekb; down; ui tap "Alege un fișier" --scroll; reach polita.pdf; p=$(app_pid); [ -n "$p" ]
   for i in $(seq 20); do adb shell am kill $W; sleep 1; if [ -z "$(app_pid)" ]; then break; fi; done; [ -z "$(app_pid)" ]; front | grep documentsui; echo "Procesul $p a fost oprit cu selectorul deschis"
   ui tap polita.pdf --last; in_app; sleep 5; shot killed; ui find "Adaugă un termen" >/dev/null; ui absent "Editează"; echo "Formularul s-a închis, se vede agenda"; still; chk 's.items.length===2 && f("Dentist") && f("Vaccin") && !s.items.some(x=>(x.att||[]).length)'
   docs_of Vaccin; sleep 8; ui texts; shot killed-other-item; echo "După deschiderea altui termen: $(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.map(x=>x.n+": "+(x.att||[]).length).join(", "))'); pe server: $(curl -s $FAKE/_files)"
   ui absent polita.pdf; chk '!(f("Vaccin").att||[]).length'; still
+  # termenul lui îl primește singur la prima deschidere, cel mult o dată
+  save; docs_of Dentist; sleep 8; shot killed-same-item; n=$(disk | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="Dentist").att?.map(a=>a.id).join(" ")??"")'); echo "După deschiderea termenului lui: documente [$n]"; [[ $n != *" "* ]]; still $n
+  save; docs_of Dentist; sleep 8; still $n; chk '!(f("Vaccin").att||[]).length'
 }
 try killed "aplicația oprită de Android cât selectorul e deschis: agenda întreagă, niciun document la alt termen"
 
@@ -276,12 +280,13 @@ signout_undo() {
   local m g o now t
   for t in 1 2 3; do
     signed "s.items=[$DEN,$DOCS},$VAC}]" $H1 $H2; m=$(ui tap "Mai mult" --last); g=$(ui tap "Gestionează" --last); ui find "Contul tău" >/dev/null; sleep 1; o=$(ui find "Deconectează-te"); back; ui tap "Agendă" --last
-    del Dentist; now=$(date +%s%3N); adb shell "sleep 0.6; input tap $m; sleep 0.5; input tap $g; sleep 0.6; input tap $o; sleep 0.7; input tap $o"; adb exec-out screencap -p > signout-tap.png
+    del Dentist; now=$(date +%s%3N); adb shell "sleep 0.6; input tap $m; sleep 0.4; screencap -p /data/local/tmp/tab.png; input tap $g; sleep 0.6; input tap $o; sleep 0.7; input tap $o"; adb exec-out screencap -p > signout-tap.png
     while [ $(($(date +%s%3N) - now)) -lt 4600 ]; do if adb shell run-as $W cat files/buzunar.v2.json | grep -q '"acct":null'; then break; fi; done
     adb exec-out screencap -p > signout-early.png; now=$(($(date +%s%3N) - now)); echo "Ieșit din cont și fotografiat la $now ms după ștergere"; chk '!s.acct && !f("Dentist") && f("Vaccin")'
     if [ $now -lt 4800 ]; then break; fi; echo "prea târziu, „Anulează” ar fi dispărut oricum"; [ $t -lt 3 ]
   done
   until_s $((T0 + 9)); adb exec-out screencap -p > signout-late.png; for t in early late; do ffmpeg -v error -y -i signout-$t.png -vf crop=1080:260:0:1900 signout-$t-crop.png; done; px same signout-early-crop.png signout-late-crop.png; ui absent "Anulează"
+  adb pull /data/local/tmp/tab.png signout-tab.png >/dev/null; px color signout-tab.png 600 2042 30 30 22; echo "Aceeași privire, după ieșire, trebuie să fie PICATĂ:"; if px color signout-early.png 600 2042 30 30 22; then echo "bara e tot acolo"; false; fi # bara neagră era pe ecran cu o clipă înainte de ieșire
   files_are '[]' # ce era șters s-a șters și de pe server înainte de sfârșitul sesiunii
 }
 try signout_undo "ștergere, apoi ieșire din cont în câteva secunde: „Anulează” nu rămâne pe ecran, fișierele se șterg"
