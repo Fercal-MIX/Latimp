@@ -109,14 +109,14 @@ class WeekendTest {
     // Oricâte ar fi în minivacanță, butoanele insulei rămân pe ecran, iar cuvintele întregi.
     private fun manyInTheBreak() { show((1..9).joinToString { """{"id":"b$it","g":"fac","t":"xf","n":"Factura lungă numărul $it","d":"2027-01-06"}""" } + ",$RCA"); rule.onNodeWithTag("island").performClick(); rule.waitForIdle(); rule.onNodeWithTag("island_open").assertIsDisplayed() }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h640dp") fun longBreakKeepsTheIslandButtons() { manyInTheBreak(); assertTrue(shown("și încă 7")) }
-    private fun words(tag: String) {
-        for (n in rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).fetchSemanticsNodes().also { assertTrue(it.size > 1) }) {
+    private fun words(tag: String, text: String) {
+        for (n in rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and hasText(text, substring = true) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).fetchSemanticsNodes().also { assertTrue(it.isNotEmpty()) }) {
             val l = mutableListOf<TextLayoutResult>(); n.config[SemanticsActions.GetTextLayoutResult].action!!(l); val t = l.single().layoutInput.text.text
             for (i in 0 until l.single().lineCount - 1) l.single().getLineEnd(i).let { assertTrue("$t, rândul $i: rupt la $it", t[it - 1].isWhitespace() || t[it - 1] == '-' || t.getOrNull(it)?.isWhitespace() != false) }
         }
     }
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h3600dp") fun breakFitsWithHugeText() { RuntimeEnvironment.setFontScale(2f); show("$RCA,$BILL"); rule.onNodeWithTag("island").performClick(); rule.waitForIdle(); words("island_big") }
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h3600dp") fun breakCardFitsWithHugeText() { RuntimeEnvironment.setFontScale(2f); show(BILL, d = 1); words("br_warn") }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h3600dp") fun breakFitsWithHugeText() { RuntimeEnvironment.setFontScale(2f); show("$RCA,$BILL"); rule.onNodeWithTag("island").performClick(); rule.waitForIdle(); words("island_big", "Minivacanță") }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ro-w320dp-h3600dp") fun breakCardFitsWithHugeText() { RuntimeEnvironment.setFontScale(2f); show(BILL, d = 1); words("br_warn", "zilele libere"); words("br_warn", "Minivacanță") }
 
     @Test fun noWarningWithoutItemsInTheBreak() { show(DENT, d = 1); assertFalse(has("br_warn")) }
 

@@ -55,7 +55,7 @@ internal fun ListsCard(state: JsonObject, content: JsonObject?, text: FreeText, 
     Inset {
         val add: () -> Unit = { if (act.add(text.list, text.entry, false)) text.entry = "" }
         val about = stringResource(R.string.tl_in); val hint = stringResource(R.string.tl_to, listName(text.list))
-        val field = @Composable { m: Modifier -> TextBox("tl_n", text.entry, { text.entry = it }, hint, max = 80, modifier = m.semantics { contentDescription = about }, onDone = add) }
+        val field = @Composable { m: Modifier -> TextBox("tl_n", text.entry, { text.entry = it }, hint, max = 80, keep = text.entry.isNotBlank(), modifier = m.semantics { contentDescription = about }, onDone = add) }
         val go = @Composable { m: Modifier -> SheetButton(stringResource(R.string.prof_add), card = true, modifier = m.testTag("tl_add"), onClick = add) }
         // unde îndemnul nu mai încape lângă buton, butonul coboară
         if (columns(2, 1, 108, 222) == 2) Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { field(Modifier.weight(1f)); go(Modifier.width(IntrinsicSize.Max)) }
@@ -80,7 +80,7 @@ internal fun ListsCard(state: JsonObject, content: JsonObject?, text: FreeText, 
             Rows { Column(Modifier.padding(16.dp)) {
                 offers.forEachIndexed { i, (name, l) ->
                     Text(name, color = cs.onSurfaceVariant, fontSize = 13.sp)
-                    Pills { l.forEachIndexed { j, t -> Pill("+ $t", null, "tl_offer_${i}_$j", 48.dp) { act.add(text.list, t, true) } } }
+                    Pills { l.forEachIndexed { j, t -> Pill("+ $t", null, "tl_offer_${i}_$j", 48.dp, about = stringResource(R.string.tl_offer, t)) { act.add(text.list, t, true) } } }
                 }
                 NoteText(stringResource(R.string.tl_offers_note))
             } }

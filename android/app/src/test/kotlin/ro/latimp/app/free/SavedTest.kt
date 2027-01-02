@@ -3,6 +3,7 @@ package ro.latimp.app.free
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -161,7 +163,7 @@ internal class SavedTest : FirstHarness() {
     }
 
     @Test @Config(qualifiers = "ro-w360dp-h700dp") fun weekendIdeasComeIntoView() {
-        ideas(); click("we_ideas"); rule.mainClock.advanceTimeBy(200); settle(); val at = y("ideas_title"); assertTrue("$at", at in 0f..rule.onNodeWithTag("page").fetchSemanticsNode().size.height / 2f)
+        ideas(); rule.onNodeWithTag("we_ideas").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); settle(); rule.mainClock.advanceTimeBy(200); settle(); val at = y("ideas_title"); assertTrue("$at", at in 0f..rule.onNodeWithTag("page").fetchSemanticsNode().size.height / 2f)
     }
 
     @Test fun searchFindsSavedAndLists() {

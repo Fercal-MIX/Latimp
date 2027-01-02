@@ -79,7 +79,7 @@ fun EditSheet(
     onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject?, onDelete: (() -> Unit)?, onDismiss: () -> Unit,
     newId: () -> String = { ItemRules.uid() }, fx: JsonObject? = null, onSaved: () -> Unit = {},
     reminder: @Composable (JsonObject) -> Unit = {}, // `chLine` (q8b): linia „Memento: …” a ciornei
-    guard: TapGuard = remember { TapGuard(System::currentTimeMillis) }, // atingerea dublă la pași
+    guard: TapGuard = remember { TapGuard(android.os.SystemClock::elapsedRealtime) }, // atingerea dublă la pași
     onCarField: (ref: JsonElement?, k: String, v: String) -> Unit = { _, _, _ -> }, // `k.fr=v;save()` / `k.eu=v;save()` (q8a): se scrie pe mașină imediat, nu la „Salvează”
     documents: @Composable (JsonObject?) -> Unit = {}, // `attBox`: documentele termenului salvat, `null` = termen nou
 ) = key(draft) { EditSheetBody(state, draft, editing, today, onUpdate, onDelete, onDismiss, newId, fx, onSaved, reminder, guard, onCarField, documents) } // altă ciornă = foaie nouă: nu se mai poate salva ciorna veche

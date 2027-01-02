@@ -57,6 +57,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import ro.latimp.app.R
 import ro.latimp.app.edit.SheetButton
 import ro.latimp.core.Agenda
+import ro.latimp.app.free.tr
 import ro.latimp.core.AgendaView
 
 private val DOW = listOf("L", "M", "M", "J", "V", "S", "D") // fix, ca pe site (`days` din `calView`), și în en
@@ -110,7 +111,7 @@ internal fun MonthView(
     val dy = with(LocalDensity.current) { 18.dp.toPx() }
     Column(Modifier.graphicsLayer { alpha = arc.value; translationY = dy * (1f - arc.value); scaleX = 0.96f + 0.04f * arc.value; scaleY = scaleX }) {
         Text(
-            shortDate(date, loc) + (ho?.let { " · $it" } ?: ""), Modifier.padding(start = 20.dp, top = 10.dp, bottom = 8.dp).testTag("cal_day_title"),
+            shortDate(date, loc) + (ho?.let { " · " + holiday(it) } ?: ""), Modifier.padding(start = 20.dp, top = 10.dp, bottom = 8.dp).testTag("cal_day_title"),
             fontSize = 13.sp, fontWeight = FontWeight.W700, color = cs.onSurfaceVariant,
         )
         FlowRow(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp), Arrangement.spacedBy(8.dp)) { // `.qpl`
@@ -146,13 +147,17 @@ private fun Quick(tag: String, label: String, enabled: Boolean = true, onClick: 
  * Ziua din grilă (`.cday`): cifra, punctul de severitate, contur azi, cifră colorată pentru zi liberă, fundal verde când e aleasă.
  * Înălțimea e de 48 dp; lățimea e a coloanei (cam 43 dp pe 360 dp), pentru că șapte coloane de 48 dp nu încap între marginile de 16 dp.
  */
+/** Două sărbători în aceeași zi vin unite cu virgulă ([AgendaView.holidays]). */
+@Composable
+private fun holiday(names: String): String = names.split(", ").map { tr(it) }.joinToString()
+
 @Composable
 private fun DayCell(d: AgendaView.Day, on: Boolean, still: Boolean, loc: Locale, modifier: Modifier, onTap: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val colors = if (isSystemInDarkTheme()) HeroDark else HeroLight
     val shape = RoundedCornerShape(12.dp)
     val terms = if (d.count > 0) ", " + stringResource(if (d.count == 1) R.string.cal_terms_one else R.string.cal_terms_many, d.count) else ""
-    val label = shortDate(d.date, loc) + terms + (d.holiday?.let { ", $it" } ?: "") // `aria-label` din `calView`
+    val label = shortDate(d.date, loc) + terms + (d.holiday?.let { ", " + holiday(it) } ?: "") // `aria-label` din `calView`
     val pop = remember { Animatable(1f) }
     LaunchedEffect(on) { if (on && !still) { pop.snapTo(0.6f); pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 300f)) } }
     Box(

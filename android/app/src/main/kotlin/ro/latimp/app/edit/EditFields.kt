@@ -240,13 +240,13 @@ internal fun FieldLabel(text: String) =
 internal fun NoteText(text: String) =
     Text(text, Modifier.padding(start = 2.dp, top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
 
-/** Pastila `.chips button` din q1.html: neselectată pe fundalul foii ([card]: pe pagină, ca un card), selectată plină cu accentul. [on] `null` = un buton, nu o alegere. */
+/** Pastila `.chips button` din q1.html: neselectată pe fundalul foii ([card]: pe pagină, ca un card), selectată plină cu accentul. [on] `null` = un buton, nu o alegere; [about] = ce spune TalkBack, când textul nu ajunge. */
 @Composable
-internal fun Pill(label: String, on: Boolean?, tag: String? = null, minHeight: Dp = 44.dp, card: Boolean = false, onClick: () -> Unit) {
+internal fun Pill(label: String, on: Boolean?, tag: String? = null, minHeight: Dp = 44.dp, card: Boolean = false, about: String? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
         Modifier.heightIn(min = minHeight).clip(RoundedCornerShape(50)).background(if (on == true) c.primary else if (card) c.surfaceVariant else c.surface).then(if (card && on != true) Modifier.border(1.dp, c.outline, RoundedCornerShape(50)) else Modifier).then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .semantics { if (on != null) selected = on }.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp),
+            .semantics { if (on != null) selected = on; if (about != null) contentDescription = about }.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = if (on == true) c.onPrimary else c.onSurface, fontSize = 15.sp, fontWeight = if (on == true) FontWeight.W700 else FontWeight.W400) }
 }
@@ -263,7 +263,7 @@ internal fun decimalOnly(t: String): String {
 }
 
 @Composable
-internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false, modifier: Modifier = Modifier, search: Boolean = false, enabled: Boolean = true, keyboard: KeyboardType = KeyboardType.Text, lines: Int = 1, code: Boolean = false, onDone: (() -> Unit)? = null) {
+internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, placeholder: String = "", max: Int = Int.MAX_VALUE, decimal: Boolean = false, modifier: Modifier = Modifier, search: Boolean = false, enabled: Boolean = true, keyboard: KeyboardType = KeyboardType.Text, lines: Int = 1, code: Boolean = false, keep: Boolean = false, onDone: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     OutlinedTextField(
@@ -273,7 +273,7 @@ internal fun TextBox(tag: String, value: String, onChange: (String) -> Unit, pla
         modifier = modifier.fillMaxWidth().testTag(tag), enabled = enabled, singleLine = lines == 1, minLines = lines, maxLines = lines, shape = RoundedCornerShape(12.dp),
         placeholder = if (placeholder.isEmpty()) null else ({ Text(placeholder) }),
         keyboardOptions = KeyboardOptions(capitalization = if (code) KeyboardCapitalization.Characters else KeyboardCapitalization.Unspecified, autoCorrectEnabled = if (code) false else null, keyboardType = if (decimal) KeyboardType.Decimal else keyboard, imeAction = if (search) ImeAction.Search else if (onDone != null) ImeAction.Done else ImeAction.Default),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }, onDone = { onDone?.invoke(); focus.clearFocus() }), // Search și Gata închid tastatura
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }, onDone = { onDone?.invoke(); if (!keep) focus.clearFocus() }), // Search și Gata închid tastatura; [keep]: urmează alt rând
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
             focusedBorderColor = c.primary, unfocusedBorderColor = c.outline,

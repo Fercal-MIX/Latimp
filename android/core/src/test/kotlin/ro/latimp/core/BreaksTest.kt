@@ -53,13 +53,16 @@ class BreaksTest {
         for (c in fx["weekAsk"]!!.jsonArray.map { it.jsonObject }) {
             val day = LocalDate.parse(str(c["today"])); val s = JsonObject(agenda + ("bud" to c["bud"]!!)); val name = "$day ${c["bud"]}"
             assertEquals(name, c["week"]!!.jsonPrimitive.double, Breaks.budget(s), 1e-9)
-            assertEquals(name, askOf(c["out"]), Breaks.weekendAsk(askOf(c["a"]), s, day)); assertEquals(name, askOf(c["br"]), Breaks.breakAsk(askOf(c["a"]), Breaks.next(day).first()) { "$it" })
+            assertEquals(name, askOf(c["out"]), Breaks.weekendAsk(askOf(c["a"]), s, day)); assertEquals(name, askOf(c["br"]).let { a -> a.copy(det = a.det.replace(Regex("Avem 1 zile libere, (\\S+) – \\1"), "Avem o zi liberă, $1")) }, Breaks.breakAsk(askOf(c["a"]), Breaks.next(day).first()) { "$it" })
         }
     }
 
     @Test fun requestsInEnglish() {
         val sat = LocalDate.of(2027, 1, 2); val s = obj("""{"items":[{"id":"r","g":"auto","t":"rca","n":"B 12","d":"2027-01-03"}]}""")
         assertEquals("This weekend I already have: Sunday: Insurance · B 12. Weather: rain.", Breaks.weekendAsk(Ask(wx = "Ploaie"), s, sat, mapOf("rca" to "Insurance"), true).det); assertEquals("", Breaks.weekendAsk(Ask(), obj("{}"), sat, emptyMap(), true).det)
+        fun day(d: LocalDate) = "${d.dayOfMonth} iun."
+        val june = Breaks.next(LocalDate.of(2027, 6, 1))
+        assertEquals("Avem o zi liberă, 1 iun. Vrem o mică vacanță sau ieșiri.", Breaks.breakAsk(Ask(), june[0], day = ::day).det); assertEquals("Avem 3 zile libere, 19 iun. – 21 iun. Vrem o mică vacanță sau ieșiri.", Breaks.breakAsk(Ask(), june[1], day = ::day).det)
         assertEquals("We have 2 days off, 2027-01-06 – 2027-01-07. We'd like a short trip or some outings.", Breaks.breakAsk(Ask(), Breaks.next(sat).first(), true) { "$it" }.det); assertEquals("I want something from my list: .", Leisure.listAsk(s, "film", true))
     }
 

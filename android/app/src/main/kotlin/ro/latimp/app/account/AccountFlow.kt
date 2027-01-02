@@ -61,6 +61,7 @@ data class Msg(@StringRes val id: Int, val n: Int = 0, val bad: Boolean = true)
 class AccountFlow(private val app: AppState, private val supa: Supa, private val sync: CloudSync, private val scope: CoroutineScope, private val prefs: SharedPreferences,
     private val ending: suspend (suspend () -> Unit) -> Unit = { it() }, // în jurul sfârșitului sesiunii: `AppCore.ending`, ca memento-urile contului să nu mai vină pe acest telefon și familia să nu mai vadă ce distribuia
     private val files: Attachments? = null,
+    elapsed: () -> Long = android.os.SystemClock::elapsedRealtime, // ceasul care nu se poate muta, pentru atingerea dublă
     private val now: () -> Long,
 ) {
     enum class Confirm { Out, Delete }
@@ -85,7 +86,7 @@ class AccountFlow(private val app: AppState, private val supa: Supa, private val
     private var before: JsonElement? = null // contul expirat, pus înapoi dacă noua conectare se anulează
     private var choice: Pair<Long, JsonObject>? = null
     private var closed = false // foaia a fost închisă cât cererea era în lucru, chiar dacă a fost redeschisă între timp
-    private val guard = TapGuard(now) // o atingere dublă din greșeală nu confirmă
+    private val guard = TapGuard(elapsed) // o atingere dublă din greșeală nu confirmă
 
     init {
         // Contul s-a sincronizat mult după cererea de ștergere, deci nu s-a șters. Mai devreme nu e sigur: serverul poate lucra încă la ea.

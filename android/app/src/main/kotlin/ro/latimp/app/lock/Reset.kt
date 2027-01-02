@@ -41,7 +41,7 @@ class Reset(private val core: AppCore, prefs: () -> SharedPreferences, private v
     val messages: Flow<Int> = said.receiveAsFlow()
 
     private val prefs by lazy(prefs)
-    private val guard = TapGuard(now) // o atingere dublă din greșeală nu confirmă
+    private val guard = TapGuard(elapsed) // o atingere dublă din greșeală nu confirmă
     private var passed: Long? = null // când a fost acceptat codul, dacă PIN-ul nu s-a putut șterge de pe disc
     /** Adresa contului, de la deschidere; `null` = fără cont. */
     var mail by mutableStateOf<String?>(null); private set

@@ -97,7 +97,7 @@ private val POSTERS = listOf(Color(0xFF11523A) to LIGHT, Color(0xFFB03D0B) to LI
 
 /** „Idei” (`ideasView`: q4a1, q8d). shortcut: cardul vremii vine cu 5b; cardul de plată și butoanele inteligenței artificiale, cu etapa 6 */
 @Composable
-internal fun IdeasView(state: JsonObject, today: LocalDate, content: JsonObject?, text: FreeText, saved: List<Idea>, now: LocalDateTime, act: FreeActs) {
+internal fun IdeasView(state: JsonObject, today: LocalDate, content: JsonObject?, text: FreeText, saved: List<Idea>, now: LocalDateTime, act: FreeActs, results: Modifier, onWeekend: (Ask) -> Unit) {
     val ask = text.ask; val cat = Leisure.categories.first { it.k == ask.cat }; val say = ask.cat == "say"
     Inset {
         FreeHero("free_hero", fullDate(now.toLocalDate(), appLocale()), tr(Leisure.dayTitle(now)), stringResource(R.string.free_hero))
@@ -121,9 +121,9 @@ internal fun IdeasView(state: JsonObject, today: LocalDate, content: JsonObject?
         // shortcut: fără numărătoare cât aplicația e gratuită (`qline`, `ideasFree`); etapa 6
         Text(stringResource(R.string.free_unlimited), Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
     }
-    if (text.ideas.isNotEmpty()) key(text.asked) { Results(text, saved, say, act) }
+    if (text.ideas.isNotEmpty()) key(text.asked) { Column(results) { Results(text, saved, say, act) } }
     Inset { Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
-        WeekendCard(state, today, text, act)
+        WeekendCard(state, today, text, onWeekend)
         ChallengeCard(state, content, today, text, act)
         if (ask.cat == "out" || ask.cat == "soc") Events(content)
     } }
@@ -189,7 +189,7 @@ private fun Carousel(text: FreeText, a: Ask, titles: Set<String>, act: FreeActs)
     val step = with(d) { card.roundToPx() + 12.dp.roundToPx() }; val side = with(d) { ((maxWidth - 32.dp - card) / 2).roundToPx() }; val fast = with(d) { 400.dp.toPx() }
     // nu `IntrinsicSize`: `FlowRow` își socotește înălțimea după cel mai lung cuvânt al fiecărui buton și ar lăsa pe dinafară rândurile care nu mai încap
     var tallest by remember(step) { mutableIntStateOf(0) }
-    val scroll = rememberScrollState()
+    val scroll = remember { ScrollState(maxOf(0, text.page * step - side)) } // nu `rememberScrollState`: după rotire ar aduce locul de pe lățimea veche
     LaunchedEffect(step) {
         withFrameNanos { } // după așezare: altfel derularea s-ar opri la capătul lățimii vechi
         scroll.scrollTo(maxOf(0, text.page * step - side)) // după rotire sau întoarcerea în filă, același cartonaș
@@ -242,7 +242,7 @@ internal fun IdeaCard(n: Int, i: Idea, a: Ask?, on: Boolean, act: FreeActs, modi
             if (a != null) TextLink("idea_save_$n", if (on) R.string.idea_saved else R.string.idea_save, about = title) { act.save(i) }
             if (a?.cat != "say") TextLink("idea_agenda_$n", R.string.idea_agenda, about = title) { act.toAgenda(i) }
             if (i.m.isNotEmpty()) TextLink("idea_map_$n", R.string.idea_map, about = title) { openLink(uri, MAPS + Uri.encode(i.m)) }
-            if (a == null) TextLink("idea_save_$n", R.string.btn_delete, quiet = true, about = title) { act.save(i) }
+            if (a == null) TextLink("idea_save_$n", R.string.btn_delete, quiet = true, about = title) { act.unsave(i) }
         }
     }
 }

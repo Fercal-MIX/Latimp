@@ -40,6 +40,7 @@ import ro.latimp.app.first.TextLink
 import ro.latimp.app.remind.Line
 import ro.latimp.app.remind.Rows
 import ro.latimp.core.Agenda
+import ro.latimp.core.Ask
 import ro.latimp.core.Breaks
 import ro.latimp.core.Leisure
 
@@ -50,10 +51,10 @@ private fun range(a: LocalDate, b: LocalDate, year: Boolean = false): String {
     return if (a == b) weekDate(a, loc, year) else weekDate(a, loc, year && a.year != b.year) + " – " + weekDate(b, loc, year)
 }
 
-/** `breakLine`. */
+/** `breakLine`. Diferență voită: o zi de concediu deja trecută nu se mai propune. */
 @Composable
-private fun breakLine(b: Breaks.Break, year: Boolean = false): String =
-    range(b.from, b.to, year) + ": " + pluralStringResource(R.plurals.br_days, b.days, b.days) + (b.leave?.let { stringResource(R.string.br_leave, b.withLeave ?: 0, weekDate(it, appLocale())) } ?: "")
+private fun breakLine(b: Breaks.Break, today: LocalDate, year: Boolean = false): String =
+    range(b.from, b.to, year) + ": " + pluralStringResource(R.plurals.br_days, b.days, b.days) + (b.leave?.takeIf { it >= today }?.let { stringResource(R.string.br_leave, b.withLeave ?: 0, weekDate(it, appLocale())) } ?: "")
 
 @Composable
 private fun names(b: Breaks.Break): String = b.names.map { tr(it) }.joinToString()
@@ -62,9 +63,9 @@ private fun names(b: Breaks.Break): String = b.names.map { tr(it) }.joinToString
 @Composable
 private fun due(l: List<JsonObject>): String { val tyn = typeNames(); val loc = appLocale(); return l.joinToString { Agenda.title(it, tyn) + " (" + shortDate(LocalDate.parse(it.str("d")!!), loc) + ")" } }
 
-/** `brLine` (q5h): minivacanța, ca rând în insulă. */
+/** `brLine` (q5h): minivacanța, ca rând în insulă; cel mult două termene, ca butoanele ei să rămână pe ecran. */
 @Composable
-internal fun breakNote(w: Pair<Breaks.Break, List<JsonObject>>): String = stringResource(R.string.br_line, range(w.first.from, w.first.to), due(w.second))
+internal fun breakNote(w: Pair<Breaks.Break, List<JsonObject>>): String = stringResource(R.string.br_line, range(w.first.from, w.first.to), due(w.second.take(2)) + if (w.second.size > 2) " " + stringResource(R.string.isl_more, w.second.size - 2) else "")
 
 /** `brWarn` (q5e): cardul din Agendă, când insula nu are nimic urgent în care să-l spună. */
 @Composable
@@ -79,7 +80,7 @@ internal fun BreakCard(w: Pair<Breaks.Break, List<JsonObject>>) = Box(Modifier.p
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun WeekendCard(state: JsonObject, today: LocalDate, text: FreeText, act: FreeActs) = Rows { Column(Modifier.testTag("we_card").padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp)) {
+internal fun WeekendCard(state: JsonObject, today: LocalDate, text: FreeText, onAsk: (Ask) -> Unit) = Rows { Column(Modifier.testTag("we_card").padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp)) {
     val cs = MaterialTheme.colorScheme; val loc = appLocale(); val en = loc.language == "en"; val tyn = typeNames()
     val (sat, sun) = Breaks.weekend(today); val busy = Breaks.weekendBusy(state, today); val budget = Breaks.budget(state); val br = remember(today) { Breaks.soon(today) }
     fun ask() = text.ask.let { if (it.cat == "say") Leisure.inCategory(it, "out") else it }
@@ -88,16 +89,16 @@ internal fun WeekendCard(state: JsonObject, today: LocalDate, text: FreeText, ac
     if (budget > 0) Text(stringResource(R.string.we_budget, money(budget, loc)), Modifier.padding(top = 4.dp), color = cs.onSurfaceVariant, fontSize = 14.sp)
     FieldLabel(stringResource(R.string.we_wx))
     Pills { Leisure.filters.first { it.k == "wx" }.values.forEachIndexed { n, v -> val on = text.ask.wx == v; Pill(tr(v), on, "we_wx_$n", 48.dp) { text.ask = text.ask.copy(wx = if (on) null else v) } } }
-    TextLink("we_ideas", R.string.we_ideas) { text.adjusting = true; act.ask(Breaks.weekendAsk(ask(), state, today, tyn, en)) }
+    TextLink("we_ideas", R.string.we_ideas) { onAsk(Breaks.weekendAsk(ask(), state, today, tyn, en)) }
     if (br == null) TextLink("hol_open", R.string.hol_title) { text.holidays = true }
     else {
         val have = Breaks.inBreak(state, br)
         Box(Modifier.padding(top = 4.dp, bottom = 14.dp)) { Line() }
         Text(stringResource(R.string.br_title, names(br)), Modifier.semantics { heading() }, fontWeight = FontWeight.W700)
-        Text(breakLine(br), Modifier.padding(top = 4.dp), color = cs.onSurfaceVariant)
+        Text(breakLine(br, today), Modifier.padding(top = 4.dp), color = cs.onSurfaceVariant)
         if (have.isNotEmpty()) Text(stringResource(R.string.br_have, due(have)), Modifier.padding(top = 4.dp), color = cs.onSurfaceVariant, fontSize = 14.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextLink("br_ideas", R.string.br_ideas) { text.adjusting = true; act.ask(Breaks.breakAsk(ask(), br, en) { weekDate(it, loc) }) }
+            TextLink("br_ideas", R.string.br_ideas) { onAsk(Breaks.breakAsk(ask(), br, en) { weekDate(it, loc) }) }
             TextLink("hol_open", R.string.br_all) { text.holidays = true }
         }
     }
@@ -109,7 +110,7 @@ internal fun HolidaySheet(today: LocalDate, onDismiss: () -> Unit) = SheetScaffo
     Head(R.string.hol_title, R.string.hol_body)
     for (b in remember(today) { Breaks.next(today) }) Column(Modifier.padding(top = 10.dp).semantics(mergeDescendants = true) { }) {
         Text(names(b), fontWeight = FontWeight.W700)
-        Text(breakLine(b, year = true), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        Text(breakLine(b, today, year = true), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
     }
     NoteText(stringResource(R.string.hol_note, today.year + 2))
     SheetButton(stringResource(R.string.btn_close), card = true, modifier = Modifier.padding(top = 14.dp).testTag("hol_close"), onClick = onDismiss)

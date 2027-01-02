@@ -57,8 +57,8 @@ object Breaks {
             det = ((if (busy.isEmpty()) "" else (if (en) "This weekend I already have" else "În weekend am deja") + ": $busy. ") + (a.wx?.let { if (en) "Weather: ${Leisure.en(it).lowercase()}." else "Vremea: ${it.lowercase()}." } ?: "")).take(200))
     }
 
-    /** `brIdeas`: [a] pentru minivacanța [b]; [day] scrie o dată („sâm., 2 ian.”), în limba textului. */
-    fun breakAsk(a: Ask, b: Break, en: Boolean = false, day: (LocalDate) -> String): Ask = "${day(b.from)} – ${day(b.to)}".let { r ->
-        a.copy(time = "Weekend", det = (if (en) "We have ${b.days} ${if (b.days == 1) "day" else "days"} off, $r. We'd like a short trip or some outings." else "Avem ${b.days} zile libere, $r. Vrem o mică vacanță sau ieșiri.").take(200))
+    /** `brIdeas`: [a] pentru minivacanța [b]; [day] scrie o dată („sâm., 2 ian.”), în limba textului. Diferență voită: site-ul scrie „1 zile libere”, ziua de două ori și „ian..”. */
+    fun breakAsk(a: Ask, b: Break, en: Boolean = false, day: (LocalDate) -> String): Ask = (day(b.from) + if (b.days == 1) "" else " – " + day(b.to)).removeSuffix(".").let { r ->
+        a.copy(time = "Weekend", det = (if (en) "We have ${b.days} ${if (b.days == 1) "day" else "days"} off, $r. We'd like a short trip or some outings." else "Avem ${if (b.days == 1) "o zi liberă" else "${b.days} zile libere"}, $r. Vrem o mică vacanță sau ieșiri.").take(200))
     }
 }

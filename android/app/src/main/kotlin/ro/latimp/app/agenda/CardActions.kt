@@ -52,14 +52,21 @@ internal fun truthy(e: JsonElement?): Boolean = when {
     else -> true
 }
 
-/** O a doua atingere pe același buton în [ms] se ignoră: acțiunea de pe card nu se aplică de două ori. */
+/** Cât ține o atingere dublă a sistemului. */
+private const val DOUBLE_TAP_MS = 300L
+
+/**
+ * O a doua atingere pe același buton în [ms] se ignoră: acțiunea de pe card nu se aplică de două ori. [clock] = un ceas care nu se poate da înapoi.
+ * [row]: rândul unei liste în care, după atingere, altul ajunge sub deget; pe alt rând se oprește doar atingerea dublă, nu și bifarea repede a mai multora.
+ */
 class TapGuard(private val clock: () -> Long, private val ms: Long = 600) {
     private var key: String? = null
+    private var last = ""
     private var at = 0L
-    fun allow(k: String): Boolean {
+    fun allow(k: String, row: String = ""): Boolean {
         val t = clock()
-        if (k == key && t - at < ms) return false
-        key = k; at = t
+        if (k == key && t - at < if (row == last) ms else DOUBLE_TAP_MS) return false
+        key = k; last = row; at = t
         return true
     }
 }

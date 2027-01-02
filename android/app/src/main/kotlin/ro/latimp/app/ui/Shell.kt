@@ -199,7 +199,8 @@ enum class Tab(val label: Int, val tag: String) {
 fun Shell(
     state: JsonObject, today: LocalDate, canWrite: Boolean = true, saveFailed: Int = 0,
     onUpdate: ((JsonObject) -> JsonObject?) -> JsonObject? = { null }, // `AppState.update`: orice scriere pleacă de la starea curentă din memorie, nu de la cea desenată
-    clock: () -> Long = System::currentTimeMillis, // ceasul gărzii de atingere dublă, al foilor și al etichetei „Amânat” (injectabil în teste)
+    clock: () -> Long = System::currentTimeMillis, // ceasul foilor și al etichetei „Amânat” (injectabil în teste)
+    tapClock: () -> Long = clock, // ceasul gărzii de atingere dublă: în aplicație, cel care nu se poate da înapoi
     rules: JsonObject? = null, // `content.rules` din panou, peste implicitele site-ului
     fx: JsonObject? = null, // cursul valutar din panou, pentru linia valutară din foaia de editare
     syncEvents: Flow<CloudSync.Event> = emptyFlow(), // mesajele sincronizării, în insulă
@@ -279,7 +280,7 @@ fun Shell(
             snack.currentSnackbarData?.dismiss()
             withTimeoutOrNull(UNDO_MS) { snack.showSnackbar(ctx.getString(msg), ctx.getString(R.string.undo), duration = SnackbarDuration.Indefinite) }
         } finally { undoOpen-- }
-        if (r == SnackbarResult.ActionPerformed) { onUpdate { cur -> back(cur).takeIf { it !== cur } }; note(done) }
+        if (r == SnackbarResult.ActionPerformed) { if (onUpdate { cur -> back(cur).takeIf { it !== cur } } != null) note(done) }
     }
     fun delete(id: String) {
         sheet = null
@@ -295,7 +296,7 @@ fun Shell(
         }
     }
     // Acțiunile cardului (q3c `renew`, q8i `spDone`, q3a `mark`): scriu prin `update`; o a doua atingere în 600 ms pe același buton se ignoră.
-    val guard = remember(clock) { TapGuard(clock) }
+    val guard = remember(tapClock) { TapGuard(tapClock) }
     var flashId by remember { mutableStateOf<String?>(null) }
     val loc = appLocale()
     fun flash(id: String) { if (!reduceMotion(latest, ctx)) scope.launch { flashId = id; delay(900); if (flashId == id) flashId = null } }
@@ -475,25 +476,27 @@ fun Shell(
     fun saveIdea(i: Idea) {
         if (!canWrite || !guard.allow("idea_save")) return // în „Salvate” cardurile urcă: a doua atingere ar cădea pe următorul
         val save = { cur: JsonObject -> Leisure.save(cur, i, clock()) }
-        if (Leisure.saved(latest).any { it.t == i.t }) { note(R.string.idea_removed); take("saved", R.string.idea_gone, save) }
+        if (Leisure.saved(latest).any { it.t == i.t }) take("saved", R.string.idea_removed, save)
         else note(if (onUpdate { cur -> save(cur).takeIf { it !== cur } } == null) R.string.idea_full else R.string.idea_saved)
     }
+    // `unsave`: chiar ideea atinsă, nu prima cu titlul ei
+    fun unsaveIdea(i: Idea) { if (canWrite && guard.allow("idea_save")) take("saved", R.string.idea_gone) { Leisure.unsave(it, i) } }
     // `tlAdd` și, cu [offer], `tlPick`: propunerea aleasă se spune, fiindcă lista e mai sus
     fun listAdd(k: String, name: String, offer: Boolean): Boolean {
-        if (!canWrite || !guard.allow("tl_add")) return false
+        if (!canWrite || !guard.allow("tl_add", if (offer) name else "")) return false
         if (name.isBlank()) { note(R.string.tl_empty); return false }
         if (onUpdate { cur -> Leisure.listAdd(cur, k, name).takeIf { it !== cur } } == null) { note(R.string.tl_full); return false }
         if (offer) note(R.string.tl_added, tr(Leisure.lists.first { it.first == k }.second, loc).lowercase(loc))
         return true
     }
-    // Rândul bifat coboară, cel șters lasă locul următorului: o singură cheie pentru toate, ca a doua atingere să nu cadă pe vecin
+    // Rândul bifat coboară, cel șters lasă locul următorului: o singură cheie pentru toate, ca atingerea dublă să nu cadă pe vecin
     fun listTick(id: String, done: Boolean) {
-        if (!canWrite || !guard.allow("tl_row")) return
+        if (!canWrite || !guard.allow("tl_row", id)) return
         var also = false
         onUpdate { cur -> Leisure.listDone(cur, id, done, today).takeIf { it !== cur }?.also { also = it["ch"] !== cur["ch"] } }
         if (also) note(R.string.tl_also)
     }
-    fun listRemove(id: String) { if (canWrite && guard.allow("tl_row")) take("tl", R.string.tl_gone) { Leisure.listDelete(it, id) } }
+    fun listRemove(id: String) { if (canWrite && guard.allow("tl_row", id)) take("tl", R.string.tl_gone) { Leisure.listDelete(it, id) } }
     fun challenge(on: Boolean) {
         if (!canWrite || !guard.allow("ch_set")) return
         onUpdate { cur -> Leisure.challengeSet(cur, on).takeIf { it !== cur } }; note(if (on) R.string.ch_started else R.string.ch_stopped)
@@ -574,7 +577,7 @@ fun Shell(
                 if (lock != null && canWrite) SecurityBlock(lock, { pinMode = it }) { note(it) }
                 Text(stringResource(tab.label), Modifier.fillMaxWidth().padding(top = 48.dp).testTag("tab_title"), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
             }
-            else FreeScreen(state, today, content, freeText, clock, FreeActs(::askIdeas, ::saveIdea, { if (canWrite) sheet = Leisure.toDraft(it, today) to false }, { searchOpen = true }, { note(it) }, ::listAdd, ::listTick, ::listRemove, ::challenge, ::challengeDid), top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)
+            else FreeScreen(state, today, content, freeText, clock, FreeActs(::askIdeas, ::saveIdea, ::unsaveIdea, { if (canWrite) sheet = Leisure.toDraft(it, today) to false }, { searchOpen = true }, { note(it) }, ::listAdd, ::listTick, ::listRemove, ::challenge, ::challengeDid), top = statusTop + ISLAND_RESERVE, bottom = navInset + BAR_RESERVE)
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(statusTop).background(MaterialTheme.colorScheme.background)) // `body::before` (q1): pagina derulată nu trece pe sub ceas
         }
         val veil by animateFloatAsState(if (backdrop.menuOpen) 1f else 0f, if (still) snap() else tween(250), label = "veil")

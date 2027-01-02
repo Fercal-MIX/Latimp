@@ -24,8 +24,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -51,7 +54,7 @@ import ro.latimp.core.Leisure
 
 /** Ce cere ecranul de la [ro.latimp.app.ui.Shell], unde se scrie starea și se opresc atingerile duble. */
 internal class FreeActs(
-    val ask: (Ask) -> Unit, val save: (Idea) -> Unit, val toAgenda: (Idea) -> Unit, // idei după o întrebare nouă; o idee se salvează sau se scoate; formularul completat
+    val ask: (Ask) -> Unit, val save: (Idea) -> Unit, val unsave: (Idea) -> Unit, val toAgenda: (Idea) -> Unit, // idei după o întrebare nouă; o idee se salvează sau se scoate; cea atinsă se șterge; formularul completat
     val search: () -> Unit, val tip: (Int) -> Unit, // „Caută”; un mesaj în insulă
     val add: (k: String, name: String, offer: Boolean) -> Boolean, val tick: (id: String, done: Boolean) -> Unit, val remove: (id: String) -> Unit, // listele; `true` = s-a adăugat
     val challenge: (on: Boolean) -> Unit, val did: (String?) -> Unit, // provocarea; ce s-a făcut luna asta, `null` = scoate bifa
@@ -70,7 +73,7 @@ internal fun FreeScreen(state: JsonObject, today: LocalDate, content: JsonObject
     LifecycleResumeEffect(Unit) { now = time(); onPauseOrDispose { } } // „dimineața asta” nu rămâne și seara
     val saved = Leisure.saved(state)
     MaterialTheme(MaterialTheme.colorScheme.run { copy(primary = secondary, onPrimary = onSecondary) }) {
-        val cs = MaterialTheme.colorScheme; val scroll = rememberScrollState(); val scope = rememberCoroutineScope(); val en = appLocale().language == "en"
+        val cs = MaterialTheme.colorScheme; val scroll = rememberScrollState(); val scope = rememberCoroutineScope(); val resultsAt = remember { intArrayOf(0) }; val en = appLocale().language == "en"
         Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(top = 12.dp + top, bottom = 12.dp + bottom)) {
             Inset {
                 Text(stringResource(R.string.tab_free), Modifier.padding(top = 22.dp).semantics { heading() }.testTag("tab_title"), fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-0.96).sp, fontWeight = FontWeight.W800)
@@ -81,7 +84,10 @@ internal fun FreeScreen(state: JsonObject, today: LocalDate, content: JsonObject
                 }
             }
             when (text.seg) {
-                FreeSeg.IDEAS -> IdeasView(state, today, content, text, saved, now, act)
+                FreeSeg.IDEAS -> IdeasView(state, today, content, text, saved, now, act, Modifier.onPlaced { resultsAt[0] = it.positionInParent().y.toInt() }) { a ->
+                    // diferență voită: ideile apar deasupra cardului apăsat, deci pagina vine la ele, după ce sunt așezate
+                    text.adjusting = true; act.ask(a); scope.launch { withFrameNanos { }; withFrameNanos { }; scroll.scrollTo(resultsAt[0]) }
+                }
                 FreeSeg.SAVED -> {
                     SavedView(saved, act)
                     ListsCard(state, content, text, act) { // `tlIdeas`; diferență voită: urcă la „Situația”, pe care mesajul cere să o alegi

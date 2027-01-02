@@ -1075,6 +1075,7 @@
     <string name="tl_also">Also ticked for this month\'s challenge</string>
     <string name="tl_ideas">Ideas from my list</string>
     <string name="tl_ideas_set">I put the list in Details. Pick the situation and ask for ideas.</string>
+    <string name="tl_offer">Add %1$s</string>
     <string name="tl_offers">Suggestions for your lists</string>
     <string name="tl_offers_note">Tap a suggestion to put it in the list that\'s open now.</string>
     <string name="tl_added">Added to %1$s</string>

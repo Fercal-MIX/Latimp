@@ -1107,6 +1107,7 @@
     <string name="tl_also">Bifat și pentru provocarea lunii</string>
     <string name="tl_ideas">Idei din lista mea</string>
     <string name="tl_ideas_set">Am pus lista în Detalii. Alege situația și cere idei.</string>
+    <string name="tl_offer">Adaugă %1$s</string>
     <string name="tl_offers">Propuneri pentru liste</string>
     <string name="tl_offers_note">Atinge o propunere ca s-o pui în lista deschisă acum.</string>
     <string name="tl_added">Adăugat la %1$s</string>

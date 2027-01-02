@@ -155,7 +155,7 @@ object Leisure {
         // prima întrebare alege ca site-ul: întâi trage șase, apoi filtrează
         if (shown.isEmpty()) return fit(l.shuffled(r).take(6))
         val f = fit(l); val next = f.only(3) { it.t !in shown }.shuffled(r)
-        return if (f.size <= 6) next else next.sortedBy { shown.lastIndexOf(it.t) }.take(6) // puține: încap toate, iar sortarea le-ar da mereu în aceeași ordine
+        return if (f.size <= 6) next.sortedBy { it.t in shown } else next.sortedBy { shown.lastIndexOf(it.t) }.take(6) // puține: încap toate; întâi cele noi, restul amestecate, altfel ar veni mereu în aceeași ordine
     }
 
     private val LINK = Regex("https://[^\"'<>${ItemRules.WS}]+")
@@ -192,7 +192,8 @@ object Leisure {
         val old = raw(before[k]); val left = raw(after[k]); val l = raw(now[k])
         val at = old.indices.firstOrNull { old[it] != left.getOrNull(it) } ?: return now
         fun key(e: JsonElement) = (e as? JsonObject)?.get(if (k == "tl") "id" else "t")
-        return if (l.any { key(it) == key(old[at]) }) now else now.with(k, l.toMutableList().also { it.add(minOf(at, l.size), old[at]) })
+        fun List<JsonElement>.same() = count { key(it) == key(old[at]) } // nu „există”: o stare veche poate avea două idei cu același titlu
+        return if (l.same() >= old.same()) now else now.with(k, l.toMutableList().also { it.add(minOf(at, l.size), old[at]) })
     }
 
     /** Grupurile „Idei salvate” și „Liste de încercat” din `srRun`: cel mult 8 fiecare, de la două litere. [tr] = textul de pe ecran, ca în engleză să se găsească ce se vede. */

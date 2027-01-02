@@ -124,6 +124,12 @@ class LeisureTest {
         assertTrue("$orders", orders.size > 1)
     }
 
+    // Puține idei potrivite: cele nearătate încă vin primele, celelalte amestecate.
+    @Test fun fewIdeasShowTheNewOnesFirst() {
+        val five = obj("""{"fallback_ideas":["Acasă | A | 1","Acasă | B | 2","Acasă | C | 3","Acasă | D | 4","Acasă | E | 5"]}""")
+        for (seed in 1..20) Leisure.ideas(Ask(), five, listOf("A", "B", "C"), Random(seed)).map { it.t }.let { assertEquals(setOf("D", "E"), it.take(2).toSet()); assertEquals(5, it.size) }
+    }
+
     @Test fun noRepeatsInOneSet() {
         val twice = JsonObject(mapOf("fallback_ideas" to JsonArray(panel["fallback_ideas"]!!.jsonArray.flatMap { listOf(it, it) })))
         for (seed in 1..50) for (c in listOf("home", "out", "soc", "me")) Leisure.ideas(Ask(c), twice, emptyList(), Random(seed)).map { it.t }.let { assertEquals(6, it.size); assertEquals(it.distinct(), it) }
@@ -228,6 +234,7 @@ class LeisureTest {
         for ((k, gone) in listOf("saved" to Leisure.save(s, Idea("A", ""), 9), "saved" to Leisure.save(s, Idea("B", ""), 9), "tl" to Leisure.listDelete(s, "x"), "tl" to Leisure.listDelete(s, "y"))) {
             assertEquals(k, s, Leisure.putBack(k, s, gone, gone)); assertSame("a doua apăsare", s, Leisure.putBack(k, s, gone, s)); assertSame(gone, Leisure.putBack(k, gone, gone, gone))
         }
+        val two = obj("""{"saved":[{"t":"A","d":"1"},{"t":"A","d":"2"}]}"""); val one = Leisure.unsave(two, Idea("A", "2")); assertEquals("același titlu", two, Leisure.putBack("saved", two, one, one)); assertSame(two, Leisure.putBack("saved", two, one, two))
         // între timp a apărut altceva sau s-a golit lista: nimic nu se suprascrie
         val gone = Leisure.listDelete(s, "y"); assertEquals(listOf("Nou", "Arrival", "Dune"), Leisure.listed(Leisure.putBack("tl", s, gone, Leisure.listAdd(gone, "film", "Nou") { "n" })).map { it.n }); assertEquals(listOf("Arrival"), Leisure.listed(Leisure.putBack("tl", s, gone, obj("{}"))).map { it.n })
     }
