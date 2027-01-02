@@ -104,8 +104,10 @@ internal fun IdeasView(state: JsonObject, today: LocalDate, content: JsonObject?
     // vremea automată se ține în seamă doar aici și în [FreeText.request]; ce a ales omul (`ask.wx`) e mereu înainte
     val forecast = weather?.forecast; fun auto(d: LocalDate?) = forecast?.day(d?.takeIf { it > today } ?: today)?.let(Weather::kind)
     val go = { a: Ask, d: LocalDate? -> text.day = d; onAsk(a, auto(d)) }
+    if (weather != null) WeatherRefresh(weather, today)
     Inset {
         FreeHero("free_hero", fullDate(now.toLocalDate(), appLocale()), tr(Leisure.dayTitle(now)), stringResource(R.string.free_hero))
+        if (weather != null && !say) WeatherCard(weather, today, ask.wx, text.day) { act.tip(R.string.wx_off) }
         FieldLabel(stringResource(R.string.free_suggest))
     }
     Chips { Leisure.suggestions(now).forEachIndexed { n, (t, a) -> val det = tr(a.det); Pill(tr(t), null, "sug_$n", 48.dp, card = true) { text.ask = a.copy(det = det); text.day = null; text.adjusting = a.filtered > 0 } } }
