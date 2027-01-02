@@ -190,7 +190,8 @@ internal class WeatherTest : FirstHarness() {
         start(); free(); click("adjust"); assertFalse("cardul e de ajuns", has("wx_back")); click("wx_later"); later(2_000); assertNull(permissions()); click("wx_back"); assertEquals(listOf(ACCESS_COARSE_LOCATION), permissions())
         answer(false); assertTrue(shown("Îl poți permite din setările telefonului, la Permisiuni.")); rule.onNodeWithTag("wx_solve").assertTextEquals("Deschide setările"); stored(NO)
     }
-    @Test fun sourceAndStopAreApart() { on(); fun x(t: String) = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot; assertTrue(x("wx_off").left - x("wx_src").right >= 8 * ctx.resources.displayMetrics.density - 1 || x("wx_off").top >= x("wx_src").bottom) }
+    @Test fun sourceAndStopAreApart() { on(); fun x(t: String) = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot
+        assertTrue(x("wx_off").left - x("wx_src").right >= 8 * ctx.resources.displayMetrics.density - 1 || x("wx_off").top >= x("wx_src").bottom) }
 
     @Test fun failureCanBeRetried() {
         var begun = false
