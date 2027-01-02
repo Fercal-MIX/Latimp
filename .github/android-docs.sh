@@ -296,8 +296,8 @@ traces() {
   local uid left; stop_app; adb logcat -d > log.tmp; grep -q documente-start log.tmp; lchk 'l.some(x=>x.m==="POST"&&x.p.startsWith("/storage/v1/object/attachments/")&&x.s===200)' # jurnalul ajunge până la început, iar pe drum s-au trimis documente
   uid=$(adb shell pm list packages -U $W | tr -d '\r' | sed 's/.*uid://'); adb logcat -d -b main,system,crash --uid $uid > log.tmp; echo "Rânduri ale aplicației (uid $uid) în jurnal: $(wc -l < log.tmp)"; [ "$(wc -l < log.tmp)" -gt 20 ]
   if grep -E 'polita|poza|TextulMeu|ft-proba|at-proba|rt-proba' log.tmp; then echo "în jurnal a ajuns ceva al omului"; rm log.tmp; false; fi; rm log.tmp
-  adb shell "run-as $W find . -type f" | tr -d '\r' > files.tmp; grep -q shared_prefs files.tmp
-  left=$(adb shell "run-as $W grep -rlaE '%PDF-|JFIF' . || true"); echo "Copii de documente pe telefon: [$left]"; [ -z "$left" ]
+  app_files app.tmp; [ "$(cd app.tmp; grep -rlaE '<map|"items"' . | wc -l)" -gt 1 ] # căutarea chiar găsește
+  left=$(cd app.tmp; grep -rlaE '%PDF-|JFIF' . || [ $? = 1 ]); echo "Copii de documente pe telefon: [$left]"; [ -z "$left" ]; rm -r app.tmp
 }
 try traces "nimic despre documente în jurnal; nicio copie pe telefon"
 

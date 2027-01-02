@@ -125,8 +125,8 @@ adb exec-out screencap -p > add-menu.png
 ui tap "Abonament"
 ui find "Nume" >/dev/null; sleep 1
 adb exec-out screencap -p > add-sheet.png
-ui edit 1; adb shell input text Proba; hidekb
-ui edit 2 --scroll; adb shell input text 9; hidekb
+ui edit Nume; adb shell input text Proba; hidekb
+ui edit "Preț (lei)" --scroll; adb shell input text 9; hidekb
 ui tap "Salvează" --scroll
 for i in $(seq 10); do has_proba && break; sleep 1; done; has_proba # scris pe disc imediat
 ui find "Proba" --has --scroll >/dev/null; sleep 1
@@ -234,8 +234,8 @@ adb exec-out screencap -p > calendar.png
 night night-calendar "Adaugă în ziua asta"
 ui tap "Adaugă în ziua asta"
 ui find "Nume" >/dev/null; sleep 1
-ui edit 1; adb shell input text ZiProba; hidekb
-ui edit 2 --scroll; adb shell input text 5; hidekb
+ui edit Nume; adb shell input text ZiProba; hidekb
+ui edit "Preț (lei)" --scroll; adb shell input text 5; hidekb
 ui tap "Salvează" --scroll
 chk "f('ZiProba') && f('ZiProba').d==='$cal_day'"
 disk | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(x=>x.n==="ZiProba");console.log("ZiProba:",JSON.stringify(d))'
@@ -348,8 +348,8 @@ adb shell input keyevent 4
 add() { # add <nume>: abonament de 3 lei din „+”
   # întâi meniul deschis: pe agenda goală „Abonament” e și un început din ecranul de sub el
   ui tap "Adaugă un termen"; ui find "Eveniment de viață" >/dev/null; ui tap "Abonament" --last; ui find "Nume" >/dev/null; sleep 1
-  ui edit 1; adb shell input text $1; hidekb
-  ui edit 2 --scroll; adb shell input text 3; hidekb
+  ui edit Nume; adb shell input text $1; hidekb
+  ui edit "Preț (lei)" --scroll; adb shell input text 3; hidekb
   ui tap "Salvează" --scroll
   chk "f('$1')"
 }

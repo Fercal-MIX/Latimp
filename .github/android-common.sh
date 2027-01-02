@@ -154,6 +154,11 @@ verdict() {
 }
 
 W=ro.latimp.app
+# app_files <dosar>: toate fișierele aplicației, copiate aici; căutarea pe telefon nu e de încredere (grep-ul lui a picat cu „Segmentation fault”, iar o listă goală ar fi părut curată)
+app_files() {
+  local n; rm -rf "$1"; mkdir "$1"; n=$(adb shell "run-as $W find . -type f" | grep -c .); adb exec-out "run-as $W tar cf - ." | tar xf - -C "$1"
+  echo "Fișierele aplicației: $n pe telefon, $(find "$1" -type f | wc -l) copiate"; [ "$n" -gt 5 ]; [ "$(find "$1" -type f | wc -l)" = "$n" ]
+}
 # turn <1|0>: culcat sau drept; pică dacă ecranul nu s-a rotit cu adevărat
 turn() {
   local want=1080x2400; if [ $1 = 1 ]; then want=2400x1080; fi; adb shell wm user-rotation lock $1

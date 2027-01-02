@@ -23,7 +23,7 @@ tagged() { ui tapin "$1" "$2" --last --dry >/dev/null; }
 centred() { local b y; b=$(ui card "$1" "$2" --box); read -r _ y _ _ <<<"$b"; echo "cardul „$1”: $b"; [ $y -gt 600 ] && [ $y -lt 1700 ]; } # fără derulare: l-a adus aplicația
 next() { ui tap "Continuă" --scroll; }
 later() { ui find "Vrei să-ți amintim la timp?" >/dev/null; chk 's.nt.ask!==""'; if [ -n "${1:-}" ]; then shot $1; fi; ui tap "Mai târziu"; gone "Vrei să-ți amintim la timp?"; }
-nav() { adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.$1; sleep 4; [ "$(adb shell settings get secure navigation_mode | tr -d '\r')" = $2 ]; }
+nav() { adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.$1; for i in $(seq 20); do sleep 2; if [ "$(adb shell settings get secure navigation_mode | tr -d '\r')" = $2 ]; then sleep 2; return 0; fi; done; echo "navigarea nu s-a schimbat: $1"; return 1; }
 
 # agenda din capturile de referință 198–211; „g7” e la fix 7 zile, deci în afara săptămânii (azi și încă șase zile)
 WEEK='s.nt.wk=true;s.prof={hide:true};s.cars=[{id:"k1",n:"Logan"}];s.items=[{id:"z1",g:"per",t:"zi",n:"Ana",d:d(2),rep:12,auto:true},{id:"i1",g:"auto",t:"itp",n:"Logan",car:"k1",d:d(2),rep:24,ss:[{t:"Programare la stație",dn:true},{t:"Talonul și cartea mașinii",dn:true},{t:"Plata",dn:false}],hist:[{d:d(-900),p:150},{d:d(-300),p:180,km:84200},{d:d(-200)}]},{id:"f1",g:"fac",t:"cur",n:"Enel",d:d(4),p:120,rep:1},{id:"s1",g:"sub",t:"sub",n:"Netflix",p:50,c:"m",d:d(1),k:true},{id:"m1",g:"san",t:"med",n:"",d:d(5),rep:12},{id:"b1",g:"doc",t:"cb",n:"Card BT",d:d(6),rep:0},{id:"g7",g:"per",t:"prog",n:"PesteSapte",d:d(7)}]'

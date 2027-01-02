@@ -3,6 +3,7 @@
 //   node ui.mjs tap <text|desc>      la fel, apoi atinge; --scroll derulează foaia cât timp nu apare
 //                                    (ce stă sub bara plutitoare a paginii se derulează întâi)
 //   node ui.mjs edit <n|last>        atinge al n-lea câmp de text (1 = nume, 2 = preț la abonament)
+//   node ui.mjs edit <etichetă>     câmpul de sub eticheta cu textul exact: rândul „Adaugă rapid” schimbă numerele câmpurilor
 //   node ui.mjs more <text>          atinge „⋯” de pe cardul care conține textul
 //   node ui.mjs tapin <text> <buton> atinge butonul (text exact) de sub titlul cardului care conține textul
 //   --last: pentru more/tapin, cardul de jos câștigă (titlul apare și în cardul „Următorul” de sus); la find/tap, nodul de jos (eticheta filei Agendă are textul titlului ecranului)
@@ -46,6 +47,10 @@ const pick = (nodes) => {
   if (flags.includes("--checked")) { // bifa stă pe rândul întreg, textul e un nod din el
     const on = nodes.filter((n) => n.checked);
     return nodes.find((n) => exact(n) && on.some((o) => o.box[1] <= mid(n)[1] && mid(n)[1] <= o.box[3] && o.box[0] <= n.box[2]));
+  }
+  if (cmd === "edit" && !/^(last|\d+)$/.test(arg)) {
+    const lab = nodes.find((n) => n.text === arg && !n.cls.includes("EditText"));
+    return lab && nodes.filter((n) => n.cls === "android.widget.EditText" && n.box[1] >= lab.box[3] - 20 && n.box[1] - lab.box[3] < 120 && n.box[0] <= lab.box[0] + 20 && n.box[2] >= lab.box[0]).sort((a, b) => a.box[1] - b.box[1])[0];
   }
   if (cmd === "edit") return nodes.filter((n) => n.cls === "android.widget.EditText").at(arg === "last" ? -1 : Number(arg) - 1);
   if (cmd === "card") {

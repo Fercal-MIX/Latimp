@@ -166,11 +166,11 @@ fam_secret() {
   local c n left last; closed; last=$(tail -1 fam-code.tmp); chk "s.fam.code==='$last'";  n=$(curl -s -X POST $FAKE/_seen -d '{"text":"u-ana"}'); echo "cereri care numesc contul: $n"; [ "$n" != '{"n":0}' ]
   echo "Calculul cheii, în aplicație:"; adb logcat -d -s LaTimp:I | grep 'family key'
   adb logcat -d > log.tmp; grep -q familia-start log.tmp # jurnalul ajunge înapoi până la primul pas al Familiei
-  for c in $CODE $CODE2 $(cat fam-code.tmp); do
+  app_files app.tmp; for c in $CODE $CODE2 $(cat fam-code.tmp); do
     [ "$(curl -s -X POST $FAKE/_seen -d "{\"text\":\"$c\"}")" = '{"n":0}' ]
     if grep -iE "$c|${c:0:5}-${c:5}" log.tmp; then echo "codul e în jurnalul telefonului"; false; fi
-    left=$(adb shell "run-as $W grep -rliE '$c|${c:0:5}-${c:5}' . || true" | tr -d '\r' | sort | paste -sd' '); echo "$c: niciodată la server sau în jurnal; pe telefon în [$left]"
+    left=$(cd app.tmp; grep -rliaE "$c|${c:0:5}-${c:5}" . | sort | paste -sd' '); echo "$c: niciodată la server sau în jurnal; pe telefon în [$left]"
     if [ "$left" != "$([ $c != "$last" ] || echo ./files/buzunar.v2.json)" ]; then echo "pe telefon trebuie să fie doar codul de acum, doar în agendă"; false; fi
-  done; rm log.tmp
+  done; rm -r log.tmp app.tmp
 }
 try fam_secret "codurile nu au ajuns la server sau în jurnal; pe telefon e doar cel de acum, doar în agendă"
