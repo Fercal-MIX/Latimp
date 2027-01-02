@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -101,6 +102,23 @@ class WeekendTest {
         click("refine_cheap"); rule.onNodeWithTag("flt_wx_0").assertIsSelected(); rule.onNodeWithTag("flt_wx_1").assertIsNotSelected()
         click("ideas_any"); rule.onNodeWithTag("flt_wx_1").assertIsSelected(); assertTrue(shown("Ideile țin cont de asta: „Ploaie”."))
         click("we_wx_3"); click("we_ideas"); assertEquals("Vremea: cald.", details()); rule.onNodeWithTag("flt_wx_3").assertIsSelected(); assertTrue(shown("Vremea pentru idei: „Cald”, din Ajustează."))
+    }
+    // Doar „Mai ieftin” și celelalte trei rămân la ziua ideilor; „Dă-mi idei” întreabă pentru azi.
+    @Test fun askingAgainIsAboutToday() {
+        show(today = LocalDate.of(2026, 12, 29), forecast = day("2026-12-29", "rain", 9)); free(); click("we_ideas"); rule.onNodeWithTag("flt_wx_1").assertIsNotSelected(); assertTrue(shown("Ideile de acum sunt pentru altă zi."))
+        click("cat_out"); click("ideas_go"); rule.onNodeWithTag("flt_wx_1").assertIsSelected(); assertTrue(shown("Ideile țin cont de asta: „Ploaie”."))
+    }
+    @Test fun breakUsesItsFirstDay() {
+        show(today = LocalDate.of(2027, 1, 4), forecast = day("2027-01-04", "rain", 9) + "," + day("2027-01-06", "snow", 2)); free(); click("br_ideas"); rule.onNodeWithTag("flt_wx_2").assertIsSelected(); click("refine_cheap"); rule.onNodeWithTag("flt_wx_2").assertIsSelected()
+    }
+    @Test fun farBreakHasNoWeather() { show(today = SAT, forecast = day("2027-01-02", "rain", 9)); free(); click("br_ideas"); for (n in 0..3) rule.onNodeWithTag("flt_wx_$n").assertIsNotSelected() }
+    // „În casă” nu scrie o vreme pe care omul n-a ales-o; prognoza rămâne cea automată.
+    private fun indoorsKeepsAutomatic(forecast: String, chip: Int) { show(today = SAT, forecast = forecast); free(); click("ideas_go"); click("refine_in"); rule.onNodeWithTag("flt_wx_$chip").assertIsSelected(); rule.onNodeWithTag("flt_wx_1").assertIsNotSelected(); assertFalse(shown("din Ajustează")) }
+    @Test fun indoorsKeepsAutomaticSun() = indoorsKeepsAutomatic(day("2027-01-02", "clearsky_day", 15), 0)
+    @Test fun indoorsKeepsAutomaticCold() = indoorsKeepsAutomatic(day("2027-01-02", "cloudy", 3), 2)
+    @Test fun onlyRainAndColdClaimToFilter() { show(today = SAT, forecast = day("2027-01-02", "clearsky_day", 15)); free(); assertFalse(shown("Ideile țin cont")); assertTrue(shown("Toate ideile rămân, și cele de afară.")) }
+    @Test fun degreesAreReadRight() {
+        show(today = SAT, forecast = day("2027-01-02", "clearsky_day", 27)); free(); assertTrue(rule.onAllNodesWithContentDescription("Azi: între 1 și 27 de grade, senin").fetchSemanticsNodes().isNotEmpty())
     }
     @Test fun unknownSaturdayIsNotToday() {
         show(today = LocalDate.of(2026, 12, 29), forecast = day("2026-12-29", "rain", 9)); free(); click("adjust"); rule.onNodeWithTag("flt_wx_1").assertIsSelected()
