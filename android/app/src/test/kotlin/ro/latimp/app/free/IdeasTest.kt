@@ -82,7 +82,7 @@ internal class IdeasTest : FirstHarness() {
         assertFalse("sugestia nu e o alegere", SemanticsProperties.Selected in node("sug_0").config)
         ask(); inOrder("free_det", "ideas_title", "idea_0", "refine_cheap", "ideas_note")
         // ce nu merge încă nu se vede
-        for (t in listOf("Cadouri", "Lângă mine", "Vremea automată", "scântei", "✦", "Raportează", "Mai multe ca asta", "Plan pe ore", "Weekendul tău", "Provocare")) assertFalse(t, shown(t))
+        for (t in listOf("Cadouri", "Lângă mine", "Vremea automată", "scântei", "✦", "Raportează", "Mai multe ca asta", "Plan pe ore")) assertFalse(t, shown(t))
     }
 
     @Test fun chipsFillTheRequest() {

@@ -191,10 +191,10 @@ internal class YearSheetTest : FirstHarness() {
         assertTrue(shown("Se numără din ce ai bifat în aplicație anul acesta.")); click("yr_close"); assertFalse(has("yr_copy"))
     }
 
-    // Ce ține de Timp liber se arată doar când agenda, adusă de pe site, are deja așa ceva.
+    // Cadourile se arată doar când agenda, adusă de pe site, le are deja.
     @Test fun yearHidesWhatHasNoSourceHere() {
         start(ONE); openYear(); figure("yr_done", "0", "termene rezolvate"); figure("yr_save", "0 lei", "de economisit: marchează abonamentele pe care nu le folosești")
-        for (t in listOf("yr_new", "yr_lists", "yr_ideas", "yr_gifts")) assertFalse(t, has(t)); assertFalse(shown("Lucruri noi")); click("yr_copy"); assertEquals("Anul meu în LaTimp, $y: 0 termene rezolvate.", copied())
+        figure("yr_new", "0", "lucruri noi încercate"); figure("yr_lists", "0", "bifate din listele de încercat"); figure("yr_ideas", "0", "idei salvate"); assertFalse(has("yr_gifts")); assertFalse(shown("Lucruri noi")); click("yr_copy"); assertEquals("Anul meu în LaTimp, $y: 0 termene rezolvate, 0 lucruri noi încercate, 0 bifate din listele de încercat.", copied())
     }
 
     private fun weekOn() { rule.runOnUiThread { core.app.update { JsonObject(it + ("nt" to JsonObject((it["nt"] as JsonObject) + ("wk" to JsonPrimitive(true))))) } }; settle() }
