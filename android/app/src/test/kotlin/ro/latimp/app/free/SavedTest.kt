@@ -159,7 +159,7 @@ internal class SavedTest : FirstHarness() {
         click("ch_do"); type("ch_t", SECRET); rotate(); assertEquals(SECRET, typed("ch_t")); leaveAndReturn(); assertTrue(has("lock")); assertFalse(has("ch_t")); assertFalse(shown(SECRET)); unlock(); assertEquals(SECRET, typed("ch_t"))
         share("Factura Digi, total 50 lei, scadentă 20.12.2099"); assertEquals("textul partajat așteaptă", SECRET, typed("ch_t")); assertFalse(has("inbox_text")); assertTrue(has("sheet_note"))
         val b = Bundle(); scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, b) }; assertFalse("nu ajunge în starea salvată", SECRET in "$b"); assertTrue(filesWith(SECRET).isEmpty())
-        click("ch_cancel"); assertTrue(has("inbox_text")); assertEquals(emptyList<String>(), ShadowLog.getLogs().filter { l -> listOf(SECRET, "Puzzle", "Dune").any { it in "${l.msg} ${l.throwable}" } }.map { it.tag })
+        leaveAndReturn(); unlock(); click("ch_cancel"); assertTrue(has("inbox_text")); assertEquals(emptyList<String>(), ShadowLog.getLogs().filter { l -> listOf(SECRET, "Puzzle", "Dune").any { it in "${l.msg} ${l.throwable}" } }.map { it.tag })
     }
 
     @Test fun hiddenWhileLocked() {
@@ -180,7 +180,7 @@ internal class SavedTest : FirstHarness() {
         click("tl_ideas"); assertEquals("I want something from my list: Dune.", typed("free_det")); clean(); click("ch_on"); island("Challenge started")
         for (t in listOf("This month's challenge · ", "not yet", "Something new this month: a place, an activity, a recipe.", "I did it", "Stop the challenge")) assertTrue(t, shown(t)); clean()
         click("ch_do"); for (t in listOf("What new thing did you do?", "In short", "For example: I went to a pottery workshop", "Or choose from saved ideas", "Tick the month", "Cancel")) assertTrue(t, shown(t)); clean(); click("ch_idea_0"); assertEquals("Day hike", typed("ch_t")); click("ch_save"); assertTrue(shown("You did: Day hike. Streak: 1 month in a row."))
-        click("we_ideas"); clean(); click("hol_open"); assertTrue(shown("Days off and long weekends")); clean(); click("hol_close")
+        click("hol_open"); assertTrue(shown("Days off and long weekends")); clean(); click("hol_close"); click("we_ideas"); clean()
     }
 
     // ---- ecranele mici ----

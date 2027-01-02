@@ -210,7 +210,7 @@ internal class YearSheetTest : FirstHarness() {
     @Test @Config(qualifiers = "en-w360dp-h2400dp") fun englishTexts() {
         start(done, ""","ch":{"m":{"$y-02":{"t":"Pottery"}}}"""); openYear(); assertTrue(shown("Your year in LaTimp, $y"))
         figure("yr_done", "2", "dates handled"); figure("yr_save", "600 lei", "saved per year, from subscriptions to cancel"); figure("yr_new", "1", "new thing tried"); assertTrue(shown("New things: Pottery.")); assertTrue(shown("Counted from what you ticked in the app this year."))
-        click("yr_copy"); assertEquals("My year in LaTimp, $y: 2 dates handled, 1 new thing tried, 600 lei saved per year.", copied()); assertTrue(shown("Summary copied"))
+        click("yr_copy"); assertEquals("My year in LaTimp, $y: 2 dates handled, 1 new thing tried, 0 ticked from your lists to try, 600 lei saved per year.", copied()); assertTrue(shown("Summary copied"))
         for (c in "ăâîșț") assertFalse("$c", shown("$c"))
     }
 }
